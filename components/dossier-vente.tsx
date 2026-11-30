@@ -249,7 +249,13 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
             direct, et de nulle part ailleurs. */}
         {/* Google refuse les cartes : la raison se lit à l'écran de l'agent ;
             le PDF remis au client, lui, n'imprime pas un message technique. */}
-        {!(d.cartesErreur && nu) && (
+        {!d.cartes && d.carteDeposee ? (
+          /* Google refuse ses cartes : la capture déposée par l'agent prend la place (MAV, 30/11). */
+          <div className="dv-carte deposee">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={d.carteDeposee} alt="" />
+          </div>
+        ) : !(d.cartesErreur && nu) && (
         <div className={`dv-carte${d.cartes ? " duo" : ""}`}>
           {d.cartes ? (
             <>

@@ -166,7 +166,9 @@ export function AddDossierButton({ b }: { b: BienData }) {
       </button>
       {sansCartes && (
         <p className="dos-bloque">
-          Le dossier sortira <b>sans ses deux cartes</b> : {sansCartes}. Les autres pages ne sont pas touchées.
+          {S(b.im.carte_img)
+            ? <>Google refuse les cartes ({sansCartes}) : le dossier imprimera <b>la capture de la carte déposée</b> dans Emplacement.</>
+            : <>Le dossier sortira <b>sans carte</b> : {sansCartes}. En attendant, déposez une capture de la carte dans <Link href={`/bien/${immeubleId}?ecran=emplacement`}>Emplacement</Link>.</>}
         </p>
       )}
       {/* Un bouton grisé sans motif est une impasse : on dit ce qui manque, et
