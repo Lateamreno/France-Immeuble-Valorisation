@@ -1055,6 +1055,26 @@ La cause du 30/11 : un compte Google Cloud d'essai gratuit arrivé à son terme
 (projet n° 222290465902, distinct de celui de Google Ads). MAV est passé en
 compte payant le jour même ; les cartes sont revenues.
 
+## 10 septies. Captures d'écran et impressions (30/11/26)
+
+MAV : « bloque les captures d'écran du back-office pour les agents autres que
+moi ». **Un site ne peut pas interdire une capture** (outil du système, second
+écran, téléphone) : ce qui est en place, ce sont des freins, pour tout compte
+autre que le sien (`components/garde-captures.tsx`, monté par la mise en page
+quand `peutReviser()` est faux).
+- L'impression d'un écran sort une page vide avec une phrase ; les documents
+  faits pour être imprimés (`/imprimer`, `/dossier/apercu`) restent imprimables.
+- La touche « Impr. écran », Ctrl/Cmd + P et les raccourcis de capture que le
+  navigateur voit passer masquent l'écran trois secondes, vident le
+  presse-papiers et écrivent « [captures] » au journal du serveur (qui, quoi,
+  quelle page).
+- **Deux options codées mais éteintes, à la décision de MAV** : un filigrane
+  au nom de la personne (`GARDE_FILIGRANE=on`) et le masquage de l'écran quand
+  la fenêtre n'est plus au premier plan (`GARDE_HORS_FOCUS=on`). Ne pas les
+  allumer sans lui : la première se voit de toute l'équipe, la seconde gêne le
+  travail sur deux écrans.
+- `GARDE_ESSAI=on` force les freins sur un poste sans connexion, pour les essayer.
+
 ## 11. À trancher plus tard (non bloquant pour M1)
 - Nom + domaine du produit (conditionne le domaine de la boîte `devis@`).
 - Société porteuse (Grey Stone Capital ou entité dédiée).
