@@ -2,11 +2,11 @@
 
 // Modale « Nouveau dossier » — stepper Immeuble → Prix → PDF (réplique BO).
 // Chaque génération crée une version (V1, V2…) figée dans bo_dossier.
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import type { BienData } from "@/lib/bubble/server";
 import { euros, S } from "@/lib/format";
-import { apercuPdfDossier, createDossier, genererPdfDossier, updateBien } from "@/lib/bo/actions";
+import { apercuPdfDossier, createDossier, etatCartesDossier, genererPdfDossier, updateBien } from "@/lib/bo/actions";
 import { enCopropriete, locataireLocalDe } from "@/lib/bo/lot-copro";
 import { LienDossier } from "@/components/lien-dossier";
 import { bloquants, manquesDossier } from "@/lib/bo/completude";
@@ -22,6 +22,14 @@ export function AddDossierButton({ b }: { b: BienData }) {
   const immeubleId = String(b.im._id);
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
+  /* Les cartes viennent de Google : s'il les refuse, on le dit AVANT de
+     fabriquer, avec la raison (Paris 4e, 30/11). */
+  const [sansCartes, setSansCartes] = useState<string | null>(null);
+  useEffect(() => {
+    let vivant = true;
+    void etatCartesDossier(immeubleId).then((r) => { if (vivant) setSansCartes(r.ok ? null : r.message); });
+    return () => { vivant = false; };
+  }, [immeubleId]);
   const [voirHisto, setVoirHisto] = useState(false);
   const [pdf, setPdf] = useState<{ url: string; ko: number } | null>(null);
   const [errPdf, setErrPdf] = useState<string | null>(null);
@@ -156,6 +164,11 @@ export function AddDossierButton({ b }: { b: BienData }) {
         onClick={() => { setAttribuee(null); setCreatedId(null); setStep(0); setOpen(true); }}>
         + Nouveau dossier
       </button>
+      {sansCartes && (
+        <p className="dos-bloque">
+          Le dossier sortira <b>sans ses deux cartes</b> : {sansCartes}. Les autres pages ne sont pas touchées.
+        </p>
+      )}
       {/* Un bouton grisé sans motif est une impasse : on dit ce qui manque, et
           les lignes rouges juste au-dessus portent de quoi le combler. */}
       {manquants.length > 0 && (

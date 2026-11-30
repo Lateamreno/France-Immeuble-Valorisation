@@ -247,6 +247,9 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
       <Page titre="Emplacement" picto={I.pin} pied={pied} enfants={<>
         {/* Retours #221 et #233 : les deux cartes viennent de Google, en
             direct, et de nulle part ailleurs. */}
+        {/* Google refuse les cartes : la raison se lit à l'écran de l'agent ;
+            le PDF remis au client, lui, n'imprime pas un message technique. */}
+        {!(d.cartesErreur && nu) && (
         <div className={`dv-carte${d.cartes ? " duo" : ""}`}>
           {d.cartes ? (
             <>
@@ -259,6 +262,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
             <span className="dv-vide">{d.cartesErreur ?? "Adresse non géocodée : la carte apparaîtra dès que la géolocalisation sera renseignée."}</span>
           )}
         </div>
+        )}
         <div className="dv-adr-bar"><Ic d={I.pin} /> {d.adresse}</div>
 
         <table className="dv-poi">
