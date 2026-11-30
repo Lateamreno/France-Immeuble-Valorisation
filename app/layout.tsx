@@ -13,6 +13,7 @@ import { PastilleSalve, SalveRelancesProvider } from "@/components/salve-relance
 import { redirect } from "next/navigation";
 import { authActive, compteCourant, peutReviser } from "@/lib/auth/comptes";
 import { SessionProvider } from "@/components/session";
+import { GardeCaptures } from "@/components/garde-captures";
 
 /** Un déploiement de recette porte la marque en négatif et le dit dans le
  *  titre : avec le tableau de bord Vercel, la preview et la production
@@ -78,6 +79,10 @@ export default async function RootLayout({
     outrepasser: await peutReviser(),
   };
 
+  /* `GARDE_ESSAI=on` force les freins sur un poste de développement, où il
+     n'y a pas de connexion : c'est ce qui permet de les essayer. */
+  const garde = (!!compte && !session.outrepasser) || process.env.GARDE_ESSAI === "on";
+
   return (
     <html lang="fr">
       <body>
@@ -96,6 +101,11 @@ export default async function RootLayout({
             <PastilleSalve />
             {/* Caisse enregistreuse pour un formulaire, tintement pour un e-mail (MAV, 30/10). */}
             <Sons />
+            {/* Captures et impressions : freins pour tous les comptes sauf celui de MAV (30/11). */}
+            {garde && (
+              <GardeCaptures nom={session.nom ?? session.email}
+                filigrane={process.env.GARDE_FILIGRANE === "on"} horsFocus={process.env.GARDE_HORS_FOCUS === "on"} />
+            )}
           </div>
         </SalveRelancesProvider>
         </SessionProvider>

@@ -10059,3 +10059,12 @@ button.rep-bloc-h { width: 100%; border: 0; background: none; cursor: pointer; t
 .lc-tab.lots td:nth-child(2) { width: auto; }
 .lc-tab.lots td:nth-child(3) { width: 110px; }
 .lc-total { display: inline-flex; align-items: center; min-height: 34px; font-family: var(--font-title); font-size: 16px; font-weight: 700; color: var(--slate); font-variant-numeric: tabular-nums; }
+
+/* --- Captures et impressions du BO (comptes autres que la direction, 30/11) --- */
+.garde-masque { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; background: #1d2026; color: #fff; text-align: center; font: 600 18px/1.4 var(--font-title); }
+.garde-masque span { font: 400 14px/1.5 var(--font-body); color: #c9ccd2; max-width: 46ch; }
+.garde-filigrane { position: fixed; inset: 0; z-index: 2147482000; pointer-events: none; background-repeat: repeat; opacity: .16; }
+@media print {
+  html.garde:not(.garde-doc) body > * { display: none !important; }
+  html.garde:not(.garde-doc) body::before { content: "L'impression des écrans du back-office est réservée à la direction."; display: block; padding: 40mm 20mm; font: 600 14pt/1.4 Arial, sans-serif; color: #000; }
+}
