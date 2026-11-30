@@ -906,6 +906,32 @@ quatre cases (`components/plu-ia.tsx`).
   sur Argenteuil **contre un faux serveur d'API** (aucune clé dans la session de
   travail) ; la première vraie lecture par l'IA reste à faire sur la preview.
 
+### 7.13 Portails d'annonces — Leboncoin et SeLoger (30/11/26, en preview)
+
+Demande de MAV le 30/11 : publier sur Leboncoin et sur SeLoger, au choix bien
+par bien, avec un texte propre à ces portails et le rendement écrit sur la
+première photo. **Revirement** : le 20/11 SeLoger était « écarté (trop cher) » ;
+il revient dans le périmètre. État, noms de variables et points ouverts :
+`docs/PORTAILS.md` ; documentation SeLoger lue : `docs/PORTAILS-SELOGER.md`.
+
+- **Fait, en preview** : écran Diffusion de la fiche, bloc « Portails
+  d'annonces » (`components/portails.tsx`) — une case par portail, décochée au
+  départ ; le texte de l'annonce (`lib/bo/portails.ts`, pur, testé) avec l'état
+  locatif ligne à ligne **sans aucun nom**, le rendement, la taxe foncière, les
+  mentions d'agence et l'appel à l'agent ; la première photo avec son
+  étiquette de rendement (`lib/bo/photo-portail.ts`, `/api/photo-portail`).
+  Un texte retouché par l'agent est gardé tel quel ; sinon il suit la fiche.
+- **L'étiquette dit ce qu'elle mesure** : « Rendement brut » (loyers en place ÷
+  prix honoraires inclus) ; pour un bien vide, « Rendement potentiel », jamais
+  un potentiel présenté comme un rendement.
+- **Rien n'est branché** : ni envoi, ni statuts, ni statistiques. Leboncoin :
+  la documentation est derrière une connexion, et les liens à usage unique
+  transmis le 30/11 étaient déjà consommés ou expirés. SeLoger : accès sur
+  demande à leur équipe partenaires, parcours écrit pour des éditeurs de
+  logiciels, contrat MySeLoger Pro nécessaire côté agence.
+- Les identifiants des portails sont posés dans Vercel par MAV ; ne pas
+  ouvrir un lien à usage unique qui porte une clé d'API.
+
 ---
 
 ## 8. Garde-fous (invariants — ne jamais contourner)
