@@ -256,7 +256,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
               <img src={d.cartes.quartier} alt="" />
             </>
           ) : (
-            <span className="dv-vide">Adresse non géocodée : la carte apparaîtra dès que la géolocalisation sera renseignée.</span>
+            <span className="dv-vide">{d.cartesErreur ?? "Adresse non géocodée : la carte apparaîtra dès que la géolocalisation sera renseignée."}</span>
           )}
         </div>
         <div className="dv-adr-bar"><Ic d={I.pin} /> {d.adresse}</div>
