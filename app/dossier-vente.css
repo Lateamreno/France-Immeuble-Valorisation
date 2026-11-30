@@ -224,6 +224,9 @@
 /* Retour #221 : les deux cartes Google côte à côte — la région à gauche, le
    quartier à droite, comme sur l'écran Emplacement. */
 .dv-carte.duo { grid-template-columns: 4fr 5fr; gap: .4mm; background: var(--dv-or); }
+/* Une capture déposée à la main : entière, jamais rognée — on ne sait pas où est le repère. */
+.dv-carte.deposee { height: auto; max-height: 96mm; }
+.dv-carte.deposee img { width: 100%; height: auto; max-height: 96mm; object-fit: contain; }
 .dv-adr-bar {
   display: flex; align-items: center; gap: 3mm;
   margin: 2mm 8mm 6mm; background: var(--dv-carte); border-radius: 1.5mm;

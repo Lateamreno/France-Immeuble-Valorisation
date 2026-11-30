@@ -1145,7 +1145,16 @@ Google Cloud désactivée), et rien ne le disait. Depuis (`lib/bo/cartes.ts`) :
   client : la page Emplacement s'imprime alors sans le cadre des cartes ;
 - `/api/claude/cartes` (lecture seule, jeton Claude) dit ce que Google répond,
   et `?projet=1` le numéro du projet Google Cloud de la clé.
-Retour #233 inchangé : pas de carte de repli d'une autre source.
+**Capture déposée à la main** (MAV, 30/11 : « dans l'attente, permets-moi de
+déposer une photo de la carte » — revirement partiel du retour #233) :
+Emplacement › Adresse, « Capture de la carte pour le dossier » (`carte_img`
+sur la fiche). Les aperçus Google restent la règle ; la capture ne s'imprime
+que si Google refuse ses cartes, entière et jamais rognée. Pas de carte de
+repli d'une autre source.
+
+La cause du 30/11 : un compte Google Cloud d'essai gratuit arrivé à son terme
+(projet n° 222290465902, distinct de celui de Google Ads). MAV est passé en
+compte payant le jour même ; les cartes sont revenues.
 
 ## 11. À trancher plus tard (non bloquant pour M1)
 - Nom + domaine du produit (conditionne le domaine de la boîte `devis@`).
