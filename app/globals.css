@@ -10060,7 +10060,6 @@ button.rep-bloc-h { width: 100%; border: 0; background: none; cursor: pointer; t
 .lc-tab.lots td:nth-child(3) { width: 110px; }
 .lc-total { display: inline-flex; align-items: center; min-height: 34px; font-family: var(--font-title); font-size: 16px; font-weight: 700; color: var(--slate); font-variant-numeric: tabular-nums; }
 
-<<<<<<< HEAD
 /* ====== Constructibilité lue par l'IA (onglet Parcelles et PLU) ===   Une ligne par case du PLU : la valeur proposée, puis ce qui permet de la
    vérifier — la règle, l'extrait du règlement, la page. */
 .plu-ia { margin-top: 12px; border: 1px solid var(--line); border-radius: 5px; background: #fff; padding: 14px 16px; }
@@ -10164,7 +10163,6 @@ button.rep-bloc-h { width: 100%; border: 0; background: none; cursor: pointer; t
 .ptl-photo { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--line); background: #f3f3f3; }
 .ptl-vide { border: 1px dashed var(--line); border-radius: 6px; padding: 26px 12px; text-align: center; font-size: 12.5px; color: var(--gray-txt); }
 .ptl-cote .dif-bloc { margin-top: 12px; }
-=======
 /* --- Captures et impressions du BO (comptes autres que la direction, 30/11) --- */
 .garde-masque { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; background: #1d2026; color: #fff; text-align: center; font: 600 18px/1.4 var(--font-title); }
 .garde-masque span { font: 400 14px/1.5 var(--font-body); color: #c9ccd2; max-width: 46ch; }
@@ -10173,4 +10171,3 @@ button.rep-bloc-h { width: 100%; border: 0; background: none; cursor: pointer; t
   html.garde:not(.garde-doc) body > * { display: none !important; }
   html.garde:not(.garde-doc) body::before { content: "L'impression des écrans du back-office est réservée à la direction."; display: block; padding: 40mm 20mm; font: 600 14pt/1.4 Arial, sans-serif; color: #000; }
 }
->>>>>>> main
