@@ -64,6 +64,17 @@ export function demandeDepuisUrl(url: string): DemandeCarte | null {
   return { lat, lon, z: nb("z"), w: nb("w"), h: nb("h"), pin: p.get("pin"), sat: p.get("sat") === "1" };
 }
 
+/** Le refus de Google, dit pour quelqu'un qui n'a pas la console sous les yeux. */
+export function raisonEnClair(status: number, motif: string): string {
+  if (/enable billing/i.test(motif)) return "la facturation est désactivée sur le projet Google Cloud de la clé Google Maps";
+  if (/api key is invalid|api key not valid/i.test(motif)) return "la clé Google Maps est refusée";
+  if (/not authorized|referer|ip address/i.test(motif)) return "la clé Google Maps n'est pas autorisée pour cet usage (restriction de la clé)";
+  if (/quota|rate limit|exceeded/i.test(motif)) return "le quota de cartes Google est dépassé";
+  if (status === 404) return "la clé Google Maps n'est pas posée";
+  if (status === 0) return `Google Maps n'a pas répondu (${motif})`;
+  return `Google Maps a répondu ${status} : ${motif}`;
+}
+
 export type CartesDossier = { region: string; quartier: string };
 
 /**
@@ -84,5 +95,39 @@ export async function incrusterCartes(cartes: CartesDossier | null): Promise<{ c
   const [region, quartier] = await Promise.all([une(cartes.region), une(cartes.quartier)]);
   if (region.ok && quartier.ok) return { cartes: { region: region.uri, quartier: quartier.uri } };
   const ko = !region.ok ? region : !quartier.ok ? quartier : null;
-  return { cartes: null, erreur: `Carte indisponible : Google Maps a répondu ${ko?.status || "sans réponse"} — ${ko?.motif ?? ""}`.trim() };
+  return { cartes: null, erreur: `Cartes indisponibles : ${raisonEnClair(ko?.status ?? 0, ko?.motif ?? "")}.` };
+}
+
+/** Les cartes d'un dossier se dessinent-elles ? Rend la raison du refus, sinon rien. */
+export async function refusCartes(lat: number | undefined, lon: number | undefined): Promise<string | undefined> {
+  if (!cartesConfigurees() || lat === undefined || lon === undefined) return undefined;
+  const c = await carteGoogle({ lat, lon, z: 15, w: 560, h: 460, pin: "1" });
+  return c.ok ? undefined : raisonEnClair(c.status, c.motif);
+}
+
+/**
+ * À quel projet Google Cloud appartient la clé des cartes ? (MAV, 30/11 :
+ * « regarde quel compte c'était, pour que je puisse payer ».) Google ne dit
+ * pas le compte, mais une API que le projet n'a pas activée répond en nommant
+ * le projet : on lui en demande une exprès. Rend le numéro du projet, et s'il
+ * est celui de la connexion Google Ads du BO. Jamais la clé.
+ */
+export async function projetDeLaCle(): Promise<{ numero?: string; memeProjetQueGoogleAds?: boolean; indice?: string }> {
+  const k = cle();
+  if (!k) return { indice: "clé Google Maps non posée" };
+  const sondes = [
+    `https://translation.googleapis.com/language/translate/v2?q=a&target=fr&key=${k}`,
+    `https://www.googleapis.com/youtube/v3/search?part=id&q=a&maxResults=1&key=${k}`,
+  ];
+  let indice: string | undefined;
+  for (const u of sondes) {
+    const texte = await fetch(u, { cache: "no-store", signal: AbortSignal.timeout(10_000) }).then((r) => r.text()).catch(() => "");
+    const m = /projects?[\/ ]+(\d{6,})/.exec(texte);
+    if (m) {
+      const ads = (process.env.GOOGLE_ADS_OAUTH_CLIENT_ID ?? "").split("-")[0];
+      return { numero: m[1], memeProjetQueGoogleAds: /^\d{6,}$/.test(ads) ? ads === m[1] : undefined };
+    }
+    indice = (/"reason"\s*:\s*"([A-Z_]+)"/.exec(texte)?.[1]) ?? indice;
+  }
+  return { indice: indice ?? "Google n'a pas nommé le projet" };
 }

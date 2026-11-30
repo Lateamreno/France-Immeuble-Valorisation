@@ -1031,6 +1031,23 @@ n'a plus de trois mandants au 23/11. L'avenant garde ses deux colonnes.
   descriptif automatique (retour #231) — une capture sur un vrai mandat écrit
   donc dans la base.
 
+## 10 sexies. Cartes Google du dossier (30/11/26)
+
+Le dossier de Paris 4e est sorti avec deux images cassées : Google refusait
+**toutes** les cartes (« You must enable Billing » — facturation du projet
+Google Cloud désactivée), et rien ne le disait. Depuis (`lib/bo/cartes.ts`) :
+- le **serveur** va chercher les deux cartes du dossier, réessaie une fois, et
+  les incruste dans la page : le PDF ne dépend plus d'une requête d'image ;
+- un refus de Google est écrit au journal (« [cartes] Google Maps a refusé »)
+  et dit en clair (`raisonEnClair`) ;
+- l'écran des dossiers prévient **avant** de fabriquer (« Le dossier sortira
+  sans ses deux cartes : … ») ; il ne bloque pas ;
+- la raison se lit dans l'aperçu à l'écran, **jamais dans le PDF** remis au
+  client : la page Emplacement s'imprime alors sans le cadre des cartes ;
+- `/api/claude/cartes` (lecture seule, jeton Claude) dit ce que Google répond,
+  et `?projet=1` le numéro du projet Google Cloud de la clé.
+Retour #233 inchangé : pas de carte de repli d'une autre source.
+
 ## 11. À trancher plus tard (non bloquant pour M1)
 - Nom + domaine du produit (conditionne le domaine de la boîte `devis@`).
 - Société porteuse (Grey Stone Capital ou entité dédiée).

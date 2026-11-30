@@ -2703,6 +2703,23 @@ export async function genererPdfDossier(immeubleId: string, dossierId: string) {
 }
 
 /**
+ * Avant de fabriquer un dossier : ses cartes sortiront-elles ? (30/11/26 —
+ * le dossier de Paris 4e est parti avec deux images cassées parce que Google
+ * refusait les cartes, et rien ne le disait.) Ne bloque rien : prévient.
+ */
+export async function etatCartesDossier(immeubleId: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const { refusCartes } = await import("./cartes");
+    const adr = await bqOne("bo_adresse", await idAdresse(immeubleId));
+    const geo = adr?.geo as { lat?: number; lng?: number } | undefined;
+    const refus = await refusCartes(typeof geo?.lat === "number" ? geo.lat : undefined, typeof geo?.lng === "number" ? geo.lng : undefined);
+    return refus ? { ok: false, message: refus } : { ok: true };
+  } catch {
+    return { ok: true };
+  }
+}
+
+/**
  * Le PDF d'un dossier PAS ENCORE ENREGISTRÉ (retour #219).
  *
  * MAV : « j'aimerais que, quand on génère un nouveau dossier, il soit demandé
