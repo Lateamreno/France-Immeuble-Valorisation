@@ -448,13 +448,11 @@ function AdresseTab({ b }: { b: BienData }) {
         {/* Retour #233 : les aperçus Google d'abord. MAV, 30/11 : une capture
             peut de nouveau se déposer, pour le dossier, quand Google refuse. */}
         {lat !== undefined && lon !== undefined ? (
-          <>
-            <CartesSituation lat={lat} lon={lon} adresse={adresseComplete} />
-            <PhotoCarte immeubleId={immeubleId} source={S(im.carte_img)} />
-          </>
+          <CartesSituation lat={lat} lon={lon} adresse={adresseComplete} />
         ) : (
           <div className="fempty">Adresse non géocodée : les cartes de situation apparaîtront dès que la géolocalisation sera renseignée.</div>
         )}
+        <PhotoCarte immeubleId={immeubleId} source={S(im.carte_img)} />
       </div>
 
       <div className="emp-sect">
