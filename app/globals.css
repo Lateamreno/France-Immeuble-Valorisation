@@ -10163,8 +10163,3 @@ button.rep-bloc-h { width: 100%; border: 0; background: none; cursor: pointer; t
 .ptl-photo { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--line); background: #f3f3f3; }
 .ptl-vide { border: 1px dashed var(--line); border-radius: 6px; padding: 26px 12px; text-align: center; font-size: 12.5px; color: var(--gray-txt); }
 .ptl-cote .dif-bloc { margin-top: 12px; }
-=======
-/* --- Capture de la carte déposée à la main (Emplacement) --- */
-.carte-dep { margin-top: 14px; }
-.carte-dep-n { margin: 2px 0 8px; font-size: 12.5px; color: var(--gray-txt); }
-.carte-dep .terr-photo img { max-width: 520px; }

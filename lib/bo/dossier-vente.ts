@@ -292,9 +292,6 @@ export function construireDossierVente(
     })() as { region: string; quartier: string } | null,
     /* Posée par la page quand Google a refusé la carte (lib/bo/cartes.ts). */
     cartesErreur: undefined as string | undefined,
-    /* La capture déposée à la main (MAV, 30/11) : elle ne s'imprime que si
-       Google refuse ses cartes. */
-    carteDeposee: photoUrl(S(im.carte_img)),
     poi: POI.map((p) => ({
       label: p.label,
       cle: p.cle,
