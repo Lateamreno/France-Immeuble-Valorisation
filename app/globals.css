@@ -10059,8 +10059,3 @@ button.rep-bloc-h { width: 100%; border: 0; background: none; cursor: pointer; t
 .lc-tab.lots td:nth-child(2) { width: auto; }
 .lc-tab.lots td:nth-child(3) { width: 110px; }
 .lc-total { display: inline-flex; align-items: center; min-height: 34px; font-family: var(--font-title); font-size: 16px; font-weight: 700; color: var(--slate); font-variant-numeric: tabular-nums; }
-
-/* --- Capture de la carte déposée à la main (Emplacement) --- */
-.carte-dep { margin-top: 14px; }
-.carte-dep-n { margin: 2px 0 8px; font-size: 12.5px; color: var(--gray-txt); }
-.carte-dep .terr-photo img { max-width: 520px; }

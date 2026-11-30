@@ -1393,28 +1393,6 @@ export async function capturerPlanParcelle(immeubleId: string): Promise<string> 
 }
 
 /** Retire la photo de parcelle (le fichier reste dans le bucket). */
-/**
- * Une capture de la carte, déposée à la main (MAV, 30/11/26 : « dans
- * l'attente, permets-moi de déposer une photo de la carte »). Revirement
- * partiel du retour #233 : les aperçus Google restent la règle, cette image ne
- * sert au dossier que lorsque Google refuse ses cartes. Champ `carte_img`.
- */
-export async function uploadPhotoCarte(immeubleId: string, fd: FormData) {
-  const file = fd.get("file");
-  if (!(file instanceof File) || file.size === 0) throw new Error("Aucun fichier");
-  if (file.size > 15 * 1024 * 1024) throw new Error("Fichier trop lourd (15 Mo max)");
-  const path = `photos/${immeubleId}/carte-${Date.now()}-${safeName(file.name)}`;
-  await uploadToBucket(path, file);
-  await rpc("bo_patch_doc", { p_table: "bo_immeuble", p_id: immeubleId, p_patch: { carte_img: `storage:${path}` } });
-  refresh(immeubleId);
-  return `/api/photo?s=${encodeURIComponent(path)}`;
-}
-
-export async function supprimerPhotoCarte(immeubleId: string) {
-  await rpc("bo_patch_doc", { p_table: "bo_immeuble", p_id: immeubleId, p_patch: { carte_img: null } });
-  refresh(immeubleId);
-}
-
 export async function supprimerPhotoParcelle(immeubleId: string) {
   await rpc("bo_patch_doc", {
     p_table: "bo_immeuble",

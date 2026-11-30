@@ -10,7 +10,7 @@ import { Picto as PictoOnglet } from "@/components/pictos";
 import { euros, S } from "@/lib/format";
 import {
   addParcelle, deleteParcelle, saveAdresse, saveSecteurDest, supprimerPhotoParcelle,
-  tensionLocservice, updateEmplacement, updateParcelle, uploadPhotoParcelle, uploadPhotoCarte, supprimerPhotoCarte, capturerPlanParcelle, type EmplacementPatch,
+  tensionLocservice, updateEmplacement, updateParcelle, uploadPhotoParcelle, capturerPlanParcelle, type EmplacementPatch,
 } from "@/lib/bo/actions";
 import { oublier, useMemoire, useMemoireServie } from "@/lib/memoire";
 import { CartesSituation } from "@/components/carte";
@@ -445,13 +445,10 @@ function AdresseTab({ b }: { b: BienData }) {
             <button type="button" className="fadd" onClick={() => setEditionAdr(false)}>Annuler</button>
           </div>
         )}
-        {/* Retour #233 : les aperçus Google d'abord. MAV, 30/11 : une capture
-            peut de nouveau se déposer, pour le dossier, quand Google refuse. */}
+        {/* Retour #233 : plus de capture déposée à la main, seulement les
+            aperçus Google. */}
         {lat !== undefined && lon !== undefined ? (
-          <>
-            <CartesSituation lat={lat} lon={lon} adresse={adresseComplete} />
-            <PhotoCarte immeubleId={immeubleId} source={S(im.carte_img)} />
-          </>
+          <CartesSituation lat={lat} lon={lon} adresse={adresseComplete} />
         ) : (
           <div className="fempty">Adresse non géocodée : les cartes de situation apparaîtront dès que la géolocalisation sera renseignée.</div>
         )}
@@ -1168,75 +1165,6 @@ function ParcellesTab({ b }: { b: BienData }) {
       </div>
       <BarreEnregistrer modifie={pluModifie || parcModifie} pending={pending} onEnregistrer={savePlu} onAnnuler={annulerPlu} />
     </>
-  );
-}
-
-/** La capture de la carte, déposée à la main (champ `carte_img`). Elle ne
- *  s'imprime dans le dossier que lorsque Google refuse ses cartes. */
-function PhotoCarte({ immeubleId, source }: { immeubleId: string; source: string }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [pending, start] = useTransition();
-  const { confirmer, question } = useQuestion();
-  const [url, setUrl] = useState(() => proxy(source));
-  const [erreur, setErreur] = useState<string | null>(null);
-  const envoyer = (f?: File | null) => {
-    if (!f) return;
-    start(async () => {
-      setErreur(null);
-      try {
-        const fd = new FormData();
-        fd.set("file", await reduireImage(f));
-        setUrl(await uploadPhotoCarte(immeubleId, fd));
-      } catch (e) {
-        setErreur(e instanceof Error ? e.message : "envoi impossible");
-      }
-    });
-  };
-  return (
-    <div className="carte-dep">
-      <div className="fsub">Capture de la carte pour le dossier</div>
-      <p className="carte-dep-n">
-        Le dossier imprime les deux cartes Google. Si Google les refuse, il imprime cette capture à la place.
-      </p>
-      {erreur && <p className="carte-err">{erreur}</p>}
-      {url ? (
-        <div className="terr-photo">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="Capture de la carte" /></a>
-          <div className="mrow">
-            <button type="button" className="mopt" disabled={pending} onClick={() => input.current?.click()}>
-              {pending ? "Envoi…" : "Remplacer"}
-            </button>
-            <button
-              type="button" className="mopt" disabled={pending}
-              onClick={async () => {
-                if (!(await confirmer("Retirer la capture de la carte ?", { danger: true, oui: "Retirer" }))) return;
-                start(async () => { await supprimerPhotoCarte(immeubleId); setUrl(undefined); });
-              }}
-            >Retirer</button>
-          </div>
-        </div>
-      ) : (
-        <div
-          className="carte-drop terr-drop"
-          onPaste={(e) => envoyer([...e.clipboardData.files][0])}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => { e.preventDefault(); envoyer(e.dataTransfer.files[0]); }}
-          onClick={() => input.current?.click()}
-          tabIndex={0}
-          role="button"
-        >
-          <svg className="terr-ic" viewBox="0 0 24 24" aria-hidden>
-            <path d="M12 16V4M8 8l4-4 4 4" />
-            <path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" />
-          </svg>
-          <b>{pending ? "Envoi…" : "Déposez une capture de la carte"}</b>
-          <span>Cliquez, collez une capture, ou glissez le fichier ici — en format paysage de préférence</span>
-        </div>
-      )}
-      <input ref={input} type="file" accept="image/*" hidden onChange={(e) => envoyer(e.target.files?.[0])} />
-      {question}
-    </div>
   );
 }
 
