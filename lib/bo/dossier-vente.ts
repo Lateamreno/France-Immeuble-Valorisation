@@ -289,7 +289,9 @@ export function construireDossierVente(
       const m = (z: number, pin: string, w: number, h: number) =>
         `/api/staticmap?lat=${lat}&lon=${lon}&z=${z}&w=${w}&h=${h}&pin=${pin}`;
       return { region: m(5, "petit", 400, 460), quartier: m(15, "1", 560, 460) };
-    })(),
+    })() as { region: string; quartier: string } | null,
+    /* Posée par la page quand Google a refusé la carte (lib/bo/cartes.ts). */
+    cartesErreur: undefined as string | undefined,
     poi: POI.map((p) => ({
       label: p.label,
       cle: p.cle,
