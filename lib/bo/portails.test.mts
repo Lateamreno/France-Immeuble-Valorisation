@@ -65,6 +65,7 @@ test("le texte : état locatif ligne à ligne, taxe foncière, appel, mentions",
   assert.match(a.texte, /dans le Val-d'Oise \(95\)/);
   assert.match(a.texte, /Prix : 1 200 000 € honoraires inclus, à la charge de l'acquéreur : 5 % TTC, soit 57 143 €\. Prix hors honoraires : 1 142 857 €\./);
   assert.match(a.texte, /DPE : de D à F selon les lots\./);
+  assert.match(a.texte, /Logement à consommation énergétique excessive : classe F\./);
   assert.match(a.texte, /georisques\.gouv\.fr/);
   assert.match(a.texte, /Mandat n° 2110\./);
   assert.deepEqual(a.manques, []);
@@ -99,4 +100,11 @@ test("un bien en copropriété vendu seul n'est ni un immeuble ni « hors coprop
 test("euros : espaces ordinaires par milliers", () => {
   assert.equal(euros(1250000), "1 250 000 €");
   assert.equal(euros(850), "850 €");
+});
+
+test("travaux : le budget seul, le détail reste une raison d'appeler", () => {
+  const a = annoncePortail(charge({ travaux: { travaux_a_prevoir: "Toiture — 25000 € · Ravalement — 30000 €", travaux_estimation_eur: 55_000 } }), "lbc");
+  assert.match(a.texte, /TRAVAUX À PRÉVOIR\nBudget estimé : 55 000 €\. Le détail poste par poste est dans le dossier\./);
+  assert.equal(a.texte.includes("Ravalement"), false);
+  assert.equal(a.chiffres.rendementPotentiel, 4.4);
 });

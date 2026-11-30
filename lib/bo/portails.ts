@@ -260,8 +260,11 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
   }
 
   /* 4. Les travaux, s'il y en a : les taire ferait perdre l'appel suivant. */
+  /* Le budget seul : le détail poste par poste est une raison d'appeler, et
+     sept lignes de devis noient l'état locatif. */
   const tr = S(c.travaux.travaux_a_prevoir);
-  if (tr) P.push(`TRAVAUX À PRÉVOIR\n${tr}`);
+  if (ch.travaux) P.push(`TRAVAUX À PRÉVOIR\nBudget estimé : ${euros(ch.travaux)}. Le détail poste par poste est dans le dossier.`);
+  else if (tr) P.push(`TRAVAUX À PRÉVOIR\n${tr}`);
 
   /* 5. Pour qui, et les mots que tapent les acheteurs. */
   P.push(
@@ -304,6 +307,9 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
   if (S(c.prix.honoraires_bareme_url)) mentions.push(`Barème d'honoraires : ${S(c.prix.honoraires_bareme_url)}`);
   if (ch.dpe) mentions.push(ch.dpe.meilleur === ch.dpe.pire ? `DPE : ${ch.dpe.pire}.` : `DPE : de ${ch.dpe.meilleur} à ${ch.dpe.pire} selon les lots.`);
   else manques.push("Aucun DPE sur les lots : une annonce de vente doit afficher la classe énergie.");
+  /* Mention imposée aux annonces de logements classés F ou G. */
+  const excessifs = [...new Set(c.lots.filter((l) => l.type_lot.startsWith("habitation_") && (l.dpe_lot === "F" || l.dpe_lot === "G")).map((l) => l.dpe_lot as string))].sort();
+  if (excessifs.length) mentions.push(`Logement à consommation énergétique excessive : classe ${excessifs.join(" et ")}.`);
   if (o.enCopropriete) manques.push("Bien en copropriété : l'annonce doit donner le nombre de lots de la copropriété, les charges annuelles du lot et les procédures en cours.");
   mentions.push("Les informations sur les risques auxquels ce bien est exposé sont disponibles sur le site Géorisques : www.georisques.gouv.fr");
   if (S(c.prix.mandat_numero)) mentions.push(`Mandat n° ${S(c.prix.mandat_numero)}.`);

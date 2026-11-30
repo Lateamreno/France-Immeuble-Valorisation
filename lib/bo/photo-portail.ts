@@ -50,7 +50,7 @@ const police = (b64: string) => { const b = Buffer.from(b64, "base64"); return b
 async function calque(largeur: number, hauteur: number, e: Etiquette): Promise<Buffer> {
   /* Tout se règle sur le petit côté : l'étiquette garde la même présence sur
      une photo en portrait que sur une photo en paysage. Sa hauteur fait
-     environ 8 % de ce côté. */
+     environ 10 % de ce côté. */
   const u = Math.min(largeur, hauteur) / 100;
   const marge = Math.round(u * 3.2);
   const image = new ImageResponse(
@@ -63,8 +63,8 @@ async function calque(largeur: number, hauteur: number, e: Etiquette): Promise<B
           padding: `${Math.round(u * 1.5)}px ${Math.round(u * 2.4)}px ${Math.round(u * 1.5)}px ${Math.round(u * 2)}px`,
         },
       },
-        h("div", { style: { display: "flex", fontFamily: "Poppins", fontWeight: 500, fontSize: Math.round(u * 2.3), letterSpacing: u * 0.12, color: "#e9dfc2", textTransform: "uppercase" } }, e.libelle),
-        h("div", { style: { display: "flex", fontFamily: "Poppins", fontWeight: 700, fontSize: Math.round(u * 4.6), color: "#ffffff", lineHeight: 1 } }, e.valeur),
+        h("div", { style: { display: "flex", fontFamily: "Poppins", fontWeight: 500, fontSize: Math.round(u * 2.7), letterSpacing: u * 0.12, color: "#e9dfc2", textTransform: "uppercase" } }, e.libelle),
+        h("div", { style: { display: "flex", fontFamily: "Poppins", fontWeight: 700, fontSize: Math.round(u * 5.6), color: "#ffffff", lineHeight: 1 } }, e.valeur),
       ),
     ),
     {
