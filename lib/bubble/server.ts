@@ -3618,7 +3618,10 @@ export async function repartitionDes(ids: string[]): Promise<Map<string, NonNull
     for (const l of lots) {
       const im = String(l.IMMEUBLE ?? ""), d = S2(l.Destination);
       if (!im || !d) continue;
-      if (!["cave", "parking", "annexe"].includes(d.toLowerCase()) && situationLot(l.Type_bail) !== "rattache") {
+      /* Un lot sans bail ni loyer n'est pas vide, il n'est pas renseigné : il
+         ne compte pas (même règle que la base, bo_recompute_immeuble, 01/12). */
+      const inconnu = ["", "n.c."].includes(String(l.Type_bail ?? "").trim()) && !((nb(l.loyer) ?? 0) > 0);
+      if (!["cave", "parking", "annexe"].includes(d.toLowerCase()) && situationLot(l.Type_bail) !== "rattache" && !inconnu) {
         const c = compte.get(im) ?? { principaux: 0, occupes: 0 };
         c.principaux++;
         if (situationLot(l.Type_bail) === "loue" || (nb(l.loyer) ?? 0) > 0) c.occupes++;

@@ -1126,11 +1126,15 @@ function OngletPropositions({ d, contactId, nom, email, tel, vignette, note, onA
       setRapport(null);
       const c = client(ids);
       if (c.immeubles.length === 0) return;
-      /* Sans lien transfer.it valable, la fenêtre le demande et rien ne part
-         (MAV, 28/09). */
-      if (c.immeubles.some(lienManquant)) {
+      /* Sans lien transfer.it valable, la fenêtre le demandait et rien ne
+         partait (MAV, 28/09). Revirement (#642, 01/12) : « comme il y a les PJ,
+         pas besoin des liens ». L'e-mail seul part avec le PDF du dossier ; un
+         SMS, qui ne peut rien joindre, ou un dossier sans PDF ouvrent la fenêtre. */
+      if (c.immeubles.some((i) => lienManquant(i) && (mode !== "email" || !i.pdf))) {
         setRelance({ ids });
-        setRapport("Un dossier n'a pas de lien transfer.it valable : indiquez-le dans la fenêtre, puis envoyez.");
+        setRapport(mode !== "email"
+          ? "Le SMS ne peut pas joindre le dossier : indiquez le lien transfer.it dans la fenêtre, ou envoyez l'e-mail seul."
+          : "Un dossier n'a ni lien transfer.it valable ni PDF à joindre : indiquez le lien dans la fenêtre, puis envoyez.");
         return;
       }
       const messages: string[] = [];

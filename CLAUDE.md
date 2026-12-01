@@ -391,7 +391,11 @@ repli sur une adresse de service.
 règle du 28/09).** « C'est pas obligé de mettre le lien si on envoie le
 dossier. » La relance d'UNE personne part dès que le PDF du dossier est joint ;
 elle n'est retenue que s'il n'y a ni lien valable ni PDF. Le SMS, qui ne peut
-rien joindre, et la **relance groupée** d'un bien exigent toujours le lien.
+rien joindre, et la **relance groupée** d'un bien exigent toujours le lien
+(MAV, 01/12 : « ok pour la relance groupée avec un lien, il suffit de
+l'ajouter »). Les **envois à quelques personnes** qui joignent le PDF
+(proposition faite à la main, relance directe depuis la fiche contact en
+e-mail seul) n'exigent pas de lien (MAV, 01/12).
 
 **Commun aux deux routes :** doctrine héritée du netlinking — **validation
 humaine avant tout envoi**. L'app prépare, MAV/agent envoie. Aucun envoi
@@ -745,11 +749,16 @@ visite ni offre ; **D** inscrit de lui-même sur le site, sans échange.
   moins une recherche. Piège vécu le 20/11 : `not (x = 'true' or …)` vaut NULL
   quand la case est absente, et un `if NULL` ne garde rien — 277 fiches de
   vendeurs sont passées en C quelques minutes. Toujours `coalesce`.
-- **En attente de MAV : le C sur simple réponse d'un acquéreur** (e-mail, SMS,
-  « Intéressé », compte du site). La fonction `fi_note_reponse` existe, son
-  déclencheur est retiré : sortir du D donne l'agent attitré et l'off-market
-  sur le compte du site (`compte-site.ts`), jusqu'ici réservés à un contact que
-  l'agence a eu. Ne pas le remettre sans sa réponse.
+- **C sur simple réponse d'un acquéreur (accord de MAV le 01/12)** : e-mail,
+  SMS, « Intéressé » de la carte RCS, compte du site — déclencheur
+  `trg_fi_note_reponse` sur `fi_reponse` (migration
+  `notes_acquereurs_c_sur_reponse`). Sortir du D donne l'agent attitré et
+  l'off-market sur le compte du site (`compte-site.ts`). Reprise faite le 01/12
+  (deux contacts).
+- **Inscrit du site jamais contacté → D** (MAV, 01/12 : « attention à ce que ce
+  ne soient pas des robots »). `fi_note_monter` ne pose que A, B ou C ; un D
+  sur un contact sans note s'écrit avec `fi.note_auto` et une ligne au journal.
+  Un formulaire au contenu absurde (« hghg ») n'est pas classé : on le signale.
 - `fi_note_journal` garde chaque passage (de, à, motif, date), ceux faits à la
   main compris. La fiche contact dit d'où vient la note affichée, et
   n'enregistre la note que si l'agent l'a changée (une fiche restée ouverte
@@ -1182,10 +1191,16 @@ quand `peutReviser()` est faux).
 
 - **L'occupation se relit sur l'état locatif** (#634) : lots principaux
   seulement — ni caves, ni parkings, ni annexes, ni lots rattachés ; un lot au
-  bail « n.c. » mais au loyer saisi est occupé (`repartitionDes`, même règle
-  que l'annonce Plein Bail). Le champ `occupation_lots` de la fiche, calculé
-  dans la base, reste faux sur certaines fiches (0 % à Corbeil-Essonnes, onze
-  logements loués) : à corriger à sa source.
+  bail « n.c. » mais au loyer saisi est occupé. **Un lot sans bail ni loyer
+  (« » ou « n.c. » à 0) n'est pas vide, il n'est pas renseigné : il ne compte
+  pas** (sinon les vieilles fiches Bubble tombaient à 0 %). Même règle à trois
+  endroits : `bo_recompute_immeuble` (base, migration
+  `occupation_lots_principaux_connus`), `repartitionDes` (matching), l'annonce
+  Plein Bail (`lib/diffusion.ts`). Reprise du 01/12 : 66 fiches corrigées
+  (`occupation_reprise_le`), Corbeil-Essonnes 0 → 100 %. Dans « Trouver des
+  acquéreurs », l'occupation vient toujours de l'état locatif, jamais d'une
+  estimation ou d'un dossier figés (MAV : « le changement du prix ne devrait
+  pas faire bouger l'occupation »).
 - **Le rendement suit le prix** dans « Trouver des acquéreurs » (#633) : mêmes
   loyers potentiels ÷ prix tiré au curseur, sauf valeur tapée à la main. Sous
   le compteur, le nombre de recherches qui échouent sur le seul budget ou le
