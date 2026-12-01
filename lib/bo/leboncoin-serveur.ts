@@ -109,6 +109,12 @@ export type ConfigLeboncoin = {
 };
 
 const env = (nom: string) => process.env[nom]?.trim() || undefined;
+/* Avec la seule clé d'API, le BO demande lui-même ses identifiants à Leboncoin
+   et doit les garder chiffrés. Sur un environnement qui n'a pas la clé de
+   chiffrement (la preview), les trois identifiants se posent à la main. */
+const SANS_CHIFFREMENT =
+  "Cet environnement n'a pas la clé de chiffrement du BO (MAIL_CRYPTO_KEY) : il ne peut pas garder les identifiants qu'il demanderait à Leboncoin. "
+  + "Posez ici LBC_CLIENT_ID, LBC_CLIENT_SECRET et LBC_REFRESH_TOKEN, puis redéployez.";
 const identifiantsPoses = () => !!(env("LBC_CLIENT_ID") && env("LBC_CLIENT_SECRET") && env("LBC_REFRESH_TOKEN"));
 const cleApiPosee = () => !!(env("LBC_PARTNER_NAME") && env("LBC_API_KEY"));
 
@@ -125,7 +131,7 @@ export async function configLeboncoin(): Promise<ConfigLeboncoin> {
   const blocage = identifiants === "aucun"
     ? `Identifiants absents (${["LBC_PARTNER_NAME", "LBC_API_KEY"].filter((n) => !env(n)).join(", ")}).`
     : identifiants === "cle_api" && !chiffrementDisponible()
-      ? "La clé de chiffrement du BO est absente : le jeton de renouvellement demandé à Leboncoin ne pourrait pas être gardé."
+      ? SANS_CHIFFREMENT
       : !userId ? "Le compte Leboncoin de l'agence est inconnu (LBC_USER_ID)." : undefined;
   return {
     branche: !blocage,
@@ -275,7 +281,7 @@ export async function jetonLeboncoin(forcer = false): Promise<{ jeton: string } 
     if (!r.refuse) tousRefuses = false;
   }
   if (tousRefuses && cleApiPosee()) {
-    if (!chiffrementDisponible()) return { message: "La clé de chiffrement du BO est absente : impossible de garder de nouveaux identifiants Leboncoin." };
+    if (!chiffrementDisponible()) return { message: SANS_CHIFFREMENT };
     const n = await renouvelerIdentifiants();
     if ("message" in n) return n;
     const r = await echanger(n);
