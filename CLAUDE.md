@@ -906,7 +906,7 @@ quatre cases (`components/plu-ia.tsx`).
   sur Argenteuil **contre un faux serveur d'API** (aucune clé dans la session de
   travail) ; la première vraie lecture par l'IA reste à faire sur la preview.
 
-### 7.13 Portails d'annonces — Leboncoin et SeLoger (30/11/26, en preview)
+### 7.13 Portails d'annonces — Leboncoin et SeLoger (30/11/26, en ligne le 01/12)
 
 Demande de MAV le 30/11 : publier sur Leboncoin et sur SeLoger, au choix bien
 par bien, avec un texte propre à ces portails et le rendement écrit sur la
@@ -922,6 +922,12 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   retrait. **SeLoger n'est pas éprouvé** : identifiants pas encore reçus. Sans
   identifiants, le bouton fait une **simulation** : l'annonce est fabriquée et
   vérifiée contre le schéma du portail, rien ne part.
+- **En ligne depuis le 01/12** (MAV : « tu peux go prod »), sans la scission
+  des lots ni la constructibilité par l'IA, restées en preview. Leboncoin vise
+  son environnement de **test** tant que MAV n'a pas posé `LBC_ENV=production`.
+  Une annonce envoyée en test n'est pas une annonce de production (`publieIci`,
+  `lib/bo/portails-etat.ts`) : à la bascule, elle n'est ni mise à jour, ni
+  retirée, ni relevée chez le vrai portail, et l'écran dit qu'un essai a existé.
 - **La preview n'a pas `MAIL_CRYPTO_KEY`** : elle ne peut pas garder les
   identifiants que le BO demanderait à Leboncoin avec la seule clé d'API. Elle
   tourne donc avec `LBC_CLIENT_ID`, `LBC_CLIENT_SECRET`, `LBC_REFRESH_TOKEN`
