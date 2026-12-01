@@ -52,7 +52,7 @@ const PB_TOKEN =
   process.env.PLEINBAIL_TOKEN;
 /* Barème d'honoraires publié — obligation de l'arrêté du 10 janvier 2017 sur
    tout support publicitaire, annonce en ligne comprise. La valeur par défaut
-   est le PDF déjà publié par France Immeuble ; l'environnement peut la
+   est la page « Nos honoraires » du site France Immeuble ; l'environnement peut la
    remplacer le jour où le barème change d'adresse. */
 const PB_BAREME = process.env.FI_BAREME_HONORAIRES_URL ?? BAREME_HONORAIRES;
 

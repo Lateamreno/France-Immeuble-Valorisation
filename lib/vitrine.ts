@@ -10,9 +10,9 @@
 // de configuration finit par la laisser pourrir. L'écran Diffusion permet de le
 // modifier avant l'envoi si besoin.
 
-/** Le barème d'honoraires publié — obligation de l'arrêté du 10 janvier 2017. */
-export const BAREME_HONORAIRES =
-  "https://www.france-immeuble.fr/wp-content/uploads/2022/05/Tarifs-2022.pdf";
+/** Le barème d'honoraires publié — obligation de l'arrêté du 10 janvier 2017.
+    La page du site, et non plus le PDF de 2022 (MAV, 01/12/26). */
+export const BAREME_HONORAIRES = "https://www.france-immeuble.fr/nos-honoraires/";
 
 export const SITE_WEB = "https://www.france-immeuble.fr";
 
