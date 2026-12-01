@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- script d'essai : il manipule du JSON libre */
 /**
  * Un faux SeLoger, pour éprouver le transport sans identifiants.
  *
