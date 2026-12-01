@@ -1,32 +1,55 @@
 # Portails d'annonces — Leboncoin et SeLoger
 
-Demande de MAV du 30/11/26. État au 30/11 : **en preview, rien n'est branché**.
+Demande de MAV du 30/11/26. État au 01/12 : **en preview ; toute la chaîne est
+écrite, rien n'est branché** (aucun identifiant posé). Tant qu'un portail n'est
+pas branché, le bouton fait une **simulation** : l'annonce est fabriquée,
+vérifiée contre le schéma du portail, et rien ne part.
 
-## Ce qui est fait (commun aux deux portails)
+Lectures : `docs/PORTAILS-SELOGER.md`, `docs/PORTAILS-LEBONCOIN.md`.
 
-- `lib/bo/portails.ts` (pur, testé) : le titre et le texte de l'annonce, depuis la
-  charge utile de la diffusion (déjà sans nom de locataire ni adresse au numéro).
-  État locatif ligne à ligne, rendement, taxe foncière, charges, travaux résumés,
-  appel à l'agent, mentions d'agence (honoraires, barème, DPE, logements F et G,
-  Géorisques, numéro de mandat). `manques` liste ce qui empêche une annonce conforme.
-- `lib/bo/photo-portail.ts` : la première photo en 1600 px avec l'étiquette
-  « Rendement brut x % » (ou « Rendement potentiel », nommé comme tel, pour un
-  bien vide). Police Poppins embarquée (`polices-etiquette.ts`) : pas de police
-  du système sur Vercel. Aperçu : `/api/photo-portail?im=<id>`.
-- `components/portails.tsx`, dans l'écran Diffusion de la fiche : une case par
-  portail (décochée au départ), le texte modifiable par portail, la photo.
-  Mémoire sur la fiche : `portails.<lbc|seloger>.{coche, titre, texte}`.
+## Les trois règles (tenues dans `lib/bo/portails-serveur.ts`)
+
+1. Rien ne part sans le clic d'une personne connectée, sur un bien qui en a le
+   droit (`droitPortail` : mandat de vente en cours qui autorise la publication
+   en ligne, statut 6 ou 7), dont le portail est coché, et dont l'annonce est
+   complète **et** conforme au schéma du portail.
+2. Un bien qui perd ce droit (offre acceptée, vente, retrait, mandat échu) est
+   **retiré d'office** des portails à l'enregistrement de la fiche.
+3. Une fiche qui change ne modifie pas l'annonce en ligne toute seule : l'écran
+   dit « La fiche a changé depuis », l'agent met à jour.
+
+## Ce qui est fait
+
+| | Où |
+|---|---|
+| Titre et texte de l'annonce, état locatif sans nom, mentions | `lib/bo/portails.ts` (pur, testé) |
+| Annonce au format SeLoger (CaaS v4), vérifiée contre leur schéma | `lib/bo/seloger.ts`, `seloger-schema.ts`, `seloger-caas-v4.schemas.json` |
+| Annonce au format Leboncoin, vérifiée contre leur schéma | `lib/bo/leboncoin.ts`, `leboncoin-annonces.schemas.json` |
+| Bien vendu au format Leboncoin (pas d'écran) | `lib/bo/leboncoin-vendus.ts` |
+| Photos : copies à 1 600 px dans le seau public `annonces`, la première étiquetée ; déposées au clic « Publier », effacées au retrait ; **captures Street View écartées** | `lib/bo/photos-portails.ts`, `photo-portail.ts` |
+| Transport SeLoger : jeton de 24 h gardé chiffré (`fi_reglages`), créer / remplacer / supprimer, statut, statistiques, abonnement au webhook ; bac à sable tant que `SELOGER_ENV` ne vaut pas `production` | `lib/bo/seloger-serveur.ts` |
+| Transport Leboncoin : appels prêts, **jeton non écrit** (page non lue) | `lib/bo/leboncoin-serveur.ts` |
+| Préparer, publier, retirer, retrait d'office, relire | `lib/bo/portails-serveur.ts`, `portails-actions.ts` |
+| État d'une annonce : statut en français, adresses publiques, note de qualité et conseils, vues et contacts | `lib/bo/portails-etat.ts` (pur, testé) |
+| Écran : cases, texte, « Ce qui partira », conformité, suivi, boutons | `components/portails.tsx` |
+| Retours SeLoger (statut, adresse publique, note) | `app/api/seloger/[secret]/classifieds/[id]/[evenement]` |
+| Contrat et contacts Leboncoin | `app/api/leboncoin/contrat`, `app/api/leboncoin/leads` |
+| Diagnostic pour Claude (lecture seule, essai en bac à sable) | `app/api/claude/portails` |
+| Faux serveur SeLoger pour essayer la chaîne en local | `scripts/faux-seloger.mts` |
+
+Mémoire sur la fiche : `portails.<lbc|seloger>.{coche, titre, texte, publie}` ;
+chaque geste est écrit au journal de diffusion de la fiche.
 
 ## Ce qui manque
 
 | | Leboncoin | SeLoger |
 |---|---|---|
-| Documentation | Derrière une connexion ; les liens à usage unique reçus étaient déjà consommés ou expirés le 30/11 | Lue : `docs/PORTAILS-SELOGER.md` |
-| Identifiants | `LBC_PARTNER_NAME`, `LBC_API_KEY`, plus ceux de l'OAuth2 (noms à fixer à la lecture de la doc) | `SELOGER_CLIENT_ID`, `SELOGER_CLIENT_SECRET`, identifiant d'agence (`intermediary_id`) |
-| Transport | À écrire : OAuth2, API annonces v2, biens vendus | À écrire : jeton 24 h mis en cache, `POST/PUT/DELETE /classifieds` (v4) |
-| Retours | Webhook de statuts + suivi global de diffusion | Webhooks `STATUSES`, `CALLBACK_URL` (l'URL publique n'arrive que par lui), `QUALITY_SCORE` |
-| Statistiques | À lire dans la doc | `POST /statistics/offererEstateIds` : affichages en liste, vues de l'annonce, contacts e-mail et téléphone |
-| Contacts | À lire dans la doc | API Seeker Leads (webhook + relève) |
+| Documentation | Annonces, biens vendus, contrat, contacts : lus. **Authentification, webhook de statuts, suivi des diffusions : non lus** | Lue |
+| Identifiants | `LBC_PARTNER_NAME`, `LBC_API_KEY`, `LBC_WEBHOOK_SECRET`, `LBC_LEADS_TOKEN` | `SELOGER_CLIENT_ID`, `SELOGER_CLIENT_SECRET`, `SELOGER_INTERMEDIARY_ID`, `SELOGER_WEBHOOK_SECRET` — accès à demander à leur équipe partenaires, contrat MySeLoger Pro |
+| Envoi | Bloqué par la page d'authentification | Prêt ; à éprouver en bac à sable (`/api/claude/portails?seloger=essai`) |
+| Statut de l'annonce | À écrire à la lecture du webhook de statuts | Écrit (webhook + relecture) |
+| Statistiques | Rien dans ce qui a été lu | Écrites : affichages en recherche, ouvertures, contacts e-mail et téléphone |
+| Contacts | Écrits ; service annoncé pour début 2027 | API Seeker Leads : pas écrite |
 
 ## Points à ne pas perdre
 
@@ -34,10 +57,13 @@ Demande de MAV du 30/11/26. État au 30/11 : **en preview, rien n'est branché**
 - SeLoger n'a **aucun type « immeuble de rapport »** : le type à employer est à
   faire trancher par SeLoger. Son champ de rendement est un multiple
   (`prices.buy.yieldFactor` = prix ÷ loyer annuel), pas un pourcentage.
-- SeLoger prend les photos **par URL** (256 caractères au plus) : la photo
-  étiquetée doit être déposée dans le seau et servie à une adresse stable.
+- SeLoger et Leboncoin prennent les photos **par URL** (256 caractères au plus
+  chez SeLoger) : d'où le seau public `annonces`. Il ne contient que des images
+  d'annonces publiées, jamais un document.
+- Le jeton SeLoger doit être **réutilisé 24 h** (ils le contrôlent avant
+  d'ouvrir la production) : il est gardé chiffré, jamais redemandé à chaque appel.
 - Le parcours SeLoger est écrit pour des éditeurs de logiciels ; rien ne dit
   qu'une agence peut être son propre logiciel. Première question à leur poser.
-- Longueurs de titre et de texte (`PORTAILS` dans `lib/bo/portails.ts`) : provisoires.
+- Longueurs de titre et de texte : 200 et 10 000 chez Leboncoin (leur schéma) ; SeLoger n'en publie aucune (100 et 4 000 par prudence).
 - Un bien dont la photo principale est une vue Street View ne doit pas partir
   sur un portail (conditions Google, CLAUDE.md §7.8).

@@ -897,7 +897,7 @@ async function rechercheDeLaDemande(
   return id;
 }
 
-async function recevoirContact(ref: string, b: Record<string, unknown>) {
+async function recevoirContact(ref: string, b: Record<string, unknown>, sourcePortail?: string) {
   const questionId = `app_site_${ref}`;
   if (await existe("bo_question", questionId)) return { deja: true, id: questionId };
   if (!T(b.email) && !T(b.telephone)) throw new LeadInvalide("Ni e-mail ni téléphone.");
@@ -913,7 +913,7 @@ async function recevoirContact(ref: string, b: Record<string, unknown>) {
   const projet = T(b.projet, 200);
   const vendeur = !bienId && /vend/i.test(projet ?? "");
   const acheteur = !!bienId || /achet/i.test(projet ?? "");
-  const source = bienId ? "Site - Fiche à vendre" : "Site - Formulaire Contact";
+  const source = sourcePortail ?? (bienId ? "Site - Fiche à vendre" : "Site - Formulaire Contact");
   const compte = cleCompte(b.compte);
   const contact = await contactDuLead(ref, {
     prenom: T(b.prenom, 80), nom: T(b.nom, 80), email: T(b.email, 200), telephone: T(b.telephone, 40),
@@ -1662,6 +1662,22 @@ async function recevoirRechercheNom(_ref: string, b: Record<string, unknown>) {
   await rpc("bo_patch_doc", { p_table: "bo_recherche", p_id: r.id, p_patch: { site_nom: nom } });
   after(() => deposerCompte(contactId).then(() => undefined, () => undefined));
   return { deja: false, id: r.id };
+}
+
+/**
+ * Un contact venu d'un portail d'annonces (Leboncoin, SeLoger) : quelqu'un a
+ * répondu à une annonce. Il se range comme une demande de dossier du site —
+ * fiche contact (sans doublon), demande ouverte sur le bien, à traiter par
+ * l'agent — avec sa provenance. `ref` : 32 caractères hexadécimaux calculés
+ * par l'appelant depuis l'événement, pour qu'un renvoi ne duplique rien.
+ */
+export async function recevoirContactPortail(
+  portail: "Leboncoin" | "SeLoger",
+  ref: string,
+  v: { bien: string; bienTitre?: string; prenom?: string; nom?: string; email?: string; telephone?: string; message?: string },
+): Promise<{ deja: boolean; id: string }> {
+  if (!/^[0-9a-f]{32}$/.test(ref)) throw new LeadInvalide("Référence de contact invalide.");
+  return recevoirContact(ref, v, `Portail - ${portail}`);
 }
 
 export async function recevoirLead(b: Record<string, unknown>): Promise<{ deja: boolean; id: string }> {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { annoncePortail, chiffresAnnonce, etiquettePhoto, euros, titreAnnonce } from "./portails.ts";
+import { annoncePortail, chiffresAnnonce, droitPortail, etiquettePhoto, euros, titreAnnonce } from "./portails.ts";
 import type { ChargeUtile } from "../diffusion.ts";
 
 const charge = (plus: Partial<ChargeUtile> = {}): ChargeUtile => ({
@@ -107,4 +107,12 @@ test("travaux : le budget seul, le détail reste une raison d'appeler", () => {
   assert.match(a.texte, /TRAVAUX À PRÉVOIR\nBudget estimé : 55 000 €\. Le détail poste par poste est dans le dossier\./);
   assert.equal(a.texte.includes("Ravalement"), false);
   assert.equal(a.chiffres.rendementPotentiel, 4.4);
+});
+
+test("le droit d'être sur un portail : mandat qui l'autorise, statut 6 ou 7 seulement", () => {
+  assert.equal(droitPortail("6 - Commercialisé", true).ok, true);
+  assert.equal(droitPortail("7 - Offre reçue", true).ok, true);
+  assert.equal(droitPortail("6 - Commercialisé", false).ok, false);
+  assert.match(droitPortail("5 - Commercialisation A/B", true).motif ?? "", /statut 5/);
+  for (const s of ["0 - Retiré", "4 - OK pour vendre", "8 - Offre acceptée", "10 - Acte programmé", "11 - Vendu", ""]) assert.equal(droitPortail(s, true).ok, false, s);
 });

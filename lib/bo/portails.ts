@@ -18,11 +18,30 @@ import type { ChargeUtile, LotAnnonce } from "../diffusion";
 export type Portail = "lbc" | "seloger";
 
 export const PORTAILS: Record<Portail, { nom: string; sous: string; titreMax: number; texteMax: number }> = {
-  /* Longueurs PROVISOIRES : à caler sur la documentation de chaque portail
-     dès qu'elle est lue. Elles ne servent qu'à couper proprement. */
-  lbc: { nom: "Leboncoin", sous: "Le premier portail d'annonces en France", titreMax: 100, texteMax: 4000 },
+  /* Leboncoin : 200 et 10 000 caractères, ce sont les limites de son schéma.
+     SeLoger n'en publie aucune : celles-ci sont une prudence, pas une règle. */
+  lbc: { nom: "Leboncoin", sous: "Le premier portail d'annonces en France", titreMax: 200, texteMax: 10000 },
   seloger: { nom: "SeLoger", sous: "Le portail immobilier", titreMax: 100, texteMax: 4000 },
 };
+
+/**
+ * Ce bien a-t-il le droit d'être sur un portail grand public ? Mêmes règles
+ * que le site et Plein Bail : un mandat de vente en cours qui autorise la
+ * publication en ligne, et un bien commercialisé EN LIGNE (statut 6) ou sous
+ * offre non acceptée (7). Le statut 5 — fichier clients — n'est jamais en
+ * ligne ; dès l'offre acceptée (8 à 10), la vente (11) ou le retrait (0),
+ * l'annonce sort.
+ */
+export function droitPortail(statutBien: unknown, mandatPermet: boolean): { ok: boolean; motif?: string } {
+  if (!mandatPermet) return { ok: false, motif: "Pas de mandat de vente en cours qui autorise la publication en ligne." };
+  const rang = parseInt(String(statutBien ?? ""), 10);
+  if (rang === 6 || rang === 7) return { ok: true };
+  if (rang === 5) return { ok: false, motif: "Commercialisé auprès du fichier clients (statut 5) : pas de publication en ligne avant le statut 6." };
+  if (rang >= 8 && rang <= 10) return { ok: false, motif: "Offre acceptée : l'annonce sort des portails." };
+  if (rang === 11) return { ok: false, motif: "Bien vendu." };
+  if (rang === 0) return { ok: false, motif: "Bien retiré de la vente." };
+  return { ok: false, motif: "Le bien n'est pas encore commercialisé." };
+}
 
 const N = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 const S = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v.trim() : undefined);

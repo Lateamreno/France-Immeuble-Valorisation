@@ -8,7 +8,15 @@
 // première photo affiche le rendement ».
 import { useCallback, useEffect, useState, useTransition } from "react";
 import type { Portail } from "@/lib/bo/portails";
-import { apercuPortails, cocherPortail, enregistrerTextePortail, type ApercuPortail, type ApercuPortails } from "@/lib/bo/portails-actions";
+import {
+  actualiserPortail, apercuPortails, cocherPortail, enregistrerTextePortail, publierPortail, retirerPortail,
+  type ApercuPortail, type ApercuPortails,
+} from "@/lib/bo/portails-actions";
+import { useQuestion } from "@/components/modale";
+
+const TON: Record<string, string> = { ok: "online", attente: "sous_offre", erreur: "expired", neutre: "hors" };
+const date = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" }) : "");
+const nombre = (n: number) => n.toLocaleString("fr-FR");
 
 type Saisie = { titre: string; texte: string };
 
@@ -17,7 +25,9 @@ export function PanneauPortails({ immeubleId }: { immeubleId: string }) {
   const [onglet, setOnglet] = useState<Portail>("lbc");
   const [saisies, setSaisies] = useState<Partial<Record<Portail, Saisie>>>({});
   const [msg, setMsg] = useState<string | null>(null);
+  const [retour, setRetour] = useState<{ ok: boolean; message: string; details?: string[] } | null>(null);
   const [pending, start] = useTransition();
+  const { confirmer, saisir, question } = useQuestion();
 
   const relire = useCallback(async () => {
     const r = await apercuPortails(immeubleId);
@@ -53,6 +63,29 @@ export function PanneauPortails({ immeubleId }: { immeubleId: string }) {
     await relire();
   });
 
+  /* La question se pose AVANT la transition (voir components/modale.tsx). */
+  const publier = async () => {
+    const maj = p.enLigne;
+    const ou = p.env === "sandbox" ? `${p.nom} (bac à sable : rien ne sera visible du public)` : p.nom;
+    const oui = await confirmer(
+      maj
+        ? `Remplacer l'annonce en ligne sur ${ou} par la version affichée ici ?`
+        : `Envoyer cette annonce sur ${ou} ? Le titre, le texte, les ${p.envoi.photos} photo${p.envoi.photos > 1 ? "s" : ""} et les chiffres affichés ci-dessous partent tels quels.`,
+      { titre: maj ? "Mettre à jour l'annonce" : `Publier sur ${p.nom}`, oui: maj ? "Mettre à jour" : "Publier" },
+    );
+    if (!oui) return;
+    start(async () => { setRetour(await publierPortail(immeubleId, p.portail)); await relire(); });
+  };
+  const retirer = async () => {
+    const motif = await saisir(`Pourquoi retirer l'annonce de ${p.nom} ?`, { titre: "Retirer l'annonce", oui: "Retirer", obligatoire: true, placeholder: "Vendu, mandat terminé, à la demande du vendeur…" });
+    if (motif === null) return;
+    start(async () => { setRetour(await retirerPortail(immeubleId, p.portail, motif)); await relire(); });
+  };
+  const actualiser = () => start(async () => { setRetour(await actualiserPortail(immeubleId, p.portail)); await relire(); });
+
+  const pret = p.coche && a.droit.ok && a.blocages.length === 0 && p.envoi.manques.length === 0 && p.envoi.conforme;
+  const pub = p.publication;
+
   return (
     <div className="ptl">
       <div className="dif-tete">
@@ -68,12 +101,16 @@ export function PanneauPortails({ immeubleId }: { immeubleId: string }) {
             <label className="h">
               <input type="checkbox" checked={x.coche} disabled={pending} onChange={(e) => cocher(x, e.target.checked)} />
               <span className="t">{x.nom}<small>{x.sous}</small></span>
-              <span className="dif-pastille hors">{x.branche ? "Non publiée" : "Non branché"}</span>
+              <span className={`dif-pastille ${x.publication?.id ? TON[x.etat.ton] : "hors"}`}>
+                {x.publication?.id ? x.etat.libelle : x.branche ? "Non publiée" : "Non branché"}
+              </span>
             </label>
             <div className="n">
-              {!x.branche
-                ? "Le portail n'est pas encore branché : rien ne part. Le texte et la photo se préparent déjà ici."
-                : !x.coche ? `Case décochée : rien ne part sur ${x.nom}.` : a.motif ?? "Prêt à publier."}
+              {x.publication?.id
+                ? `Envoyée le ${date(x.publication.le)}${x.publication.par ? ` par ${x.publication.par}` : ""}${x.env === "sandbox" || x.publication.env === "sandbox" ? " — bac à sable" : ""}${x.ecart ? ". La fiche a changé depuis." : "."}`
+                : !x.branche
+                  ? `${x.blocage ?? "Le portail n'est pas encore branché."} Rien ne part ; l'annonce se prépare et se vérifie déjà ici.`
+                  : !x.coche ? `Case décochée : rien ne part sur ${x.nom}.` : a.droit.motif ?? "Prêt à publier."}
             </div>
           </div>
         ))}
@@ -82,7 +119,7 @@ export function PanneauPortails({ immeubleId }: { immeubleId: string }) {
       <div className="ptl-onglets" role="tablist">
         {a.portails.map((x) => (
           <button key={x.portail} type="button" role="tab" aria-selected={x.portail === p.portail}
-            className={x.portail === p.portail ? "on" : undefined} onClick={() => { setOnglet(x.portail); setMsg(null); }}>
+            className={x.portail === p.portail ? "on" : undefined} onClick={() => { setOnglet(x.portail); setMsg(null); setRetour(null); }}>
             Annonce {x.nom}{x.titre || x.texte ? " · retouchée" : ""}
           </button>
         ))}
@@ -142,6 +179,98 @@ export function PanneauPortails({ immeubleId }: { immeubleId: string }) {
           )}
         </div>
       </div>
+
+      <div className="ptl-envoi">
+        <div className="ptl-l">Ce qui partira chez {p.nom}</div>
+        <div className="ptl-envoi-g">
+          <dl className="ptl-res">
+            {p.envoi.resume.map((l) => (
+              <div key={l.label}><dt>{l.label}</dt><dd>{l.valeur}</dd></div>
+            ))}
+            <div>
+              <dt>Photos</dt>
+              <dd>
+                {p.envoi.photos} photo{p.envoi.photos > 1 ? "s" : ""}, la première avec son étiquette
+                {p.envoi.photosEcartees > 0 && ` — ${p.envoi.photosEcartees} écartée${p.envoi.photosEcartees > 1 ? "s" : ""} (capture Street View, interdite dans une annonce)`}
+              </dd>
+            </div>
+          </dl>
+
+          <div className="ptl-verif">
+            <div className={`dif-bloc ${p.envoi.conforme ? "ok" : "ko"}`}>
+              <b>{p.envoi.conforme ? `Conforme au format de ${p.nom}` : `Refusé par le format de ${p.nom}`}</b>
+              {p.envoi.conforme
+                ? "L'annonce a été vérifiée, champ par champ, contre le schéma publié par le portail."
+                : <ul>{p.envoi.erreurs.slice(0, 8).map((e) => <li key={e}>{e}</li>)}</ul>}
+            </div>
+            {p.envoi.manques.length > 0 && (
+              <div className="dif-bloc ko">
+                <b>Il manque, pour {p.nom}</b>
+                <ul>{p.envoi.manques.map((m) => <li key={m}>{m}</li>)}</ul>
+              </div>
+            )}
+            {!a.droit.ok && (
+              <div className="dif-bloc att"><b>Pas encore en ligne</b>{a.droit.motif}</div>
+            )}
+            {p.envoi.remarques.length > 0 && (
+              <div className="dif-bloc att">
+                <b>À savoir</b>
+                <ul>{p.envoi.remarques.map((m) => <li key={m}>{m}</li>)}</ul>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {pub?.id && (
+          <div className="ptl-suivi">
+            <div className="ptl-l">Chez {p.nom}</div>
+            <div className="ptl-tuiles">
+              <div className="ptl-tuile"><span>Statut</span><b className={`ton-${p.etat.ton}`}>{p.etat.libelle}</b>{pub.statutLe && <i>le {date(pub.statutLe)}</i>}</div>
+              {pub.note !== undefined && <div className="ptl-tuile"><span>Note de qualité</span><b>{pub.note} / 100</b>{p.note && <i>{p.note.libelle}</i>}</div>}
+              {pub.stats && (
+                <>
+                  <div className="ptl-tuile"><span>Affichages en recherche</span><b>{nombre(pub.stats.affichages)}</b><i>du {date(pub.stats.depuis)} au {date(pub.stats.jusquA)}</i></div>
+                  <div className="ptl-tuile"><span>Ouvertures de l&apos;annonce</span><b>{nombre(pub.stats.vues)}</b></div>
+                  <div className="ptl-tuile"><span>Contacts</span><b>{nombre(pub.stats.emails + pub.stats.appels)}</b><i>{pub.stats.appels} appel{pub.stats.appels > 1 ? "s" : ""}, {pub.stats.emails} e-mail{pub.stats.emails > 1 ? "s" : ""}{p.tauxContact !== undefined ? ` — ${String(p.tauxContact).replace(".", ",")} % des ouvertures` : ""}</i></div>
+                </>
+              )}
+            </div>
+            {pub.message && <p className="ptl-note"><b>Message du portail :</b> {pub.message}</p>}
+            {pub.photosEnErreur ? <p className="ptl-note">{pub.photosEnErreur} photo{pub.photosEnErreur > 1 ? "s n'ont" : " n'a"} pas pu être chargée{pub.photosEnErreur > 1 ? "s" : ""} par le portail.</p> : null}
+            {pub.urls && pub.urls.length > 0 && (
+              <p className="ptl-note">
+                En ligne : {pub.urls.map((u, i) => (
+                  <span key={u.site}>{i > 0 && " · "}<a href={u.url} target="_blank" rel="noreferrer">{u.site}</a>{u.message ? ` (${u.message})` : ""}</span>
+                ))}
+              </p>
+            )}
+            {pub.conseils && pub.conseils.length > 0 && (
+              <div className="dif-bloc att">
+                <b>Ce que {p.nom} conseille pour monter la note</b>
+                <ul>{pub.conseils.map((c) => <li key={c.texte}>{c.texte}{c.gain > 0 ? <i> — jusqu&apos;à {c.gain} point{c.gain > 1 ? "s" : ""}</i> : null}</li>)}</ul>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="ptl-gestes">
+          <button type="button" className="savebar-go" disabled={pending || !pret || !enregistre} onClick={publier}>
+            {pending ? "En cours…" : p.enLigne ? "Mettre à jour l'annonce" : p.branche ? `Publier sur ${p.nom}` : `Essayer l'envoi (simulation)`}
+          </button>
+          {p.enLigne && <button type="button" className="fadd" disabled={pending} onClick={retirer}>Retirer l&apos;annonce</button>}
+          {pub?.id && p.branche && <button type="button" className="fadd" disabled={pending} onClick={actualiser}>Relire le statut et les chiffres</button>}
+          {!p.coche && <span className="ptl-msg">Cochez {p.nom} pour ce bien avant de publier.</span>}
+          {p.coche && !enregistre && <span className="ptl-msg">Enregistrez d&apos;abord le texte.</span>}
+        </div>
+        {retour && (
+          <div className={`dif-bloc ${retour.ok ? "ok" : "att"}`}>
+            <b>{retour.ok ? "Fait" : "Rien n'est parti"}</b>
+            {retour.message}
+            {retour.details && retour.details.length > 0 && <ul>{retour.details.slice(0, 8).map((d) => <li key={d}>{d}</li>)}</ul>}
+          </div>
+        )}
+      </div>
+      {question}
     </div>
   );
 }

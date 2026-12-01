@@ -1,0 +1,358 @@
+// Leboncoin et SeLoger — ce que le serveur fait d'une annonce : la préparer,
+// l'envoyer sur un clic, la retirer, ranger ce que le portail en dit.
+//
+// Trois règles tiennent ici, et nulle part ailleurs :
+//  - rien ne part sans le clic d'une personne connectée, sur un bien qui en a
+//    le droit (`droitPortail`), dont le portail est coché, et dont l'annonce
+//    est complète ET conforme au schéma du portail ;
+//  - un bien qui perd ce droit (offre acceptée, vente, retrait, mandat échu)
+//    est RETIRÉ d'office des portails — c'est une protection, pas un envoi ;
+//  - une fiche qui change ne modifie pas l'annonce en ligne toute seule :
+//    l'écran le dit, l'agent met à jour.
+import "server-only";
+import { getAgentFiche, getBien } from "@/lib/bubble/server";
+import { blocages, chargeUtile, empreinte, mandatEnVigueur, mandatPermetLigne, type Blocage, type ChargeUtile } from "@/lib/diffusion";
+import { BAREME_HONORAIRES } from "@/lib/vitrine";
+import { invaliderTable } from "@/lib/bo/cache-tables";
+import { regimeDe } from "@/lib/bo/mandat-doc";
+import { annoncePortail, droitPortail, PORTAILS, type AnnoncePortail, type Portail } from "./portails";
+import { appliquerNote, appliquerStatut, appliquerUrls, enLigne, type PublicationPortail } from "./portails-etat";
+import { annonceSeLoger } from "./seloger";
+import { annonceLeboncoin } from "./leboncoin";
+import {
+  annonceParIdentifiant, configSeLoger, dernierStatut, envoyerAnnonce, statistiques, supprimerAnnonce, verifierAnnonce,
+} from "./seloger-serveur";
+import { configLeboncoin, envoyerAnnonceLeboncoin, supprimerAnnonceLeboncoin, verifierAnnonceLeboncoin } from "./leboncoin-serveur";
+import { deposerPhotos, effacerPhotos, planPhotos, type PhotoPrevue } from "./photos-portails";
+
+const BAREME = process.env.FI_BAREME_HONORAIRES_URL ?? BAREME_HONORAIRES;
+const SB_URL = process.env.SUPABASE_URL ?? "https://sojtmhdrzmdbtqborxsi.supabase.co";
+const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+export type Memoire = { coche?: boolean; titre?: string; texte?: string; publie?: PublicationPortail };
+type Memoires = Partial<Record<Portail, Memoire>>;
+
+const memoires = (im: Record<string, unknown>): Memoires => (im.portails && typeof im.portails === "object" ? im.portails : {}) as Memoires;
+
+async function patch(immeubleId: string, p: Record<string, unknown>) {
+  if (!SB_KEY) throw new Error("SUPABASE_SERVICE_ROLE_KEY absente : écriture impossible");
+  const res = await fetch(`${SB_URL}/rest/v1/rpc/bo_patch_doc`, {
+    method: "POST",
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_table: "bo_immeuble", p_id: immeubleId, p_patch: p }),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Écriture Supabase ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  invaliderTable("bo_immeuble");
+}
+
+async function lireFiche(filtre: string): Promise<{ id: string; portails: Memoires; journal: unknown[] } | null> {
+  if (!SB_KEY) return null;
+  const res = await fetch(`${SB_URL}/rest/v1/bo_immeuble?select=id,portails:data->portails,journal:data->diffusion_journal&${filtre}&limit=1`, {
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
+    cache: "no-store",
+  }).catch(() => null);
+  if (!res?.ok) return null;
+  const [l] = (await res.json().catch(() => [])) as { id: string; portails: Memoires | null; journal: unknown[] | null }[];
+  return l ? { id: l.id, portails: l.portails ?? {}, journal: Array.isArray(l.journal) ? l.journal : [] } : null;
+}
+
+/**
+ * Modifie la mémoire d'un portail sur la fiche. Relit juste avant d'écrire :
+ * `bo_patch_doc` remplace la clé `portails` entière, et un retour du portail
+ * peut arriver pendant qu'un agent enregistre son texte.
+ */
+export async function ecrireMemoire(immeubleId: string, portail: Portail, fn: (m: Memoire) => Memoire, geste?: { par?: string; texte: string }) {
+  const f = await lireFiche(`id=eq.${encodeURIComponent(immeubleId)}`);
+  if (!f) throw new Error("Fiche introuvable.");
+  const suivant = fn(f.portails[portail] ?? {});
+  for (const k of Object.keys(suivant) as (keyof Memoire)[]) if (suivant[k] === undefined || suivant[k] === "") delete suivant[k];
+  const p: Record<string, unknown> = { portails: { ...f.portails, [portail]: suivant } };
+  /* Le même journal que le site et Plein Bail : qui a publié, retiré, et quand. */
+  if (geste) p.diffusion_journal = [...f.journal, { le: new Date().toISOString(), agent: geste.par, destination: portail, geste: geste.texte }].slice(-100);
+  await patch(immeubleId, p);
+}
+
+/* ---------------------------------------------------------------- Préparer */
+
+export type Envoi = {
+  /** Ce que le portail appellera ce bien. */
+  type: string;
+  /** L'annonce au format du portail est-elle conforme à son schéma ? */
+  conforme: boolean;
+  erreurs: string[];
+  manques: string[];
+  remarques: string[];
+  photos: number;
+  /** Photos écartées : captures Street View, interdites dans une annonce. */
+  photosEcartees: number;
+  /** Ce qui part, ligne à ligne, pour relecture. */
+  resume: { label: string; valeur: string }[];
+  empreinte: string;
+};
+
+export type PortailPret = {
+  portail: Portail;
+  auto: AnnoncePortail;
+  memoire: Memoire;
+  envoi: Envoi;
+  /** Peut-on envoyer pour de bon, et sinon pourquoi. */
+  branche: boolean;
+  blocage?: string;
+  env?: "sandbox" | "production";
+  corps: Record<string, unknown>;
+  /** Notre identifiant chez le portail. */
+  identifiant: string;
+};
+
+export type Preparation = {
+  immeubleId: string;
+  statutBien: string;
+  droit: { ok: boolean; motif?: string };
+  blocages: Blocage[];
+  photo: boolean;
+  plan: PhotoPrevue[];
+  charge: ChargeUtile;
+  portails: PortailPret[];
+};
+
+/** Le corps d'une annonce, lu en profondeur pour le résumé affiché à l'agent. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- objet libre, déjà vérifié contre le schéma du portail
+type Champs = Record<string, any>;
+
+const euros = (n: unknown) => (typeof n === "number" ? `${Math.round(n).toLocaleString("fr-FR").replace(/[  ]/g, " ")} €` : "—");
+
+export async function preparerPortails(immeubleId: string): Promise<Preparation | null> {
+  const b = await getBien(immeubleId);
+  if (!b) return null;
+  const mandat = mandatEnVigueur(b.mandats);
+  const agent = await getAgentFiche(String((mandat?.AGENT as string | undefined) ?? b.im.AGENT ?? "")).catch(() => null);
+  const charge = chargeUtile(b, mandat, agent, "online", BAREME);
+  const enCopropriete = b.im.en_copropriete === true;
+  const m = memoires(b.im);
+  const [cfgSl, cfgLbc] = [configSeLoger(), await configLeboncoin()];
+  const rue = typeof b.im.adresse_rue === "string" ? b.im.adresse_rue.trim() || undefined : undefined;
+  const numero = mandat?.numero === undefined || mandat?.numero === null || mandat?.numero === "" ? undefined : String(mandat.numero);
+  const regime = regimeDe(mandat?.Type_exclu);
+  const droit = droitPortail(b.im.Statut, mandatPermetLigne(mandat));
+  /* Les blocages du bien valent pour toute publication en ligne, sauf la case
+     « Plein Bail », qui ne regarde pas les portails. */
+  const blocs = blocages(b, mandat);
+
+  let plan: PhotoPrevue[] = [];
+  const portails = (Object.keys(PORTAILS) as Portail[]).map((portail): PortailPret => {
+    const auto = annoncePortail(charge, portail, { enCopropriete });
+    const memoire = m[portail] ?? {};
+    const texte = { titre: memoire.titre ?? auto.titre, texte: memoire.texte ?? auto.texte };
+    const photos = planPhotos(immeubleId, charge, auto.etiquette);
+    plan = photos.photos;
+    const urls = photos.photos.map((p) => p.url);
+    const contact = [charge.contact.nom, charge.contact.telephone].filter(Boolean).join(" · ") || "—";
+    const lieu = [charge.bien.code_postal, charge.bien.ville].filter(Boolean).join(" ") || "—";
+    if (portail === "seloger") {
+      const a = annonceSeLoger(charge, texte, { enCopropriete, photos: urls, rue, mandat: { numero, exclusif: regime === "exclusif" }, reglages: cfgSl.reglages });
+      const v = verifierAnnonce(a.corps);
+      const data = a.corps.data as Champs;
+      return {
+        portail, auto, memoire, corps: a.corps, identifiant: a.identifiant,
+        branche: cfgSl.branche, env: cfgSl.env,
+        blocage: cfgSl.branche ? undefined : `Identifiants SeLoger absents (${cfgSl.manque.join(", ")}).`,
+        envoi: {
+          type: a.type.libelle, conforme: v.conforme, erreurs: v.erreurs, manques: a.manques, remarques: a.remarques,
+          photos: urls.length, photosEcartees: photos.ecartees, empreinte: empreinte(a.corps),
+          resume: [
+            { label: "Rangé comme", valeur: `${a.type.libelle} (${[data.estateType, ...Object.values(data.estateSubType ?? {})].join(" / ")})` },
+            { label: "Sites", valeur: (a.corps.portals as string[]).join(", ") },
+            { label: "Prix affiché", valeur: `${euros(data.prices.buy.price.amount)} honoraires inclus` },
+            { label: "Honoraires", valeur: data.prices.brokerageFee.feeNote?.fr ?? "—" },
+            ...(data.prices.buy.rentalIncome ? [{ label: "Loyers", valeur: `${euros(data.prices.buy.rentalIncome.amount)} par an` }] : []),
+            ...(data.energy ? [{ label: "DPE", valeur: String(data.energy.countrySpecific.fr.energyCertificate.efficiencyClass) }] : []),
+            { label: "Lieu", valeur: `${lieu}${cfgSl.reglages.lieu === "quartier" && rue ? `, ${rue} (sans numéro)` : " — ni rue ni numéro"}` },
+            { label: "Contact", valeur: contact },
+            { label: "Référence", valeur: String(data.metaData.source.offererMarketingKey) },
+          ],
+        },
+      };
+    }
+    const a = annonceLeboncoin(charge, texte, { enCopropriete, photos: urls, rue, mandat: { numero, regime }, reglages: cfgLbc.reglages });
+    const v = verifierAnnonceLeboncoin(a.corps);
+    const re = (a.corps.ad as Champs).real_estate;
+    const hono = re.outgoings.fees_at_the_expanse_of === "2"
+      ? "À la charge du vendeur"
+      : re.price_details.price_except_fees
+        ? `${euros(re.outgoings.negotiating_fees)} à la charge de l'acquéreur, soit ${String(re.outgoings.fees_ratio).replace(".", ",")} % — prix hors honoraires ${euros(re.price_details.price_except_fees)}`
+        : re.outgoings.negotiating_fees ? `${euros(re.outgoings.negotiating_fees)} à la charge de l'acquéreur` : "—";
+    return {
+      portail, auto, memoire, corps: a.corps, identifiant: a.reference,
+      /* Les identifiants ne suffisent pas : l'envoi lui-même n'est pas encore écrit. */
+      branche: false, blocage: cfgLbc.blocage,
+      envoi: {
+        type: a.type.libelle, conforme: v.conforme, erreurs: v.erreurs, manques: a.manques, remarques: a.remarques,
+        photos: urls.length, photosEcartees: photos.ecartees, empreinte: empreinte(a.corps),
+        resume: [
+          { label: "Rangé comme", valeur: `${a.type.libelle} (${a.type.categorie === 4 ? "Bureaux et commerces" : "Ventes immobilières"})` },
+          { label: "Prix affiché", valeur: `${euros((a.corps.ad as Champs).price[0])} honoraires inclus` },
+          { label: "Honoraires", valeur: hono },
+          ...(re.outgoings.property_tax ? [{ label: "Taxe foncière", valeur: `${euros(re.outgoings.property_tax)} par an` }] : []),
+          ...(re.energy_performance_diagnostic ? [{ label: "DPE", valeur: String(re.energy_performance_diagnostic.energy_rate_label) }] : []),
+          { label: "Lieu", valeur: `${lieu}${cfgLbc.reglages.lieu === "quartier" && rue ? `, ${rue} (sans numéro)` : " — ni rue ni numéro"}` },
+          { label: "Contact", valeur: contact },
+          { label: "Référence", valeur: a.reference },
+        ],
+      },
+    };
+  });
+
+  return { immeubleId, statutBien: String(b.im.Statut ?? ""), droit, blocages: blocs, photo: plan.length > 0, plan, charge, portails };
+}
+
+/* ------------------------------------------------------- Publier et retirer */
+
+export type ResultatPortail = { ok: true; message: string } | { ok: false; message: string; simulation?: boolean; details?: string[] };
+
+export async function publier(immeubleId: string, portail: Portail, par: string | undefined): Promise<ResultatPortail> {
+  const prep = await preparerPortails(immeubleId);
+  const p = prep?.portails.find((x) => x.portail === portail);
+  if (!prep || !p) return { ok: false, message: "Fiche introuvable." };
+  const nom = PORTAILS[portail].nom;
+  if (p.memoire.coche !== true) return { ok: false, message: `Cochez d'abord ${nom} pour ce bien.` };
+  if (!prep.droit.ok) return { ok: false, message: prep.droit.motif ?? "Ce bien ne peut pas être publié en ligne." };
+  if (prep.blocages.length) return { ok: false, message: "Le bien n'est pas publiable.", details: prep.blocages.map((b) => b.label) };
+  if (p.envoi.manques.length) return { ok: false, message: "L'annonce est incomplète.", details: p.envoi.manques };
+  if (!p.envoi.conforme) return { ok: false, message: `L'annonce n'est pas conforme au format de ${nom}.`, details: p.envoi.erreurs };
+  if (!p.branche) {
+    return {
+      ok: false, simulation: true,
+      message: `Simulation : l'annonce est complète et conforme au format de ${nom}, mais rien n'a été envoyé. ${p.blocage ?? ""}`.trim(),
+    };
+  }
+
+  /* Les photos d'abord : un portail qui ne peut pas les télécharger met l'annonce en erreur. */
+  const depot = await deposerPhotos(prep.plan);
+  if (!depot.urls.length) return { ok: false, message: "Aucune photo n'a pu être préparée pour le portail : rien n'a été envoyé." };
+  if (depot.echecs) {
+    return { ok: false, message: `${depot.echecs} photo${depot.echecs > 1 ? "s n'ont" : " n'a"} pas pu être préparée${depot.echecs > 1 ? "s" : ""} : rien n'a été envoyé. Réessayez, ou retirez-la des photos du dossier.` };
+  }
+
+  const avant = p.memoire.publie;
+  const maintenant = new Date().toISOString();
+  if (portail === "seloger") {
+    /* Jamais de doublon : l'identifiant gardé, sinon celui que SeLoger connaît déjà pour ce bien. */
+    const id = (avant?.id && !avant.retireLe ? avant.id : undefined) ?? (await annonceParIdentifiant(p.identifiant));
+    const r = await envoyerAnnonce(p.corps, id);
+    if (!r.ok) return { ok: false, message: `SeLoger a refusé l'annonce : ${r.message}`, details: r.erreurs };
+    await ecrireMemoire(immeubleId, portail, (m) => ({
+      ...m,
+      publie: { ...(id ? m.publie : {}), id: r.classifiedId, env: p.env, le: maintenant, par, empreinte: p.envoi.empreinte, retireLe: undefined, retireMotif: undefined },
+    }), { par, texte: id ? "annonce mise à jour" : `annonce envoyée${p.env === "sandbox" ? " (bac à sable)" : ""}` });
+    return {
+      ok: true,
+      message: `${id ? "Mise à jour envoyée" : "Annonce envoyée"} à SeLoger${p.env === "sandbox" ? " (bac à sable : rien n'est visible du public)" : ""}. La mise en ligne prend de quelques secondes à quelques minutes ; le statut s'affiche ici.`,
+    };
+  }
+  const existe = !!avant?.id && !avant.retireLe;
+  const r = await envoyerAnnonceLeboncoin(p.corps, existe);
+  if (!r.ok) return { ok: false, message: `Leboncoin a refusé l'annonce : ${r.message}` };
+  await ecrireMemoire(immeubleId, portail, (m) => ({
+    ...m,
+    publie: { ...(existe ? m.publie : {}), id: p.identifiant, le: maintenant, par, empreinte: p.envoi.empreinte, retireLe: undefined, retireMotif: undefined },
+  }), { par, texte: existe ? "annonce mise à jour" : "annonce envoyée" });
+  return { ok: true, message: `${existe ? "Mise à jour envoyée" : "Annonce envoyée"} à Leboncoin. Leur réponse « acceptée » ne veut pas dire « en ligne » : le statut arrive ensuite.` };
+}
+
+export async function retirer(immeubleId: string, portail: Portail, motif: string, par: string | undefined): Promise<ResultatPortail> {
+  const f = await lireFiche(`id=eq.${encodeURIComponent(immeubleId)}`);
+  const publie = f?.portails[portail]?.publie;
+  if (!f || !publie?.id || publie.retireLe) return { ok: false, message: "Aucune annonce en ligne sur ce portail." };
+  if (portail === "seloger") {
+    const r = await supprimerAnnonce(publie.id);
+    /* 404 : SeLoger ne la connaît plus, elle est donc déjà retirée. */
+    if (!r.ok && r.status !== 404) return { ok: false, message: `SeLoger n'a pas retiré l'annonce : ${r.message}` };
+  } else {
+    const cfg = await configLeboncoin();
+    if (!cfg.reglages.userId) return { ok: false, message: "Compte Leboncoin inconnu : retrait impossible d'ici." };
+    const r = await supprimerAnnonceLeboncoin(cfg.reglages.userId, publie.id);
+    if (!r.ok && r.status !== 404) return { ok: false, message: `Leboncoin n'a pas retiré l'annonce : ${r.message}` };
+  }
+  await ecrireMemoire(immeubleId, portail, (m) => ({ ...m, publie: { ...m.publie, retireLe: new Date().toISOString(), retireMotif: motif } }), { par, texte: `annonce retirée : ${motif}` });
+  /* Plus aucune annonce en ligne : les copies publiques des photos s'en vont. */
+  const autre = (Object.keys(PORTAILS) as Portail[]).some((x) => x !== portail && enLigne(f.portails[x]?.publie));
+  if (!autre) await effacerPhotos(immeubleId).catch(() => 0);
+  return { ok: true, message: `Annonce retirée de ${PORTAILS[portail].nom}.` };
+}
+
+/**
+ * Appelé après chaque enregistrement d'une fiche. Ne fait rien pour un bien
+ * qui n'a pas d'annonce sur un portail ; retire l'annonce d'un bien qui n'a
+ * plus le droit d'y être.
+ */
+export async function synchroniserPortails(immeubleId: string): Promise<void> {
+  const f = await lireFiche(`id=eq.${encodeURIComponent(immeubleId)}`);
+  const enCours = (Object.keys(PORTAILS) as Portail[]).filter((p) => enLigne(f?.portails[p]?.publie));
+  if (!f || !enCours.length) return;
+  const b = await getBien(immeubleId);
+  if (!b) return;
+  const droit = droitPortail(b.im.Statut, mandatPermetLigne(mandatEnVigueur(b.mandats)));
+  if (droit.ok) return;
+  for (const p of enCours) {
+    const r = await retirer(immeubleId, p, droit.motif ?? "le bien n'est plus publiable", "retrait d'office");
+    if (!r.ok) console.error("[portails] retrait d'office impossible", { immeubleId, portail: p, message: r.message });
+  }
+}
+
+/* ------------------------------------------------------------------ Retours */
+
+/** Relit le statut et les statistiques d'une annonce SeLoger, à la demande. */
+export async function actualiser(immeubleId: string, portail: Portail): Promise<ResultatPortail> {
+  if (portail !== "seloger") return { ok: false, message: "Le suivi des annonces Leboncoin n'est pas encore branché." };
+  const f = await lireFiche(`id=eq.${encodeURIComponent(immeubleId)}`);
+  const publie = f?.portails.seloger?.publie;
+  if (!publie?.id) return { ok: false, message: "Aucune annonce envoyée à SeLoger pour ce bien." };
+  if (!configSeLoger().branche) return { ok: false, message: "SeLoger n'est pas branché." };
+  const jusquA = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  const depuis = (publie.le ?? jusquA).slice(0, 10);
+  const [statut, stats] = await Promise.all([dernierStatut(publie.id), statistiques([`FI:${immeubleId}`], { depuis, jusquA })]);
+  const s = stats[0];
+  await ecrireMemoire(immeubleId, "seloger", (m) => {
+    let p = m.publie ?? {};
+    if (statut) p = appliquerStatut(p, statut);
+    if (s) {
+      p = {
+        ...p,
+        stats: {
+          le: new Date().toISOString(),
+          depuis: depuis > jusquA ? jusquA : depuis,
+          jusquA,
+          affichages: s.total.cardView, vues: s.total.detailView, emails: s.total.emailContacts, appels: s.total.callContacts,
+        },
+      };
+    }
+    return { ...m, publie: p };
+  });
+  return { ok: true, message: statut || s ? "Statut et chiffres relus chez SeLoger." : "SeLoger n'a encore rien à dire de cette annonce." };
+}
+
+/** Un retour poussé par SeLoger (webhook) : statut, adresse publique ou note de qualité. */
+export async function retourSeLoger(classifiedId: string, evenement: string, corps: unknown): Promise<{ ok: boolean; message: string }> {
+  if (!/^[0-9a-f-]{8,64}$/i.test(classifiedId)) return { ok: false, message: "Identifiant d'annonce invalide." };
+  const f = await lireFiche(`data->portails->seloger->publie->>id=eq.${encodeURIComponent(classifiedId)}`);
+  /* Annonce inconnue du BO (bac à sable d'un autre poste, annonce supprimée) : on accuse réception, sans rien écrire. */
+  if (!f) return { ok: true, message: "Annonce inconnue du BO : ignorée." };
+  const e = evenement.toLowerCase();
+  await ecrireMemoire(f.id, "seloger", (m) => {
+    const p = m.publie ?? {};
+    if (e === "statuses" && corps && typeof corps === "object" && !Array.isArray(corps)) return { ...m, publie: appliquerStatut(p, corps as Record<string, never>) };
+    if (e === "urlcallback" && Array.isArray(corps)) return { ...m, publie: appliquerUrls(p, corps as Record<string, never>[]) };
+    if (e === "qualityscore" && corps && typeof corps === "object") return { ...m, publie: appliquerNote(p, corps as Record<string, never>) };
+    return m;
+  });
+  return { ok: true, message: "ok" };
+}
+
+/** Le bien d'une référence Leboncoin (`FI-<identifiant>`), ou rien. */
+export async function immeubleDeReference(reference: string): Promise<string | null> {
+  const id = reference.startsWith("FI-") ? reference.slice(3) : null;
+  if (!id || !/^[A-Za-z0-9_-]{6,120}$/.test(id)) return null;
+  const f = await lireFiche(`id=eq.${encodeURIComponent(id)}`);
+  return f?.id ?? null;
+}

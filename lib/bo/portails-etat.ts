@@ -1,0 +1,180 @@
+/**
+ * Ce qu'une annonce devient sur un portail — l'état gardé sur la fiche
+ * (`portails.<portail>.publie`), et ce qu'en disent les retours du portail :
+ * statut de traitement, adresse publique, note de qualité, statistiques.
+ *
+ * Pur, testé. Les retours de SeLoger arrivent par webhook
+ * (`/api/seloger/...`) ou à la demande ; ceux de Leboncoin suivront le même
+ * chemin quand leur documentation sera lue.
+ */
+
+export type TonEtat = "ok" | "attente" | "erreur" | "neutre";
+
+export type ConseilQualite = { texte: string; gain: number };
+
+export type StatsPortail = {
+  /** Quand ces chiffres ont été relevés. */
+  le: string;
+  depuis: string;
+  jusquA: string;
+  /** Affichages dans les résultats de recherche. */
+  affichages: number;
+  /** Ouvertures de l'annonce. */
+  vues: number;
+  emails: number;
+  appels: number;
+};
+
+export type PublicationPortail = {
+  /** L'identifiant de l'annonce chez le portail. */
+  id?: string;
+  /** Bac à sable ou production : une annonce d'essai ne se confond jamais avec une vraie. */
+  env?: "sandbox" | "production";
+  /** Dernier envoi : quand, par qui, et l'empreinte de ce qui est parti. */
+  le?: string;
+  par?: string;
+  empreinte?: string;
+  statut?: string;
+  statutLe?: string;
+  message?: string;
+  photosEnErreur?: number;
+  /** Les adresses publiques de l'annonce, une par site du groupe. */
+  urls?: { site: string; url: string; etat?: string; message?: string }[];
+  /** Note de qualité sur 100, et ce que le portail conseille pour la monter. */
+  note?: number;
+  conseils?: ConseilQualite[];
+  stats?: StatsPortail;
+  retireLe?: string;
+  retireMotif?: string;
+};
+
+const STATUTS: Record<string, { libelle: string; ton: TonEtat }> = {
+  RECEIVING: { libelle: "Envoyée, en cours de réception", ton: "attente" },
+  RECEIVED: { libelle: "Reçue, en cours de traitement", ton: "attente" },
+  RECEIVING_FAILED: { libelle: "Refusée à la réception", ton: "erreur" },
+  CREATING: { libelle: "Mise en ligne en cours", ton: "attente" },
+  CREATED: { libelle: "En ligne", ton: "ok" },
+  CREATED_WITH_MEDIA_ERROR: { libelle: "En ligne, mais des photos n'ont pas pu être chargées", ton: "erreur" },
+  CREATING_FAILED: { libelle: "Mise en ligne refusée", ton: "erreur" },
+  UPDATING: { libelle: "Mise à jour en cours", ton: "attente" },
+  UPDATED: { libelle: "En ligne, à jour", ton: "ok" },
+  UPDATED_WITH_MEDIA_ERROR: { libelle: "À jour, mais des photos n'ont pas pu être chargées", ton: "erreur" },
+  UPDATING_FAILED: { libelle: "Mise à jour refusée", ton: "erreur" },
+  DELETING: { libelle: "Retrait en cours", ton: "attente" },
+  DELETED: { libelle: "Retirée", ton: "neutre" },
+  DELETING_FAILED: { libelle: "Retrait refusé", ton: "erreur" },
+};
+
+/** Le statut en français, et sa couleur. Un statut inconnu s'affiche tel quel, jamais « en ligne » par défaut. */
+export function libelleStatut(p: PublicationPortail | undefined): { libelle: string; ton: TonEtat } {
+  if (!p?.id) return { libelle: "Pas encore envoyée", ton: "neutre" };
+  if (p.retireLe && (!p.statut || p.statut.startsWith("DELET"))) return STATUTS[p.statut ?? "DELETED"] ?? STATUTS.DELETED;
+  if (!p.statut) return { libelle: "Envoyée, en attente du retour du portail", ton: "attente" };
+  return STATUTS[p.statut] ?? { libelle: p.statut, ton: "attente" };
+}
+
+/** L'annonce est-elle (ou sera-t-elle sous peu) visible sur le portail ? */
+export function enLigne(p: PublicationPortail | undefined): boolean {
+  return !!p?.id && !p.retireLe && !/FAILED$/.test(p.statut ?? "") && !/^DELET/.test(p.statut ?? "");
+}
+
+type StatutRecu = {
+  status?: string;
+  message?: string;
+  statusDate?: string;
+  subStatusDetails?: string;
+  mediaStatuses?: { url?: string; status?: string }[];
+};
+
+/**
+ * Range un statut reçu. Les notifications n'arrivent pas forcément dans
+ * l'ordre : un statut plus ancien que celui qu'on a déjà ne l'écrase pas.
+ */
+export function appliquerStatut(p: PublicationPortail, s: StatutRecu): PublicationPortail {
+  if (!s.status) return p;
+  if (p.statutLe && s.statusDate && s.statusDate < p.statutLe) return p;
+  const enErreur = (s.mediaStatuses ?? []).filter((m) => /FAILED$/.test(m.status ?? "")).length;
+  const message = [s.message, s.subStatusDetails].map((x) => (x ?? "").trim()).filter(Boolean).join(" — ");
+  return {
+    ...p,
+    statut: s.status,
+    statutLe: s.statusDate ?? new Date().toISOString(),
+    message: message || undefined,
+    photosEnErreur: enErreur || undefined,
+  };
+}
+
+type UrlRecue = { portal?: string; url?: string; publicationState?: string; message?: string };
+
+/** Range les adresses publiques : la dernière reçue pour un site remplace la précédente. */
+export function appliquerUrls(p: PublicationPortail, recues: UrlRecue[]): PublicationPortail {
+  const urls = [...(p.urls ?? [])];
+  for (const r of recues) {
+    if (!r.portal || !r.url || !/^https:\/\//.test(r.url)) continue;
+    const ligne = { site: r.portal, url: r.url, etat: r.publicationState, message: r.message?.trim() || undefined };
+    const i = urls.findIndex((u) => u.site === r.portal);
+    if (i >= 0) urls[i] = ligne;
+    else urls.push(ligne);
+  }
+  return urls.length ? { ...p, urls } : p;
+}
+
+type Conseil = {
+  action?: string;
+  potentialGain?: number;
+  actionParams?: { currentCount?: number; needed?: number; targetCount?: number; fieldPath?: string; charsNeeded?: number };
+};
+
+const CHAMPS: Record<string, string> = {
+  "data.energy": "le diagnostic de performance énergétique",
+  "data.spaces": "les surfaces",
+  "data.structure.rooms": "le nombre de pièces",
+  "data.conditions": "l'année de construction et l'état",
+  "data.location": "l'adresse",
+};
+
+function conseilEnClair(c: Conseil): string {
+  const a = c.actionParams ?? {};
+  switch (c.action) {
+    case "ADD_PHOTOS":
+      return a.targetCount
+        ? `Ajouter des photos : ${a.currentCount ?? 0} sur ${a.targetCount} attendues.`
+        : `Ajouter ${a.needed ?? "des"} photos.`;
+    case "ADD_DESCRIPTION":
+      return a.charsNeeded ? `Allonger le texte de ${a.charsNeeded} caractères.` : "Allonger le texte de l'annonce.";
+    case "ADD_VIRTUAL_TOUR":
+      return "Ajouter une visite virtuelle.";
+    case "SHOW_ADDRESS":
+      return "Afficher l'adresse du bien (contraire à la règle de la maison : à ne pas suivre).";
+    case "ADD_FIELD": {
+      const chemin = a.fieldPath ?? "";
+      const connu = Object.entries(CHAMPS).find(([k]) => chemin.startsWith(k))?.[1];
+      return `Renseigner ${connu ?? `le champ « ${chemin} »`}.`;
+    }
+    default:
+      return c.action ?? "Conseil du portail";
+  }
+}
+
+/** Range la note de qualité et ses conseils, du plus payant au moins payant. */
+export function appliquerNote(p: PublicationPortail, n: { qualityScore?: number; hints?: Conseil[] }): PublicationPortail {
+  if (typeof n.qualityScore !== "number") return p;
+  const conseils = (n.hints ?? [])
+    .map((h) => ({ texte: conseilEnClair(h), gain: Math.round(h.potentialGain ?? 0) }))
+    .sort((x, y) => y.gain - x.gain);
+  return { ...p, note: Math.round(n.qualityScore), conseils: conseils.length ? conseils : undefined };
+}
+
+/** Lecture de la plaquette SeLoger : moins de 50 « à compléter », 50 à 79 « à améliorer », 80 et plus « bonne ». */
+export function lectureNote(note: number | undefined): { libelle: string; ton: TonEtat } | undefined {
+  if (note === undefined) return undefined;
+  if (note >= 80) return { libelle: "bonne", ton: "ok" };
+  if (note >= 50) return { libelle: "à améliorer", ton: "attente" };
+  return { libelle: "à compléter", ton: "erreur" };
+}
+
+/** Le taux de contact : contacts pour 100 ouvertures de l'annonce. Rien en dessous de 20 vues, le chiffre ne dirait rien. */
+export function tauxContact(s: StatsPortail | undefined): number | undefined {
+  if (!s || s.vues < 20) return undefined;
+  return Math.round(((s.emails + s.appels) / s.vues) * 1000) / 10;
+}

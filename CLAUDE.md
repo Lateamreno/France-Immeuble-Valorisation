@@ -912,23 +912,43 @@ Demande de MAV le 30/11 : publier sur Leboncoin et sur SeLoger, au choix bien
 par bien, avec un texte propre à ces portails et le rendement écrit sur la
 première photo. **Revirement** : le 20/11 SeLoger était « écarté (trop cher) » ;
 il revient dans le périmètre. État, noms de variables et points ouverts :
-`docs/PORTAILS.md` ; documentation SeLoger lue : `docs/PORTAILS-SELOGER.md`.
+`docs/PORTAILS.md` ; lectures : `docs/PORTAILS-SELOGER.md`,
+`docs/PORTAILS-LEBONCOIN.md`.
 
-- **Fait, en preview** : écran Diffusion de la fiche, bloc « Portails
-  d'annonces » (`components/portails.tsx`) — une case par portail, décochée au
-  départ ; le texte de l'annonce (`lib/bo/portails.ts`, pur, testé) avec l'état
-  locatif ligne à ligne **sans aucun nom**, le rendement, la taxe foncière, les
-  mentions d'agence et l'appel à l'agent ; la première photo avec son
-  étiquette de rendement (`lib/bo/photo-portail.ts`, `/api/photo-portail`).
-  Un texte retouché par l'agent est gardé tel quel ; sinon il suit la fiche.
-- **L'étiquette dit ce qu'elle mesure** : « Rendement brut » (loyers en place ÷
-  prix honoraires inclus) ; pour un bien vide, « Rendement potentiel », jamais
-  un potentiel présenté comme un rendement.
-- **Rien n'est branché** : ni envoi, ni statuts, ni statistiques. Leboncoin :
-  la documentation est derrière une connexion, et les liens à usage unique
-  transmis le 30/11 étaient déjà consommés ou expirés. SeLoger : accès sur
-  demande à leur équipe partenaires, parcours écrit pour des éditeurs de
-  logiciels, contrat MySeLoger Pro nécessaire côté agence.
+- **État au 01/12 : toute la chaîne est écrite, rien n'est branché.** Sans
+  identifiants, le bouton fait une **simulation** : l'annonce est fabriquée et
+  vérifiée contre le schéma du portail, rien ne part.
+- **Trois règles, tenues dans `lib/bo/portails-serveur.ts`** : rien ne part
+  sans le clic d'une personne connectée, sur un bien au statut 6 ou 7 sous
+  mandat qui autorise la publication en ligne, portail coché, annonce complète
+  et conforme ; un bien qui perd ce droit est **retiré d'office** (une
+  protection, pas un envoi) ; une fiche qui change ne modifie pas l'annonce en
+  ligne toute seule — l'écran le dit, l'agent met à jour.
+- Écran Diffusion de la fiche, bloc « Portails d'annonces »
+  (`components/portails.tsx`) : une case par portail, **décochée au départ** ;
+  le texte (`lib/bo/portails.ts`, pur, testé) avec l'état locatif ligne à ligne
+  **sans aucun nom**, le rendement, la taxe foncière, les mentions d'agence et
+  l'appel à l'agent ; « Ce qui partira », la conformité, puis le suivi (statut,
+  note de qualité, vues, contacts). Un texte retouché est gardé tel quel.
+- **L'étiquette de la première photo dit ce qu'elle mesure** : « Rendement
+  brut » (loyers en place ÷ prix honoraires inclus) ; pour un bien vide,
+  « Rendement potentiel », jamais un potentiel présenté comme un rendement.
+- **Photos** : les portails les téléchargent par adresse. Des copies à
+  1 600 px vont dans le seau **public** `annonces` au clic « Publier » et en
+  sortent au retrait. Une **capture Street View est écartée** (§7.8). Ne
+  jamais y déposer autre chose que les photos d'une annonce publiée.
+- **Lieu** : code postal et commune seulement ; la rue sans numéro ne part que
+  si `SELOGER_LIEU` / `LBC_LIEU` vaut `quartier`. Jamais le numéro.
+- **SeLoger** : bac à sable tant que `SELOGER_ENV` ne vaut pas `production` —
+  c'est MAV qui bascule. Le jeton dure 24 h et doit être réutilisé : gardé
+  chiffré dans `fi_reglages`. Pas de type « immeuble de rapport » chez eux
+  (`APARTMENT_HOUSE` / `LIVING_AND_COMMERCIAL`, à leur faire confirmer).
+- **Leboncoin** : a un type « Immeuble » (21) mais aucun champ de loyer ni de
+  rendement. L'envoi est **bloqué** : la page d'authentification de leur
+  documentation n'a pas été lue (site derrière une connexion), et rien n'est
+  deviné. Les **biens vendus** sont calculés (`leboncoin-vendus.ts`) mais sans
+  écran : leur liste n'a pas de type pour un immeuble, et la rue comme le prix
+  réel d'une vente restent à trancher par MAV.
 - Les identifiants des portails sont posés dans Vercel par MAV ; ne pas
   ouvrir un lien à usage unique qui porte une clé d'API.
 

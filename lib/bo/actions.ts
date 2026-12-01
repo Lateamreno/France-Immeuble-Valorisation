@@ -173,6 +173,10 @@ function refresh(immeubleId?: string) {
          « Sous offre » ou retrait — jamais une première mise en ligne. */
       const { synchroniserSite } = await import("./site-fi");
       await synchroniserSite(immeubleId).catch(() => undefined);
+      /* Leboncoin et SeLoger : un bien qui n'a plus le droit d'être en ligne
+         (offre acceptée, vente, retrait, mandat échu) en sort d'office. */
+      const { synchroniserPortails } = await import("./portails-serveur");
+      await synchroniserPortails(immeubleId).catch(() => undefined);
       /* Les comptes du site qui voient ce bien (son propriétaire, ses
          acquéreurs) se remettent à jour : étape, prix, compteurs (§9.5). */
       const { deposerComptesDeLImmeuble } = await import("./compte-site");

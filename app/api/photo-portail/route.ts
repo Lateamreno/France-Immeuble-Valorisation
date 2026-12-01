@@ -8,6 +8,7 @@ import { getAgentFiche, getBien } from "@/lib/bubble/server";
 import { chargeUtile, mandatEnVigueur, statutCible } from "@/lib/diffusion";
 import { annoncePortail } from "@/lib/bo/portails";
 import { octetsPhoto, photoEtiquetee } from "@/lib/bo/photo-portail";
+import { planPhotos } from "@/lib/bo/photos-portails";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -20,7 +21,8 @@ export async function GET(req: NextRequest) {
   const mandat = mandatEnVigueur(b.mandats);
   const agent = await getAgentFiche(String(b.im.AGENT ?? "")).catch(() => null);
   const charge = chargeUtile(b, mandat, agent, statutCible(b, mandat).statut ?? "draft");
-  const premiere = charge.photos[0]?.url;
+  /* La même première photo que celle qui partira : une capture Street View est écartée. */
+  const premiere = planPhotos(id, charge).photos[0]?.source;
   const brut = premiere ? await octetsPhoto(premiere) : null;
   if (!brut) return new Response("aucune photo retenue pour la diffusion", { status: 404 });
   const a = annoncePortail(charge, "lbc", { enCopropriete: b.im.en_copropriete === true });
