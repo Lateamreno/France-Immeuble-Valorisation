@@ -833,6 +833,87 @@ renseignements arrivent au fil de l'eau : une ligne vide ne s'imprime pas.
   lui correspondent.
 - Portails : Leboncoin signé ; SeLoger écarté (trop cher).
 
+### 7.13 Portails d'annonces — Leboncoin et SeLoger (30/11/26, en ligne le 01/12)
+
+Demande de MAV le 30/11 : publier sur Leboncoin et sur SeLoger, au choix bien
+par bien, avec un texte propre à ces portails et le rendement écrit sur la
+première photo. **Revirement** : le 20/11 SeLoger était « écarté (trop cher) » ;
+il revient dans le périmètre. État, noms de variables et points ouverts :
+`docs/PORTAILS.md` ; lectures : `docs/PORTAILS-SELOGER.md`,
+`docs/PORTAILS-LEBONCOIN.md`.
+
+- **État au 01/12 : toute la chaîne est écrite, pour les deux portails.
+  Leboncoin est éprouvé dans son environnement de test** (MAV, 01/12, immeuble
+  de Corbeil-Essonnes : envoi accepté, statut « en ligne » relu avec son
+  adresse, statistiques rendues) ; restent à y essayer la mise à jour et le
+  retrait. **SeLoger n'est pas éprouvé** : identifiants pas encore reçus. Sans
+  identifiants, le bouton fait une **simulation** : l'annonce est fabriquée et
+  vérifiée contre le schéma du portail, rien ne part.
+- **En ligne depuis le 01/12** (MAV : « tu peux go prod »), sans la scission
+  des lots ni la constructibilité par l'IA, restées en preview. Leboncoin vise
+  son environnement de **test** tant que MAV n'a pas posé `LBC_ENV=production`.
+  Une annonce envoyée en test n'est pas une annonce de production (`publieIci`,
+  `lib/bo/portails-etat.ts`) : à la bascule, elle n'est ni mise à jour, ni
+  retirée, ni relevée chez le vrai portail, et l'écran dit qu'un essai a existé.
+- **La preview n'a pas `MAIL_CRYPTO_KEY`** : elle ne peut pas garder les
+  identifiants que le BO demanderait à Leboncoin avec la seule clé d'API. Elle
+  tourne donc avec `LBC_CLIENT_ID`, `LBC_CLIENT_SECRET`, `LBC_REFRESH_TOKEN`
+  posés pour « Preview ». Ne jamais faire ressaisir `MAIL_CRYPTO_KEY` : une
+  nouvelle valeur rend illisibles les boîtes e-mail et la connexion Google Ads.
+- **Trois règles, tenues dans `lib/bo/portails-serveur.ts`** : rien ne part
+  sans le clic d'une personne connectée, sur un bien au statut 6 ou 7 sous
+  mandat qui autorise la publication en ligne, portail coché, annonce complète
+  et conforme ; un bien qui perd ce droit est **retiré d'office** (une
+  protection, pas un envoi) ; une fiche qui change ne modifie pas l'annonce en
+  ligne toute seule — l'écran le dit, l'agent met à jour.
+- Écran Diffusion de la fiche, bloc « Portails d'annonces »
+  (`components/portails.tsx`) : une case par portail, **décochée au départ** ;
+  le texte (`lib/bo/portails.ts`, pur, testé) avec l'état locatif ligne à ligne
+  **sans aucun nom**, le rendement, la taxe foncière, les mentions d'agence et
+  l'appel à l'agent ; « Ce qui partira », la conformité, puis le suivi (statut,
+  note de qualité, vues, contacts). Un texte retouché est gardé tel quel.
+- **L'étiquette de la première photo dit ce qu'elle mesure** : « Rendement
+  brut » (loyers en place ÷ prix honoraires inclus) ; pour un bien vide,
+  « Rendement potentiel », jamais un potentiel présenté comme un rendement.
+- **Photos** : les portails les téléchargent par adresse. Des copies à
+  1 600 px vont dans le seau **public** `annonces` au clic « Publier » et en
+  sortent au retrait. Une **capture Street View est écartée** (§7.8). Ne
+  jamais y déposer autre chose que les photos d'une annonce publiée.
+- **Lieu** (MAV, 01/12 : « ok pour la rue ») : la rue part, **sans numéro ni
+  point sur la carte** ; `SELOGER_LIEU=ville` / `LBC_LIEU=ville` reviennent à
+  la commune seule. Jamais le numéro.
+- **DPE** (MAV, 01/12) : les portails n'ont qu'une case ; elle porte la
+  **meilleure** lettre des lots, le texte détaille le DPE de chaque lot et
+  garde la mention des logements F et G.
+- **SeLoger** : bac à sable tant que `SELOGER_ENV` ne vaut pas `production` —
+  c'est MAV qui bascule. Le jeton dure 24 h et doit être réutilisé : gardé
+  chiffré dans `fi_portail_etat`. Pas de type « immeuble de rapport » chez eux
+  (`APARTMENT_HOUSE` / `LIVING_AND_COMMERCIAL`, à leur faire confirmer).
+- **Contacts des portails** : une réponse à une annonce (message, ou appel au
+  numéro de l'annonce chez SeLoger) devient une demande ouverte sur le bien, à
+  traiter par l'agent, source « Portail - … ». Pas de recherche créée d'office.
+  SeLoger annonce le contact, le BO va le lire (`app/api/seloger/leads`) ; la
+  relève de 8 h (`releverPortails`, cron `/api/site/tourner`) relit statut,
+  vues et contacts — lecture seule chez le portail.
+- L'état technique des portails vit dans `fi_portail_etat` (serveur seul) :
+  `fi_reglages` a une liste fermée de clés et refuse les autres.
+- **Leboncoin** : aucun champ de loyer ni de rendement, le texte et la photo
+  les portent. Un immeuble entier est de type **« Autre » (22)** (MAV, 01/12).
+  Environnement de **test** tant que `LBC_ENV` ne vaut pas `production`. Le
+  nom de partenaire et la clé d'API suffisent : le BO demande lui-même le
+  jeton de renouvellement à Leboncoin et le garde chiffré. Leur envoi est
+  asynchrone — le sort d'une annonce arrive sur `/api/leboncoin/feedback`
+  (signature HMAC), ou se relit. Les **biens vendus** sont calculés
+  (`leboncoin-vendus.ts`) mais sans écran : leur liste n'a pas de type pour
+  un immeuble.
+- Un contact de portail ne crée pas de recherche, **sauf si le portail
+  transmet la recherche elle-même** (SeLoger, « recherche déposée ») : elle
+  est gardée et le contact entre en note D (MAV, 01/12).
+- Réglages › Portails d'annonces (direction) : état du branchement, adresses
+  à donner, essais dans les environnements de test, relève à la demande.
+- Les identifiants des portails sont posés dans Vercel par MAV ; ne pas
+  ouvrir un lien à usage unique qui porte une clé d'API.
+
 ---
 
 ## 8. Garde-fous (invariants — ne jamais contourner)

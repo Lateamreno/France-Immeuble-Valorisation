@@ -897,7 +897,7 @@ async function rechercheDeLaDemande(
   return id;
 }
 
-async function recevoirContact(ref: string, b: Record<string, unknown>) {
+async function recevoirContact(ref: string, b: Record<string, unknown>, sourcePortail?: string) {
   const questionId = `app_site_${ref}`;
   if (await existe("bo_question", questionId)) return { deja: true, id: questionId };
   if (!T(b.email) && !T(b.telephone)) throw new LeadInvalide("Ni e-mail ni téléphone.");
@@ -913,13 +913,16 @@ async function recevoirContact(ref: string, b: Record<string, unknown>) {
   const projet = T(b.projet, 200);
   const vendeur = !bienId && /vend/i.test(projet ?? "");
   const acheteur = !!bienId || /achet/i.test(projet ?? "");
-  const source = bienId ? "Site - Fiche à vendre" : "Site - Formulaire Contact";
+  const source = sourcePortail ?? (bienId ? "Site - Fiche à vendre" : "Site - Formulaire Contact");
   const compte = cleCompte(b.compte);
   const contact = await contactDuLead(ref, {
     prenom: T(b.prenom, 80), nom: T(b.nom, 80), email: T(b.email, 200), telephone: T(b.telephone, 40),
     source, noteD: acheteur, acheteur, vendeur, compte,
   });
-  const rechercheId = im ? await rechercheDeLaDemande(ref, contact, im, T(b.bienTitre, 200), undefined) : undefined;
+  /* Une demande du site crée la recherche de la personne (critères déduits du
+     bien). Pas un contact venu d'un portail : il a répondu à UNE annonce, il
+     n'a rien demandé d'autre — c'est l'agent qui crée sa recherche, à l'appel. */
+  const rechercheId = im && !sourcePortail ? await rechercheDeLaDemande(ref, contact, im, T(b.bienTitre, 200), undefined) : undefined;
   const now = new Date().toISOString();
   await inserer("bo_question", questionId, {
     source,
@@ -1662,6 +1665,56 @@ async function recevoirRechercheNom(_ref: string, b: Record<string, unknown>) {
   await rpc("bo_patch_doc", { p_table: "bo_recherche", p_id: r.id, p_patch: { site_nom: nom } });
   after(() => deposerCompte(contactId).then(() => undefined, () => undefined));
   return { deja: false, id: r.id };
+}
+
+/**
+ * Un contact venu d'un portail d'annonces (Leboncoin, SeLoger) : quelqu'un a
+ * répondu à une annonce. Il se range comme une demande de dossier du site —
+ * fiche contact (sans doublon), demande ouverte sur le bien, à traiter par
+ * l'agent — avec sa provenance. Sans `bien` (contact adressé à l'agence, hors
+ * de toute annonce), c'est un message de contact ordinaire. `ref` : 32 caractères hexadécimaux calculés
+ * par l'appelant depuis l'événement, pour qu'un renvoi ne duplique rien.
+ */
+export async function recevoirContactPortail(
+  portail: "Leboncoin" | "SeLoger",
+  ref: string,
+  v: {
+    bien?: string; bienTitre?: string; prenom?: string; nom?: string; email?: string; telephone?: string; message?: string; projet?: string;
+    /** La recherche que le portail transmet (MAV, 01/12) : gardée, le contact entre en note D. */
+    recherche?: { departements: string[]; ville?: string; prixMin?: number; prixMax?: number; surfaceMin?: number; surfaceMax?: number; types: string[] };
+  },
+): Promise<{ deja: boolean; id: string }> {
+  if (!/^[0-9a-f]{32}$/.test(ref)) throw new LeadInvalide("Référence de contact invalide.");
+  /* Un appel n'a ni nom ni e-mail : la fiche dit au moins d'où elle vient. */
+  const r = await recevoirContact(ref, { ...v, nom: v.nom ?? (v.email ? undefined : `Contact ${portail}`) }, `Portail - ${portail}`);
+  if (v.recherche && !r.deja) await rechercheDuPortail(ref, r.id, portail, v.recherche).catch((e) => console.error("[portails] recherche non gardée", e));
+  return r;
+}
+
+/**
+ * La recherche qu'une personne a déposée chez le portail, rangée comme l'une
+ * des siennes. Par département : le BO ne garde pas une ville qu'il ne sait
+ * pas reconnaître, elle reste dans le commentaire.
+ */
+async function rechercheDuPortail(
+  ref: string, questionId: string, portail: string,
+  c: { departements: string[]; ville?: string; prixMin?: number; prixMax?: number; surfaceMin?: number; surfaceMax?: number; types: string[] },
+) {
+  const id = `app_site_${ref}_r1`;
+  if (await existe("bo_recherche", id)) return;
+  const [q] = await lire(`bo_question?select=id,data&id=eq.${encodeURIComponent(questionId)}`);
+  const contactId = T(q?.data.CONTACT);
+  if (!contactId) return;
+  await enregistrerRecherche({
+    contactId,
+    destinations: [],
+    villes: [],
+    departements: c.departements,
+    prixMin: c.prixMin, prixMax: c.prixMax, surfaceMin: c.surfaceMin, surfaceMax: c.surfaceMax,
+    commentaire: `Recherche déposée sur ${portail}${c.ville ? ` (${c.ville})` : ""}${c.types.length ? `, type ${c.types.join(", ").toLowerCase()}` : ""}. Critères donnés par le portail, à confirmer à l'appel.`,
+    exclusions: { destinations: [], villes: [], departements: [], regions: [] },
+  }, undefined, { id, source: `Portail - ${portail}` });
+  await rpc("bo_patch_doc", { p_table: "bo_question", p_id: questionId, p_patch: { RECHERCHE: id } }).catch(() => undefined);
 }
 
 /**

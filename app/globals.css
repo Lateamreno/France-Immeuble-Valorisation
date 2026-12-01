@@ -10060,6 +10060,43 @@ button.rep-bloc-h { width: 100%; border: 0; background: none; cursor: pointer; t
 .lc-tab.lots td:nth-child(3) { width: 110px; }
 .lc-total { display: inline-flex; align-items: center; min-height: 34px; font-family: var(--font-title); font-size: 16px; font-weight: 700; color: var(--slate); font-variant-numeric: tabular-nums; }
 
+/* --- Portails d'annonces (Leboncoin, SeLoger) : texte et première photo --- */
+.ptl { margin: 6px 0 22px; }
+.ptl-onglets { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 10px; }
+.ptl-onglets button { border: 1px solid var(--line); background: #fff; border-radius: 5px; padding: 6px 12px; font: 600 12.5px var(--font-body); color: var(--gray-txt); cursor: pointer; }
+.ptl-onglets button.on { background: var(--slate); border-color: var(--slate); color: #fff; }
+.ptl-corps { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 900px) { .ptl-corps { grid-template-columns: 1fr; } }
+.ptl-l { display: flex; justify-content: space-between; align-items: baseline; margin: 8px 0 4px; font: 700 11.5px var(--font-body); letter-spacing: .04em; text-transform: uppercase; color: var(--gray-txt); }
+.ptl-l i { font-style: normal; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.ptl-titre, .ptl-zone { width: 100%; border: 1px solid var(--line); border-radius: 5px; padding: 8px 10px; font: 13.5px/1.55 var(--font-body); color: var(--slate); background: #fff; }
+.ptl-zone { resize: vertical; white-space: pre-wrap; }
+.ptl-gestes { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.ptl-msg { font-size: 12.5px; color: var(--gray-txt); }
+.ptl-note { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--gray-txt); }
+.ptl-photo { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--line); background: #f3f3f3; }
+.ptl-vide { border: 1px dashed var(--line); border-radius: 6px; padding: 26px 12px; text-align: center; font-size: 12.5px; color: var(--gray-txt); }
+.ptl-cote .dif-bloc { margin-top: 12px; }
+.ptl-envoi { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ptl-envoi-g { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 900px) { .ptl-envoi-g { grid-template-columns: 1fr; } }
+.ptl-res { margin: 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.ptl-res > div { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 10px; padding: 7px 12px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.45; }
+.ptl-res > div:first-child { border-top: 0; }
+.ptl-res dt { color: var(--gray-txt); }
+.ptl-res dd { margin: 0; color: var(--slate); overflow-wrap: anywhere; }
+@media (max-width: 520px) { .ptl-res > div { grid-template-columns: 1fr; gap: 1px; } }
+.ptl-verif .dif-bloc { margin: 0 0 10px; }
+.ptl-suivi { margin-top: 14px; }
+.ptl-tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.ptl-tuile { border: 1px solid var(--line); border-radius: 6px; background: #fff; padding: 9px 12px; display: flex; flex-direction: column; gap: 2px; }
+.ptl-tuile span { font: 700 10.5px var(--font-body); letter-spacing: .04em; text-transform: uppercase; color: var(--gray-txt); }
+.ptl-tuile b { font: 600 17px var(--font-title); color: var(--slate); font-variant-numeric: tabular-nums; }
+.ptl-tuile b.ton-ok { color: #2c6b22; }
+.ptl-tuile b.ton-attente { color: #8a5a10; }
+.ptl-tuile b.ton-erreur { color: #8a3030; }
+.ptl-tuile i { font-style: normal; font-size: 11.5px; color: var(--gray-txt); }
+.ptl-suivi .dif-bloc, .ptl-envoi > .dif-bloc { margin-top: 12px; }
 /* --- Captures et impressions du BO (comptes autres que la direction, 30/11) --- */
 .garde-masque { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; background: #1d2026; color: #fff; text-align: center; font: 600 18px/1.4 var(--font-title); }
 .garde-masque span { font: 400 14px/1.5 var(--font-body); color: #c9ccd2; max-width: 46ch; }
@@ -10068,3 +10105,8 @@ button.rep-bloc-h { width: 100%; border: 0; background: none; cursor: pointer; t
   html.garde:not(.garde-doc) body > * { display: none !important; }
   html.garde:not(.garde-doc) body::before { content: "L'impression des écrans du back-office est réservée à la direction."; display: block; padding: 40mm 20mm; font: 600 14pt/1.4 Arial, sans-serif; color: #000; }
 }
+
+/* Réglages › Portails d'annonces */
+.rgl-ptl-t { font-size: 14px; font-weight: 700; margin: 18px 0 2px; }
+.rgl-env-l code { font-size: 12px; background: var(--chip); padding: 1px 5px; border-radius: 3px; word-break: break-all; }
+.rgl-ptl-d { margin: 6px 0 0; padding-left: 18px; font-weight: 400; }

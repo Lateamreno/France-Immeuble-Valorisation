@@ -20,6 +20,7 @@ import {
   type ApercuSite,
 } from "@/lib/bo/site-fi";
 import { agentCourantSlug } from "@/lib/bo/agent-courant";
+import { PanneauPortails } from "@/components/portails";
 import { remettreDansLeParc, retirerDuParc } from "@/lib/bo/parc-diffusion";
 import { remettreVente, retirerVente, type LigneVente } from "@/lib/bo/ventes-site";
 
@@ -231,6 +232,9 @@ export function SectionDiffusion({
           onCocher={(v) => cocher("site", v)}
         />
       </div>
+
+      {/* --- Leboncoin et SeLoger : leur texte et leur photo (MAV, 30/11) --- */}
+      <PanneauPortails immeubleId={immeubleId} />
 
       <div className="dif-tete">
         <div className="t">
