@@ -8,7 +8,7 @@ import { annonceSeLoger } from "./seloger";
 import { annonceLeboncoin } from "./leboncoin";
 import {
   comptesActifsLeboncoin, configLeboncoin, envoyerAnnonceLeboncoin, jetonLeboncoin, statistiquesOuvertesLeboncoin, statutAnnonceLeboncoin,
-  supprimerAnnonceLeboncoin, verifierAnnonceLeboncoin,
+  supprimerAnnonceLeboncoin, variablesLeboncoin, verifierAnnonceLeboncoin,
 } from "./leboncoin-serveur";
 import {
   abonnerContacts, abonnerWebhook, adresseContacts, annonceParIdentifiant, configSeLoger, dernierStatut, envoyerAnnonce, statistiques,
@@ -76,7 +76,15 @@ export async function verifierLeboncoin(): Promise<EssaiLeboncoin> {
   const env = cfg.env === "production" ? "production" : "environnement de test";
   if (cfg.identifiants === "aucun") return { ok: false, message: cfg.blocage ?? "Leboncoin n'est pas branché.", details: [] };
   const j = await jetonLeboncoin();
-  if ("message" in j) return { ok: false, message: `Pas de jeton d'accès (${env}).`, details: [j.message] };
+  if ("message" in j) {
+    const v = variablesLeboncoin();
+    const vues = v.filter((x) => x.posee).map((x) => x.nom);
+    const absentes = v.filter((x) => !x.posee).map((x) => x.nom);
+    return {
+      ok: false, message: `Pas de jeton d'accès (${env}).`,
+      details: [j.message, `Variables vues par ce déploiement : ${vues.join(", ") || "aucune"}.${absentes.length ? ` Absentes : ${absentes.join(", ")}.` : ""} Une variable ajoutée dans Vercel n'est vue qu'après un nouveau déploiement.`],
+    };
+  }
   const details = [`Jeton d'accès obtenu (${env}).`];
   const comptes = await comptesActifsLeboncoin();
   const userId = cfg.reglages.userId;

@@ -115,6 +115,12 @@ const env = (nom: string) => process.env[nom]?.trim() || undefined;
 const SANS_CHIFFREMENT =
   "Cet environnement n'a pas la clé de chiffrement du BO (MAIL_CRYPTO_KEY) : il ne peut pas garder les identifiants qu'il demanderait à Leboncoin. "
   + "Posez ici LBC_CLIENT_ID, LBC_CLIENT_SECRET et LBC_REFRESH_TOKEN, puis redéployez.";
+/** Ce que cet environnement voit, par nom de variable — jamais une valeur. */
+export function variablesLeboncoin(): { nom: string; posee: boolean }[] {
+  return ["LBC_PARTNER_NAME", "LBC_API_KEY", "LBC_USER_ID", "LBC_CLIENT_ID", "LBC_CLIENT_SECRET", "LBC_REFRESH_TOKEN"]
+    .map((nom) => ({ nom, posee: !!env(nom) }));
+}
+
 const identifiantsPoses = () => !!(env("LBC_CLIENT_ID") && env("LBC_CLIENT_SECRET") && env("LBC_REFRESH_TOKEN"));
 const cleApiPosee = () => !!(env("LBC_PARTNER_NAME") && env("LBC_API_KEY"));
 
@@ -281,7 +287,9 @@ export async function jetonLeboncoin(forcer = false): Promise<{ jeton: string } 
     if (!r.refuse) tousRefuses = false;
   }
   if (tousRefuses && cleApiPosee()) {
-    if (!chiffrementDisponible()) return { message: SANS_CHIFFREMENT };
+    /* Sans clé de chiffrement, pas de renouvellement. Si des identifiants
+       étaient posés, c'est leur refus qu'il faut dire, pas « posez-les ». */
+    if (!chiffrementDisponible()) return { message: candidats.length ? `Les identifiants posés ont été refusés pour ${ENV === "production" ? "la production" : "l'environnement de test"} de Leboncoin. ${dernier}` : SANS_CHIFFREMENT };
     const n = await renouvelerIdentifiants();
     if ("message" in n) return n;
     const r = await echanger(n);
