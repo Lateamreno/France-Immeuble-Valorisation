@@ -20,7 +20,7 @@ const FICTIF: ChargeUtile = {
   reference: "FI:essai-branchement",
   statut_cible: "online",
   bien: { ville: "Paris", code_postal: "75011", annee_construction: 1900 },
-  prix: { prix_eur: 1_000_000, honoraires_charge: "vendeur", honoraires_bareme_url: "https://www.france-immeuble.fr/honoraires" },
+  prix: { prix_eur: 1_000_000, honoraires_charge: "vendeur", honoraires_bareme_url: "https://www.france-immeuble.fr/nos-honoraires/" },
   charges: {},
   travaux: {},
   contact: { nom: "Essai Branchement", telephone: "+33100000000", email: "essai@france-immeuble.fr" },
