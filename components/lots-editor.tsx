@@ -156,6 +156,16 @@ function CelluleBail({ r, lots, onBail, onLot }: {
 
   return (
     <>
+      {/* Retour #631 : « les lignes des lots rattachés sont plus hautes que le
+          reste […] On peut noter par exemple : Avec lot 1. » Le lot tenait sur
+          une seconde ligne, sous le type de bail. Une seule case désormais,
+          qui dit le lot ; la fenêtre change le lot ou détache. */}
+      {rattache ? (
+        <button type="button" className="lcell lot-avec" onClick={() => setChoix(true)}
+          title={inconnu ? "Rattaché à un lot inconnu — changer" : cible ? `Rattaché à ${libelleLot(cible)} — changer` : "Dire à quel lot ce lot est rattaché"}>
+          {inconnu ? "Avec lot inconnu" : cible ? `Avec lot ${cible.numero || "?"}` : "Avec quel lot ?"}
+        </button>
+      ) : (
       <select
         className={`lcell${r.Type_bail === "Vide" ? " red" : ""}`}
         value={r.Type_bail}
@@ -169,11 +179,6 @@ function CelluleBail({ r, lots, onBail, onLot }: {
         <option value="" />
         {[...new Set([r.Type_bail, ...TYPES_BAIL])].filter(Boolean).map((o) => <option key={o}>{o}</option>)}
       </select>
-      {rattache && (
-        <button type="button" className="lot-ratt" onClick={() => setChoix(true)}
-          title="Changer le lot de rattachement">
-          {inconnu ? "lot inconnu" : cible ? libelleLot(cible) : "à quel lot ?"}
-        </button>
       )}
       {choix && (
         <Modale titre="Rattaché à quel lot ?" onFermer={() => setChoix(false)} className="etroit">
@@ -200,6 +205,13 @@ function CelluleBail({ r, lots, onBail, onLot }: {
                 <span>{x.surface_carrez ? `${x.surface_carrez} m²` : ""}{x.loyer ? ` · ${x.loyer} €/mois` : ""}</span>
               </button>
             ))}
+            {/* La case ne montre plus la liste des baux tant que le lot est
+                rattaché : c'est d'ici qu'on le détache. */}
+            <button type="button" className="ratt-l"
+              onClick={() => { onBail("Vide"); onLot(""); setChoix(false); }}>
+              <b>Ne plus rattacher</b>
+              <span>Le lot redevient « Vide » : choisissez ensuite son type de bail</span>
+            </button>
           </div>
         </Modale>
       )}

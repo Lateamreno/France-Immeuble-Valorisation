@@ -1566,7 +1566,7 @@ const MARQUES: Record<string, React.ReactNode> = {
   notaires: <span className="mq nt">N</span>,
   /* #156 — c'était la pastille SeLoger qui s'affichait sur le lien
      LocalCommercial. Chaque site a désormais la sienne. */
-  localcommercial: <span className="mq lc">LC</span>,
+  localcommercial: <span className="mq mq-lc">LC</span>,
   unemplacement: <span className="mq ue">UE</span>,
   /* Le marché des caves et des places ne se lit que dans les annonces
      (retour #270) : leboncoin en publie le plus gros volume. */

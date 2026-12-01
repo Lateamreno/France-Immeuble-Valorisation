@@ -1,4 +1,5 @@
 import { correspond, matcher, FILTRES_MATCH_DEFAUT, type CriteresBien } from "./matching.ts";
+import { arrondissementsPredits } from "./villes.ts";
 
 let ko = 0;
 const ok = (cond: boolean, quoi: string) => { if (!cond) ko++; console.log(`${cond ? "✓" : "✗"} ${quoi}`); };
@@ -82,6 +83,22 @@ ok(geo(["Saint-Denis"], a("Saint-Denis", "974")), "ancienne saisie sans départe
 ok(!geo([], a("Saint-Denis", "93"), ["Saint-Denis (93)"]), "exclure Saint-Denis (93) écarte celui du 93");
 ok(geo([], a("Saint-Denis", "974"), ["Saint-Denis (93)"]), "… et pas celui de La Réunion");
 ok(correspond({ dpts: ["2A"] }, a("Ajaccio", "2A")), "la Corse-du-Sud (2A) se reconnaît");
+
+console.log("— Arrondissements : Paris 18e, et pas tout Paris (#636) —");
+const paris = (codePostal?: string) => im({ Logement: 100 }, { ville: "Paris", departement: "75", codePostal });
+ok(geo(["Paris 18e (75)"], paris("75018")), "Paris 18e → l'immeuble du 75018");
+ok(!geo(["Paris 18e (75)"], paris("75011")), "Paris 18e → pas celui du 75011");
+ok(geo(["Paris 16e (75)"], paris("75116")), "75116, c'est le 16e");
+ok(geo(["Paris 1er (75)"], paris("75001")) && !geo(["Paris 1er (75)"], paris("75010")), "le 1er n'est pas le 10e");
+ok(geo(["Paris (75)"], paris("75018")), "Paris (75) vaut pour tous les arrondissements, comme avant");
+ok(geo(["Paris"], paris("75018")), "… et l'ancienne saisie « Paris » aussi");
+ok(geo(["Paris 18e (75)"], paris(undefined)), "sans code postal sur la fiche, on n'écarte pas");
+ok(!geo(["Paris 18e (75)"], a("Lyon", "69")), "Paris 18e → jamais Lyon");
+ok(geo(["Lyon 3e (69)"], im({ Logement: 100 }, { ville: "Lyon", departement: "69", codePostal: "69003" })), "Lyon 3e → 69003");
+ok(!geo([], paris("75018"), ["Paris 18e (75)"]) && geo([], paris("75011"), ["Paris 18e (75)"]), "exclure Paris 18e n'écarte que le 18e");
+ok(JSON.stringify(arrondissementsPredits("paris 1").map((x) => x.nom)) === JSON.stringify(["Paris 1er", "Paris 10e", "Paris 11e", "Paris 12e", "Paris 13e", "Paris 14e", "Paris 15e", "Paris 16e", "Paris 17e", "Paris 18e", "Paris 19e"]), "« paris 1 » propose le 1er et les 10e à 19e");
+ok(arrondissementsPredits("paris").length === 20 && arrondissementsPredits("75018")[0]?.nom === "Paris 18e", "« paris » les donne tous, « 75018 » le 18e");
+ok(arrondissementsPredits("parisot").length === 0 && arrondissementsPredits("nanterre").length === 0, "rien pour une autre ville");
 
 console.log("— Déjà reçu : jamais deux fois (MAV, 13/11, Sin-le-Noble) —");
 const rech = (id: string, contact: string) => ({ _id: id, ACHETEUR: contact, Note: "A", Destinations: [], IMMEUBLEs_proposed: [] });

@@ -18,6 +18,8 @@ export type CriteresBien = {
   travaux?: number;
   ville?: string;
   departement?: string;
+  /** Le code postal : il dit l'arrondissement à Paris, Lyon et Marseille (#636). */
+  codePostal?: string;
   /** TOUTES les destinations présentes dans l'immeuble, pas seulement la
    *  principale : un immeuble d'habitation avec un commerce au pied intéresse
    *  celui qui cherche du commerce, et gêne celui qui n'en veut pas (#332). */
@@ -244,7 +246,7 @@ function geoOk(r: Record<string, unknown>, c: CriteresBien) {
   if (villes.length === 0 && dpts.length === 0) return true;
   const dpt = (c.departement ?? "").replace(/^0/, "");
   /* « Saint-Denis (93) » ne vaut que pour Saint-Denis du 93 (MAV, 13/11). */
-  if (villes.some((v) => memeVille(v, c.ville, c.departement))) return true;
+  if (villes.some((v) => memeVille(v, c.ville, c.departement, c.codePostal))) return true;
   if (dpt && dpts.includes(dpt)) return true;
   return false;
 }
@@ -291,7 +293,7 @@ function exclu(bien: CriteresBien, e: ExclusionsRecherche | undefined): boolean 
     if (e.destinations.map(bas).some((x) => dests.includes(x))) return true;
   }
   if (e.villes.length > 0 && bien.ville) {
-    if (e.villes.some((x) => memeVille(x, bien.ville, bien.departement))) return true;
+    if (e.villes.some((x) => memeVille(x, bien.ville, bien.departement, bien.codePostal))) return true;
   }
   if (e.departements.length > 0 && bien.departement) {
     const d = bien.departement.replace(/^0/, "");

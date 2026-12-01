@@ -3146,6 +3146,7 @@ export async function getAcheteurs(immeubleId: string): Promise<AcheteursData | 
          leur département (« Saint-Denis (974) », MAV 13/11). La région sert
          aux exclusions par région, absentes jusqu'ici de ce matching. */
       departement: codeDepartement(String(im.adresse_dpt ?? ""), cp) ?? cp.slice(0, 2),
+      codePostal: cp || undefined,
       region: regionDe(String(im.adresse_dpt ?? ""), cp),
       destinations,
       cibles: Array.isArray(im.Cibles) ? (im.Cibles as string[]) : [],
@@ -3585,6 +3586,7 @@ export function critereBien(im: Record<string, unknown>): CriteresBien {
     /* `adresse_dpt` quand la fiche l'a, sinon le code postal — mais pas une
        coupe à deux caractères : 20… c'est la Corse, 974… La Réunion. */
     departement: codeDepartement(S2(im.adresse_dpt), S2(im.adresse_zipcode)),
+    codePostal: S2(im.adresse_zipcode),
     region: regionDe(S2(im.adresse_dpt), S2(im.adresse_zipcode)),
     destinations: toutes.length
       ? toutes
