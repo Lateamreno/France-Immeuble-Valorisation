@@ -13,6 +13,7 @@
  * d'API, la validation de l'annonce contre LEUR schéma, les réponses
  * { result: { code, message } }, le statut, les statistiques, le suivi.
  * FAUX_REFRESH_EXPIRE=1 fait refuser le premier jeton de renouvellement.
+ * FAUX_TRAITEMENT=n fait refuser les n premiers retraits (« Action on progressing ad refused »).
  * GET /_compteurs dit combien de fois chaque chose a été demandée.
  */
 import { createServer } from "node:http";
@@ -30,6 +31,7 @@ const annonces = new Map<string, any>();
 /* FAUX_ANNONCE : une référence déjà en ligne, pour essayer la relève sans rien envoyer. */
 if (process.env.FAUX_ANNONCE) annonces.set(process.env.FAUX_ANNONCE, { ad: { title: "Annonce d'essai" } });
 const compteurs = { jetons: 0, renouvellements: 0, appels: 0, refus: 0 };
+let traitement = Number(process.env.FAUX_TRAITEMENT ?? 0);
 
 const lire = (req: any) => new Promise<string>((ok) => { let s = ""; req.on("data", (c: Buffer) => (s += c)); req.on("end", () => ok(s)); });
 const rendre = (res: any, status: number, corps?: unknown) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(corps === undefined ? "" : JSON.stringify(corps)); };
@@ -79,6 +81,8 @@ createServer(async (req, res) => {
     return public_(res, 200, "The ad update request has been accepted");
   }
   const sup = chemin.match(/^\/api\/ad\/real_estate\/user_id\/([^/]+)\/([^/]+)$/);
+  /* FAUX_TRAITEMENT=n : les n premiers retraits sont refusés comme chez eux tant que l'annonce est en traitement (vu le 01/12). */
+  if (sup && req.method === "DELETE" && traitement > 0) { traitement--; return public_(res, 400, "Action on progressing ad refused"); }
   if (sup && req.method === "DELETE") { annonces.delete(decodeURIComponent(sup[2])); return public_(res, 200, "The ad delete request has been accepted"); }
 
   const statut = chemin.match(/^\/api\/v2\/ads\/status\/([^/]+)$/);

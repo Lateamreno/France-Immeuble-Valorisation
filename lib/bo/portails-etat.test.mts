@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appliquerNote, appliquerStatut, appliquerUrls, enLigne, lectureNote, libelleStatut, tauxContact, appliquerRetourLeboncoin, publieIci } from "./portails-etat.ts";
+import { appliquerNote, appliquerStatut, appliquerUrls, enLigne, lectureNote, libelleStatut, tauxContact, appliquerRetourLeboncoin, publieIci, enTraitement } from "./portails-etat.ts";
 
 test("le statut en français : jamais « en ligne » par défaut", () => {
   assert.deepEqual(libelleStatut(undefined), { libelle: "Pas encore envoyée", ton: "neutre" });
@@ -106,4 +106,17 @@ test("une annonce d'essai n'est pas une annonce de production, et l'inverse", ()
   /* Une publication ancienne, sans environnement noté, reste la nôtre. */
   assert.deepEqual(publieIci({ id: "FI-1" }, "production"), { id: "FI-1" });
   assert.equal(publieIci(undefined, "production"), undefined);
+});
+
+test("Leboncoin traite encore l'annonce : ni « hors ligne », ni un refus ordinaire", () => {
+  assert.ok(enTraitement("Action on progressing ad refused"));
+  assert.ok(!enTraitement("Bad value [ad.price]"));
+  assert.ok(!enTraitement(undefined));
+  /* « offline », leur réponse juste après l'envoi : l'annonce reste la nôtre, en attente. */
+  assert.deepEqual(libelleStatut({ id: "a", statut: "offline" }), { libelle: "Reçue par Leboncoin, pas encore en ligne", ton: "attente" });
+  assert.ok(enLigne({ id: "a", statut: "offline" }));
+  /* Un retrait refusé pendant le traitement se voit, et l'annonce compte toujours comme en ligne. */
+  const attente = { id: "a", statut: "online", retraitEnAttente: { le: "2026-12-01T10:00:00Z", motif: "offre acceptée" } };
+  assert.equal(libelleStatut(attente).libelle, "Retrait demandé, en attente chez le portail");
+  assert.ok(enLigne(attente));
 });

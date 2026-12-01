@@ -855,6 +855,14 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   Une annonce envoyée en test n'est pas une annonce de production (`publieIci`,
   `lib/bo/portails-etat.ts`) : à la bascule, elle n'est ni mise à jour, ni
   retirée, ni relevée chez le vrai portail, et l'écran dit qu'un essai a existé.
+- **Leboncoin refuse toute action sur une annonce qu'il traite encore**
+  (« Action on progressing ad refused », vu le 01/12 en retirant une annonce
+  juste après l'avoir mise à jour ; leur statut dit « offline » pendant ce
+  temps). Un retrait refusé pour cela est **noté** (`retraitEnAttente`) et
+  refait tout seul : à chaque enregistrement de la fiche, à la relève de 8 h,
+  ou au clic « Relire le statut et les chiffres ». L'annonce compte comme en
+  ligne tant qu'il n'est pas passé. Réglages › Portails : « Retirer l'annonce
+  d'essai » fait de même pour l'annonce fictive de l'essai.
 - **La preview n'a pas `MAIL_CRYPTO_KEY`** : elle ne peut pas garder les
   identifiants que le BO demanderait à Leboncoin avec la seule clé d'API. Elle
   tourne donc avec `LBC_CLIENT_ID`, `LBC_CLIENT_SECRET`, `LBC_REFRESH_TOKEN`

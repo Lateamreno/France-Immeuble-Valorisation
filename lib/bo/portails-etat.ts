@@ -63,7 +63,12 @@ export type PublicationPortail = {
   stats?: StatsPortail;
   retireLe?: string;
   retireMotif?: string;
+  /** Un retrait demandé que le portail a refusé parce qu'il traitait encore le dernier envoi : à refaire. */
+  retraitEnAttente?: { le: string; motif: string };
 };
+
+/** Leboncoin refuse toute action sur une annonce qu'il est en train de traiter (« Action on progressing ad refused »). */
+export const enTraitement = (message: string | undefined): boolean => /progress/i.test(message ?? "");
 
 const STATUTS: Record<string, { libelle: string; ton: TonEtat }> = {
   RECEIVING: { libelle: "Envoyée, en cours de réception", ton: "attente" },
@@ -83,6 +88,8 @@ const STATUTS: Record<string, { libelle: string; ton: TonEtat }> = {
   /* Leboncoin : les statuts de sa notification, et « online » de sa route de statut. */
   ad_online: { libelle: "En ligne", ton: "ok" },
   online: { libelle: "En ligne", ton: "ok" },
+  /* Ce que leur route de statut répond tant que l'annonce n'est pas (encore) visible. */
+  offline: { libelle: "Reçue par Leboncoin, pas encore en ligne", ton: "attente" },
   ad_edited: { libelle: "En ligne, à jour", ton: "ok" },
   ad_deleted: { libelle: "Retirée", ton: "neutre" },
   ad_rejected_technical: { libelle: "Refusée par Leboncoin : erreur technique", ton: "erreur" },
@@ -96,6 +103,7 @@ const HORS_LIGNE = /FAILED$|^DELET|^ad_deleted$|^ad_rejected_/;
 export function libelleStatut(p: PublicationPortail | undefined): { libelle: string; ton: TonEtat } {
   if (!p?.id) return { libelle: "Pas encore envoyée", ton: "neutre" };
   if (p.retireLe && (!p.statut || p.statut.startsWith("DELET") || p.statut === "ad_deleted")) return STATUTS[p.statut ?? "DELETED"] ?? STATUTS.DELETED;
+  if (p.retraitEnAttente && !p.retireLe) return { libelle: "Retrait demandé, en attente chez le portail", ton: "attente" };
   if (!p.statut) return { libelle: "Envoyée, en attente du retour du portail", ton: "attente" };
   return STATUTS[p.statut] ?? { libelle: p.statut, ton: "attente" };
 }

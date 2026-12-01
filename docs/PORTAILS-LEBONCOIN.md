@@ -182,6 +182,15 @@ le message de Leboncoin, l'agent corrige et renvoie — l'annonce est alors recr
 
 ## 6 quater. Ce qui reste
 
+**Vu chez eux le 01/12 (essai depuis la production, environnement de test).**
+Jeton, comptes rattachés (le nôtre en fait partie), statistiques ouvertes sur
+le compte, envoi et mise à jour acceptés. Trois secondes après l'envoi, leur
+route de statut répond `offline` ; quelques minutes plus tard, `online` avec
+l'adresse. Un retrait demandé pendant ce traitement est **refusé en 400**,
+« Action on progressing ad refused » : le BO le note et le refait
+(`retraitEnAttente`, `lib/bo/portails-serveur.ts`). Le faux serveur le rejoue
+avec `FAUX_TRAITEMENT=n`.
+
 - Envoi, statut et statistiques éprouvés dans leur environnement de test le
   01/12 (MAV). Restent à y essayer la mise à jour et le retrait, et à voir sous
   quel type leur site range le « 22 Other » (l'adresse de l'annonce de test est

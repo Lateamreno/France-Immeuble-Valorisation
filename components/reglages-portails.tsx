@@ -6,7 +6,7 @@
 // reçoit que « présent / absent », jamais une valeur.
 import { useState, useTransition } from "react";
 import { Copier } from "@/components/copier";
-import { abonnerSeLoger, essayerLeboncoin, essayerSeLoger, releverPortailsMaintenant, verifierBranchementLeboncoin } from "@/lib/bo/portails-actions";
+import { abonnerSeLoger, essayerLeboncoin, essayerSeLoger, releverPortailsMaintenant, retirerEssaiLbc, verifierBranchementLeboncoin } from "@/lib/bo/portails-actions";
 
 export type EtatPortails = {
   seloger: {
@@ -164,7 +164,13 @@ export function ReglagesPortails({ etat }: { etat: EtatPortails }) {
         <button type="button" className="fchip" disabled={pending || !lbc.branche || lbc.env === "production"} onClick={() => lancer(essayerLeboncoin)}>
           {pending ? "En cours…" : "Essayer l'envoi (environnement de test)"}
         </button>
-        <span className="rgl-aide">Envoie une annonce fictive dans l&apos;environnement de test de Leboncoin, puis la supprime. Ne touche à aucun bien.</span>
+        <span className="rgl-aide">Envoie une annonce fictive dans l&apos;environnement de test de Leboncoin, la met à jour, puis la supprime. Ne touche à aucun bien.</span>
+      </div>
+      <div className="rgl-env-act">
+        <button type="button" className="fchip" disabled={pending || !lbc.branche || lbc.env === "production"} onClick={() => lancer(retirerEssaiLbc)}>
+          {pending ? "En cours…" : "Retirer l'annonce d'essai"}
+        </button>
+        <span className="rgl-aide">Leboncoin refuse un retrait tant qu&apos;il traite l&apos;annonce : si l&apos;essai n&apos;a pas pu la supprimer, ce bouton le refait quelques minutes plus tard.</span>
       </div>
 
       {retour && (
