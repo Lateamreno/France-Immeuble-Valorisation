@@ -303,8 +303,27 @@ export async function changerActif(compteId: string, actif: boolean): Promise<Re
 }
 
 /** Crée la fiche d'un nouvel agent, puis lui ouvre son accès. */
+/* Retour #641 (MAV, 26/11) : « permets-moi de sélectionner une couleur pour
+   l'agent (c'est pour le tableau de bord en haut), et de la modifier dans les
+   réglages ». C'est `color_main`, la couleur que le BO lisait déjà. */
+const couleurValide = (c: string | undefined) => (c && /^#[0-9a-f]{6}$/i.test(c.trim()) ? c.trim().toLowerCase() : undefined);
+
+/** Change la couleur d'un agent (direction seulement). */
+export async function changerCouleurAgent(agentId: string, couleur: string): Promise<Retour> {
+  if (!(await estDirection())) return REFUS;
+  const c = couleurValide(couleur);
+  if (!c || !/^[\w-]{3,80}$/.test(agentId)) return { ok: false, message: "Couleur invalide." };
+  await sbComptes("rpc/bo_patch_doc", {
+    method: "POST",
+    body: JSON.stringify({ p_table: "bo_agentfi", p_id: agentId, p_patch: { color_main: c, "Modified Date": new Date().toISOString() } }),
+  });
+  revalidateTag("bo_agentfi", { expire: 0 });
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Couleur enregistrée." };
+}
+
 export async function creerAgent(input: {
-  prenom: string; nom: string; email: string; portable?: string; poste?: string; role: Role;
+  prenom: string; nom: string; email: string; portable?: string; poste?: string; role: Role; couleur?: string;
 }): Promise<Retour> {
   if (!(await estDirection())) return REFUS;
   const prenom = input.prenom.trim(), nom = input.nom.trim().toUpperCase(), email = input.email.trim().toLowerCase();
@@ -322,6 +341,7 @@ export async function creerAgent(input: {
         initiales: `${prenom[0] ?? ""}${nom[0] ?? ""}`.toUpperCase(),
         ...(input.portable?.trim() ? { "portable (TXT)": input.portable.trim() } : {}),
         ...(input.poste?.trim() ? { Poste: input.poste.trim() } : {}),
+        ...(couleurValide(input.couleur) ? { color_main: couleurValide(input.couleur) } : {}),
         start_date: now, "Created Date": now, "Modified Date": now,
       },
     }),

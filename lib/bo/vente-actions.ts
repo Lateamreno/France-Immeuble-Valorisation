@@ -19,6 +19,17 @@ const SB_URL = process.env.SUPABASE_URL ?? "https://sojtmhdrzmdbtqborxsi.supabas
 const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const ID = /^[0-9a-z_]+x?[0-9a-z_]*$/i;
 
+/** Le type d'une pièce d'après son nom : la messagerie du destinataire l'ouvre avec. */
+const typeDe = (nom: string) => {
+  const e = nom.toLowerCase().split(".").pop() ?? "";
+  return ({
+    pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif",
+    doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    csv: "text/csv", txt: "text/plain", zip: "application/zip",
+  } as Record<string, string>)[e] ?? "application/octet-stream";
+};
+
 async function patch(table: string, id: string, p: Record<string, unknown>) {
   if (!SB_KEY) throw new Error("Base indisponible.");
   const res = await fetch(`${SB_URL}/rest/v1/rpc/bo_patch_doc`, {
@@ -36,13 +47,41 @@ export async function chargerVente(immeubleId: string): Promise<DonneesVente | n
   return donneesVente(immeubleId).catch(() => null);
 }
 
+/* Retour #644 (MAV, 30/11) : « pouvoir exclure des messages qui n'ont rien à
+   faire ici ». Les messages écartés sont gardés sur la fiche, par leur
+   identifiant de message (stable d'un dossier à l'autre), à défaut par
+   dossier et numéro. Rien n'est touché dans la boîte de l'agent. */
+const CLE_EXCLUS = "vente_echanges_exclus";
+const cleEchange = (e: { messageId?: string; dossier: string; uid: number }) => e.messageId || `${e.dossier}:${e.uid}`;
+
+async function exclusDe(immeubleId: string): Promise<string[]> {
+  if (!SB_KEY) return [];
+  const r = await fetch(`${SB_URL}/rest/v1/bo_immeuble?select=x:data->${CLE_EXCLUS}&id=eq.${encodeURIComponent(immeubleId)}`, {
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` }, cache: "no-store",
+  }).catch(() => null);
+  const [l] = r?.ok ? ((await r.json().catch(() => [])) as { x: unknown }[]) : [];
+  return Array.isArray(l?.x) ? (l.x as unknown[]).map(String) : [];
+}
+
 /** Les e-mails avec les parties — lents (deux recherches IMAP), donc à part. */
 export async function chargerEchanges(immeubleId: string): Promise<
-  { ok: true; echanges: Echange[]; boite: string } | { ok: false; erreur: string }
+  { ok: true; echanges: (Echange & { cle: string; exclu: boolean })[]; boite: string } | { ok: false; erreur: string }
 > {
   if (!ID.test(immeubleId)) return { ok: false, erreur: "Bien introuvable." };
-  const [d, moi] = await Promise.all([donneesVente(immeubleId), compteCourant()]);
-  return echangesVente(d, moi?.agent_id);
+  const [d, moi, exclus] = await Promise.all([donneesVente(immeubleId), compteCourant(), exclusDe(immeubleId)]);
+  const r = await echangesVente(d, moi?.agent_id);
+  if (!r.ok) return r;
+  const set = new Set(exclus);
+  return { ...r, echanges: r.echanges.map((e) => ({ ...e, cle: cleEchange(e), exclu: set.has(cleEchange(e)) })) };
+}
+
+/** Écarte un message du suivi de la vente, ou le remet. */
+export async function exclureEchange(immeubleId: string, cle: string, exclu: boolean): Promise<{ ok: boolean; message: string }> {
+  if (!ID.test(immeubleId) || !cle || cle.length > 300) return { ok: false, message: "Message invalide." };
+  const avant = await exclusDe(immeubleId);
+  const apres = exclu ? [...new Set([...avant, cle])].slice(-500) : avant.filter((x) => x !== cle);
+  await patch("bo_immeuble", immeubleId, { [CLE_EXCLUS]: apres });
+  return { ok: true, message: exclu ? "Message écarté du suivi." : "Message remis dans le suivi." };
 }
 
 /** Ouvre un message trouvé, sans le marquer lu dans la boîte de l'agent. */
@@ -176,6 +215,8 @@ export async function envoyerMailVente(immeubleId: string, m: {
   /** Les adresses ajoutées à la main dans la fenêtre (#572) : un contact du
    *  fichier ou une simple adresse, hors des parties de la vente. */
   ajoutes?: string[];
+  /** Retours #638 et #643 : les pièces jointes déposées depuis la fenêtre. */
+  pieces?: { nom: string; path: string }[];
 }): Promise<{ ok: boolean; message: string }> {
   if (!ID.test(immeubleId)) return { ok: false, message: "Bien introuvable." };
   if (!m.objet.trim() || !m.corps.trim()) return { ok: false, message: "Il faut un objet et un texte." };
@@ -195,10 +236,25 @@ export async function envoyerMailVente(immeubleId: string, m: {
     const raison = p && destinataireInterdit(m.modele ?? "libre", p);
     if (raison) return { ok: false, message: `${p!.nom} : ${raison}.` };
   }
+  /* Les pièces : seulement celles déposées pour CE bien (le chemin le dit), 25 Mo en tout. */
+  const attachments: { filename: string; content: Buffer; contentType: string }[] = [];
+  if (m.pieces?.length) {
+    const { lirePiece } = await import("./piece-dossier");
+    let total = 0;
+    for (const p of m.pieces.slice(0, 10)) {
+      if (!p.path.startsWith(`documents/${immeubleId}/`) || p.path.includes("..")) return { ok: false, message: `Pièce refusée : ${p.nom}.` };
+      const r = await lirePiece(p);
+      if (!r.ok) return { ok: false, message: r.message };
+      total += r.piece.contenu.length;
+      if (total > 25 * 1024 * 1024) return { ok: false, message: "Les pièces dépassent 25 Mo à elles toutes." };
+      attachments.push({ filename: p.nom, content: r.piece.contenu, contentType: typeDe(p.nom) });
+    }
+  }
   try {
     const r = await envoyerPourAgent(moi?.agent_id ?? d.agentId, {
       to: a.join(", "), cc: cc.length ? cc.join(", ") : undefined,
       subject: m.objet.trim(), text: m.corps, replyTo: moi?.email,
+      attachments: attachments.length ? attachments : undefined,
       boiteObligatoire: true,
     });
     revalidatePath(`/bien/${immeubleId}`);

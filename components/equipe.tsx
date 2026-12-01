@@ -14,12 +14,21 @@ import { useState, useTransition } from "react";
 import { Modale } from "@/components/modale";
 import { Pastille } from "@/components/pastille";
 import { Copier } from "@/components/copier";
-import { changerActif, changerRole, creerAgent, inviterAgent, lienAgent, poserMotDePasse } from "@/lib/auth/actions";
+import { changerActif, changerCouleurAgent, changerRole, creerAgent, inviterAgent, lienAgent, poserMotDePasse } from "@/lib/auth/actions";
+import { Avatar } from "@/components/avatar";
+
+/* Retour #641 : une couleur par agent, celle de ses initiales en haut du
+   tableau de bord. Quelques teintes franches d'abord, et le nuancier du
+   navigateur pour le reste. */
+const TEINTES = ["#e8590c", "#c92a2a", "#a61e4d", "#862e9c", "#5f3dc4", "#1971c2", "#0c8599", "#2b8a3e", "#5c940d", "#495057"];
 import type { Role } from "@/lib/auth/jeton";
 
 export type LigneEquipe = {
   agentId: string;
   nom: string;
+  /** La couleur de l'agent (`color_main`) et ses initiales. */
+  couleur?: string;
+  initiales?: string;
   /** L'agent est encore dans la maison (fiche agent active). */
   actifBo: boolean;
   compte: {
@@ -65,7 +74,7 @@ export function Equipe({ lignes }: { lignes: LigneEquipe[] }) {
       <div className="eqp-table">
         <table>
           <thead>
-            <tr><th>Agent</th><th>Accès</th><th>Rôle</th><th>Dernière connexion</th><th /></tr>
+            <tr><th>Agent</th><th>Couleur</th><th>Accès</th><th>Rôle</th><th>Dernière connexion</th><th /></tr>
           </thead>
           <tbody>
             {visibles.map((l) => {
@@ -73,6 +82,10 @@ export function Equipe({ lignes }: { lignes: LigneEquipe[] }) {
               return (
                 <tr key={l.agentId} className={!l.actifBo && !c ? "eqp-ancien" : undefined}>
                   <td><b>{l.nom}</b>{c && <span className="eqp-mail">{c.email}</span>}</td>
+                  <td>
+                    <CouleurAgent ligne={l} disabled={pending}
+                      onChoix={(c) => agir(() => changerCouleurAgent(l.agentId, c))} />
+                  </td>
                   <td>
                     {!c ? <Pastille ton="gris">Pas d&apos;accès</Pastille>
                       : !c.actif ? <Pastille ton="rouge">Coupé</Pastille>
@@ -122,8 +135,22 @@ export function Equipe({ lignes }: { lignes: LigneEquipe[] }) {
   );
 }
 
+/* Le nuancier signale chaque mouvement : on n'enregistre qu'une fois la
+   couleur choisie (nuancier refermé), pas à chaque teinte survolée. */
+function CouleurAgent({ ligne, disabled, onChoix }: { ligne: LigneEquipe; disabled: boolean; onChoix: (c: string) => void }) {
+  const [c, setC] = useState(ligne.couleur ?? "#e8590c");
+  return (
+    <label className="eqp-coul" title="Couleur de ses initiales en haut du tableau de bord">
+      <Avatar initiales={ligne.initiales ?? "?"} couleur={c} petit />
+      <input type="color" value={c} disabled={disabled}
+        onChange={(e) => setC(e.target.value)}
+        onBlur={() => { if (c !== (ligne.couleur ?? "#e8590c")) onChoix(c); }} />
+    </label>
+  );
+}
+
 function NouvelAgent({ onFermer, onFait }: { onFermer: () => void; onFait: (message: string) => void }) {
-  const [v, setV] = useState({ prenom: "", nom: "", email: "", portable: "", poste: "", role: "agent" as Role });
+  const [v, setV] = useState({ prenom: "", nom: "", email: "", portable: "", poste: "", role: "agent" as Role, couleur: TEINTES[5] });
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const champ = (k: keyof typeof v, label: string, type = "text") => (
@@ -152,6 +179,15 @@ function NouvelAgent({ onFermer, onFait }: { onFermer: () => void; onFait: (mess
       {champ("email", "E-mail professionnel", "email")}
       {champ("portable", "Portable (facultatif)", "tel")}
       {champ("poste", "Poste (facultatif)")}
+      <span className="mlab">Couleur (en haut du tableau de bord)</span>
+      <div className="eqp-teintes">
+        {TEINTES.map((t) => (
+          <button key={t} type="button" className={`eqp-teinte${v.couleur === t ? " on" : ""}`} style={{ background: t }}
+            aria-label={`Couleur ${t}`} onClick={() => setV({ ...v, couleur: t })} />
+        ))}
+        <input type="color" value={v.couleur} onChange={(e) => setV({ ...v, couleur: e.target.value })} title="Une autre couleur" />
+        <Avatar initiales={`${v.prenom[0] ?? ""}${v.nom[0] ?? ""}`.toUpperCase() || "?"} couleur={v.couleur} />
+      </div>
       <span className="mlab">Rôle</span>
       <select className="min" value={v.role} onChange={(e) => setV({ ...v, role: e.target.value as Role })}>
         <option value="agent">Agent</option>
