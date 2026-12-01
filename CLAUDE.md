@@ -915,8 +915,8 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
 `docs/PORTAILS.md` ; lectures : `docs/PORTAILS-SELOGER.md`,
 `docs/PORTAILS-LEBONCOIN.md`.
 
-- **État au 01/12 : toute la chaîne est écrite, rien n'est branché.** Sans
-  identifiants, le bouton fait une **simulation** : l'annonce est fabriquée et
+- **État au 01/12 : toute la chaîne est écrite, pour les deux portails ; rien
+  n'a encore été éprouvé chez eux.** Sans identifiants, le bouton fait une **simulation** : l'annonce est fabriquée et
   vérifiée contre le schéma du portail, rien ne part.
 - **Trois règles, tenues dans `lib/bo/portails-serveur.ts`** : rien ne part
   sans le clic d'une personne connectée, sur un bien au statut 6 ou 7 sous
@@ -937,8 +937,12 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   1 600 px vont dans le seau **public** `annonces` au clic « Publier » et en
   sortent au retrait. Une **capture Street View est écartée** (§7.8). Ne
   jamais y déposer autre chose que les photos d'une annonce publiée.
-- **Lieu** : code postal et commune seulement ; la rue sans numéro ne part que
-  si `SELOGER_LIEU` / `LBC_LIEU` vaut `quartier`. Jamais le numéro.
+- **Lieu** (MAV, 01/12 : « ok pour la rue ») : la rue part, **sans numéro ni
+  point sur la carte** ; `SELOGER_LIEU=ville` / `LBC_LIEU=ville` reviennent à
+  la commune seule. Jamais le numéro.
+- **DPE** (MAV, 01/12) : les portails n'ont qu'une case ; elle porte la
+  **meilleure** lettre des lots, le texte détaille le DPE de chaque lot et
+  garde la mention des logements F et G.
 - **SeLoger** : bac à sable tant que `SELOGER_ENV` ne vaut pas `production` —
   c'est MAV qui bascule. Le jeton dure 24 h et doit être réutilisé : gardé
   chiffré dans `fi_portail_etat`. Pas de type « immeuble de rapport » chez eux
@@ -951,12 +955,20 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   vues et contacts — lecture seule chez le portail.
 - L'état technique des portails vit dans `fi_portail_etat` (serveur seul) :
   `fi_reglages` a une liste fermée de clés et refuse les autres.
-- **Leboncoin** : a un type « Immeuble » (21) mais aucun champ de loyer ni de
-  rendement. L'envoi est **bloqué** : la page d'authentification de leur
-  documentation n'a pas été lue (site derrière une connexion), et rien n'est
-  deviné. Les **biens vendus** sont calculés (`leboncoin-vendus.ts`) mais sans
-  écran : leur liste n'a pas de type pour un immeuble, et la rue comme le prix
-  réel d'une vente restent à trancher par MAV.
+- **Leboncoin** : aucun champ de loyer ni de rendement, le texte et la photo
+  les portent. Un immeuble entier est de type **« Autre » (22)** (MAV, 01/12).
+  Environnement de **test** tant que `LBC_ENV` ne vaut pas `production`. Le
+  nom de partenaire et la clé d'API suffisent : le BO demande lui-même le
+  jeton de renouvellement à Leboncoin et le garde chiffré. Leur envoi est
+  asynchrone — le sort d'une annonce arrive sur `/api/leboncoin/feedback`
+  (signature HMAC), ou se relit. Les **biens vendus** sont calculés
+  (`leboncoin-vendus.ts`) mais sans écran : leur liste n'a pas de type pour
+  un immeuble.
+- Un contact de portail ne crée pas de recherche, **sauf si le portail
+  transmet la recherche elle-même** (SeLoger, « recherche déposée ») : elle
+  est gardée et le contact entre en note D (MAV, 01/12).
+- Réglages › Portails d'annonces (direction) : état du branchement, adresses
+  à donner, essais dans les environnements de test, relève à la demande.
 - Les identifiants des portails sont posés dans Vercel par MAV ; ne pas
   ouvrir un lien à usage unique qui porte une clé d'API.
 

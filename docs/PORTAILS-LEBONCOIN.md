@@ -2,8 +2,8 @@
 
 Lecture du 01/12/26. Leur site de documentation (`doc-lbc.import.prod.advgo.net`)
 est derrière une connexion : tout ce qui suit vient de ce que MAV a transmis —
-deux fichiers OpenAPI et deux pages recopiées. **Trois pages n'ont pas encore
-été lues** (§6) ; rien de ce qu'elles décrivent n'est deviné dans le code.
+deux fichiers OpenAPI et deux pages recopiées. Les pages d'authentification, de retours, de suivi et de statistiques ont été
+collées par MAV le 01/12 (§6 et §6 bis).
 
 Interlocuteur : l'équipe d'intégration des partenaires immobiliers de Leboncoin
 (alias à garder en copie de chaque réponse : il est dans l'e-mail reçu par MAV).
@@ -121,29 +121,83 @@ Retour sur un contact (`POST /api/import-ads-leads-api/v1/feedback` : `status`
 `in_progress` / `unreachable` / `done`, `is_sold`) : **pas écrit** — le service
 n'existe pas encore, et l'accès se demande au contrat.
 
-## 6. Ce qui manque pour envoyer
+## 6. Authentification (page lue le 01/12)
 
-| Manque | Pourquoi c'est bloquant |
-|---|---|
-| Page **« Authentication Flow »** | Où demander le jeton, avec quoi, comment le renouveler. Sans elle, `jetonLeboncoin()` rend `null` et tout reste en simulation |
-| Page **webhook de statuts** (« feedback ») | Savoir si l'annonce est en ligne, refusée, retirée ; récupérer son adresse publique |
-| Page **« broadcast monitoring »** | Relire l'état de toutes les annonces ; peut-être les statistiques |
-| Identifiants | `LBC_PARTNER_NAME`, `LBC_API_KEY`, `LBC_CLIENT_ID`, `LBC_CLIENT_SECRET`, `LBC_REFRESH_TOKEN`, `LBC_USER_ID` (posés par MAV dans Vercel) |
+| | Test | Production |
+|---|---|---|
+| Jeton (Cognito) | `https://import-pool-qa.auth.eu-west-3.amazoncognito.com/oauth2/token` | `https://import-pool-prod.auth.eu-west-3.amazoncognito.com/oauth2/token` |
+| API | `https://api-import.qa3.bon-coin.net` | `https://api-import.bon-coin.net` |
 
-**Statistiques** (vues, clics, contacts) : rien dans ce qui a été lu. À chercher
-dans la page de suivi des diffusions, sinon à demander à Leboncoin.
+- **Jeton d'accès (une heure)** : `POST /oauth2/token`, en `application/x-www-form-urlencoded`,
+  `grant_type=refresh_token`, `refresh_token`, `client_id`, `client_secret`.
+- **Jeton de renouvellement expiré** (il vaut un an) : `POST <API>/api/refresh-token`, corps `{}`,
+  en-têtes `HTTP_AUTH_IDENTITY` (nom de partenaire), `HTTP_AUTH_DATE`, `HTTP_AUTH_HMAC` =
+  HMAC-SHA256(clé d'API, date). Rend `ClientCredentials { ClientID, ClientSecret }`,
+  `RefreshToken`, `ExpireIn`.
 
-Pas d'interface pour voir les annonces envoyées en environnement de test :
-Leboncoin fournit des captures sur demande.
+Ce que fait le BO (`jetonLeboncoin`, `lib/bo/leboncoin-serveur.ts`) : le jeton d'accès est
+réutilisé tant qu'il vaut (gardé chiffré, `fi_portail_etat`). Les identifiants sont essayés
+dans l'ordre : ceux que le BO a renouvelés lui-même, ceux posés dans Vercel, puis un
+renouvellement par la clé d'API — seulement si Leboncoin a **refusé** les précédents, jamais
+sur une panne. **Le nom de partenaire et la clé d'API suffisent donc** : `LBC_CLIENT_ID`,
+`LBC_CLIENT_SECRET` et `LBC_REFRESH_TOKEN` sont facultatifs.
+
+**Environnement** : test tant que `LBC_ENV` ne vaut pas `production`. C'est MAV qui bascule.
+
+## 6 bis. Retours sur une annonce, suivi, statistiques (pages lues le 01/12)
+
+- **Notification de statut** : Leboncoin appelle `POST /api/leboncoin/feedback` avec
+  `{ partner_unique_reference, site, status, url?, note? }`. Statuts : `ad_online` (avec
+  l'adresse de l'annonce), `ad_edited`, `ad_deleted`, `ad_rejected_technical`,
+  `ad_rejected_moderation` (ces deux-là avec `note`). Réponse attendue :
+  `{ result: { code, message } }`. Authentification au choix du partenaire ; le BO accepte la
+  **signature HMAC** (`X-Hmac-Signature` = HMAC-SHA256(clé d'API + nom de partenaire,
+  horodatage + corps), `X-Hmac-Timestamp` de moins de cinq minutes) — aucun secret de plus —
+  ou un jeton (`Authorization: Bearer`, `LBC_FEEDBACK_TOKEN`). Sans l'une des deux : refusé.
+  Leur page dit que les noms d'en-têtes sont « à confirmer avec votre chef de projet ».
+- **Statut d'une annonce** : `GET /api/v2/ads/status/{reference}` → `{ status, url }`.
+  Annonces en ligne : `GET /api/v2/ads/online/user/{user_id}`.
+- **Suivi d'intégration** : `GET /api/monitoring/v1/ads/user_id/{user_id}` → date de diffusion
+  et `error_message` par annonce.
+- **Comptes actifs** : `GET /api/contract/partner-active-user-ids`.
+- **Statistiques** : `GET /api/stats/v1/ads/user_id/{user_id}?partner_unique_references=…`
+  (500 au plus) → par annonce `views`, `Phones` (numéro affiché), `Calls`, `missedCalls`,
+  `Attendedcallspercentage`, `Totalmessages`, `Totalfavorites`. **Réservé aux comptes
+  « éligibles »** (`GET /api/stats/v1/eligible/user_id/{user_id}`, 403 sinon) : à demander à
+  Leboncoin si le compte ne l'est pas.
+
+Un refus (technique ou modération) ne « retire » pas l'annonce côté BO : l'écran le dit avec
+le message de Leboncoin, l'agent corrige et renvoie — l'annonce est alors recréée.
+
+## 6 ter. Décisions de MAV du 01/12
+
+- **Type d'un immeuble entier : « Autre » (22)**. Leur liste propose aussi « 21 Building » :
+  `LBC_TYPE_IMMEUBLE=21` y revient.
+- **La rue part, sans numéro ni point sur la carte** (`LBC_LIEU=ville` pour s'en tenir à la
+  commune).
+- **DPE** : la case unique porte la **meilleure** lettre des lots ; le texte détaille le DPE
+  de chaque lot et garde la mention des logements F et G.
+- **Biens vendus** : le prix réel s'affiche, la rue part. Pour un immeuble, le type reste
+  bloqué : leur liste (maison, appartement, terrain, bureau) n'a pas « autre ».
+
+## 6 quater. Ce qui reste
+
+- Éprouver l'envoi dans leur environnement de test avec les vrais identifiants
+  (Réglages › Portails, ou `/api/claude/portails?lbc=verifier` puis `?lbc=essai`).
+- Donner à leur chef de projet l'adresse des retours, une fois le lot en ligne.
+- Écran des biens vendus ; retour sur un contact (`…/import-ads-leads-api/v1/feedback`).
 
 ## 7. Variables
 
 | Variable | Rôle |
 |---|---|
-| `LBC_PARTNER_NAME`, `LBC_API_KEY` | Nom de partenaire et clé d'API (reçus par lien à usage unique) |
-| `LBC_CLIENT_ID`, `LBC_CLIENT_SECRET`, `LBC_REFRESH_TOKEN` | Les trois valeurs qui servent à obtenir le jeton d'accès. La page « Authentification » dit : « Le client_secret, client_id et refresh token sont fournis par l'équipe technique leboncoin » ; la procédure elle-même n'a pas encore été lue |
-| `LBC_USER_ID` | Le compte de l'agence, à défaut de webhook de contrat |
-| `LBC_WEBHOOK_SECRET` | Clé de signature du webhook de contrat |
+| `LBC_PARTNER_NAME`, `LBC_API_KEY` | Nom de partenaire et clé d'API. Suffisent à obtenir un jeton |
+| `LBC_USER_ID` | Le compte de l'agence où publier, à défaut de notification de contrat |
+| `LBC_CLIENT_ID`, `LBC_CLIENT_SECRET`, `LBC_REFRESH_TOKEN` | Facultatifs : les identifiants du jeton, si on préfère les poser que laisser le BO les demander |
+| `LBC_ENV` | `production` pour publier pour de bon ; sinon environnement de test |
+| `LBC_FEEDBACK_TOKEN` | Facultatif : jeton des retours sur les annonces, à la place de la signature HMAC |
+| `LBC_WEBHOOK_SECRET` | Clé de signature de la notification de contrat |
 | `LBC_LEADS_TOKEN` | Jeton des contacts poussés |
-| `LBC_LIEU` | `ville` (défaut) ou `quartier` |
-| `LBC_API_URL` | Autre serveur (environnement de test) |
+| `LBC_LIEU` | `ville` pour ne donner que la commune ; sinon la rue sans numéro |
+| `LBC_TYPE_IMMEUBLE` | `21` pour « Building » ; sinon « Autre » (22) |
+| `LBC_API_URL`, `LBC_AUTH_URL` | Autres adresses (faux serveur d'essai : `scripts/faux-leboncoin.mts`) |

@@ -58,12 +58,19 @@ de MAV).
 
 | | Leboncoin | SeLoger |
 |---|---|---|
-| Documentation | Annonces, biens vendus, contrat, contacts : lus. **Authentification, webhook de statuts, suivi des diffusions : non lus** | Lue |
-| Identifiants | `LBC_PARTNER_NAME`, `LBC_API_KEY`, `LBC_CLIENT_ID`, `LBC_CLIENT_SECRET`, `LBC_REFRESH_TOKEN`, `LBC_USER_ID` ; puis `LBC_WEBHOOK_SECRET`, `LBC_LEADS_TOKEN` | `SELOGER_CLIENT_ID`, `SELOGER_CLIENT_SECRET`, `SELOGER_INTERMEDIARY_ID`, `SELOGER_WEBHOOK_SECRET`, `SELOGER_LEADS_KEY` (deux secrets que nous choisissons, 16 caractères au moins) — accès à demander à leur équipe partenaires, contrat MySeLoger Pro |
-| Envoi | Bloqué par la page d'authentification | Prêt ; à éprouver en bac à sable (`/api/claude/portails?seloger=essai`) |
-| Statut de l'annonce | À écrire à la lecture du webhook de statuts | Écrit (webhook + relecture) |
-| Statistiques | Rien dans ce qui a été lu | Écrites : affichages en recherche, ouvertures, contacts e-mail et téléphone |
+| Documentation | Lue (fichiers et pages transmis par MAV le 01/12) | Lue |
+| Identifiants | `LBC_PARTNER_NAME`, `LBC_API_KEY`, `LBC_USER_ID` posés par MAV le 01/12 | `SELOGER_CLIENT_ID`, `SELOGER_CLIENT_SECRET`, `SELOGER_INTERMEDIARY_ID`, puis deux secrets que nous choisissons (`SELOGER_WEBHOOK_SECRET`, `SELOGER_LEADS_KEY`, 16 caractères au moins) — MAV doit répondre à leur e-mail (nom du logiciel, les trois API) |
+| Envoi | Écrit ; essayé contre un faux serveur ; à éprouver dans leur environnement de test | Écrit ; essayé contre un faux serveur ; à éprouver dans leur bac à sable |
+| Statut de l'annonce | Écrit (notification signée + relecture) | Écrit (notification + relecture) |
+| Statistiques | Écrites : ouvertures, appels, messages, favoris, numéro affiché — si le compte y est « éligible » | Écrites : affichages en recherche, ouvertures, contacts e-mail et téléphone |
 | Contacts | Écrits ; service annoncé pour début 2027 | Écrits (notification + relève) |
+| Biens vendus | Calculés ; pas d'écran (type d'un immeuble à faire trancher par Leboncoin) | — |
+
+**Décisions de MAV du 01/12** : la rue part, sans numéro ni point sur la carte ; la case DPE
+porte la meilleure lettre, le texte détaille chaque lot ; immeuble = « Autre » chez Leboncoin ;
+pas de recherche créée d'office pour un contact de portail, sauf si le portail transmet la
+recherche elle-même (elle est alors gardée, le contact entre en note D) ; prix réel affiché et
+rue transmise pour un bien vendu.
 
 ## Points à ne pas perdre
 
