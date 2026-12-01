@@ -387,6 +387,12 @@ qui reste vrai pour les salves et les relances groupées). Un message individuel
 part de la boîte de l'agent **ou ne part pas** (`boiteObligatoire`) : plus de
 repli sur une adresse de service.
 
+**Relance d'une personne sans lien (MAV, 26/11, retour #642, revirement de la
+règle du 28/09).** « C'est pas obligé de mettre le lien si on envoie le
+dossier. » La relance d'UNE personne part dès que le PDF du dossier est joint ;
+elle n'est retenue que s'il n'y a ni lien valable ni PDF. Le SMS, qui ne peut
+rien joindre, et la **relance groupée** d'un bien exigent toujours le lien.
+
 **Commun aux deux routes :** doctrine héritée du netlinking — **validation
 humaine avant tout envoi**. L'app prépare, MAV/agent envoie. Aucun envoi
 automatique, jamais.
@@ -456,6 +462,9 @@ arbitrage de MAV, ne pas y revenir sans lui.
     `/envoyer/rcs` type `single` avec un SMS de repli ≤ 145 car., lien
     transfer.it compris — MAV 02/11 : « il passait de mon côté »).
     Essai à un seul numéro dans Réglages › Envois, au compte de MAV seul.
+  - **SMS de repli (MAV, 25/11, #635)** : il garde **toujours le rendement** ;
+    la surface, puis le prix, sautent avant lui quand les 145 caractères
+    manquent. Plus de « 3 = visite ».
   - Les boutons touchés arrivent en POST JSON sur `/api/mailingvox/rcs`
     (`traiterEvenementsRcs`), adresse à coller **à la main** dans le compte
     MailingVox (leur API ne la pose pas ; bouton « Copier l'adresse du
@@ -723,6 +732,11 @@ visite ni offre ; **D** inscrit de lui-même sur le site, sans échange.
   « Manuel » écrit par un agent → C. Le BO l'appelle aussi pour la visite
   programmée (retour #523, antérieur). Ne pas écrire `Note` par un autre chemin
   pour une montée d'office.
+- **Saisi à la main → C (MAV, 01/12, #646)** : un acquéreur créé par un agent
+  (`createContact`, case « Acheter », sans source Site ni Portail, sans note
+  choisie) et une recherche saisie par un agent (`enregistrerRecherche` sans
+  `origine`) appellent `fi_note_monter(…, 'C')`. Une fiche née du site ou d'un
+  portail reste D.
 - **On ne fait que monter.** Une note qu'un agent **baisse à la main** garde la
   trace (`note_baissee`) et ne remonte pas d'office au niveau d'où elle vient ;
   un acte plus fort la remonte quand même (baissée de B à C : une vente la
@@ -1163,6 +1177,28 @@ quand `peutReviser()` est faux).
   allumer sans lui : la première se voit de toute l'équipe, la seconde gêne le
   travail sur deux écrans.
 - `GARDE_ESSAI=on` force les freins sur un poste sans connexion, pour les essayer.
+
+## 10 octies. Matching : trois règles posées le 01/12/26
+
+- **L'occupation se relit sur l'état locatif** (#634) : lots principaux
+  seulement — ni caves, ni parkings, ni annexes, ni lots rattachés ; un lot au
+  bail « n.c. » mais au loyer saisi est occupé (`repartitionDes`, même règle
+  que l'annonce Plein Bail). Le champ `occupation_lots` de la fiche, calculé
+  dans la base, reste faux sur certaines fiches (0 % à Corbeil-Essonnes, onze
+  logements loués) : à corriger à sa source.
+- **Le rendement suit le prix** dans « Trouver des acquéreurs » (#633) : mêmes
+  loyers potentiels ÷ prix tiré au curseur, sauf valeur tapée à la main. Sous
+  le compteur, le nombre de recherches qui échouent sur le seul budget ou le
+  seul rendement minimum.
+- **Arrondissements** (#636) : une recherche peut viser « Paris 18e (75) »
+  (aussi Lyon, Marseille). Les fiches disent « Paris » : le matching lit
+  l'arrondissement dans le code postal (`memeVille`, `lib/bo/villes.ts`) ; sans
+  code postal, il n'écarte pas. « Paris (75) » et l'ancien « Paris » valent
+  pour tous les arrondissements.
+- **Formation** (#639, #640) : le cours suit le mandat du BO — semi-exclusif
+  sans honoraire quand le vendeur vend lui-même, pas de clause pénale
+  (articles 6.2 et 7). MAV pense le contraire pour la clause pénale (26/11) :
+  à trancher avec lui avant de toucher au quiz ou au mandat.
 
 ## 11. À trancher plus tard (non bloquant pour M1)
 - Nom + domaine du produit (conditionne le domaine de la boîte `devis@`).
