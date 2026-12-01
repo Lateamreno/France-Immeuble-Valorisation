@@ -1210,10 +1210,14 @@ quand `peutReviser()` est faux).
   l'arrondissement dans le code postal (`memeVille`, `lib/bo/villes.ts`) ; sans
   code postal, il n'écarte pas. « Paris (75) » et l'ancien « Paris » valent
   pour tous les arrondissements.
-- **Formation** (#639, #640) : le cours suit le mandat du BO — semi-exclusif
-  sans honoraire quand le vendeur vend lui-même, pas de clause pénale
-  (articles 6.2 et 7). MAV pense le contraire pour la clause pénale (26/11) :
-  à trancher avec lui avant de toucher au quiz ou au mandat.
+- **Formation** (#639, #640) : le cours suit le mandat **imprimé**
+  (`lib/bo/mandat-doc.ts`), qui a une clause pénale : refus sans motif
+  légitime d'un acquéreur présenté aux conditions du mandat, vente sans nous
+  pendant l'exclusivité, vente dans les douze mois à un acquéreur présenté →
+  indemnité égale aux honoraires. Le semi-exclusif est une exclusivité à durée
+  saisie (90 jours par défaut) qui devient un mandat simple. Piège vécu le
+  01/12 : `lib/mandat-texte.ts` (sans clause pénale, « articles 6.2 et 7 »)
+  n'est plus imprimé depuis octobre — ne jamais s'en servir comme référence.
 
 ## 11. À trancher plus tard (non bloquant pour M1)
 - Nom + domaine du produit (conditionne le domaine de la boîte `devis@`).
