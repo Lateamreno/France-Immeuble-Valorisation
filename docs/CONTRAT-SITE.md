@@ -1078,3 +1078,32 @@ ne dépend d'aucun bloqueur ; garder un compteur de **recherches sans
 résultat** par critères (ville, budget), c'est ce qui dit quels biens il nous
 manque ; noter la **position** moyenne de l'annonce dans les listes, pour
 distinguer une annonce peu vue d'une annonce vue et pas ouverte.
+
+
+## 20. Les favoris du compte (demande du site, 01/12/26)
+
+Le site déposait le type `favori` depuis le 05/11 ; le BO ne le lisait pas et
+répondait 503 (« Type d'envoi pas encore lu par le BO », règle du 30/10). **Lu
+depuis le 01/12.**
+
+```json
+{ "type": "favori", "ref": "<uuid>", "compte": "<clé du compte>",
+  "bien": "<id de biens_a_vendre>", "action": "ajouter" | "retirer",
+  "bienTitre": "Immeuble de rapport de 4 lots à Melun (Melun)" }
+```
+
+- Le BO garde la liste des favoris sur la fiche contact et écrit une ligne au
+  suivi du contact. C'est un signal pour l'agent : aucune notification, aucune
+  demande à traiter, la note de l'acquéreur ne change pas.
+- **200** : enregistré, ou déjà enregistré (même `ref`).
+- **422**, définitif — ne pas renvoyer : `action` autre que `ajouter` ou
+  `retirer` ; `bien` absent, illisible, inconnu du BO ou jamais publié sur le
+  site.
+- **503**, à réessayer : le compte n'est pas encore rattaché à un contact
+  (« Compte pas encore rattaché à un contact ») — comme pour tous les envois du
+  compte, le dépôt `compte` est peut-être encore dans la file. Le corps de la
+  réponse dit toujours la raison (`message`).
+- Un favori sur un bien sorti de la vente depuis s'enregistre quand même : le
+  bien a été publié, l'intérêt du client reste vrai.
+- Rien n'est déposé en retour : le site reste la source de la liste affichée au client.
+

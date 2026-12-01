@@ -1717,6 +1717,48 @@ async function rechercheDuPortail(
   await rpc("bo_patch_doc", { p_table: "bo_question", p_id: questionId, p_patch: { RECHERCHE: id } }).catch(() => undefined);
 }
 
+/**
+ * `favori` (site, 01/12/26) : le client ajoute un bien à ses favoris, ou l'en
+ * retire, depuis son compte. Le BO en garde la liste sur la fiche contact
+ * (`favoris_site`) et une ligne au suivi du contact — c'est un signal pour
+ * l'agent, pas une demande : rien ne sonne, rien n'est à traiter, la note de
+ * l'acquéreur ne bouge pas.
+ *
+ * `bien` est l'identifiant de `biens_a_vendre`, c'est-à-dire celui de la fiche.
+ * Il n'est reconnu que si la fiche a été publiée sur le site un jour : un
+ * identifiant deviné ne rattache rien. Un favori déposé tard, sur un bien
+ * sorti de la vente depuis, s'enregistre quand même.
+ */
+async function recevoirFavori(ref: string, b: Record<string, unknown>) {
+  const action = b.action === "ajouter" || b.action === "retirer" ? b.action : null;
+  if (!action) throw new LeadInvalide("Action attendue : ajouter ou retirer.");
+  const bien = T(b.bien, 80);
+  if (!bien || !/^[\w-]+$/.test(bien)) throw new LeadInvalide("Bien absent ou illisible.");
+  const { contactId } = await contactDuCompte(b);
+  const [c] = await lire(`bo_contact?select=id,data&id=eq.${encodeURIComponent(contactId)}`);
+  if (!c) throw new LeadPasPret("Contact introuvable.");
+  const refs = Array.isArray(c.data.favoris_site_refs) ? (c.data.favoris_site_refs as unknown[]).map(String) : [];
+  if (refs.includes(ref)) return { deja: true, id: contactId };
+  const [im] = await lire(`bo_immeuble?select=id,data&id=eq.${encodeURIComponent(bien)}`);
+  if (!im || !T(im.data.site_publie_le)) throw new LeadInvalide("Bien inconnu du BO, ou jamais publié sur le site.");
+  const titre = T(b.bienTitre, 200) ?? "un bien du site";
+  const maintenant = new Date().toISOString();
+  const avant = (Array.isArray(c.data.favoris_site) ? c.data.favoris_site : []) as { bien?: string; titre?: string; le?: string }[];
+  const favoris = avant.filter((f) => f && f.bien !== bien);
+  if (action === "ajouter") favoris.push({ bien, titre, le: maintenant });
+  await rpc("bo_patch_doc", {
+    p_table: "bo_contact", p_id: contactId,
+    p_patch: { favoris_site: favoris, favoris_site_refs: [...refs, ref].slice(-60) },
+  });
+  /* La ligne n'est rattachée qu'au contact : sur la carte d'un bien, un suivi
+     « Formulaire » est lu comme le descriptif du propriétaire. */
+  await suiviCompte(`app_site_${ref}`, {
+    type: "Formulaire", contactId,
+    notes: action === "ajouter" ? `A ajouté à ses favoris, depuis son compte du site : ${titre}.` : `A retiré de ses favoris, depuis son compte du site : ${titre}.`,
+  }).catch(() => undefined);
+  return { deja: false, id: contactId };
+}
+
 export async function recevoirLead(b: Record<string, unknown>): Promise<{ deja: boolean; id: string }> {
   const ref = reference(b.ref);
   if (!ref) throw new LeadInvalide("Référence absente ou qui n'est pas un UUID.");
@@ -1744,6 +1786,7 @@ async function rangerLead(ref: string, b: Record<string, unknown>): Promise<{ de
     case "profil_investisseur": return recevoirProfilInvestisseur(ref, b);
     case "coordonnees": return recevoirCoordonnees(ref, b);
     case "recherche_nom": return recevoirRechercheNom(ref, b);
+    case "favori": return recevoirFavori(ref, b);
     /* Règle du 30/10 (§11.1) : un type que le BO ne sait pas encore lire est
        gardé en file par le site (503), jamais jeté. */
     default: throw new LeadPasPret(`Type d'envoi pas encore lu par le BO : ${String(b.type).slice(0, 40)}`);
