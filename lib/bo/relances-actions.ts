@@ -390,9 +390,17 @@ export async function envoyerRelances(
      parallèle, une écriture par ligne). Rend la ligne de journal s'il a
      échoué — rien n'est marqué relancé dans ce cas. */
   const unEnvoi = async (e: (typeof lot)[number]): Promise<string | null> => {
-    const bloques = (e.immeubleIds ?? []).filter((id) => sansLien.has(id));
+    /* Revirement de MAV (retour #642, 26/11) : « c'est pas obligé de mettre
+       le lien si on envoie le dossier. Donc m'empêche pas de relancer pour
+       cela. » La relance d'UNE personne part donc dès que le PDF du dossier
+       est joint ; elle n'est retenue que s'il n'y a ni lien valable ni PDF.
+       La relance groupée garde la règle du 28/09 : toujours un lien. */
+    const individuelle = envois.length === 1;
+    const bloques = (e.immeubleIds ?? []).filter((id) => sansLien.has(id) && !(individuelle && pieces.has(id)));
     if (bloques.length) {
-      return `${e.email} : pas de lien transfer.it valable sur ${bloques.length > 1 ? "des dossiers" : "le dossier"} — à poser sur la fiche (Dossiers).`;
+      return individuelle
+        ? `${e.email} : ni lien transfer.it valable ni PDF de dossier à joindre sur ${bloques.length > 1 ? "des dossiers" : "le dossier"} — à poser sur la fiche (Dossiers).`
+        : `${e.email} : pas de lien transfer.it valable sur ${bloques.length > 1 ? "des dossiers" : "le dossier"} — à poser sur la fiche (Dossiers).`;
     }
     try {
       /* MAV, 16/11 : « j'ai reçu un retour à l'une de mes relances et je le

@@ -8423,6 +8423,8 @@ button { font-weight: 700; }
 
 /* ── Lien transfer.it d'un dossier (fiche, modale, relances) ─────────────── */
 .ldos { margin: -4px 0 12px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 6px; font-size: 12.5px; }
+/* #642 — de quel bien et de quel dossier est ce lien. */
+.ldos-titre { font-family: var(--font-title); font-size: 12.5px; font-weight: 700; color: var(--slate); margin: 8px 0 4px; }
 .ldos.compact { padding: 6px 12px; }
 .ldos-l { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .ldos-a { font-weight: 700; color: var(--green, #3db327); text-decoration: none; }
@@ -8568,6 +8570,12 @@ button { font-weight: 700; }
   font-family: var(--font-body); font-size: 11px; color: var(--gray-txt); text-decoration: underline;
 }
 .notes-trier:hover { color: var(--gold-bo); }
+/* #645 — les notes en grand : un bouton dans l'en-tête, une fenêtre qui écrit dans les mêmes notes. */
+.notes-grand { border: 0; background: none; padding: 2px; margin-left: 6px; cursor: pointer; color: var(--gray-lt); display: inline-grid; place-items: center; vertical-align: middle; }
+.notes-grand:hover { color: var(--gold-bo); }
+.notes-grand svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.notes-fen-zone { display: block; width: 100%; height: min(62vh, 640px); resize: vertical; border: 1px solid var(--line); border-radius: 5px; padding: 12px 14px; font: inherit; font-size: 14px; line-height: 1.55; color: var(--slate); background: #fff; }
+.notes-fen-zone:focus { outline: none; border-color: var(--gold, #b6a359); }
 .brail-notes-t.erreur { color: var(--red); }
 
 /* Retour #456 — la liste de diffusion : photo, prix au m² et renta. */

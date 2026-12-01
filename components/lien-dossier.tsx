@@ -15,8 +15,11 @@ import { useState, useTransition } from "react";
 import { majLienDossier } from "@/lib/bo/actions";
 import { dateLien, expirationParDefaut, lienDuDossier, lienValide, PREAVIS_LIEN_JOURS, VALIDITE_LIEN_JOURS } from "@/lib/bo/lien-dossier";
 
-export function LienDossier({ immeubleId, dossier, ouvert = false, compact = false, onEnregistre }: {
+export function LienDossier({ immeubleId, dossier, ouvert = false, compact = false, titre, onEnregistre }: {
   immeubleId: string;
+  /** De quel bien et de quel dossier on parle, quand plusieurs blocs se
+   *  suivent (retour #642 : « tu n'indiques pas à quel dossier correspond quel lien »). */
+  titre?: string;
   /** Le document du dossier (au moins `_id`, `version`, et le lien s'il existe). */
   dossier: Record<string, unknown>;
   /** Formulaire déplié d'emblée : la modale de création s'en sert. */
@@ -49,6 +52,7 @@ export function LienDossier({ immeubleId, dossier, ouvert = false, compact = fal
 
   return (
     <div className={`ldos${compact ? " compact" : ""}`}>
+      {titre && <div className="ldos-titre">{titre}</div>}
       {!edite && (
         <div className="ldos-l">
           {etat ? (
