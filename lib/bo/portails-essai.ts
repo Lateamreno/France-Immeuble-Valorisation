@@ -5,7 +5,8 @@
 import "server-only";
 import type { ChargeUtile } from "@/lib/diffusion";
 import { annonceSeLoger } from "./seloger";
-import { annonceLeboncoin } from "./leboncoin";
+import { annonceLeboncoin, referenceLeboncoin } from "./leboncoin";
+import { enTraitement } from "./portails-etat";
 import {
   comptesActifsLeboncoin, configLeboncoin, envoyerAnnonceLeboncoin, jetonLeboncoin, statistiquesOuvertesLeboncoin, statutAnnonceLeboncoin,
   supprimerAnnonceLeboncoin, variablesLeboncoin, verifierAnnonceLeboncoin,
@@ -125,7 +126,37 @@ export async function essaiLeboncoin(): Promise<EssaiLeboncoin> {
   /* La mise à jour : le même corps, par la route de modification. */
   const maj = await envoyerAnnonceLeboncoin(a.corps, true);
   details.push(`Mise à jour : ${maj.ok ? "acceptée" : `refusée (${maj.status}) — ${maj.message}`}`);
-  const retrait = await supprimerAnnonceLeboncoin(cfg.reglages.userId ?? "", a.reference);
+  /* Leboncoin refuse toute action sur une annonce qu'il traite encore : on
+     laisse passer quelques secondes, trois fois, avant de conclure. */
+  let retrait = await supprimerAnnonceLeboncoin(cfg.reglages.userId ?? "", a.reference);
+  for (let i = 0; i < 3 && !retrait.ok && enTraitement(retrait.message); i++) {
+    await new Promise((r) => setTimeout(r, 6000));
+    retrait = await supprimerAnnonceLeboncoin(cfg.reglages.userId ?? "", a.reference);
+  }
+  if (!retrait.ok && enTraitement(retrait.message)) {
+    details.push("Retrait : refusé pour l'instant — Leboncoin traite encore l'annonce d'essai.");
+    return {
+      ok: maj.ok,
+      message: "L'envoi et la mise à jour passent. Le retrait est refusé tant que Leboncoin traite l'annonce : cliquez « Retirer l'annonce d'essai » dans quelques minutes.",
+      details,
+    };
+  }
   details.push(`Retrait : ${retrait.ok ? "accepté" : `refusé (${retrait.status}) — ${retrait.message}`}`);
   return { ok: retrait.ok, message: retrait.ok ? "L'envoi vers Leboncoin fonctionne : annonce d'essai acceptée puis supprimée, dans l'environnement de test." : "L'annonce d'essai est partie mais n'a pas pu être supprimée.", details };
+}
+
+/** Retire l'annonce d'essai restée dans l'environnement de test (retrait refusé pendant son traitement). */
+export async function retirerEssaiLeboncoin(): Promise<EssaiLeboncoin> {
+  const cfg = await configLeboncoin();
+  if (!cfg.branche || !cfg.reglages.userId) return { ok: false, message: cfg.blocage ?? "Leboncoin n'est pas branché.", details: [] };
+  if (cfg.env === "production") return { ok: false, message: "Refusé : LBC_ENV vaut « production ». L'annonce d'essai n'existe que dans l'environnement de test.", details: [] };
+  const reference = referenceLeboncoin(FICTIF.reference);
+  const r = await supprimerAnnonceLeboncoin(cfg.reglages.userId, reference);
+  if (r.ok) return { ok: true, message: "Annonce d'essai retirée de l'environnement de test.", details: [] };
+  if (r.status === 404) return { ok: true, message: "Aucune annonce d'essai chez Leboncoin : rien à retirer.", details: [] };
+  return {
+    ok: false,
+    message: enTraitement(r.message) ? "Leboncoin traite encore l'annonce d'essai : réessayez dans quelques minutes." : "Leboncoin n'a pas retiré l'annonce d'essai.",
+    details: [`Réponse (${r.status}) : ${r.message}`],
+  };
 }

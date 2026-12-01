@@ -11,7 +11,7 @@ import { authActive, compteCourant, estDirection } from "@/lib/auth/comptes";
 import { PORTAILS, type AnnoncePortail, type Portail } from "./portails";
 import { enLigne, lectureNote, libelleStatut, tauxContact, type PublicationPortail, type TonEtat } from "./portails-etat";
 import { actualiser, ecrireMemoire, preparerPortails, publier, releverPortails, retirer, type Envoi, type ResultatPortail } from "./portails-serveur";
-import { abonnerRetoursSeLoger, essaiLeboncoin, essaiSeLoger, verifierLeboncoin } from "./portails-essai";
+import { abonnerRetoursSeLoger, essaiLeboncoin, essaiSeLoger, retirerEssaiLeboncoin, verifierLeboncoin } from "./portails-essai";
 
 export type ApercuPortail = {
   portail: Portail;
@@ -210,4 +210,10 @@ export async function verifierBranchementLeboncoin(): Promise<Retour> {
 export async function essayerLeboncoin(): Promise<Retour> {
   if (!(await estDirection())) return { ok: false, message: "Réservé à la direction." };
   return essaiLeboncoin();
+}
+
+/** Retire l'annonce d'essai restée dans l'environnement de test de Leboncoin. */
+export async function retirerEssaiLbc(): Promise<Retour> {
+  if (!(await estDirection())) return { ok: false, message: "Réservé à la direction." };
+  return retirerEssaiLeboncoin();
 }

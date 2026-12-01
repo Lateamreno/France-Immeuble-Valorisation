@@ -19,7 +19,7 @@
 // Rien ici ne publie une annonce réelle et rien n'écrit sur une fiche.
 import { jetonClaudeValide } from "@/lib/bo/claude-demandes";
 import { adresseWebhook, annonceParIdentifiant, configSeLoger } from "@/lib/bo/seloger-serveur";
-import { abonnerRetoursSeLoger, essaiLeboncoin, essaiSeLoger, verifierLeboncoin } from "@/lib/bo/portails-essai";
+import { abonnerRetoursSeLoger, essaiLeboncoin, essaiSeLoger, retirerEssaiLeboncoin, verifierLeboncoin } from "@/lib/bo/portails-essai";
 import { configLeboncoin } from "@/lib/bo/leboncoin-serveur";
 import { preparerPortails, releverPortails } from "@/lib/bo/portails-serveur";
 import { deposerPhotos, effacerPhotos } from "@/lib/bo/photos-portails";
@@ -34,6 +34,7 @@ export async function GET(req: Request) {
   if (q.get("seloger") === "essai") return Response.json(await essaiSeLoger());
   if (q.get("lbc") === "verifier") return Response.json(await verifierLeboncoin());
   if (q.get("lbc") === "essai") return Response.json(await essaiLeboncoin());
+  if (q.get("lbc") === "retirer-essai") return Response.json(await retirerEssaiLeboncoin());
   if (q.get("seloger") === "releve") return Response.json({ ok: true, ...(await releverPortails()) });
   if (q.get("seloger") === "abonner") return Response.json(await abonnerRetoursSeLoger());
 

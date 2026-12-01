@@ -16,7 +16,7 @@ import { BAREME_HONORAIRES } from "@/lib/vitrine";
 import { invaliderTable } from "@/lib/bo/cache-tables";
 import { regimeDe } from "@/lib/bo/mandat-doc";
 import { annoncePortail, droitPortail, PORTAILS, type AnnoncePortail, type Portail } from "./portails";
-import { appliquerNote, appliquerRetourLeboncoin, appliquerStatut, appliquerUrls, enLigne, publieIci, type PublicationPortail } from "./portails-etat";
+import { appliquerNote, appliquerRetourLeboncoin, appliquerStatut, appliquerUrls, enLigne, enTraitement, publieIci, type PublicationPortail } from "./portails-etat";
 import { annonceSeLoger } from "./seloger";
 import { annonceLeboncoin } from "./leboncoin";
 import {
@@ -273,12 +273,19 @@ export async function publier(immeubleId: string, portail: Portail, par: string 
   const existe = enLigne(avant);
   const test = p.env === "sandbox";
   const r = await envoyerAnnonceLeboncoin(p.corps, existe);
-  if (!r.ok) return { ok: false, message: `Leboncoin a refusé l'annonce : ${r.message}` };
+  if (!r.ok) {
+    return {
+      ok: false,
+      message: enTraitement(r.message)
+        ? "Leboncoin traite encore le dernier envoi de cette annonce et refuse d'y toucher pour l'instant. Réessayez dans quelques minutes."
+        : `Leboncoin a refusé l'annonce : ${r.message}`,
+    };
+  }
   await ecrireMemoire(immeubleId, portail, (m) => ({
     ...m,
     publie: {
       ...(existe ? m.publie : {}), id: p.identifiant, env: p.env, le: maintenant, par, empreinte: p.envoi.empreinte,
-      statut: undefined, statutLe: undefined, message: undefined, retireLe: undefined, retireMotif: undefined,
+      statut: undefined, statutLe: undefined, message: undefined, retireLe: undefined, retireMotif: undefined, retraitEnAttente: undefined,
     },
   }), { par, texte: existe ? "annonce mise à jour" : `annonce envoyée${test ? " (environnement de test)" : ""}` });
   return {
@@ -299,9 +306,21 @@ export async function retirer(immeubleId: string, portail: Portail, motif: strin
     const cfg = await configLeboncoin();
     if (!cfg.reglages.userId) return { ok: false, message: "Compte Leboncoin inconnu : retrait impossible d'ici." };
     const r = await supprimerAnnonceLeboncoin(cfg.reglages.userId, publie.id);
-    if (!r.ok && r.status !== 404) return { ok: false, message: `Leboncoin n'a pas retiré l'annonce : ${r.message}` };
+    if (!r.ok && r.status !== 404) {
+      /* Leboncoin traite encore le dernier envoi : il refuse le retrait. On le
+         note, et il se refait tout seul — un bien qui n'a plus le droit d'être
+         en ligne ne doit pas y rester parce qu'un retrait est tombé trop tôt. */
+      if (enTraitement(r.message)) {
+        const deja = !!publie.retraitEnAttente;
+        await ecrireMemoire(immeubleId, portail, (m) => ({
+          ...m, publie: { ...m.publie, retraitEnAttente: m.publie?.retraitEnAttente ?? { le: new Date().toISOString(), motif } },
+        }), deja ? undefined : { par, texte: `retrait demandé (${motif}) — en attente, Leboncoin traite encore le dernier envoi` });
+        return { ok: false, message: "Leboncoin traite encore le dernier envoi de cette annonce et refuse le retrait pour l'instant. Le retrait est noté : le back-office le refait à chaque enregistrement de la fiche, à la relève du matin, ou d'un clic sur « Relire le statut et les chiffres »." };
+      }
+      return { ok: false, message: `Leboncoin n'a pas retiré l'annonce : ${r.message}` };
+    }
   }
-  await ecrireMemoire(immeubleId, portail, (m) => ({ ...m, publie: { ...m.publie, retireLe: new Date().toISOString(), retireMotif: motif } }), { par, texte: `annonce retirée : ${motif}` });
+  await ecrireMemoire(immeubleId, portail, (m) => ({ ...m, publie: { ...m.publie, retireLe: new Date().toISOString(), retireMotif: motif, retraitEnAttente: undefined } }), { par, texte: `annonce retirée : ${motif}` });
   /* Plus aucune annonce en ligne : les copies publiques des photos s'en vont. */
   const autre = (Object.keys(PORTAILS) as Portail[]).some((x) => x !== portail && enLigne(ici(f.portails[x], x)));
   if (!autre) await effacerPhotos(immeubleId).catch(() => 0);
@@ -317,6 +336,14 @@ export async function synchroniserPortails(immeubleId: string): Promise<void> {
   const f = await lireFiche(`id=eq.${encodeURIComponent(immeubleId)}`);
   const enCours = (Object.keys(PORTAILS) as Portail[]).filter((p) => enLigne(ici(f?.portails[p], p)));
   if (!f || !enCours.length) return;
+  /* Un retrait refusé parce que le portail traitait encore l'annonce : on le refait. */
+  for (const p of [...enCours]) {
+    const attente = ici(f.portails[p], p)?.retraitEnAttente;
+    if (!attente) continue;
+    const r = await retirer(immeubleId, p, attente.motif, "retrait repris");
+    if (r.ok) enCours.splice(enCours.indexOf(p), 1);
+  }
+  if (!enCours.length) return;
   const b = await getBien(immeubleId);
   if (!b) return;
   const droit = droitPortail(b.im.Statut, mandatPermetLigne(mandatEnVigueur(b.mandats)));
@@ -334,6 +361,11 @@ async function actualiserLeboncoin(immeubleId: string): Promise<ResultatPortail>
   const f = await lireFiche(`id=eq.${encodeURIComponent(immeubleId)}`);
   const publie = ici(f?.portails.lbc, "lbc");
   if (!publie?.id) return { ok: false, message: "Aucune annonce envoyée à Leboncoin pour ce bien." };
+  /* Un retrait resté en attente passe avant la lecture : c'est lui qu'on attend. */
+  if (publie.retraitEnAttente && !publie.retireLe) {
+    const r = await retirer(immeubleId, "lbc", publie.retraitEnAttente.motif, "retrait repris");
+    if (r.ok) return r;
+  }
   const cfg = await configLeboncoin();
   const userId = cfg.reglages.userId;
   if (!cfg.branche || !userId) return { ok: false, message: cfg.blocage ?? "Leboncoin n'est pas branché." };
