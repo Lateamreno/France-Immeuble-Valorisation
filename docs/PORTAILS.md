@@ -27,29 +27,42 @@ Lectures : `docs/PORTAILS-SELOGER.md`, `docs/PORTAILS-LEBONCOIN.md`.
 | Annonce au format Leboncoin, vérifiée contre leur schéma | `lib/bo/leboncoin.ts`, `leboncoin-annonces.schemas.json` |
 | Bien vendu au format Leboncoin (pas d'écran) | `lib/bo/leboncoin-vendus.ts` |
 | Photos : copies à 1 600 px dans le seau public `annonces`, la première étiquetée ; déposées au clic « Publier », effacées au retrait ; **captures Street View écartées** | `lib/bo/photos-portails.ts`, `photo-portail.ts` |
-| Transport SeLoger : jeton de 24 h gardé chiffré (`fi_reglages`), créer / remplacer / supprimer, statut, statistiques, abonnement au webhook ; bac à sable tant que `SELOGER_ENV` ne vaut pas `production` | `lib/bo/seloger-serveur.ts` |
+| Transport SeLoger : jeton de 24 h gardé chiffré (`fi_portail_etat`), créer / remplacer / supprimer, statut, statistiques, abonnement au webhook ; bac à sable tant que `SELOGER_ENV` ne vaut pas `production` | `lib/bo/seloger-serveur.ts` |
 | Transport Leboncoin : appels prêts, **jeton non écrit** (page non lue) | `lib/bo/leboncoin-serveur.ts` |
 | Préparer, publier, retirer, retrait d'office, relire | `lib/bo/portails-serveur.ts`, `portails-actions.ts` |
 | État d'une annonce : statut en français, adresses publiques, note de qualité et conseils, vues et contacts | `lib/bo/portails-etat.ts` (pur, testé) |
 | Écran : cases, texte, « Ce qui partira », conformité, suivi, boutons | `components/portails.tsx` |
 | Retours SeLoger (statut, adresse publique, note) | `app/api/seloger/[secret]/classifieds/[id]/[evenement]` |
 | Contrat et contacts Leboncoin | `app/api/leboncoin/contrat`, `app/api/leboncoin/leads` |
+| Contacts SeLoger (message depuis une annonce, appel au numéro de l'annonce, contact adressé à l'agence, recherche déposée) : annoncés par SeLoger, lus chez eux, rangés en demande ouverte sur le bien | `lib/bo/seloger-contacts.ts` (pur, testé), `app/api/seloger/leads` |
+| Relève de 8 h (cron `/api/site/tourner`) : statut et chiffres de la veille de chaque annonce en ligne, contacts que la notification n'aurait pas livrés. Lecture seule chez le portail | `releverPortails` (`lib/bo/portails-serveur.ts`) |
 | Diagnostic pour Claude (lecture seule, essai en bac à sable) | `app/api/claude/portails` |
 | Faux serveur SeLoger pour essayer la chaîne en local | `scripts/faux-seloger.mts` |
 
 Mémoire sur la fiche : `portails.<lbc|seloger>.{coche, titre, texte, publie}` ;
-chaque geste est écrit au journal de diffusion de la fiche.
+chaque geste est écrit au journal de diffusion de la fiche. État technique
+(jeton SeLoger chiffré, contrat Leboncoin, date de la relève) : table
+`fi_portail_etat`, lue et écrite par le serveur seul — `fi_reglages` refuse
+toute clé hors de sa liste.
+
+**Un contact venu d'un portail** devient une demande ouverte sur le bien
+(source « Portail - SeLoger » / « Portail - Leboncoin »), à traiter par
+l'agent. Il ne crée **pas** de recherche d'office : la personne a répondu à une
+annonce, rien de plus. Un appel masqué ou un contact dont les données ont été
+effacées n'est pas rangé. Après le branchement, lancer une fois l'abonnement
+aux retours de SeLoger (`/api/claude/portails?seloger=abonner`, sur demande
+de MAV).
 
 ## Ce qui manque
 
 | | Leboncoin | SeLoger |
 |---|---|---|
 | Documentation | Annonces, biens vendus, contrat, contacts : lus. **Authentification, webhook de statuts, suivi des diffusions : non lus** | Lue |
-| Identifiants | `LBC_PARTNER_NAME`, `LBC_API_KEY`, `LBC_WEBHOOK_SECRET`, `LBC_LEADS_TOKEN` | `SELOGER_CLIENT_ID`, `SELOGER_CLIENT_SECRET`, `SELOGER_INTERMEDIARY_ID`, `SELOGER_WEBHOOK_SECRET` — accès à demander à leur équipe partenaires, contrat MySeLoger Pro |
+| Identifiants | `LBC_PARTNER_NAME`, `LBC_API_KEY`, `LBC_WEBHOOK_SECRET`, `LBC_LEADS_TOKEN` | `SELOGER_CLIENT_ID`, `SELOGER_CLIENT_SECRET`, `SELOGER_INTERMEDIARY_ID`, `SELOGER_WEBHOOK_SECRET`, `SELOGER_LEADS_KEY` (deux secrets que nous choisissons, 16 caractères au moins) — accès à demander à leur équipe partenaires, contrat MySeLoger Pro |
 | Envoi | Bloqué par la page d'authentification | Prêt ; à éprouver en bac à sable (`/api/claude/portails?seloger=essai`) |
 | Statut de l'annonce | À écrire à la lecture du webhook de statuts | Écrit (webhook + relecture) |
 | Statistiques | Rien dans ce qui a été lu | Écrites : affichages en recherche, ouvertures, contacts e-mail et téléphone |
-| Contacts | Écrits ; service annoncé pour début 2027 | API Seeker Leads : pas écrite |
+| Contacts | Écrits ; service annoncé pour début 2027 | Écrits (notification + relève) |
 
 ## Points à ne pas perdre
 

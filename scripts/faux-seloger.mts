@@ -25,6 +25,15 @@ const verifier = verificateur(schemas);
 const JETON = "jeton-d-essai";
 const annonces = new Map<string, { corps: any; statut: string }>();
 const compteurs = { jetons: 0, appels: 0, refus: 0 };
+const abonnements: { subscriptionId: string; url: string; status: string; createdAt: string; updatedAt: string }[] = [];
+/* Trois contacts fictifs. Le bien visé se donne par FAUX_BIEN (l'identifiant d'une fiche d'essai). */
+const BIEN = `FI:${process.env.FAUX_BIEN ?? "fiche-inconnue-000"}`;
+const META = { ingestionDate: Math.floor(Date.now() / 1000) - 3600, portal: "SLG-FRA", TTL: Math.floor(Date.now() / 1000) + 3 * 365 * 86400 };
+const CONTACTS: any[] = [
+  { metadata: { ...META, leadId: "essai-message-1", leadCategory: "CLASSIFIED" }, contactRequest: { firstName: "Essai", lastName: "Portail", email: "essai.portail@exemple.invalid", phoneNumbers: [{ type: "MOBILE", number: "0600000001", verified: true }], message: "Bonjour, le bien est-il toujours disponible ?" }, property: { classifiedId: "12ABCDEFGHIJ", offererEstateId: BIEN } },
+  { metadata: { ...META, leadId: "essai-appel-1", leadCategory: "CALL_TRACKING" }, callDetails: { seekerPhoneNumber: "0600000002", isVoiceMail: true, duration: 0, status: "MISSED" }, property: { offererEstateId: BIEN } },
+  { metadata: { ...META, leadId: "essai-masque-1", leadCategory: "CALL_TRACKING" }, callDetails: { isVoiceMail: false, duration: 20, status: "ANSWERED" }, property: { offererEstateId: BIEN } },
+];
 
 const lire = (req: any) => new Promise<string>((ok) => { let s = ""; req.on("data", (c: Buffer) => (s += c)); req.on("end", () => ok(s)); });
 const rendre = (res: any, status: number, corps: unknown, type = "application/json") => {
@@ -93,5 +102,26 @@ createServer(async (req, res) => {
     if (!Array.isArray(b.offererEstateIds) || b.offererEstateIds.length > 50 || !b.startDate || !b.endDate) return probleme(res, 400, "Bad Request");
     return rendre(res, 200, { items: b.offererEstateIds.map((offererEstateId: string) => ({ offererEstateId, classifiedId: "12ABCDEFGHIJ", listingDetailPageUrl: null, buckets: [{ cardView: 1840, detailView: 212, emailContacts: 5, callContacts: 4, totalContacts: 9 }] })) });
   }
+  const leads = chemin.match(/^\/sandbox\/seeker-leads\/v1(\/.*)$/)?.[1];
+  if (leads === "/leads" && req.method === "GET") {
+    const min = Number(url.searchParams.get("minDate")), max = Number(url.searchParams.get("maxDate"));
+    if (!min || !max || max - min > 7 * 86400) return probleme(res, 400, "minDate and maxDate are required, 7 days at most");
+    return rendre(res, 200, { metadata: { count: CONTACTS.length }, items: CONTACTS });
+  }
+  const unLead = leads?.match(/^\/leads\/([\w-]+)$/);
+  if (unLead && req.method === "GET") {
+    const c = CONTACTS.find((x) => x.metadata.leadId === unLead[1]);
+    return c ? rendre(res, 200, c) : probleme(res, 404, "Not Found");
+  }
+  if (leads === "/webhook/subscriptions" && req.method === "GET") return rendre(res, 200, { metadata: { count: abonnements.length }, items: abonnements });
+  if (leads === "/webhook/subscriptions" && req.method === "POST") {
+    const b = JSON.parse(corps);
+    if (!b.url || !b.apiKey) return probleme(res, 400, "url and apiKey are required");
+    const a = { subscriptionId: randomUUID(), url: b.url, status: b.status ?? "ACTIVE", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    abonnements.push(a);
+    return rendre(res, 201, a);
+  }
+  if (leads?.startsWith("/webhook/subscriptions/") && req.method === "PUT") return rendre(res, 200, abonnements[0] ?? {});
+
   probleme(res, 404, "Not Found");
 }).listen(port, () => console.log(`faux SeLoger sur http://localhost:${port}`));

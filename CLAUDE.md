@@ -941,8 +941,16 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   si `SELOGER_LIEU` / `LBC_LIEU` vaut `quartier`. Jamais le numéro.
 - **SeLoger** : bac à sable tant que `SELOGER_ENV` ne vaut pas `production` —
   c'est MAV qui bascule. Le jeton dure 24 h et doit être réutilisé : gardé
-  chiffré dans `fi_reglages`. Pas de type « immeuble de rapport » chez eux
+  chiffré dans `fi_portail_etat`. Pas de type « immeuble de rapport » chez eux
   (`APARTMENT_HOUSE` / `LIVING_AND_COMMERCIAL`, à leur faire confirmer).
+- **Contacts des portails** : une réponse à une annonce (message, ou appel au
+  numéro de l'annonce chez SeLoger) devient une demande ouverte sur le bien, à
+  traiter par l'agent, source « Portail - … ». Pas de recherche créée d'office.
+  SeLoger annonce le contact, le BO va le lire (`app/api/seloger/leads`) ; la
+  relève de 8 h (`releverPortails`, cron `/api/site/tourner`) relit statut,
+  vues et contacts — lecture seule chez le portail.
+- L'état technique des portails vit dans `fi_portail_etat` (serveur seul) :
+  `fi_reglages` a une liste fermée de clés et refuse les autres.
 - **Leboncoin** : a un type « Immeuble » (21) mais aucun champ de loyer ni de
   rendement. L'envoi est **bloqué** : la page d'authentification de leur
   documentation n'a pas été lue (site derrière une connexion), et rien n'est

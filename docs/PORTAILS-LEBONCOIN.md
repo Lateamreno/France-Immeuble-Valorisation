@@ -98,7 +98,7 @@ le `user_id` du compte et le nombre d'annonces autorisées.
   hexadécimal ; comparée en temps constant, et refusée si la date a plus de 24 h.
 - 200 = reçu ; tout autre code fait renvoyer la notification. Rejouable sans effet.
 - Le BO ne garde que : actif ou non, `user_id`, nombre d'annonces, début, fin
-  (`fi_reglages`, clé `leboncoin_contrat`).
+  (`fi_portail_etat`, clé `leboncoin_contrat`).
 
 **À donner au chargé de projet** : l'adresse
 `https://france-immeuble-valorisation.vercel.app/api/leboncoin/contrat`. La clé

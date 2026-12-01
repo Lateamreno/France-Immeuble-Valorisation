@@ -37,7 +37,7 @@ const CLE_CONTRAT = "leboncoin_contrat";
 
 export async function lireContrat(): Promise<ContratLeboncoin | null> {
   if (!SB_KEY) return null;
-  const r = await fetch(`${SB_URL}/rest/v1/fi_reglages?cle=eq.${CLE_CONTRAT}&select=valeurs&limit=1`, { headers: entetesBase(), cache: "no-store" }).catch(() => null);
+  const r = await fetch(`${SB_URL}/rest/v1/fi_portail_etat?cle=eq.${CLE_CONTRAT}&select=valeurs&limit=1`, { headers: entetesBase(), cache: "no-store" }).catch(() => null);
   if (!r?.ok) return null;
   const [l] = (await r.json().catch(() => [])) as { valeurs?: ContratLeboncoin }[];
   return l?.valeurs ?? null;
@@ -74,10 +74,10 @@ export async function rangerContrat(b: Record<string, unknown>): Promise<{ ok: b
     fin: str(b.end_date),
     recuLe: new Date().toISOString(),
   };
-  const res = await fetch(`${SB_URL}/rest/v1/fi_reglages?on_conflict=cle`, {
+  const res = await fetch(`${SB_URL}/rest/v1/fi_portail_etat?on_conflict=cle`, {
     method: "POST",
     headers: { ...entetesBase(), "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify({ cle: CLE_CONTRAT, valeurs: contrat, maj_le: contrat.recuLe, maj_par: "leboncoin" }),
+    body: JSON.stringify({ cle: CLE_CONTRAT, valeurs: contrat, maj_le: contrat.recuLe }),
     cache: "no-store",
   });
   console.warn("[leboncoin] contrat", { action, annonces: contrat.annonces, fin: contrat.fin });

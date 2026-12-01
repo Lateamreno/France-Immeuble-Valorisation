@@ -8,6 +8,7 @@
 //
 // Lecture de leur documentation : docs/PORTAILS-SELOGER.md.
 import "server-only";
+import { timingSafeEqual } from "node:crypto";
 import { chiffrer, chiffrementDisponible, dechiffrer } from "@/lib/mails/coffre";
 import type { PortailSeLoger, ReglagesSeLoger } from "./seloger";
 import { REGLAGES_DEFAUT } from "./seloger";
@@ -53,7 +54,7 @@ export function configSeLoger(): ConfigSeLoger {
   };
 }
 
-type Api = "caas/v4" | "supply-statistics/v1";
+type Api = "caas/v4" | "supply-statistics/v1" | "seeker-leads/v1";
 const base = (api: Api, env: ConfigSeLoger["env"]) => `${RACINE}${env === "sandbox" ? "/sandbox" : ""}/${api}`;
 
 /* « requests without it will be blocked by the firewall » : logiciel/version outil/version système/version. */
@@ -64,7 +65,7 @@ const USER_AGENT = `BackOfficeFranceImmeuble/${REGLAGES_DEFAUT.version} node-fet
 /* SeLoger l'exige et le contrôle avant d'ouvrir la production : le jeton dure
    24 h et doit être RÉUTILISÉ, pas redemandé à chaque appel. Sur Vercel la
    mémoire d'un serveur ne suffit pas (chaque requête peut tomber sur un
-   autre) : il est gardé chiffré dans `fi_reglages`, un par audience. */
+   autre) : il est gardé chiffré dans `fi_portail_etat`, un par audience. */
 type JetonGarde = { chiffre: string; expire: number };
 const memoire = new Map<string, { jeton: string; expire: number }>();
 const cleReglage = (audience: string) => `seloger_jeton:${audience.replace(/^https?:\/\//, "")}`;
@@ -72,7 +73,7 @@ const entetesBase = () => ({ apikey: SB_KEY ?? "", Authorization: `Bearer ${SB_K
 
 async function jetonGarde(audience: string): Promise<{ jeton: string; expire: number } | null> {
   if (!SB_KEY) return null;
-  const r = await fetch(`${SB_URL}/rest/v1/fi_reglages?cle=eq.${encodeURIComponent(cleReglage(audience))}&select=valeurs&limit=1`, {
+  const r = await fetch(`${SB_URL}/rest/v1/fi_portail_etat?cle=eq.${encodeURIComponent(cleReglage(audience))}&select=valeurs&limit=1`, {
     headers: entetesBase(),
     cache: "no-store",
   }).catch(() => null);
@@ -85,12 +86,12 @@ async function jetonGarde(audience: string): Promise<{ jeton: string; expire: nu
 async function garderJeton(audience: string, jeton: string, expire: number) {
   /* Sans clé de chiffrement, le jeton ne reste qu'en mémoire : jamais en clair dans la base. */
   if (!SB_KEY || !chiffrementDisponible()) return;
-  await fetch(`${SB_URL}/rest/v1/fi_reglages?on_conflict=cle`, {
+  await fetch(`${SB_URL}/rest/v1/fi_portail_etat?on_conflict=cle`, {
     method: "POST",
     headers: { ...entetesBase(), "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify({ cle: cleReglage(audience), valeurs: { chiffre: chiffrer(jeton), expire } satisfies JetonGarde, maj_le: new Date().toISOString(), maj_par: "seloger" }),
+    body: JSON.stringify({ cle: cleReglage(audience), valeurs: { chiffre: chiffrer(jeton), expire } satisfies JetonGarde, maj_le: new Date().toISOString() }),
     cache: "no-store",
-  }).catch(() => undefined);
+  }).then((r) => { if (!r.ok) console.error("[seloger] jeton non gardé", { status: r.status }); }, () => undefined);
 }
 
 async function jeton(audience: string, forcer = false): Promise<string> {
@@ -281,6 +282,63 @@ export async function statistiques(identifiants: string[], periode?: { depuis?: 
     }
   }
   return sortie;
+}
+
+/* ----------------------------------------------------------------- Contacts */
+
+/** Un contact, coordonnées comprises. SeLoger rend 404 pour un contact d'une autre agence, exprès. */
+export async function contactSeLogerBrut(leadId: string) {
+  return appeler<Record<string, unknown>>("seeker-leads/v1", "GET", `/leads/${encodeURIComponent(leadId)}`);
+}
+
+/**
+ * Les contacts d'une fenêtre (7 jours au plus chez SeLoger), page par page.
+ * C'est le filet : leur notification n'est tentée que trois fois.
+ */
+export async function contactsSeLoger(depuis: Date, jusquA: Date): Promise<Record<string, unknown>[]> {
+  const fin = Math.floor(jusquA.getTime() / 1000);
+  const debut = Math.max(Math.floor(depuis.getTime() / 1000), fin - 7 * 86_400 + 60);
+  const sortie: Record<string, unknown>[] = [];
+  let apres: string | undefined;
+  for (let page = 0; page < 20; page++) {
+    const r = await appeler<{ items?: Record<string, unknown>[] }>(
+      "seeker-leads/v1", "GET", `/leads?minDate=${debut}&maxDate=${fin}&limit=100${apres ? `&start=${encodeURIComponent(apres)}` : ""}`,
+    );
+    if (!r.ok) break;
+    const items = r.corps.items ?? [];
+    sortie.push(...items);
+    const dernier = (items.at(-1)?.metadata as { leadId?: string } | undefined)?.leadId;
+    /* 206 = il en reste ; on reprend après le dernier lu. */
+    if (r.status !== 206 || !dernier || dernier === apres) break;
+    apres = dernier;
+  }
+  return sortie;
+}
+
+/** L'adresse que SeLoger appelle pour annoncer un contact, et la clé qu'il présente (`x-api-key`). */
+export function adresseContacts(): string {
+  const hote = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() || "france-immeuble-valorisation.vercel.app";
+  return `https://${hote}/api/seloger/leads`;
+}
+
+export function cleContactsValide(recue: string | null): boolean {
+  const attendue = process.env.SELOGER_LEADS_KEY?.trim();
+  if (!attendue || attendue.length < 16 || !recue) return false;
+  const a = Buffer.from(attendue);
+  const b = Buffer.from(recue.trim());
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Abonne le BO aux contacts. Un abonnement déjà en place à cette adresse n'est pas doublé : sa clé est remise à jour. */
+export async function abonnerContacts() {
+  const apiKey = process.env.SELOGER_LEADS_KEY?.trim();
+  if (!apiKey || apiKey.length < 16) return { ok: false as const, status: 0, message: "SELOGER_LEADS_KEY n'est pas posée (16 caractères au moins).", erreurs: [] as string[] };
+  const url = adresseContacts();
+  const liste = await appeler<{ items?: { subscriptionId?: string; url?: string }[] }>("seeker-leads/v1", "GET", "/webhook/subscriptions");
+  const deja = liste.ok ? liste.corps.items?.find((s) => s.url === url)?.subscriptionId : undefined;
+  return deja
+    ? appeler<unknown>("seeker-leads/v1", "PUT", `/webhook/subscriptions/${encodeURIComponent(deja)}`, { apiKey, status: "ACTIVE" })
+    : appeler<unknown>("seeker-leads/v1", "POST", "/webhook/subscriptions", { url, apiKey, status: "ACTIVE" });
 }
 
 /* ------------------------------------------------------------------ Webhook */

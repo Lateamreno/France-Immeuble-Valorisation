@@ -20,8 +20,11 @@ import { appliquerNote, appliquerStatut, appliquerUrls, enLigne, type Publicatio
 import { annonceSeLoger } from "./seloger";
 import { annonceLeboncoin } from "./leboncoin";
 import {
-  annonceParIdentifiant, configSeLoger, dernierStatut, envoyerAnnonce, statistiques, supprimerAnnonce, verifierAnnonce,
+  annonceParIdentifiant, configSeLoger, contactsSeLoger, dernierStatut, envoyerAnnonce, statistiques, supprimerAnnonce, verifierAnnonce,
 } from "./seloger-serveur";
+import { ficheDeIdentifiant, lireContactSeLoger } from "./seloger-contacts";
+import { referenceContact } from "./leboncoin-serveur";
+import { recevoirContactPortail } from "./leads-site";
 import { configLeboncoin, envoyerAnnonceLeboncoin, supprimerAnnonceLeboncoin, verifierAnnonceLeboncoin } from "./leboncoin-serveur";
 import { deposerPhotos, effacerPhotos, planPhotos, type PhotoPrevue } from "./photos-portails";
 
@@ -355,4 +358,78 @@ export async function immeubleDeReference(reference: string): Promise<string | n
   if (!id || !/^[A-Za-z0-9_-]{6,120}$/.test(id)) return null;
   const f = await lireFiche(`id=eq.${encodeURIComponent(id)}`);
   return f?.id ?? null;
+}
+
+/* ----------------------------------------------------------------- Contacts */
+
+export type ContactRange = { ok: boolean; deja?: boolean; message: string };
+
+/**
+ * Range un contact lu chez SeLoger : une demande ouverte sur le bien, à
+ * traiter par l'agent, comme une demande de dossier du site. Le même contact
+ * reçu deux fois (notification rejouée, puis relève) ne crée rien de plus.
+ * Un contact sur une annonce que le BO ne connaît pas est refusé, et dit pourquoi.
+ */
+export async function rangerContactSeLoger(brut: unknown): Promise<ContactRange> {
+  const l = lireContactSeLoger(brut);
+  if (!l.ok) return { ok: true, message: `Non rangé : ${l.raison}` };
+  const c = l.contact;
+  let bien: string | undefined;
+  if (c.identifiantBien) {
+    const fiche = ficheDeIdentifiant(c.identifiantBien);
+    bien = fiche ? (await lireFiche(`id=eq.${encodeURIComponent(fiche)}`))?.id : undefined;
+    if (!bien) return { ok: true, message: "Non rangé : annonce inconnue du BO." };
+  }
+  const r = await recevoirContactPortail("SeLoger", referenceContact("seloger", [c.leadId]), {
+    bien, prenom: c.prenom, nom: c.nom, email: c.email, telephone: c.telephone, message: c.message, projet: c.projet,
+  });
+  return { ok: true, deja: r.deja, message: r.deja ? "Déjà rangé." : "Rangé." };
+}
+
+const CLE_RELEVE = "portails_releve";
+
+async function derniereReleve(): Promise<string | undefined> {
+  if (!SB_KEY) return undefined;
+  const r = await fetch(`${SB_URL}/rest/v1/fi_portail_etat?cle=eq.${CLE_RELEVE}&select=valeurs&limit=1`, { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` }, cache: "no-store" }).catch(() => null);
+  const [l] = r?.ok ? ((await r.json().catch(() => [])) as { valeurs?: { le?: string } }[]) : [];
+  return l?.valeurs?.le;
+}
+
+/**
+ * La relève du matin (cron de 8 h, `/api/site/tourner`) : pour chaque annonce
+ * en ligne chez SeLoger, son statut et ses chiffres de la veille ; puis les
+ * contacts que leur notification n'aurait pas réussi à livrer. Lecture seule
+ * chez le portail : rien n'est envoyé, rien n'est modifié en ligne.
+ */
+export async function releverPortails(): Promise<Record<string, unknown>> {
+  if (!configSeLoger().branche) return { seloger: "non branché" };
+  if (!SB_KEY) return { seloger: "clé de service absente" };
+  const res = await fetch(`${SB_URL}/rest/v1/bo_immeuble?select=id,portails:data->portails&data->portails->seloger->publie->>id=not.is.null&limit=300`, {
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` }, cache: "no-store",
+  }).catch(() => null);
+  const fiches = res?.ok ? ((await res.json().catch(() => [])) as { id: string; portails: Memoires | null }[]) : [];
+  const enCours = fiches.filter((f) => enLigne(f.portails?.seloger?.publie));
+  let relues = 0;
+  for (const f of enCours) {
+    const r = await actualiser(f.id, "seloger").catch((e) => ({ ok: false as const, message: String(e) }));
+    if (r.ok) relues++;
+    else console.error("[portails] relève impossible", { immeubleId: f.id, message: r.message });
+  }
+  const maintenant = new Date();
+  const avant = await derniereReleve();
+  /* Deux heures de recouvrement : un contact arrivé pendant la relève précédente n'est pas perdu. */
+  const depuis = avant ? new Date(new Date(avant).getTime() - 2 * 3600_000) : new Date(maintenant.getTime() - 7 * 86_400_000);
+  const contacts = await contactsSeLoger(depuis, maintenant);
+  let ranges = 0;
+  for (const c of contacts) {
+    const r = await rangerContactSeLoger(c).catch((e) => ({ ok: false, deja: false, message: String(e) }));
+    if (r.ok && r.message === "Rangé.") ranges++;
+  }
+  await fetch(`${SB_URL}/rest/v1/fi_portail_etat?on_conflict=cle`, {
+    method: "POST",
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({ cle: CLE_RELEVE, valeurs: { le: maintenant.toISOString() }, maj_le: maintenant.toISOString() }),
+    cache: "no-store",
+  }).then((r) => { if (!r.ok) console.error("[portails] date de relève non gardée", { status: r.status }); }, () => undefined);
+  return { seloger: { annonces: enCours.length, relues, contactsLus: contacts.length, contactsRanges: ranges } };
 }

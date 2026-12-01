@@ -4,6 +4,10 @@
 //   GET ?seloger=essai      un aller-retour complet dans le BAC À SABLE de SeLoger,
 //                           avec un immeuble fictif : créer, relire, statistiques,
 //                           supprimer. Refusé si SELOGER_ENV vaut « production ».
+//   GET ?seloger=releve     la relève du matin, tout de suite : statut, chiffres et
+//                           contacts des annonces en ligne (lecture seule chez SeLoger).
+//   GET ?seloger=abonner    abonne le BO aux retours de SeLoger (statuts, adresses,
+//                           note de qualité, contacts). À ne lancer que sur demande de MAV.
 //   GET ?im=<id>            l'annonce d'un bien telle qu'elle partirait, et sa
 //                           conformité aux deux schémas. Lecture seule.
 //   GET ?im=<id>&photos=1   dépose les photos prévues dans le seau public,
@@ -13,10 +17,10 @@
 import { jetonClaudeValide } from "@/lib/bo/claude-demandes";
 import { annonceSeLoger } from "@/lib/bo/seloger";
 import {
-  adresseWebhook, annonceParIdentifiant, configSeLoger, dernierStatut, envoyerAnnonce, statistiques, supprimerAnnonce, verifierAnnonce,
+  abonnerContacts, abonnerWebhook, adresseContacts, adresseWebhook, annonceParIdentifiant, configSeLoger, dernierStatut, envoyerAnnonce, statistiques, supprimerAnnonce, verifierAnnonce,
 } from "@/lib/bo/seloger-serveur";
 import { configLeboncoin } from "@/lib/bo/leboncoin-serveur";
-import { preparerPortails } from "@/lib/bo/portails-serveur";
+import { preparerPortails, releverPortails } from "@/lib/bo/portails-serveur";
 import { deposerPhotos, effacerPhotos } from "@/lib/bo/photos-portails";
 import type { ChargeUtile } from "@/lib/diffusion";
 
@@ -68,6 +72,12 @@ export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
 
   if (q.get("seloger") === "essai") return Response.json(await essaiSeLoger());
+  if (q.get("seloger") === "releve") return Response.json({ ok: true, ...(await releverPortails()) });
+  if (q.get("seloger") === "abonner") {
+    const [annonces, contacts] = [await abonnerWebhook(), await abonnerContacts()];
+    const dire = (r: { ok: boolean; status: number; message?: string }) => (r.ok ? { ok: true, status: r.status } : { ok: false, status: r.status, message: r.message });
+    return Response.json({ ok: annonces.ok && contacts.ok, annonces: dire(annonces), contacts: { ...dire(contacts), adresse: adresseContacts() } });
+  }
 
   const im = q.get("im");
   if (im) {
@@ -104,7 +114,7 @@ export async function GET(req: Request) {
   const auth = cfg.branche ? await annonceParIdentifiant("FI:essai-branchement").then(() => "essayée (voir le journal en cas de refus)", (e) => String(e)) : "non essayée";
   return Response.json({
     ok: true,
-    seloger: { branche: cfg.branche, env: cfg.env, manque: cfg.manque, reglages: cfg.reglages, webhook: adresseWebhook() ? "secret posé" : "SELOGER_WEBHOOK_SECRET absent", authentification: auth },
+    seloger: { branche: cfg.branche, env: cfg.env, manque: cfg.manque, reglages: cfg.reglages, webhook: adresseWebhook() ? "secret posé" : "SELOGER_WEBHOOK_SECRET absent", contacts: process.env.SELOGER_LEADS_KEY ? "clé posée" : "SELOGER_LEADS_KEY absente", authentification: auth },
     leboncoin: {
       identifiants: lbc.identifiants, manque: lbc.manque, blocage: lbc.blocage,
       compte: lbc.reglages.userId ? "connu" : "inconnu (LBC_USER_ID, ou webhook de contrat)",

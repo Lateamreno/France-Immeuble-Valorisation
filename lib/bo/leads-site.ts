@@ -919,7 +919,10 @@ async function recevoirContact(ref: string, b: Record<string, unknown>, sourcePo
     prenom: T(b.prenom, 80), nom: T(b.nom, 80), email: T(b.email, 200), telephone: T(b.telephone, 40),
     source, noteD: acheteur, acheteur, vendeur, compte,
   });
-  const rechercheId = im ? await rechercheDeLaDemande(ref, contact, im, T(b.bienTitre, 200), undefined) : undefined;
+  /* Une demande du site crée la recherche de la personne (critères déduits du
+     bien). Pas un contact venu d'un portail : il a répondu à UNE annonce, il
+     n'a rien demandé d'autre — c'est l'agent qui crée sa recherche, à l'appel. */
+  const rechercheId = im && !sourcePortail ? await rechercheDeLaDemande(ref, contact, im, T(b.bienTitre, 200), undefined) : undefined;
   const now = new Date().toISOString();
   await inserer("bo_question", questionId, {
     source,
@@ -1668,16 +1671,18 @@ async function recevoirRechercheNom(_ref: string, b: Record<string, unknown>) {
  * Un contact venu d'un portail d'annonces (Leboncoin, SeLoger) : quelqu'un a
  * répondu à une annonce. Il se range comme une demande de dossier du site —
  * fiche contact (sans doublon), demande ouverte sur le bien, à traiter par
- * l'agent — avec sa provenance. `ref` : 32 caractères hexadécimaux calculés
+ * l'agent — avec sa provenance. Sans `bien` (contact adressé à l'agence, hors
+ * de toute annonce), c'est un message de contact ordinaire. `ref` : 32 caractères hexadécimaux calculés
  * par l'appelant depuis l'événement, pour qu'un renvoi ne duplique rien.
  */
 export async function recevoirContactPortail(
   portail: "Leboncoin" | "SeLoger",
   ref: string,
-  v: { bien: string; bienTitre?: string; prenom?: string; nom?: string; email?: string; telephone?: string; message?: string },
+  v: { bien?: string; bienTitre?: string; prenom?: string; nom?: string; email?: string; telephone?: string; message?: string; projet?: string },
 ): Promise<{ deja: boolean; id: string }> {
   if (!/^[0-9a-f]{32}$/.test(ref)) throw new LeadInvalide("Référence de contact invalide.");
-  return recevoirContact(ref, v, `Portail - ${portail}`);
+  /* Un appel n'a ni nom ni e-mail : la fiche dit au moins d'où elle vient. */
+  return recevoirContact(ref, { ...v, nom: v.nom ?? (v.email ? undefined : `Contact ${portail}`) }, `Portail - ${portail}`);
 }
 
 export async function recevoirLead(b: Record<string, unknown>): Promise<{ deja: boolean; id: string }> {
