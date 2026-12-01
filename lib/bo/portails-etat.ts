@@ -30,6 +30,18 @@ export type StatsPortail = {
   favoris?: number;
 };
 
+/**
+ * L'annonce de CET environnement. Une annonce envoyée dans le bac à sable n'est
+ * pas une annonce de production, et l'inverse : le jour où le portail bascule,
+ * l'annonce d'essai ne doit être ni mise à jour, ni retirée, ni relevée chez
+ * le vrai portail — elle n'y existe pas. Une publication sans environnement
+ * noté (ancienne) est tenue pour la nôtre.
+ */
+export function publieIci<P extends { env?: "sandbox" | "production" }>(publie: P | undefined, env: "sandbox" | "production" | undefined): P | undefined {
+  if (!publie) return undefined;
+  return !publie.env || !env || publie.env === env ? publie : undefined;
+}
+
 export type PublicationPortail = {
   /** L'identifiant de l'annonce chez le portail. */
   id?: string;

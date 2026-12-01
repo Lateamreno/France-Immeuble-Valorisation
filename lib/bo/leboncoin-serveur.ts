@@ -109,6 +109,8 @@ export type ConfigLeboncoin = {
 };
 
 const env = (nom: string) => process.env[nom]?.trim() || undefined;
+/** L'environnement visé, dans les mots de la mémoire des annonces. */
+export const envLeboncoin = (): "sandbox" | "production" => (ENV === "production" ? "production" : "sandbox");
 /* Avec la seule clé d'API, le BO demande lui-même ses identifiants à Leboncoin
    et doit les garder chiffrés. Sur un environnement qui n'a pas la clé de
    chiffrement (la preview), les trois identifiants se posent à la main. */

@@ -111,6 +111,11 @@ export function PanneauPortails({ immeubleId }: { immeubleId: string }) {
                 : !x.branche
                   ? `${x.blocage ?? "Le portail n'est pas encore branché."} Rien ne part ; l'annonce se prépare et se vérifie déjà ici.`
                   : !x.coche ? `Case décochée : rien ne part sur ${x.nom}.` : a.droit.motif ?? "Prêt à publier."}
+              {!x.publication?.id && x.ailleurs && (
+                <> {x.ailleurs.env === "sandbox"
+                  ? `Une annonce d'essai avait été envoyée dans l'environnement de test le ${date(x.ailleurs.le)} : elle n'est pas en ligne.`
+                  : `Ce bien a une annonce en production${x.ailleurs.enLigne ? "" : " (retirée)"} : cet environnement d'essai ne la touche pas.`}</>
+              )}
             </div>
           </div>
         ))}

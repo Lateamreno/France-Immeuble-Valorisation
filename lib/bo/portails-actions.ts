@@ -33,6 +33,8 @@ export type ApercuPortail = {
   envoi: Envoi;
   /** Ce que l'annonce est devenue chez le portail. */
   publication?: PublicationPortail;
+  /** Une annonce envoyée dans l'autre environnement (essai, ou production vue depuis la preview). */
+  ailleurs?: { env?: "sandbox" | "production"; le?: string; enLigne: boolean };
   etat: { libelle: string; ton: TonEtat };
   enLigne: boolean;
   /** La fiche a changé depuis le dernier envoi. */
@@ -73,6 +75,8 @@ export async function apercuPortails(immeubleId: string): Promise<ApercuPortails
         texteMax: PORTAILS[p.portail].texteMax,
         envoi: p.envoi,
         publication: publie,
+        /* Une annonce envoyée dans l'autre environnement : dite, jamais confondue. */
+        ailleurs: p.ailleurs ? { env: p.ailleurs.env, le: p.ailleurs.le, enLigne: enLigne(p.ailleurs) } : undefined,
         etat: libelleStatut(publie),
         enLigne: ligne,
         ecart: ligne && !!publie?.empreinte && publie.empreinte !== p.envoi.empreinte,

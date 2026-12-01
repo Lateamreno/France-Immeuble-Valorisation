@@ -122,6 +122,9 @@ export async function essaiLeboncoin(): Promise<EssaiLeboncoin> {
   await new Promise((r) => setTimeout(r, 3000));
   const statut = await statutAnnonceLeboncoin(a.reference);
   details.push(`Statut relu : ${statut?.status ?? "pas encore de statut (le traitement est asynchrone)"}`);
+  /* La mise à jour : le même corps, par la route de modification. */
+  const maj = await envoyerAnnonceLeboncoin(a.corps, true);
+  details.push(`Mise à jour : ${maj.ok ? "acceptée" : `refusée (${maj.status}) — ${maj.message}`}`);
   const retrait = await supprimerAnnonceLeboncoin(cfg.reglages.userId ?? "", a.reference);
   details.push(`Retrait : ${retrait.ok ? "accepté" : `refusé (${retrait.status}) — ${retrait.message}`}`);
   return { ok: retrait.ok, message: retrait.ok ? "L'envoi vers Leboncoin fonctionne : annonce d'essai acceptée puis supprimée, dans l'environnement de test." : "L'annonce d'essai est partie mais n'a pas pu être supprimée.", details };

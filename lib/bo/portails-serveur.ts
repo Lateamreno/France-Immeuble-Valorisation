@@ -16,7 +16,7 @@ import { BAREME_HONORAIRES } from "@/lib/vitrine";
 import { invaliderTable } from "@/lib/bo/cache-tables";
 import { regimeDe } from "@/lib/bo/mandat-doc";
 import { annoncePortail, droitPortail, PORTAILS, type AnnoncePortail, type Portail } from "./portails";
-import { appliquerNote, appliquerRetourLeboncoin, appliquerStatut, appliquerUrls, enLigne, type PublicationPortail } from "./portails-etat";
+import { appliquerNote, appliquerRetourLeboncoin, appliquerStatut, appliquerUrls, enLigne, publieIci, type PublicationPortail } from "./portails-etat";
 import { annonceSeLoger } from "./seloger";
 import { annonceLeboncoin } from "./leboncoin";
 import {
@@ -26,7 +26,7 @@ import { ficheDeIdentifiant, lireContactSeLoger } from "./seloger-contacts";
 import { referenceContact } from "./leboncoin-serveur";
 import { recevoirContactPortail } from "./leads-site";
 import {
-  configLeboncoin, envoyerAnnonceLeboncoin, statistiquesLeboncoin, statutAnnonceLeboncoin, suiviLeboncoin, supprimerAnnonceLeboncoin, verifierAnnonceLeboncoin,
+  configLeboncoin, envLeboncoin, envoyerAnnonceLeboncoin, statistiquesLeboncoin, statutAnnonceLeboncoin, suiviLeboncoin, supprimerAnnonceLeboncoin, verifierAnnonceLeboncoin,
 } from "./leboncoin-serveur";
 import { deposerPhotos, effacerPhotos, planPhotos, type PhotoPrevue } from "./photos-portails";
 
@@ -38,6 +38,10 @@ export type Memoire = { coche?: boolean; titre?: string; texte?: string; publie?
 type Memoires = Partial<Record<Portail, Memoire>>;
 
 const memoires = (im: Record<string, unknown>): Memoires => (im.portails && typeof im.portails === "object" ? im.portails : {}) as Memoires;
+/** L'environnement que vise ce déploiement, portail par portail. */
+const envDe = (portail: Portail): "sandbox" | "production" => (portail === "seloger" ? configSeLoger().env : envLeboncoin());
+/** L'annonce de cet environnement : une annonce d'essai n'est pas une annonce de production. */
+const ici = (m: Memoire | undefined, portail: Portail) => publieIci(m?.publie, envDe(portail));
 
 async function patch(immeubleId: string, p: Record<string, unknown>) {
   if (!SB_KEY) throw new Error("SUPABASE_SERVICE_ROLE_KEY absente : écriture impossible");
@@ -101,6 +105,8 @@ export type PortailPret = {
   auto: AnnoncePortail;
   memoire: Memoire;
   envoi: Envoi;
+  /** Une annonce envoyée dans l'autre environnement (essai, ou production vue depuis un essai). */
+  ailleurs?: PublicationPortail;
   /** Peut-on envoyer pour de bon, et sinon pourquoi. */
   branche: boolean;
   blocage?: string;
@@ -147,7 +153,10 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
   let plan: PhotoPrevue[] = [];
   const portails = (Object.keys(PORTAILS) as Portail[]).map((portail): PortailPret => {
     const auto = annoncePortail(charge, portail, { enCopropriete });
-    const memoire = m[portail] ?? {};
+    const brute = m[portail] ?? {};
+    /* L'annonce d'un autre environnement ne compte pas ici : ni « en ligne », ni à mettre à jour. */
+    const memoire: Memoire = { ...brute, publie: ici(brute, portail) };
+    const ailleurs = brute.publie && !memoire.publie ? brute.publie : undefined;
     const texte = { titre: memoire.titre ?? auto.titre, texte: memoire.texte ?? auto.texte };
     const photos = planPhotos(immeubleId, charge, auto.etiquette);
     plan = photos.photos;
@@ -159,7 +168,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
       const v = verifierAnnonce(a.corps);
       const data = a.corps.data as Champs;
       return {
-        portail, auto, memoire, corps: a.corps, identifiant: a.identifiant,
+        portail, auto, memoire, ailleurs, corps: a.corps, identifiant: a.identifiant,
         branche: cfgSl.branche, env: cfgSl.env,
         blocage: cfgSl.branche ? undefined : `Identifiants SeLoger absents (${cfgSl.manque.join(", ")}).`,
         envoi: {
@@ -188,7 +197,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
         ? `${euros(re.outgoings.negotiating_fees)} à la charge de l'acquéreur, soit ${String(re.outgoings.fees_ratio).replace(".", ",")} % — prix hors honoraires ${euros(re.price_details.price_except_fees)}`
         : re.outgoings.negotiating_fees ? `${euros(re.outgoings.negotiating_fees)} à la charge de l'acquéreur` : "—";
     return {
-      portail, auto, memoire, corps: a.corps, identifiant: a.reference,
+      portail, auto, memoire, ailleurs, corps: a.corps, identifiant: a.reference,
       branche: cfgLbc.branche, blocage: cfgLbc.blocage, env: cfgLbc.env === "production" ? "production" : "sandbox",
       envoi: {
         type: a.type.libelle, conforme: v.conforme, erreurs: v.erreurs, manques: a.manques, remarques: a.remarques,
@@ -231,6 +240,12 @@ export async function publier(immeubleId: string, portail: Portail, par: string 
     };
   }
 
+  /* Une annonce en production ne se remplace pas par un essai : la preview
+     écrit dans la même base, et l'essai effacerait la trace de la vraie annonce. */
+  if (p.env === "sandbox" && p.ailleurs?.env === "production" && enLigne(p.ailleurs)) {
+    return { ok: false, message: `Ce bien a une annonce en production chez ${nom} : l'essai dans l'environnement de test est refusé d'ici.` };
+  }
+
   /* Les photos d'abord : un portail qui ne peut pas les télécharger met l'annonce en erreur. */
   const depot = await deposerPhotos(prep.plan);
   if (!depot.urls.length) return { ok: false, message: "Aucune photo n'a pu être préparée pour le portail : rien n'a été envoyé." };
@@ -247,7 +262,7 @@ export async function publier(immeubleId: string, portail: Portail, par: string 
     if (!r.ok) return { ok: false, message: `SeLoger a refusé l'annonce : ${r.message}`, details: r.erreurs };
     await ecrireMemoire(immeubleId, portail, (m) => ({
       ...m,
-      publie: { ...(id ? m.publie : {}), id: r.classifiedId, env: p.env, le: maintenant, par, empreinte: p.envoi.empreinte, retireLe: undefined, retireMotif: undefined },
+      publie: { ...(id && avant ? m.publie : {}), id: r.classifiedId, env: p.env, le: maintenant, par, empreinte: p.envoi.empreinte, retireLe: undefined, retireMotif: undefined },
     }), { par, texte: id ? "annonce mise à jour" : `annonce envoyée${p.env === "sandbox" ? " (bac à sable)" : ""}` });
     return {
       ok: true,
@@ -274,7 +289,7 @@ export async function publier(immeubleId: string, portail: Portail, par: string 
 
 export async function retirer(immeubleId: string, portail: Portail, motif: string, par: string | undefined): Promise<ResultatPortail> {
   const f = await lireFiche(`id=eq.${encodeURIComponent(immeubleId)}`);
-  const publie = f?.portails[portail]?.publie;
+  const publie = ici(f?.portails[portail], portail);
   if (!f || !publie?.id || publie.retireLe) return { ok: false, message: "Aucune annonce en ligne sur ce portail." };
   if (portail === "seloger") {
     const r = await supprimerAnnonce(publie.id);
@@ -288,7 +303,7 @@ export async function retirer(immeubleId: string, portail: Portail, motif: strin
   }
   await ecrireMemoire(immeubleId, portail, (m) => ({ ...m, publie: { ...m.publie, retireLe: new Date().toISOString(), retireMotif: motif } }), { par, texte: `annonce retirée : ${motif}` });
   /* Plus aucune annonce en ligne : les copies publiques des photos s'en vont. */
-  const autre = (Object.keys(PORTAILS) as Portail[]).some((x) => x !== portail && enLigne(f.portails[x]?.publie));
+  const autre = (Object.keys(PORTAILS) as Portail[]).some((x) => x !== portail && enLigne(ici(f.portails[x], x)));
   if (!autre) await effacerPhotos(immeubleId).catch(() => 0);
   return { ok: true, message: `Annonce retirée de ${PORTAILS[portail].nom}.` };
 }
@@ -300,7 +315,7 @@ export async function retirer(immeubleId: string, portail: Portail, motif: strin
  */
 export async function synchroniserPortails(immeubleId: string): Promise<void> {
   const f = await lireFiche(`id=eq.${encodeURIComponent(immeubleId)}`);
-  const enCours = (Object.keys(PORTAILS) as Portail[]).filter((p) => enLigne(f?.portails[p]?.publie));
+  const enCours = (Object.keys(PORTAILS) as Portail[]).filter((p) => enLigne(ici(f?.portails[p], p)));
   if (!f || !enCours.length) return;
   const b = await getBien(immeubleId);
   if (!b) return;
@@ -317,7 +332,7 @@ export async function synchroniserPortails(immeubleId: string): Promise<void> {
 /** Relit chez Leboncoin le statut d'une annonce, son adresse, l'erreur d'intégration s'il y en a une, et ses chiffres. */
 async function actualiserLeboncoin(immeubleId: string): Promise<ResultatPortail> {
   const f = await lireFiche(`id=eq.${encodeURIComponent(immeubleId)}`);
-  const publie = f?.portails.lbc?.publie;
+  const publie = ici(f?.portails.lbc, "lbc");
   if (!publie?.id) return { ok: false, message: "Aucune annonce envoyée à Leboncoin pour ce bien." };
   const cfg = await configLeboncoin();
   const userId = cfg.reglages.userId;
@@ -356,7 +371,7 @@ export async function retourLeboncoin(b: { partner_unique_reference?: unknown; s
   if (!id) return { ok: true, message: "Success, ad status recorded (unknown reference, ignored)" };
   const note = typeof b.note === "string" ? b.note.slice(0, 1000) : undefined;
   const refus = /^ad_rejected_/.test(status);
-  await ecrireMemoire(id, "lbc", (m) => (m.publie?.id ? { ...m, publie: appliquerRetourLeboncoin(m.publie, { status, url: typeof b.url === "string" ? b.url : undefined, note }) } : m),
+  await ecrireMemoire(id, "lbc", (m) => (m.publie && ici(m, "lbc")?.id ? { ...m, publie: appliquerRetourLeboncoin(m.publie, { status, url: typeof b.url === "string" ? b.url : undefined, note }) } : m),
     refus ? { par: "Leboncoin", texte: `${status === "ad_rejected_moderation" ? "annonce retirée par la modération" : "annonce refusée"}${note ? ` : ${note.slice(0, 200)}` : ""}` } : undefined);
   if (refus) console.warn("[leboncoin] annonce refusée", { immeubleId: id, status, note: note?.slice(0, 200) });
   return { ok: true, message: "Success, ad status recorded" };
@@ -366,7 +381,7 @@ export async function retourLeboncoin(b: { partner_unique_reference?: unknown; s
 export async function actualiser(immeubleId: string, portail: Portail): Promise<ResultatPortail> {
   if (portail === "lbc") return actualiserLeboncoin(immeubleId);
   const f = await lireFiche(`id=eq.${encodeURIComponent(immeubleId)}`);
-  const publie = f?.portails.seloger?.publie;
+  const publie = ici(f?.portails.seloger, "seloger");
   if (!publie?.id) return { ok: false, message: "Aucune annonce envoyée à SeLoger pour ce bien." };
   if (!configSeLoger().branche) return { ok: false, message: "SeLoger n'est pas branché." };
   const jusquA = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
@@ -400,6 +415,8 @@ export async function retourSeLoger(classifiedId: string, evenement: string, cor
   if (!f) return { ok: true, message: "Annonce inconnue du BO : ignorée." };
   const e = evenement.toLowerCase();
   await ecrireMemoire(f.id, "seloger", (m) => {
+    /* Un retour sur une annonce de l'autre environnement ne touche pas la nôtre. */
+    if (m.publie && !ici(m, "seloger")) return m;
     const p = m.publie ?? {};
     if (e === "statuses" && corps && typeof corps === "object" && !Array.isArray(corps)) return { ...m, publie: appliquerStatut(p, corps as Record<string, never>) };
     if (e === "urlcallback" && Array.isArray(corps)) return { ...m, publie: appliquerUrls(p, corps as Record<string, never>[]) };
@@ -450,7 +467,7 @@ async function fichesEnLigne(portail: Portail): Promise<{ id: string; portails: 
     headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` }, cache: "no-store",
   }).catch(() => null);
   const fiches = res?.ok ? ((await res.json().catch(() => [])) as { id: string; portails: Memoires | null }[]) : [];
-  return fiches.filter((f) => enLigne(f.portails?.[portail]?.publie));
+  return fiches.filter((f) => enLigne(ici(f.portails?.[portail] ?? undefined, portail)));
 }
 
 export async function annoncesEnLigne(portail: Portail): Promise<number> {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appliquerNote, appliquerStatut, appliquerUrls, enLigne, lectureNote, libelleStatut, tauxContact, appliquerRetourLeboncoin } from "./portails-etat.ts";
+import { appliquerNote, appliquerStatut, appliquerUrls, enLigne, lectureNote, libelleStatut, tauxContact, appliquerRetourLeboncoin, publieIci } from "./portails-etat.ts";
 
 test("le statut en français : jamais « en ligne » par défaut", () => {
   assert.deepEqual(libelleStatut(undefined), { libelle: "Pas encore envoyée", ton: "neutre" });
@@ -96,4 +96,14 @@ test("Leboncoin : en ligne avec son adresse, puis retirée par la modération", 
 test("Leboncoin : une adresse qui n'est pas en https n'est pas gardée", () => {
   const p = appliquerRetourLeboncoin({ id: "FI-app_1" }, { status: "ad_online", url: "javascript:alert(1)" });
   assert.equal(p.urls, undefined);
+});
+
+test("une annonce d'essai n'est pas une annonce de production, et l'inverse", () => {
+  const essai = { id: "FI-1", env: "sandbox" as const, statut: "online" };
+  assert.equal(publieIci(essai, "sandbox"), essai);
+  assert.equal(publieIci(essai, "production"), undefined);
+  assert.equal(publieIci({ id: "FI-1", env: "production" as const }, "sandbox"), undefined);
+  /* Une publication ancienne, sans environnement noté, reste la nôtre. */
+  assert.deepEqual(publieIci({ id: "FI-1" }, "production"), { id: "FI-1" });
+  assert.equal(publieIci(undefined, "production"), undefined);
 });
