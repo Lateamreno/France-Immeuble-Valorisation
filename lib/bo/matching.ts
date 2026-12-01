@@ -37,6 +37,10 @@ export type CriteresBien = {
      *  max : les loyers ne disent pas la vraie répartition, on passe à la
      *  surface (MAV, 12/11). */
     loyersIncomplets?: boolean;
+    /** L'occupation en % des lots, caves, parkings, annexes et lots rattachés
+     *  mis à part (retour #634) ; un lot au bail « n.c. » mais au loyer saisi
+     *  est occupé. Absente quand l'immeuble n'a aucun lot principal. */
+    occupation?: number;
   };
 };
 

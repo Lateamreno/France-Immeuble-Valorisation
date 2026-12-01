@@ -378,7 +378,7 @@ export async function getVignettes(ids: string[]): Promise<Record<string, Vignet
 /* ---------- helpers de présentation ---------- */
 
 import { dmy, euros, keur } from "@/lib/format";
-import { rangNote } from "@/lib/referentiels";
+import { rangNote, situationLot } from "@/lib/referentiels";
 import { assemblerVivier, type Vivier } from "@/lib/mails/serveur";
 
 /* MAV (26/10) : « mets pas le prénom en premier dans le contact mais le nom
@@ -3138,7 +3138,9 @@ export async function getAcheteurs(immeubleId: string): Promise<AcheteursData | 
       immeubleId,
       prix: num(im.prix_hai),
       surface: num(im.surface_carrez),
-      occupation: num(im.occupation_lots),
+      /* #634 : l'occupation des lots principaux, relue sur l'état locatif ;
+         le chiffre gardé sur la fiche ne sert qu'à un immeuble sans lot. */
+      occupation: repartition?.occupation ?? num(im.occupation_lots),
       renta: rentaPotentielle(im),
       travaux: num(im.travaux_total),
       ville: String(adr?.ville_name ?? ""),
@@ -3607,10 +3609,21 @@ export async function repartitionDes(ids: string[]): Promise<Map<string, NonNull
   const nb = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() && Number.isFinite(Number(v)) ? Number(v) : undefined);
   for (let i = 0; i < uniques.length; i += 80) {
     const lots = await fetchAll("lot", [{ key: "IMMEUBLE", constraint_type: "in", value: uniques.slice(i, i + 80) }], 20000, undefined,
-      ["IMMEUBLE", "Destination", "loyer", "loyer_max", "surface_carrez", "surface_sol"]).catch(() => []);
+      ["IMMEUBLE", "Destination", "loyer", "loyer_max", "surface_carrez", "surface_sol", "Type_bail"]).catch(() => []);
+    /* Retour #634 (MAV, 25/11) : « l'occupation, tu l'as faite au nombre de
+       lots alors que les annexes (caves, parkings) ne devraient pas compter ».
+       Même règle que l'annonce Plein Bail : lots principaux seulement, sans
+       les lots rattachés ; occupé = un bail, ou un loyer saisi. */
+    const compte = new Map<string, { principaux: number; occupes: number }>();
     for (const l of lots) {
       const im = String(l.IMMEUBLE ?? ""), d = S2(l.Destination);
       if (!im || !d) continue;
+      if (!["cave", "parking", "annexe"].includes(d.toLowerCase()) && situationLot(l.Type_bail) !== "rattache") {
+        const c = compte.get(im) ?? { principaux: 0, occupes: 0 };
+        c.principaux++;
+        if (situationLot(l.Type_bail) === "loue" || (nb(l.loyer) ?? 0) > 0) c.occupes++;
+        compte.set(im, c);
+      }
       const r = out.get(im) ?? { revenus: {}, surfaces: {} };
       const loyer = (nb(l.loyer_max) ?? nb(l.loyer) ?? 0) * 12;
       const surface = nb(l.surface_carrez) || nb(l.surface_sol) || 0;
@@ -3619,6 +3632,10 @@ export async function repartitionDes(ids: string[]): Promise<Map<string, NonNull
       /* Un lot de vrai type sans loyer : la part se lira en surface (MAV, 12/11). */
       if (loyer <= 0 && !["cave", "parking", "annexe"].includes(d.toLowerCase())) r.loyersIncomplets = true;
       out.set(im, r);
+    }
+    for (const [im, c] of compte) {
+      const r = out.get(im);
+      if (r && c.principaux > 0) r.occupation = Math.round((c.occupes / c.principaux) * 100);
     }
   }
   return out;
@@ -3683,7 +3700,11 @@ export async function listRecherchesBO(
   }
 
   const reps = await repartitionDes(dispo.map((im) => String(im._id)));
-  const criteres = dispo.map((im) => ({ ...critereBien(im), repartition: reps.get(String(im._id)) }));
+  const criteres = dispo.map((im) => {
+    const repartition = reps.get(String(im._id));
+    const c = critereBien(im);
+    return { ...c, occupation: repartition?.occupation ?? c.occupation, repartition };
+  });
 
   return rechs.map((r) => {
     const c = contacts.get(String(r.ACHETEUR ?? ""));
@@ -3914,7 +3935,7 @@ export async function getAProposer(rechercheId: string): Promise<APropositions |
   });
   const reps = await repartitionDes(candidats.map((im) => String(im._id)));
   const retenus = candidats.filter((im) =>
-    correspond(r, { ...critereBien(im), repartition: reps.get(String(im._id)) }, exclusions.get(rechercheId)));
+    correspond(r, { ...critereBien(im), ...(reps.get(String(im._id))?.occupation !== undefined ? { occupation: reps.get(String(im._id))!.occupation } : {}), repartition: reps.get(String(im._id)) }, exclusions.get(rechercheId)));
 
   /* Le dernier dossier de chaque immeuble retenu, en un aller-retour. */
   const dossiers = retenus.length
