@@ -76,7 +76,7 @@ async function equipe(): Promise<LigneEquipe[]> {
   return agents.map((a) => {
     const c = comptes.find((x) => x.agent_id === a.id);
     return {
-      agentId: a.id, nom: a.name, actifBo: a.actif,
+      agentId: a.id, nom: a.name, actifBo: a.actif, couleur: a.color, initiales: a.initials,
       compte: c ? {
         id: c.id, email: c.email, role: c.role, actif: c.actif,
         invite: !!c.user_id, active: !!c.derniere_connexion, derniere: c.derniere_connexion, moi: c.id === moi?.id,

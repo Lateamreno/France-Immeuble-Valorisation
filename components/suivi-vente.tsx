@@ -6,7 +6,8 @@
  * cherchés à l'ouverture de la section, dans la boîte de l'agent du bien.
  */
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Pagination } from "@/components/propositions";
 import { ContactPicker } from "@/components/contact-picker";
 import { BarreEnregistrer } from "@/components/barre-enregistrer";
 import { Modale } from "@/components/modale";
@@ -14,10 +15,10 @@ import { Pastille } from "@/components/pastille";
 import { SectionRapport } from "@/components/rapport-commercialisation";
 import type { DonneesVente, Echange, LienPieces, Partie, Poste, RolePartie } from "@/lib/bo/vente";
 import type { MessageComplet } from "@/lib/mails/client";
-import { chercherContacts, type ContactTrouve } from "@/lib/bo/actions";
+import { chercherContacts, deposerPieceJointe, type ContactTrouve } from "@/lib/bo/actions";
 import {
   chargerEchanges, chargerVente, choisirEnCharge, choisirEntite, choisirIntervenant, enregistrerJalons, enregistrerLien,
-  envoyerMailVente, ouvrirEchange, poserCivilite, retirerLien, signatureCourante,
+  envoyerMailVente, exclureEchange, ouvrirEchange, poserCivilite, retirerLien, signatureCourante,
 } from "@/lib/bo/vente-actions";
 import {
   destinataireInterdit, destinatairesParDefaut, mailInformationClient, mailLibre, mailMiseEnRelation, objetVente,
@@ -434,6 +435,27 @@ function Ecrire({ d, immeubleId, onFait, onFermer }: {
   const [sig, setSig] = useState<Signature>({ nom: "" });
   const [msg, setMsg] = useState<{ ok: boolean; texte: string } | null>(null);
   const [ajoutes, setAjoutes] = useState<Ajoute[]>([]);
+  /* Retours #638 et #643 : « il faut que je puisse ajouter des PJ ». Déposées
+     au coffre du bien, puis jointes au départ. */
+  const [pieces, setPieces] = useState<{ nom: string; path: string }[]>([]);
+  const [depot, setDepot] = useState(false);
+  const fichier = useRef<HTMLInputElement>(null);
+  const deposer = async (fs: FileList | null) => {
+    if (!fs?.length) return;
+    setDepot(true); setMsg(null);
+    try {
+      for (const f of Array.from(fs)) {
+        const fd = new FormData();
+        fd.set("file", f);
+        const p = await deposerPieceJointe(immeubleId, fd);
+        setPieces((l) => [...l, p]);
+      }
+    } catch (e) {
+      setMsg({ ok: false, texte: e instanceof Error ? e.message : "Dépôt impossible." });
+    } finally {
+      setDepot(false);
+    }
+  };
   const [pending, start] = useTransition();
   useEffect(() => {
     let vivant = true;
@@ -462,7 +484,7 @@ function Ecrire({ d, immeubleId, onFait, onFermer }: {
     const r = await envoyerMailVente(immeubleId, {
       a: [...a.map((p) => p.email!), ...ajoutes.filter((x) => x.mode === "a").map((x) => x.email)],
       cc: [...avecEmail.filter((p) => choix[p.email!] === "cc").map((p) => p.email!), ...ajoutes.filter((x) => x.mode === "cc").map((x) => x.email)],
-      objet, corps, modele, ajoutes: ajoutes.map((x) => x.email),
+      objet, corps, modele, ajoutes: ajoutes.map((x) => x.email), pieces,
     }).catch(() => ({ ok: false, message: "Le BO n'a pas répondu." }));
     setMsg({ ok: r.ok, texte: r.message });
     if (r.ok) setTimeout(() => onFermer(true), 1200);
@@ -475,7 +497,7 @@ function Ecrire({ d, immeubleId, onFait, onFermer }: {
           <button type="button" className="vf-annuler" onClick={() => onFermer(false)}>Annuler</button>
           <span style={{ flex: 1 }} />
           {msg && <span className={msg.ok ? "mhint" : "dif-avis"}>{msg.texte}</span>}
-          <button type="button" className="vf-go" disabled={pending || (a.length === 0 && !ajoutes.some((x) => x.mode === "a")) || interdits.length > 0 || !objet.trim() || !corps.trim()} onClick={envoyer}>
+          <button type="button" className="vf-go" disabled={pending || depot || (a.length === 0 && !ajoutes.some((x) => x.mode === "a")) || interdits.length > 0 || !objet.trim() || !corps.trim()} onClick={envoyer}>
             <span className="ch">›</span> {pending ? "Envoi…" : "Envoyer"}
           </button>
         </>
@@ -564,6 +586,21 @@ function Ecrire({ d, immeubleId, onFait, onFermer }: {
           </span>
           <textarea className="min sv2-corps-ecr" rows={18} value={corps} onChange={(e) => setCorpsEcrit(e.target.value)} />
         </label>
+        <div className="sv2-pjs">
+          <span className="sv2-lbl">Pièces jointes</span>
+          {pieces.map((p) => (
+            <span key={p.path} className="fchip sv2-pjc">
+              📎 <a href={`/api/photo?s=${encodeURIComponent(p.path)}`} target="_blank" rel="noreferrer">{p.nom}</a>
+              <button type="button" className="sv2-retire" aria-label={`Retirer ${p.nom}`} onClick={() => setPieces(pieces.filter((x) => x !== p))}>✕</button>
+            </span>
+          ))}
+          <input ref={fichier} type="file" multiple hidden
+            onChange={(e) => { void deposer(e.target.files); e.target.value = ""; }} />
+          <button type="button" className="fadd" disabled={depot || pending} onClick={() => fichier.current?.click()}>
+            {depot ? "Dépôt…" : "+ Joindre un fichier"}
+          </button>
+          <span className="mhint">20 Mo par fichier, 25 Mo en tout. Les fichiers sont gardés dans le coffre du bien.</span>
+        </div>
         <span className="mhint">
           Le message part de votre boîte e-mail, avec sa copie dans « Envoyés ». Relisez-le : rien ne part avant « Envoyer ».
         </span>
@@ -584,6 +621,14 @@ function Echanges({ d, immeubleId, tour: tourVente, onEcrire }: {
   const [ouvert, setOuvert] = useState<string | null>(null);
   const [message, setMessage] = useState<MessageComplet | { erreur: string } | null>(null);
   const [tour, setTour] = useState(0);
+  /* Retour #644 (MAV, 30/11) : « afficher X messages sur la totalité, avec le
+     nombre par page, les pages… et pouvoir exclure des messages qui n'ont rien
+     à faire ici ». */
+  const [page, setPage] = useState(1);
+  const [taille, setTaille] = useState(10);
+  const [voirEcartes, setVoirEcartes] = useState(false);
+  const [ecartes, setEcartes] = useState<Record<string, boolean>>({});
+  const [pendingEx, startEx] = useTransition();
   const cles = d.parties.map((p) => p.email).filter(Boolean).join(",");
   useEffect(() => {
     let vivant = true;
@@ -593,12 +638,23 @@ function Echanges({ d, immeubleId, tour: tourVente, onEcrire }: {
     return () => { vivant = false; };
   }, [immeubleId, cles, tour, tourVente]);
 
-  const liste = useMemo(() => {
+  const estEcarte = (e: { cle: string; exclu: boolean }) => ecartes[e.cle] ?? e.exclu;
+  const filtres = useMemo(() => {
     if (!r?.ok) return [];
     return r.echanges.filter((e) => filtre === "tous" || e.avec.some((a) =>
       filtre === "notaires" ? a.role.startsWith("notaire") || a.role.startsWith("clerc")
         : filtre === "vendeurs" ? a.role === "vendeur" : a.role === "acquereur"));
   }, [r, filtre]);
+  const nbEcartes = filtres.filter(estEcarte).length;
+  const liste = filtres.filter((e) => estEcarte(e) === voirEcartes);
+  const pages = Math.max(1, Math.ceil(liste.length / taille));
+  const cur = Math.min(page, pages);
+  const visibles = liste.slice((cur - 1) * taille, cur * taille);
+  const ecarter = (cle: string, exclu: boolean) => startEx(async () => {
+    setEcartes((m) => ({ ...m, [cle]: exclu }));
+    const x = await exclureEchange(immeubleId, cle, exclu).catch(() => ({ ok: false, message: "" }));
+    if (!x.ok) setEcartes((m) => ({ ...m, [cle]: !exclu }));
+  });
 
   const ouvrir = (e: Echange) => {
     const k = `${e.dossier}:${e.uid}`;
@@ -617,7 +673,7 @@ function Echanges({ d, immeubleId, tour: tourVente, onEcrire }: {
         <span className="sp" style={{ flex: 1 }} />
         <div className="seg">
           {([["tous", "Tous"], ["notaires", "Notaires"], ["vendeurs", "Vendeurs"], ["acquereurs", "Acquéreurs"]] as const).map(([k, l]) => (
-            <button key={k} type="button" className={filtre === k ? "on" : undefined} onClick={() => setFiltre(k)}>{l}</button>
+            <button key={k} type="button" className={filtre === k ? "on" : undefined} onClick={() => { setFiltre(k); setPage(1); }}>{l}</button>
           ))}
         </div>
         <button type="button" className="fadd" onClick={() => { setR(null); setTour((t) => t + 1); }}>Actualiser</button>
@@ -630,10 +686,19 @@ function Echanges({ d, immeubleId, tour: tourVente, onEcrire }: {
       </p>
       {!r ? <div className="fempty">Recherche dans la boîte e-mail…</div>
         : !r.ok ? <div className="dif-avis">{r.erreur}</div>
-        : liste.length === 0 ? <div className="fempty">Aucun échange trouvé avec ces adresses.</div>
+        : liste.length === 0 ? (
+          <div className="fempty">
+            {voirEcartes ? "Aucun message écarté." : "Aucun échange trouvé avec ces adresses."}
+            {nbEcartes > 0 && (
+              <button type="button" className="fadd" onClick={() => { setVoirEcartes(!voirEcartes); setPage(1); }}>
+                {voirEcartes ? "Revenir aux échanges" : `Voir les ${nbEcartes} écarté${nbEcartes > 1 ? "s" : ""}`}
+              </button>
+            )}
+          </div>
+        )
         : (
           <div className="sv2-ech">
-            {liste.map((e) => {
+            {visibles.map((e) => {
               const k = `${e.dossier}:${e.uid}`;
               return (
                 <div key={k} className={`sv2-m${ouvert === k ? " on" : ""}`}>
@@ -647,6 +712,11 @@ function Echanges({ d, immeubleId, tour: tourVente, onEcrire }: {
                     </span>
                     <span className="sv2-obj"><b>{e.objet}</b><i>{e.extrait}</i></span>
                     {e.pj > 0 && <span className="sv2-pj" title={`${e.pj} pièce${e.pj > 1 ? "s" : ""} jointe${e.pj > 1 ? "s" : ""}`}>📎 {e.pj}</span>}
+                  </button>
+                  <button type="button" className="sv2-ecarter" disabled={pendingEx}
+                    title={estEcarte(e) ? "Remettre ce message dans le suivi" : "Écarter ce message : il n'a rien à faire dans le suivi de cette vente"}
+                    onClick={() => ecarter(e.cle, !estEcarte(e))}>
+                    {estEcarte(e) ? "Remettre" : "Écarter"}
                   </button>
                   {ouvert === k && (
                     <div className="sv2-corps">
@@ -668,6 +738,13 @@ function Echanges({ d, immeubleId, tour: tourVente, onEcrire }: {
                 </div>
               );
             })}
+            <Pagination total={liste.length} page={cur} taille={taille} quoi={voirEcartes ? "message écarté" : "message"}
+              onPage={setPage} onTaille={(t) => { setTaille(t); setPage(1); }} />
+            {(nbEcartes > 0 || voirEcartes) && (
+              <button type="button" className="fadd sv2-voir-ecartes" onClick={() => { setVoirEcartes(!voirEcartes); setPage(1); }}>
+                {voirEcartes ? "Revenir aux échanges" : `Voir les ${nbEcartes} message${nbEcartes > 1 ? "s" : ""} écarté${nbEcartes > 1 ? "s" : ""}`}
+              </button>
+            )}
           </div>
         )}
     </section>
