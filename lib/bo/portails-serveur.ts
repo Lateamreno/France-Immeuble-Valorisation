@@ -16,7 +16,7 @@ import { BAREME_HONORAIRES } from "@/lib/vitrine";
 import { invaliderTable } from "@/lib/bo/cache-tables";
 import { regimeDe } from "@/lib/bo/mandat-doc";
 import { annoncePortail, droitPortail, PORTAILS, type AnnoncePortail, type Portail } from "./portails";
-import { appliquerNote, appliquerRetourLeboncoin, appliquerStatut, appliquerUrls, enLigne, enTraitement, publieIci, type PublicationPortail } from "./portails-etat";
+import { appliquerNote, appliquerRetourLeboncoin, appliquerStatut, appliquerUrls, annonceAbsente, enLigne, enTraitement, publieIci, type PublicationPortail } from "./portails-etat";
 import { annonceSeLoger } from "./seloger";
 import { annonceLeboncoin } from "./leboncoin";
 import {
@@ -306,7 +306,8 @@ export async function retirer(immeubleId: string, portail: Portail, motif: strin
     const cfg = await configLeboncoin();
     if (!cfg.reglages.userId) return { ok: false, message: "Compte Leboncoin inconnu : retrait impossible d'ici." };
     const r = await supprimerAnnonceLeboncoin(cfg.reglages.userId, publie.id);
-    if (!r.ok && r.status !== 404) {
+    /* « Nonexistent » : Leboncoin ne la connaît plus, elle est donc déjà retirée. */
+    if (!r.ok && r.status !== 404 && !annonceAbsente(r.message)) {
       /* Leboncoin traite encore le dernier envoi : il refuse le retrait. On le
          note, et il se refait tout seul — un bien qui n'a plus le droit d'être
          en ligne ne doit pas y rester parce qu'un retrait est tombé trop tôt. */

@@ -6,7 +6,7 @@ import "server-only";
 import type { ChargeUtile } from "@/lib/diffusion";
 import { annonceSeLoger } from "./seloger";
 import { annonceLeboncoin, referenceLeboncoin } from "./leboncoin";
-import { enTraitement } from "./portails-etat";
+import { annonceAbsente, enTraitement } from "./portails-etat";
 import {
   comptesActifsLeboncoin, configLeboncoin, envoyerAnnonceLeboncoin, jetonLeboncoin, statistiquesOuvertesLeboncoin, statutAnnonceLeboncoin,
   supprimerAnnonceLeboncoin, variablesLeboncoin, verifierAnnonceLeboncoin,
@@ -153,7 +153,7 @@ export async function retirerEssaiLeboncoin(): Promise<EssaiLeboncoin> {
   const reference = referenceLeboncoin(FICTIF.reference);
   const r = await supprimerAnnonceLeboncoin(cfg.reglages.userId, reference);
   if (r.ok) return { ok: true, message: "Annonce d'essai retirée de l'environnement de test.", details: [] };
-  if (r.status === 404) return { ok: true, message: "Aucune annonce d'essai chez Leboncoin : rien à retirer.", details: [] };
+  if (r.status === 404 || annonceAbsente(r.message)) return { ok: true, message: "Aucune annonce d'essai chez Leboncoin : rien à retirer.", details: [] };
   return {
     ok: false,
     message: enTraitement(r.message) ? "Leboncoin traite encore l'annonce d'essai : réessayez dans quelques minutes." : "Leboncoin n'a pas retiré l'annonce d'essai.",

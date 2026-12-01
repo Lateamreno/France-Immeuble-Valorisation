@@ -2304,6 +2304,16 @@ export async function createContact(input: ContactPatch & { agentId?: string }) 
       "Modified Date": now,
     } as Record<string, unknown>)),
   });
+  /* Retour #646 (MAV, 01/12) : « il faut qu'il passe directement en C si je
+     le rentre à la main, le client ou la recherche. » Un acquéreur saisi par
+     un agent, c'est un contact que l'agence a eu : C, par la seule porte des
+     notes. Pas pour une fiche née d'un formulaire du site ou d'un portail
+     (elle reste D), ni quand l'agent a choisi lui-même une note. */
+  const r = rest as Record<string, unknown>;
+  const source = typeof r.Source === "string" ? r.Source : "";
+  if (r.acheteur === true && !r.Note && !/^(Site|Portail)\b/i.test(source)) {
+    await rpc("fi_note_monter", { p_contact: id, p_note: "C", p_motif: "saisie par un agent" }).catch(() => undefined);
+  }
   revalidatePath("/contacts");
   return id;
 }
@@ -6566,6 +6576,13 @@ export async function enregistrerRecherche(
         p_key: "RECHERCHEs",
         p_value: id,
       }).catch(() => undefined);
+      /* Retour #646 : une recherche saisie par un agent classe son acquéreur
+         en C (on a échangé avec lui). Une recherche venue du site ou d'un
+         portail (`origine`) le laisse en D. La porte ne fait que monter : un
+         A ou un B ne bouge pas, une note baissée à la main non plus. */
+      if (!origine) {
+        await rpc("fi_note_monter", { p_contact: saisie.contactId, p_note: "C", p_motif: "recherche saisie par un agent" }).catch(() => undefined);
+      }
     }
   }
 
