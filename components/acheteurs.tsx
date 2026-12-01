@@ -418,7 +418,7 @@ function ModaleMatching({
   const loyersPotentiels = base.renta && base.prix ? (base.renta * base.prix) / 100 : undefined;
   const tirerPrix = (v: number) => {
     setPrix(String(v));
-    if (!rentaSaisie && loyersPotentiels && v > 0) setRenta(String(Math.round((loyersPotentiels / v) * 1000) / 10));
+    if (!rentaSaisie && loyersPotentiels && v > 0) setRenta(String(Math.round((loyersPotentiels / v) * 1000) / 10).replace(".", ","));
   };
 
   const choisirSource = (s: Source, id?: string) => {
