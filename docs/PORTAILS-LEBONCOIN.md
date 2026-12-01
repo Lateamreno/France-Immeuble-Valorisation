@@ -128,7 +128,7 @@ n'existe pas encore, et l'accès se demande au contrat.
 | Page **« Authentication Flow »** | Où demander le jeton, avec quoi, comment le renouveler. Sans elle, `jetonLeboncoin()` rend `null` et tout reste en simulation |
 | Page **webhook de statuts** (« feedback ») | Savoir si l'annonce est en ligne, refusée, retirée ; récupérer son adresse publique |
 | Page **« broadcast monitoring »** | Relire l'état de toutes les annonces ; peut-être les statistiques |
-| Identifiants | `LBC_PARTNER_NAME`, `LBC_API_KEY` (posés par MAV dans Vercel), plus ceux que la page d'authentification nommera |
+| Identifiants | `LBC_PARTNER_NAME`, `LBC_API_KEY`, `LBC_CLIENT_ID`, `LBC_CLIENT_SECRET`, `LBC_REFRESH_TOKEN`, `LBC_USER_ID` (posés par MAV dans Vercel) |
 
 **Statistiques** (vues, clics, contacts) : rien dans ce qui a été lu. À chercher
 dans la page de suivi des diffusions, sinon à demander à Leboncoin.
@@ -140,7 +140,8 @@ Leboncoin fournit des captures sur demande.
 
 | Variable | Rôle |
 |---|---|
-| `LBC_PARTNER_NAME`, `LBC_API_KEY` | Identifiants du partenaire (reçus par lien à usage unique) |
+| `LBC_PARTNER_NAME`, `LBC_API_KEY` | Nom de partenaire et clé d'API (reçus par lien à usage unique) |
+| `LBC_CLIENT_ID`, `LBC_CLIENT_SECRET`, `LBC_REFRESH_TOKEN` | Les trois valeurs qui servent à obtenir le jeton d'accès. La page « Authentification » dit : « Le client_secret, client_id et refresh token sont fournis par l'équipe technique leboncoin » ; la procédure elle-même n'a pas encore été lue |
 | `LBC_USER_ID` | Le compte de l'agence, à défaut de webhook de contrat |
 | `LBC_WEBHOOK_SECRET` | Clé de signature du webhook de contrat |
 | `LBC_LEADS_TOKEN` | Jeton des contacts poussés |

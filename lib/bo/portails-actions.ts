@@ -7,10 +7,11 @@
 
 import { revalidatePath } from "next/cache";
 import type { Blocage } from "@/lib/diffusion";
-import { authActive, compteCourant } from "@/lib/auth/comptes";
+import { authActive, compteCourant, estDirection } from "@/lib/auth/comptes";
 import { PORTAILS, type AnnoncePortail, type Portail } from "./portails";
 import { enLigne, lectureNote, libelleStatut, tauxContact, type PublicationPortail, type TonEtat } from "./portails-etat";
-import { actualiser, ecrireMemoire, preparerPortails, publier, retirer, type Envoi, type ResultatPortail } from "./portails-serveur";
+import { actualiser, ecrireMemoire, preparerPortails, publier, releverPortails, retirer, type Envoi, type ResultatPortail } from "./portails-serveur";
+import { abonnerRetoursSeLoger, essaiSeLoger } from "./portails-essai";
 
 export type ApercuPortail = {
   portail: Portail;
@@ -141,4 +142,53 @@ export async function actualiserPortail(immeubleId: string, portail: Portail): P
   const r = await actualiser(immeubleId, portail);
   revalidatePath(`/bien/${immeubleId}`);
   return r;
+}
+
+/* ------------------------------------------------- Réglages › Portails */
+
+type Retour = { ok: boolean; message: string; details?: string[] };
+
+/** Éprouve le branchement SeLoger dans leur bac à sable : une annonce fictive créée, relue, puis supprimée. */
+export async function essayerSeLoger(): Promise<Retour> {
+  if (!(await estDirection())) return { ok: false, message: "Réservé à la direction." };
+  const r = await essaiSeLoger();
+  if (!r.etapes) return { ok: false, message: r.message ?? "Essai impossible." };
+  type Etape = { ok?: boolean; status?: number; message?: string; erreurs?: string[] };
+  const e = r.etapes;
+  const etape = (cle: string) => (e[cle] ?? undefined) as Etape | undefined;
+  const statut = (e.statut ?? undefined) as { status?: string } | undefined;
+  const details = [
+    `Envoi : ${etape("envoi")?.ok ? `accepté (${etape("envoi")?.status})` : `refusé — ${etape("envoi")?.message ?? "sans message"}`}`,
+    ...(etape("envoi")?.erreurs ?? []).slice(0, 6),
+    ...(etape("envoi")?.ok ? [
+      `Statut relu : ${statut?.status ?? "pas encore de statut"}`,
+      `Annonce retrouvée par notre référence : ${e.retrouvee === true ? "oui" : "non"}`,
+      `Statistiques : ${Array.isArray(e.statistiques) ? "l'API répond" : "pas de réponse"}`,
+      `Retrait : ${etape("retrait")?.ok ? "fait" : `refusé — ${etape("retrait")?.message ?? "sans message"}`}`,
+    ] : []),
+  ];
+  return { ok: r.ok, message: r.ok ? "Le branchement SeLoger fonctionne : annonce d'essai créée, relue et supprimée dans le bac à sable." : "L'essai n'est pas allé au bout.", details };
+}
+
+/** À faire une fois après le branchement : SeLoger saura où pousser statuts, adresses, note et contacts. */
+export async function abonnerSeLoger(): Promise<Retour> {
+  if (!(await estDirection())) return { ok: false, message: "Réservé à la direction." };
+  const r = await abonnerRetoursSeLoger();
+  return {
+    ok: r.ok,
+    message: r.ok ? "SeLoger poussera désormais ses retours vers le BO." : "L'abonnement n'est pas complet.",
+    details: [
+      `Statuts, adresses et note de qualité : ${r.annonces.ok ? "abonné" : r.annonces.message ?? "refusé"}`,
+      `Contacts : ${r.contacts.ok ? "abonné" : r.contacts.message ?? "refusé"}`,
+    ],
+  };
+}
+
+/** La relève du matin, tout de suite. Lecture seule chez le portail. */
+export async function releverPortailsMaintenant(): Promise<Retour> {
+  if (!(await estDirection())) return { ok: false, message: "Réservé à la direction." };
+  const r = (await releverPortails()) as { seloger?: string | { annonces: number; relues: number; contactsLus: number; contactsRanges: number } };
+  if (typeof r.seloger !== "object") return { ok: false, message: `SeLoger : ${r.seloger ?? "rien à relever"}.` };
+  const s = r.seloger;
+  return { ok: true, message: `SeLoger : ${s.relues} annonce${s.relues > 1 ? "s" : ""} relue${s.relues > 1 ? "s" : ""} sur ${s.annonces} en ligne ; ${s.contactsRanges} nouveau${s.contactsRanges > 1 ? "x" : ""} contact${s.contactsRanges > 1 ? "s" : ""} rangé${s.contactsRanges > 1 ? "s" : ""} (${s.contactsLus} lu${s.contactsLus > 1 ? "s" : ""}).` };
 }

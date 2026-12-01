@@ -386,6 +386,20 @@ export async function rangerContactSeLoger(brut: unknown): Promise<ContactRange>
   return { ok: true, deja: r.deja, message: r.deja ? "Déjà rangé." : "Rangé." };
 }
 
+/** Les fiches qui ont une annonce en ligne sur un portail. */
+async function fichesEnLigne(portail: Portail): Promise<{ id: string; portails: Memoires | null }[]> {
+  if (!SB_KEY) return [];
+  const res = await fetch(`${SB_URL}/rest/v1/bo_immeuble?select=id,portails:data->portails&data->portails->${portail}->publie->>id=not.is.null&limit=300`, {
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` }, cache: "no-store",
+  }).catch(() => null);
+  const fiches = res?.ok ? ((await res.json().catch(() => [])) as { id: string; portails: Memoires | null }[]) : [];
+  return fiches.filter((f) => enLigne(f.portails?.[portail]?.publie));
+}
+
+export async function annoncesEnLigne(portail: Portail): Promise<number> {
+  return (await fichesEnLigne(portail)).length;
+}
+
 const CLE_RELEVE = "portails_releve";
 
 async function derniereReleve(): Promise<string | undefined> {
@@ -404,11 +418,7 @@ async function derniereReleve(): Promise<string | undefined> {
 export async function releverPortails(): Promise<Record<string, unknown>> {
   if (!configSeLoger().branche) return { seloger: "non branché" };
   if (!SB_KEY) return { seloger: "clé de service absente" };
-  const res = await fetch(`${SB_URL}/rest/v1/bo_immeuble?select=id,portails:data->portails&data->portails->seloger->publie->>id=not.is.null&limit=300`, {
-    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` }, cache: "no-store",
-  }).catch(() => null);
-  const fiches = res?.ok ? ((await res.json().catch(() => [])) as { id: string; portails: Memoires | null }[]) : [];
-  const enCours = fiches.filter((f) => enLigne(f.portails?.seloger?.publie));
+  const enCours = await fichesEnLigne("seloger");
   let relues = 0;
   for (const f of enCours) {
     const r = await actualiser(f.id, "seloger").catch((e) => ({ ok: false as const, message: String(e) }));

@@ -15,57 +15,14 @@
 //
 // Rien ici ne publie une annonce réelle et rien n'écrit sur une fiche.
 import { jetonClaudeValide } from "@/lib/bo/claude-demandes";
-import { annonceSeLoger } from "@/lib/bo/seloger";
-import {
-  abonnerContacts, abonnerWebhook, adresseContacts, adresseWebhook, annonceParIdentifiant, configSeLoger, dernierStatut, envoyerAnnonce, statistiques, supprimerAnnonce, verifierAnnonce,
-} from "@/lib/bo/seloger-serveur";
+import { adresseWebhook, annonceParIdentifiant, configSeLoger } from "@/lib/bo/seloger-serveur";
+import { abonnerRetoursSeLoger, essaiSeLoger } from "@/lib/bo/portails-essai";
 import { configLeboncoin } from "@/lib/bo/leboncoin-serveur";
 import { preparerPortails, releverPortails } from "@/lib/bo/portails-serveur";
 import { deposerPhotos, effacerPhotos } from "@/lib/bo/photos-portails";
-import type { ChargeUtile } from "@/lib/diffusion";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
-
-/** Un immeuble qui n'existe pas : sert à éprouver le branchement sans toucher à un vrai bien. */
-const FICTIF: ChargeUtile = {
-  reference: "FI:essai-branchement",
-  statut_cible: "online",
-  bien: { ville: "Paris", code_postal: "75011", annee_construction: 1900 },
-  prix: { prix_eur: 1_000_000, honoraires_charge: "vendeur", honoraires_bareme_url: "https://www.france-immeuble.fr/honoraires" },
-  charges: {},
-  travaux: {},
-  contact: { nom: "Essai Branchement", telephone: "+33100000000", email: "essai@france-immeuble.fr" },
-  lots: [
-    { designation: "Lot 1", type_lot: "habitation_t2", etage: 1, surface_m2: 40, statut: "occupe", loyer_mensuel_hc: 1500, dpe_lot: "D" },
-    { designation: "Lot 2", type_lot: "habitation_t2", etage: 2, surface_m2: 40, statut: "occupe", loyer_mensuel_hc: 1500, dpe_lot: "D" },
-  ],
-  photos: [],
-};
-
-async function essaiSeLoger() {
-  const cfg = configSeLoger();
-  if (!cfg.branche) return { ok: false, message: `SeLoger n'est pas branché (${cfg.manque.join(", ")}).` };
-  if (cfg.env === "production") return { ok: false, message: "Essai refusé : SELOGER_ENV vaut « production ». L'essai ne tourne que dans le bac à sable." };
-  const a = annonceSeLoger(
-    FICTIF,
-    { titre: "ESSAI DE BRANCHEMENT - ne pas publier", texte: "Annonce d'essai envoyée par le back-office France Immeuble pour vérifier le branchement technique. Elle ne correspond à aucun bien et sera supprimée dans la minute. ".repeat(2) },
-    { photos: ["https://www.france-immeuble.fr/favicon.ico"], mandat: { numero: "ESSAI" }, reglages: cfg.reglages },
-  );
-  const etapes: Record<string, unknown> = { conforme: verifierAnnonce(a.corps) };
-  const deja = await annonceParIdentifiant(a.identifiant);
-  etapes.dejaLa = deja ?? null;
-  const envoi = await envoyerAnnonce(a.corps, deja);
-  etapes.envoi = envoi.ok ? { ok: true, status: envoi.status } : { ok: false, status: envoi.status, message: envoi.message, erreurs: envoi.erreurs };
-  if (!envoi.ok) return { ok: false, etapes };
-  await new Promise((r) => setTimeout(r, 3000));
-  etapes.statut = (await dernierStatut(envoi.classifiedId)) ?? null;
-  etapes.retrouvee = (await annonceParIdentifiant(a.identifiant)) === envoi.classifiedId;
-  etapes.statistiques = await statistiques([a.identifiant]);
-  const retrait = await supprimerAnnonce(envoi.classifiedId);
-  etapes.retrait = retrait.ok ? { ok: true, status: retrait.status } : { ok: false, status: retrait.status, message: retrait.message };
-  return { ok: retrait.ok, etapes };
-}
 
 export async function GET(req: Request) {
   if (!jetonClaudeValide(req.headers.get("authorization"))) return Response.json({ ok: false, message: "Jeton refusé." }, { status: 401 });
@@ -73,11 +30,7 @@ export async function GET(req: Request) {
 
   if (q.get("seloger") === "essai") return Response.json(await essaiSeLoger());
   if (q.get("seloger") === "releve") return Response.json({ ok: true, ...(await releverPortails()) });
-  if (q.get("seloger") === "abonner") {
-    const [annonces, contacts] = [await abonnerWebhook(), await abonnerContacts()];
-    const dire = (r: { ok: boolean; status: number; message?: string }) => (r.ok ? { ok: true, status: r.status } : { ok: false, status: r.status, message: r.message });
-    return Response.json({ ok: annonces.ok && contacts.ok, annonces: dire(annonces), contacts: { ...dire(contacts), adresse: adresseContacts() } });
-  }
+  if (q.get("seloger") === "abonner") return Response.json(await abonnerRetoursSeLoger());
 
   const im = q.get("im");
   if (im) {

@@ -2,6 +2,7 @@
 import { lireReglages } from "@/lib/bo/reglages";
 import { ReglagesAgence } from "@/components/reglages-agence";
 import { ReglagesEnvois, type EtatEnvois } from "@/components/reglages-envois";
+import { ReglagesPortails, type EtatPortails } from "@/components/reglages-portails";
 import { Equipe, type LigneEquipe } from "@/components/equipe";
 import { compteCourant, exigerDirection, peutReviser, tousLesComptes } from "@/lib/auth/comptes";
 import { getAgents } from "@/lib/bubble/server";
@@ -41,6 +42,33 @@ async function etatEnvois(): Promise<EtatEnvois> {
   };
 }
 
+/** Où en est le branchement des portails d'annonces : « présent / absent », jamais une valeur. */
+async function etatPortails(): Promise<EtatPortails> {
+  const [{ configSeLoger }, { configLeboncoin }, { annoncesEnLigne }, { chiffrementDisponible }] = await Promise.all([
+    import("@/lib/bo/seloger-serveur"),
+    import("@/lib/bo/leboncoin-serveur"),
+    import("@/lib/bo/portails-serveur"),
+    import("@/lib/mails/coffre"),
+  ]);
+  const sl = configSeLoger();
+  const [lbc, enLigne] = await Promise.all([configLeboncoin(), annoncesEnLigne("seloger")]);
+  const hote = `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() || "france-immeuble-valorisation.vercel.app"}`;
+  const secret = (nom: string) => (process.env[nom]?.trim().length ?? 0) >= 16;
+  return {
+    seloger: {
+      branche: sl.branche, env: sl.env, manque: sl.manque,
+      retours: secret("SELOGER_WEBHOOK_SECRET"), contacts: secret("SELOGER_LEADS_KEY"),
+      chiffrement: chiffrementDisponible(), enLigne,
+    },
+    leboncoin: {
+      identifiants: lbc.identifiants, manque: lbc.manque, blocage: lbc.blocage, compte: !!lbc.reglages.userId,
+      contrat: lbc.contrat ? { actif: lbc.contrat.actif, annonces: lbc.contrat.annonces, fin: lbc.contrat.fin } : null,
+      secretContrat: !!process.env.LBC_WEBHOOK_SECRET?.trim(), jetonContacts: !!process.env.LBC_LEADS_TOKEN?.trim(),
+      adresseContrat: `${hote}/api/leboncoin/contrat`, adresseContacts: `${hote}/api/leboncoin/leads`,
+    },
+  };
+}
+
 /** L'équipe : chaque agent, son accès au BO et son rôle (MAV, 27/10). */
 async function equipe(): Promise<LigneEquipe[]> {
   const [agents, comptes, moi] = await Promise.all([getAgents(), tousLesComptes(), compteCourant()]);
@@ -59,6 +87,12 @@ async function equipe(): Promise<LigneEquipe[]> {
 export default async function PageReglages() {
   /* Réservé à la direction (MAV, 27/10). */
   await exigerDirection();
-  const [initial, envois, lignes] = await Promise.all([lireReglages(), etatEnvois(), equipe()]);
-  return <ReglagesAgence initial={initial} envois={<ReglagesEnvois etat={envois} />} equipe={<Equipe lignes={lignes} />} />;
+  const [initial, envois, portails, lignes] = await Promise.all([lireReglages(), etatEnvois(), etatPortails(), equipe()]);
+  return (
+    <ReglagesAgence
+      initial={initial}
+      envois={<><ReglagesEnvois etat={envois} /><ReglagesPortails etat={portails} /></>}
+      equipe={<Equipe lignes={lignes} />}
+    />
+  );
 }

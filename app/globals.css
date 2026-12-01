@@ -10191,3 +10191,8 @@ button.rep-bloc-h { width: 100%; border: 0; background: none; cursor: pointer; t
   html.garde:not(.garde-doc) body > * { display: none !important; }
   html.garde:not(.garde-doc) body::before { content: "L'impression des écrans du back-office est réservée à la direction."; display: block; padding: 40mm 20mm; font: 600 14pt/1.4 Arial, sans-serif; color: #000; }
 }
+
+/* Réglages › Portails d'annonces */
+.rgl-ptl-t { font-size: 14px; font-weight: 700; margin: 18px 0 2px; }
+.rgl-env-l code { font-size: 12px; background: var(--chip); padding: 1px 5px; border-radius: 3px; word-break: break-all; }
+.rgl-ptl-d { margin: 6px 0 0; padding-left: 18px; font-weight: 400; }

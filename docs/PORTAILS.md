@@ -37,6 +37,7 @@ Lectures : `docs/PORTAILS-SELOGER.md`, `docs/PORTAILS-LEBONCOIN.md`.
 | Contacts SeLoger (message depuis une annonce, appel au numéro de l'annonce, contact adressé à l'agence, recherche déposée) : annoncés par SeLoger, lus chez eux, rangés en demande ouverte sur le bien | `lib/bo/seloger-contacts.ts` (pur, testé), `app/api/seloger/leads` |
 | Relève de 8 h (cron `/api/site/tourner`) : statut et chiffres de la veille de chaque annonce en ligne, contacts que la notification n'aurait pas livrés. Lecture seule chez le portail | `releverPortails` (`lib/bo/portails-serveur.ts`) |
 | Diagnostic pour Claude (lecture seule, essai en bac à sable) | `app/api/claude/portails` |
+| Réglages › Portails d'annonces (direction) : ce qui est posé ou manque, les adresses à donner à Leboncoin, essai en bac à sable, abonnement aux retours de SeLoger, relève à la demande | `components/reglages-portails.tsx`, `lib/bo/portails-essai.ts` |
 | Faux serveur SeLoger pour essayer la chaîne en local | `scripts/faux-seloger.mts` |
 
 Mémoire sur la fiche : `portails.<lbc|seloger>.{coche, titre, texte, publie}` ;
@@ -58,7 +59,7 @@ de MAV).
 | | Leboncoin | SeLoger |
 |---|---|---|
 | Documentation | Annonces, biens vendus, contrat, contacts : lus. **Authentification, webhook de statuts, suivi des diffusions : non lus** | Lue |
-| Identifiants | `LBC_PARTNER_NAME`, `LBC_API_KEY`, `LBC_WEBHOOK_SECRET`, `LBC_LEADS_TOKEN` | `SELOGER_CLIENT_ID`, `SELOGER_CLIENT_SECRET`, `SELOGER_INTERMEDIARY_ID`, `SELOGER_WEBHOOK_SECRET`, `SELOGER_LEADS_KEY` (deux secrets que nous choisissons, 16 caractères au moins) — accès à demander à leur équipe partenaires, contrat MySeLoger Pro |
+| Identifiants | `LBC_PARTNER_NAME`, `LBC_API_KEY`, `LBC_CLIENT_ID`, `LBC_CLIENT_SECRET`, `LBC_REFRESH_TOKEN`, `LBC_USER_ID` ; puis `LBC_WEBHOOK_SECRET`, `LBC_LEADS_TOKEN` | `SELOGER_CLIENT_ID`, `SELOGER_CLIENT_SECRET`, `SELOGER_INTERMEDIARY_ID`, `SELOGER_WEBHOOK_SECRET`, `SELOGER_LEADS_KEY` (deux secrets que nous choisissons, 16 caractères au moins) — accès à demander à leur équipe partenaires, contrat MySeLoger Pro |
 | Envoi | Bloqué par la page d'authentification | Prêt ; à éprouver en bac à sable (`/api/claude/portails?seloger=essai`) |
 | Statut de l'annonce | À écrire à la lecture du webhook de statuts | Écrit (webhook + relecture) |
 | Statistiques | Rien dans ce qui a été lu | Écrites : affichages en recherche, ouvertures, contacts e-mail et téléphone |

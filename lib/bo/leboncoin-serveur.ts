@@ -97,7 +97,9 @@ export type ConfigLeboncoin = {
 };
 
 export async function configLeboncoin(): Promise<ConfigLeboncoin> {
-  const requis = ["LBC_PARTNER_NAME", "LBC_API_KEY"];
+  /* Ce que Leboncoin remet : le nom de partenaire et sa clé d'API, puis les
+     trois valeurs qui servent à obtenir le jeton d'accès (page « Authentification »). */
+  const requis = ["LBC_PARTNER_NAME", "LBC_API_KEY", "LBC_CLIENT_ID", "LBC_CLIENT_SECRET", "LBC_REFRESH_TOKEN"];
   const manque = requis.filter((n) => !process.env[n]?.trim());
   const [contrat, reglages] = await Promise.all([lireContrat(), lireReglages()]);
   const siege = decouperSiege(reglages.agence.siege);
@@ -108,7 +110,7 @@ export async function configLeboncoin(): Promise<ConfigLeboncoin> {
     manque,
     blocage: manque.length
       ? `Identifiants absents (${manque.join(", ")}).`
-      : "La page « Authentification » de la documentation Leboncoin n'a pas encore pu être lue : l'envoi n'est pas écrit.",
+      : "Identifiants en place. Il manque la procédure de leur page « Authentification » (l'adresse où demander le jeton) : l'envoi n'est pas encore écrit.",
     contrat,
     reglages: {
       userId,
