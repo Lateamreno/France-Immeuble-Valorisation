@@ -182,8 +182,10 @@ le message de Leboncoin, l'agent corrige et renvoie — l'annonce est alors recr
 
 ## 6 quater. Ce qui reste
 
-- Éprouver l'envoi dans leur environnement de test avec les vrais identifiants
-  (Réglages › Portails, ou `/api/claude/portails?lbc=verifier` puis `?lbc=essai`).
+- Envoi, statut et statistiques éprouvés dans leur environnement de test le
+  01/12 (MAV). Restent à y essayer la mise à jour et le retrait, et à voir sous
+  quel type leur site range le « 22 Other » (l'adresse de l'annonce de test est
+  rendue avec le statut).
 - Donner à leur chef de projet l'adresse des retours, une fois le lot en ligne.
 - Écran des biens vendus ; retour sur un contact (`…/import-ads-leads-api/v1/feedback`).
 

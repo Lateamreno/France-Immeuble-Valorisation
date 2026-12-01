@@ -915,9 +915,18 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
 `docs/PORTAILS.md` ; lectures : `docs/PORTAILS-SELOGER.md`,
 `docs/PORTAILS-LEBONCOIN.md`.
 
-- **État au 01/12 : toute la chaîne est écrite, pour les deux portails ; rien
-  n'a encore été éprouvé chez eux.** Sans identifiants, le bouton fait une **simulation** : l'annonce est fabriquée et
+- **État au 01/12 : toute la chaîne est écrite, pour les deux portails.
+  Leboncoin est éprouvé dans son environnement de test** (MAV, 01/12, immeuble
+  de Corbeil-Essonnes : envoi accepté, statut « en ligne » relu avec son
+  adresse, statistiques rendues) ; restent à y essayer la mise à jour et le
+  retrait. **SeLoger n'est pas éprouvé** : identifiants pas encore reçus. Sans
+  identifiants, le bouton fait une **simulation** : l'annonce est fabriquée et
   vérifiée contre le schéma du portail, rien ne part.
+- **La preview n'a pas `MAIL_CRYPTO_KEY`** : elle ne peut pas garder les
+  identifiants que le BO demanderait à Leboncoin avec la seule clé d'API. Elle
+  tourne donc avec `LBC_CLIENT_ID`, `LBC_CLIENT_SECRET`, `LBC_REFRESH_TOKEN`
+  posés pour « Preview ». Ne jamais faire ressaisir `MAIL_CRYPTO_KEY` : une
+  nouvelle valeur rend illisibles les boîtes e-mail et la connexion Google Ads.
 - **Trois règles, tenues dans `lib/bo/portails-serveur.ts`** : rien ne part
   sans le clic d'une personne connectée, sur un bien au statut 6 ou 7 sous
   mandat qui autorise la publication en ligne, portail coché, annonce complète
