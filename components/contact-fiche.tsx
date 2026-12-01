@@ -778,7 +778,7 @@ export function ContactFiche({ d, echanges = [] }: {
       )}
       {edition && (
         <ModaleRechercheEdition
-          depart={edition} contactImpose={{ id, nom: nomComplet }}
+          depart={edition} contactImpose={{ id, nom: nomComplet, tel: portable || fixe || undefined, email: email || undefined, coordonneesConnues: true }}
           onFermer={() => setEdition(null)}
           onEnregistre={() => { setEdition(null); router.refresh(); }}
         />
@@ -788,7 +788,7 @@ export function ContactFiche({ d, echanges = [] }: {
           modales — ici, l'acquéreur est déjà connu, on ne le redemande pas. */}
       {ajout === "recherche" && (
         <ModaleRechercheEdition
-          contactImpose={{ id, nom: nomComplet }}
+          contactImpose={{ id, nom: nomComplet, tel: portable || fixe || undefined, email: email || undefined, coordonneesConnues: true }}
           onFermer={() => setAjout(null)} onEnregistre={() => setAjout(null)}
         />
       )}

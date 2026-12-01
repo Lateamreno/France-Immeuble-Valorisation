@@ -70,6 +70,9 @@ export type PublicationPortail = {
 /** Leboncoin refuse toute action sur une annonce qu'il est en train de traiter (« Action on progressing ad refused »). */
 export const enTraitement = (message: string | undefined): boolean => /progress/i.test(message ?? "");
 
+/** Leboncoin ne connaît pas (ou plus) l'annonce : « Deleting a nonexistent ad refused », en 400 et non en 404 (vu le 01/12). Elle est donc déjà hors ligne. */
+export const annonceAbsente = (message: string | undefined): boolean => /nonexistent|not found|does not exist/i.test(message ?? "");
+
 const STATUTS: Record<string, { libelle: string; ton: TonEtat }> = {
   RECEIVING: { libelle: "Envoyée, en cours de réception", ton: "attente" },
   RECEIVED: { libelle: "Reçue, en cours de traitement", ton: "attente" },

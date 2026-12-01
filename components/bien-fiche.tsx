@@ -2318,6 +2318,17 @@ function NotesRail({ b }: { b: BienData }) {
   }, [immeubleId]);
   const [notes, setNotes] = useState(String(b.im.notes ?? ""));
   const [erreur, setErreur] = useState(false);
+  /* Retour #645 (MAV, 01/12) : « pouvoir ouvrir les notes en grand […] dans
+     une fenêtre qui se referme après, pour ne pas quitter la page, et que je
+     les voie toujours en bas comme aujourd'hui ». La fenêtre écrit dans les
+     mêmes notes que le rail : ce qu'on y tape s'enregistre de la même façon,
+     et le rail montre le résultat dès qu'elle se ferme. */
+  const [grand, setGrand] = useState(false);
+  const zoneGrande = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = zoneGrande.current;
+    if (grand && el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); el.scrollTop = el.scrollHeight; }
+  }, [grand]);
   /* Ce qui est en base, ce qui est à l'écran, et l'envoi en cours. */
   const enBase = useRef(String(b.im.notes ?? ""));
   const courant = useRef(notes);
@@ -2363,8 +2374,34 @@ function NotesRail({ b }: { b: BienData }) {
         Notes
         <span className="right">
           {notes.trim() && <span className="ncount">{blocsNote(notes).length}</span>}
+          <button type="button" className="notes-grand" onClick={() => setGrand(true)} title="Ouvrir les notes en grand" aria-label="Ouvrir les notes en grand">
+            <svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" /></svg>
+          </button>
         </span>
       </div>
+      {grand && (
+        <Modale titre="Notes" onFermer={() => { void enregistrer(); setGrand(false); }} className="lg notes-fen" fermeDehors={false}
+          pied={
+            <>
+              {triPossible(notes) && (
+                <button type="button" className="notes-trier" onClick={trier} title="Remettre les blocs dans l'ordre des dates">Trier par date</button>
+              )}
+              {erreur && <span className="brail-notes-t erreur">Non enregistré — réessayez</span>}
+              <span style={{ flex: 1 }} />
+              <button type="button" className="savebar-go" onClick={() => { void enregistrer(); setGrand(false); }}>Fermer</button>
+            </>
+          }>
+          <textarea
+            ref={zoneGrande}
+            className="notes-fen-zone"
+            value={notes}
+            onChange={(e) => changer(saisieDatee(e))}
+            onBlur={() => void enregistrer()}
+            placeholder={"Mémos internes : contacts, historique, références comparables…"}
+          />
+          <p className="mhint">Chaque frappe s&apos;enregistre, comme dans la colonne de droite.</p>
+        </Modale>
+      )}
       {(
         <div className="brail-notes">
           <textarea

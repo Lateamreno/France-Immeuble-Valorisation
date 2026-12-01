@@ -2057,6 +2057,8 @@ body:has(.ltools.v2) .salve-pastille, body:has(.savebar) .salve-pastille { botto
 }
 .mt-regles b { color: var(--slate); }
 .mt-apercu { margin-top: 12px; padding: 9px 12px; border-radius: 5px; background: #f6f4ef; font-size: 13px; color: var(--slate); }
+/* #633 — ce que le prix coûte en acquéreurs : budget, rendement minimum. */
+.mt-apercu-pq { display: block; margin-top: 4px; font-size: 12px; color: var(--gray-txt); }
 .mt-apercu b { font-family: var(--font-title); font-size: 16px; }
 
 /* --- Acheteurs : vues, filtres et cartes --- */
@@ -3371,7 +3373,7 @@ select.pr-in { cursor: pointer; }
 .mq.nt { background: #1b3c73; border-radius: 50%; }
 /* #156/#157 — chaque site sa pastille : on confondait LocalCommercial avec
    SeLoger, qui n'a rien à voir. */
-.mq.lc { background: #0b7285; }
+.mq.mq-lc { background: #0b7285; }
 /* Retour #268 : le turquoise d'unemplacement.com, leur couleur. */
 .mq.ue { background: #0e9f9f; }
 /* leboncoin, à sa couleur (retour #270). */
@@ -7060,6 +7062,8 @@ a.cfc-doc:hover { border-color: var(--slate); }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .lot-ratt:hover { text-decoration: underline; }
+/* #631 — un lot rattaché tient sur une ligne, comme les autres : la case dit le lot. */
+.lcell.lot-avec { display: block; width: 100%; text-align: left; cursor: pointer; color: var(--gold-bo); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ratt-liste { display: flex; flex-direction: column; gap: 4px; max-height: 46vh; overflow: auto; }
 .ratt-l {
   display: flex; flex-direction: column; gap: 2px; text-align: left;
@@ -8419,6 +8423,8 @@ button { font-weight: 700; }
 
 /* ── Lien transfer.it d'un dossier (fiche, modale, relances) ─────────────── */
 .ldos { margin: -4px 0 12px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 6px; font-size: 12.5px; }
+/* #642 — de quel bien et de quel dossier est ce lien. */
+.ldos-titre { font-family: var(--font-title); font-size: 12.5px; font-weight: 700; color: var(--slate); margin: 8px 0 4px; }
 .ldos.compact { padding: 6px 12px; }
 .ldos-l { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .ldos-a { font-weight: 700; color: var(--green, #3db327); text-decoration: none; }
@@ -8564,6 +8570,12 @@ button { font-weight: 700; }
   font-family: var(--font-body); font-size: 11px; color: var(--gray-txt); text-decoration: underline;
 }
 .notes-trier:hover { color: var(--gold-bo); }
+/* #645 — les notes en grand : un bouton dans l'en-tête, une fenêtre qui écrit dans les mêmes notes. */
+.notes-grand { border: 0; background: none; padding: 2px; margin-left: 6px; cursor: pointer; color: var(--gray-lt); display: inline-grid; place-items: center; vertical-align: middle; }
+.notes-grand:hover { color: var(--gold-bo); }
+.notes-grand svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.notes-fen-zone { display: block; width: 100%; height: min(62vh, 640px); resize: vertical; border: 1px solid var(--line); border-radius: 5px; padding: 12px 14px; font: inherit; font-size: 14px; line-height: 1.55; color: var(--slate); background: #fff; }
+.notes-fen-zone:focus { outline: none; border-color: var(--gold, #b6a359); }
 .brail-notes-t.erreur { color: var(--red); }
 
 /* Retour #456 — la liste de diffusion : photo, prix au m² et renta. */

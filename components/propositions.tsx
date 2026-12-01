@@ -417,8 +417,11 @@ export function ModaleRelance({ lignes, ids, client, agent, email, tel, chemins,
       ? { ...i, lien: liens[i.immeubleId].url, lienExpireLe: liens[i.immeubleId].expireLe, lienPerime: false }
       : i),
   };
-  /* Le lien transfer.it est obligatoire : sans lien valable, on le demande
-     ici même, et rien ne part avant (MAV, 28/09). */
+  /* Le lien transfer.it était obligatoire (MAV, 28/09). Revirement, retour
+     #642 (26/11) : « c'est pas obligé de mettre le lien si on envoie le
+     dossier. Donc m'empêche pas de relancer pour cela. » L'e-mail part avec
+     le PDF du dossier en pièce jointe ; le lien se pose toujours ici, bien
+     par bien. Le SMS, lui, ne peut rien joindre : sans lien, il ne part pas. */
   const manquants = c.immeubles.filter(lienManquant);
   const lienOk = manquants.length === 0;
   const corps = texte ?? messageRelance(c, agent);
@@ -458,9 +461,9 @@ export function ModaleRelance({ lignes, ids, client, agent, email, tel, chemins,
             Ouvrir dans le client mail
           </a>
           <button className="kgo" type="button"
-            disabled={pending || retenus.length === 0 || !lienOk || (!mail && !sms)
+            disabled={pending || retenus.length === 0 || (!mail && !sms) || (sms && !lienOk)
               || (mail && (!email || possible === false)) || (sms && !tel)}
-            title={!lienOk ? "Indiquez d'abord le lien transfer.it du dossier" : undefined}
+            title={sms && !lienOk ? "Le SMS ne peut pas joindre le dossier : indiquez le lien transfer.it, ou décochez le SMS" : undefined}
             onClick={() => start(async () => {
               const parts: string[] = [];
               try {
@@ -504,13 +507,15 @@ export function ModaleRelance({ lignes, ids, client, agent, email, tel, chemins,
       </div>
       {!lienOk && (
         <div className="rlz-lien-bloc">
-          <b>Le lien transfer.it est obligatoire</b> — {manquants.length > 1
-            ? "plusieurs dossiers n'en ont pas de valable"
+          <b>Pas de lien transfer.it valable</b> — {manquants.length > 1
+            ? "sur plusieurs dossiers"
             : manquants[0].lienPerime
               ? `celui de ce dossier a expiré${manquants[0].lienExpireLe ? ` le ${dateLien(manquants[0].lienExpireLe)}` : ""}`
-              : "ce dossier n'en a pas"}. Indiquez-le : il sera enregistré sur le dossier, et le message le citera.
+              : "ce dossier n'en a pas"}. L&apos;e-mail part quand même, avec le PDF du dossier en pièce jointe. Pour qu&apos;il cite un
+          lien — et pour le SMS, qui ne peut rien joindre —, indiquez-le ici : il sera enregistré sur le dossier.
           {manquants.map((i) => i.dossierId ? (
             <LienDossier key={i.immeubleId} immeubleId={i.immeubleId}
+              titre={`${i.libelle}${i.dossierVersion ? ` — dossier ${i.dossierVersion}` : ""}`}
               dossier={{ _id: i.dossierId, version: i.dossierVersion, lien_partage: i.lien, lien_expire_le: i.lienExpireLe }}
               ouvert compact
               onEnregistre={(l) => {

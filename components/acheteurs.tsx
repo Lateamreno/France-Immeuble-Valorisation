@@ -409,6 +409,18 @@ function ModaleMatching({
   const [surface, setSurface] = useState(String(base.surface ?? ""));
   const [occupation, setOccupation] = useState(String(base.occupation ?? ""));
   const [renta, setRenta] = useState(String(base.renta ?? ""));
+  /* Retour #633 (MAV, 25/11) : « je fais baisser mon rendement et je perds des
+     acquéreurs, c'est bizarre, alors que j'en retrouve après ». Le rendement
+     restait celui de la fiche pendant qu'on tirait le prix : à 757 000 €, le
+     matching comparait toujours 9 % aux recherches, alors que l'immeuble en
+     rendait 12,5. Il suit désormais le prix (mêmes loyers potentiels ÷ nouveau
+     prix), sauf si l'agent l'a tapé lui-même. */
+  const [rentaSaisie, setRentaSaisie] = useState(false);
+  const loyersPotentiels = base.renta && base.prix ? (base.renta * base.prix) / 100 : undefined;
+  const tirerPrix = (v: number) => {
+    setPrix(String(v));
+    if (!rentaSaisie && loyersPotentiels && v > 0) setRenta(String(Math.round((loyersPotentiels / v) * 1000) / 10).replace(".", ","));
+  };
 
   const choisirSource = (s: Source, id?: string) => {
     setSource(s);
@@ -444,6 +456,14 @@ function ModaleMatching({
   // Aperçu recalculé à chaque changement : MAV voit le volume avant de lancer.
   const apercu = useMemo(() => matcher(d.recherches, d.contacts, criteres, { ...f, dejaRecus: d.dejaRecus }, d.exclusions), [d, criteres, f]);
   const dest = destinataires(apercu);
+  /* Ce que le prix coûte en acquéreurs (#633) : les mêmes recherches, sans
+     leur critère de budget puis sans leur rendement minimum. L'écart avec le
+     compteur dit pourquoi il monte ou descend quand on tire le prix. */
+  const filtresApercu = useMemo(() => ({ ...f, dejaRecus: d.dejaRecus }), [f, d.dejaRecus]);
+  const sansBudget = useMemo(() => matcher(d.recherches, d.contacts, { ...criteres, prix: undefined }, filtresApercu, d.exclusions).length - apercu.length,
+    [d, criteres, filtresApercu, apercu.length]);
+  const sansRenta = useMemo(() => matcher(d.recherches, d.contacts, { ...criteres, renta: undefined }, filtresApercu, d.exclusions).length - apercu.length,
+    [d, criteres, filtresApercu, apercu.length]);
 
   const toggleNote = (n: string) =>
     setF({ ...f, notes: f.notes.includes(n) ? f.notes.filter((x) => x !== n) : [...f.notes, n] });
@@ -544,7 +564,7 @@ function ModaleMatching({
       {source === "from_imm" ? (
         <CurseurPrix bornes={pistes.bornes} pRendementMax={pistes.pRendementMax}
           pM2={pistes.pM2} hai={prixN} honosPct={honosPct} libre
-          onHai={(v) => setPrix(String(v))} />
+          onHai={tirerPrix} />
       ) : (
         <div className="mt-prixfige">
           <b>{euros(prixN) ?? "—"}</b> HAI
@@ -562,7 +582,8 @@ function ModaleMatching({
       <div className="mrow" style={{ alignItems: "center", flexWrap: "wrap" }}>
         <label style={{ fontSize: 12 }}>Surface m² <input className="min" style={{ width: 80 }} value={surface} onChange={(e) => setSurface(e.target.value)} /></label>
         <label style={{ fontSize: 12 }}>Occupation % <input className="min" style={{ width: 70 }} value={occupation} onChange={(e) => setOccupation(e.target.value)} /></label>
-        <label style={{ fontSize: 12 }}>Rentabilité % <input className="min" style={{ width: 70 }} value={renta} onChange={(e) => setRenta(e.target.value)} /></label>
+        <label style={{ fontSize: 12 }}>Rentabilité % <input className="min" style={{ width: 70 }} value={renta} onChange={(e) => { setRenta(e.target.value); setRentaSaisie(true); }}
+          title={rentaSaisie ? "Saisie à la main : elle ne suit plus le prix" : "Rendement potentiel au prix choisi : il suit le curseur"} /></label>
       </div>
       <div className="mt-geo">
         Secteur : <b>{criteres.ville || "n.c."}</b>{criteres.departement ? ` (${criteres.departement})` : ""}
@@ -658,6 +679,15 @@ function ModaleMatching({
       <div className="mt-apercu">
         <b>{apercu.length}</b> recherche{apercu.length > 1 ? "s" : ""} · <b>{dest.emails.length}</b> emails ·{" "}
         <b>{dest.telephones.length}</b> téléphones
+        {(sansBudget > 0 || sansRenta > 0) && (
+          <span className="mt-apercu-pq">
+            À ce prix,{" "}
+            {[
+              sansBudget > 0 ? `${sansBudget} autre${sansBudget > 1 ? "s" : ""} recherche${sansBudget > 1 ? "s" : ""} correspond${sansBudget > 1 ? "ent" : ""} à tout sauf au budget` : null,
+              sansRenta > 0 ? `${sansRenta} à tout sauf au rendement minimum` : null,
+            ].filter(Boolean).join(", ")}.
+          </span>
+        )}
       </div>
     </Modale>
   );

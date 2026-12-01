@@ -31,7 +31,7 @@ import { Champ } from "@/components/champ";
 import { Copier } from "@/components/copier";
 import { CIBLES } from "@/lib/referentiels";
 import { DEPARTEMENTS, REGIONS, departementsDe } from "@/lib/geo-fr";
-import { aPlatVille, etiquetteVille } from "@/lib/bo/villes";
+import { aPlatVille, arrondissementsPredits, etiquetteVille } from "@/lib/bo/villes";
 
 /** Une commune proposée à la frappe. */
 type VillePredite = { nom: string; departement: string; population?: number };
@@ -235,10 +235,22 @@ function ChoixMultiple({
   const texte = saisie.trim();
   const dejaLa = valeur.some((x) => clefTexte(x) === clefTexte(texte));
   const exacte = options.some((o) => clefTexte(o.cle) === q || clefTexte(o.nom) === q);
-  const villesPredites = avecVilles && texte.length >= 2 && clefTexte(predites.pour) === q
-    ? predites.liste.filter((v, i, t) => !valeur.includes(etiquetteVille(v.nom, v.departement))
-      && t.findIndex((w) => w.nom === v.nom && w.departement === v.departement) === i)
-    : [];
+  /* Retour #636 : les arrondissements de Paris, Lyon et Marseille. Le
+     référentiel des communes ne les donne pas ; ils se déduisent de la saisie
+     (« paris 18 », « 75018 ») et viennent après la ville entière. */
+  const arrondissements: VillePredite[] = avecVilles && texte.length >= 2 ? arrondissementsPredits(texte) : [];
+  const communes = avecVilles && texte.length >= 2 && clefTexte(predites.pour) === q ? predites.liste : [];
+  const exacteVille = (v: VillePredite) => aPlatVille(v.nom) === aPlatVille(texte.replace(/\s*\d.*$/, ""));
+  /* Un numéro dans la saisie (« paris 18 ») : c'est l'arrondissement qu'on
+     veut, il passe devant la ville entière — Entrée le prend. */
+  const numero = /\d/.test(texte);
+  const villesPredites = [
+    ...(numero ? arrondissements : []),
+    ...communes.filter((v) => arrondissements.length === 0 || exacteVille(v)),
+    ...(numero ? [] : arrondissements),
+    ...communes.filter((v) => arrondissements.length > 0 && !exacteVille(v)),
+  ].filter((v, i, t) => !valeur.includes(etiquetteVille(v.nom, v.departement))
+    && t.findIndex((w) => w.nom === v.nom && w.departement === v.departement) === i);
   /* Le texte tel quel (une ville sans département, qui vaut pour toutes ses
      homonymes) ne s'offre plus qu'à défaut de commune trouvée. */
   const ajoutLibre = libre && texte.length >= 2 && !dejaLa && !exacte && villesPredites.length === 0 ? texte : null;
@@ -381,7 +393,9 @@ export function ModaleRechercheEdition({
   /** La recherche à modifier (#330) ; absente, on en crée une (#332). */
   depart?: DepartRecherche;
   /** Sur une fiche contact, l'acquéreur est déjà connu. */
-  contactImpose?: { id: string; nom: string };
+  /** Le contact pour qui on crée ou modifie. `tel` et `email` quand
+   *  l'appelant les connaît (#637) : la fiche contact, d'où la fenêtre s'ouvre. */
+  contactImpose?: { id: string; nom: string; tel?: string; email?: string; coordonneesConnues?: boolean };
   agentId?: string;
   onFermer: () => void;
   onEnregistre: (r: RetourModale) => void;
@@ -588,8 +602,21 @@ export function ModaleRechercheEdition({
                     {contact.nom} ↗
                   </a>
                   <div className="rmod-cli-co">
-                    <Coordonnee valeur={depart?.contact?.tel} vide="pas de téléphone" />
-                    <Coordonnee valeur={depart?.contact?.email} vide="pas d'e-mail" />
+                    {/* Retour #637 : la fenêtre ouverte depuis la fiche d'un
+                        contact disait « pas de téléphone, pas d'e-mail » alors
+                        qu'il a les deux — elle ne lisait que la recherche de
+                        départ, absente à la création. Quand on ne sait pas,
+                        on ne dit rien plutôt que « pas de ». */}
+                    {(() => {
+                      const co = contactImpose?.coordonneesConnues ? contactImpose : depart?.contact;
+                      if (!co) return null;
+                      return (
+                        <>
+                          <Coordonnee valeur={co.tel || undefined} vide="pas de téléphone" />
+                          <Coordonnee valeur={co.email || undefined} vide="pas d'e-mail" />
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
               </>

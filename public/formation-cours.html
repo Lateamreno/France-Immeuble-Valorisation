@@ -480,7 +480,7 @@ html.embed section.mod{scroll-margin-top:56px}
   <h3><svg class="ic"><use href="#i-layers"/></svg>Lire un état locatif</h3>
   <p>C'est la pièce centrale du dossier. Pour chaque lot, vous devez connaître :</p>
   <div class="chips"><span class="chip">Étage et type</span><span class="chip">Surface</span><span class="chip">Loyer hors charges</span><span class="chip">Provisions pour charges</span><span class="chip">Type de bail (nu, meublé, commercial)</span><span class="chip">Date d'entrée</span><span class="chip">Dépôt de garantie</span><span class="chip">Impayés éventuels</span><span class="chip">DPE</span></div>
-  <p>Trois indicateurs se déduisent du tableau : le <strong>taux d'occupation</strong> (lots loués ÷ lots totaux), le <strong>loyer moyen au m²</strong> à comparer au marché, et l'<strong>ancienneté des baux</strong>. Un bail ancien à loyer bas est un potentiel de revalorisation, mais aussi un locataire qu'on ne peut pas augmenter librement.</p>
+  <p>Trois indicateurs se déduisent du tableau : le <strong>taux d'occupation</strong> (lots loués ÷ lots totaux, caves et parkings non comptés), le <strong>loyer moyen au m²</strong> à comparer au marché, et l'<strong>ancienneté des baux</strong>. Un bail ancien à loyer bas est un potentiel de revalorisation, mais aussi un locataire qu'on ne peut pas augmenter librement.</p>
 
   <h3><svg class="ic"><use href="#i-scale"/></svg>Deux contraintes réglementaires qui pèsent sur le prix</h3>
   <div class="grid g2">
@@ -678,7 +678,7 @@ html.embed section.mod{scroll-margin-top:56px}
     <thead><tr><th></th><th>Simple</th><th>Exclusif</th><th>Semi-exclusif</th></tr></thead>
     <tbody>
       <tr><th>Qui peut vendre</th><td>Plusieurs agences et le propriétaire lui-même</td><td>Notre agence seule</td><td>Notre agence, et le propriétaire pour ses propres contacts</td></tr>
-      <tr><th>Rémunération</th><td>Seule l'agence qui vend est payée</td><td>Honoraires complets</td><td>Honoraires complets si nous vendons ; 50 % si le vendeur trouve lui-même un acquéreur que nous ne lui avons pas présenté (nous gérons alors l'administratif)</td></tr>
+      <tr><th>Rémunération</th><td>Seule l'agence qui vend est payée</td><td>Honoraires complets</td><td>Honoraires complets si nous vendons ; aucun honoraire si le vendeur vend lui-même, directement et sans intermédiaire, à un acquéreur qu'il a trouvé par ses propres moyens et que nous ne lui avons pas présenté</td></tr>
       <tr><th>Délégation à un confrère</th><td class="minus">Non. Un confrère informé ira voir le vendeur en direct</td><td class="plus">Oui. Les confrères passent par nous, jamais par le propriétaire</td><td class="plus">Oui</td></tr>
       <tr><th>Pour le vendeur</th><td>Sentiment de liberté, mais plusieurs interlocuteurs et un bien qui circule partout</td><td>Un seul interlocuteur, une diffusion maîtrisée, un engagement fort de l'agence</td><td>Le confort de l'exclusif en gardant la main sur son réseau</td></tr>
       <tr><th>Bon de visite</th><td class="minus">Indispensable à chaque visite</td><td>Recommandé</td><td class="minus">Indispensable</td></tr>
@@ -876,7 +876,7 @@ html.embed section.mod{scroll-margin-top:56px}
 <section class="mod" id="m9">
   <div class="mhead"><span class="mnum">MODULE 9</span><div><h2>Quiz final</h2><p>Douze questions pour vérifier vos acquis. Chaque réponse est expliquée.</p></div></div>
   <div id="quiz"></div>
-  <div class="score"><div>Votre score : <b id="sc">0 / 12</b> <span id="scmsg"></span></div><button class="btn" id="reset">Recommencer le quiz</button></div>
+  <div class="score"><div>Votre score : <b id="sc">0 / 14</b> <span id="scmsg"></span></div><button class="btn" id="reset">Recommencer le quiz</button></div>
 </section>
 
 <footer>
@@ -979,11 +979,13 @@ html.embed section.mod{scroll-margin-top:56px}
    {q:"Terrain à 500 000 € frais inclus, 100 000 € de frais annexes, 1 500 m² de surface de plancher. Quelle est la charge foncière ?",o:["333 €/m²","400 €/m²","600 €/m²"],a:1,e:"(500 000 + 100 000) ÷ 1 500 = 400 €/m²."},
    {q:"Sur un mandat simple, quel document faut-il faire signer avant chaque visite ?",o:["Le compte rendu de visite","Le bon de visite","L'offre d'achat"],a:1,e:"Le bon de visite prouve que vous avez présenté le bien à ce visiteur. Le compte rendu, lui, est destiné au vendeur après la visite."},
    {q:"Vente en bloc d'un immeuble d'habitation : à partir de combien de logements les locataires ont-ils un droit de préemption, sauf prorogation des baux de six ans ?",o:["Plus de deux logements","Plus de cinq logements","Plus de vingt logements"],a:1,e:"Le seuil est de plus de cinq logements. L'acquéreur évite la préemption en s'engageant à proroger les baux six ans."},
-   {q:"Un acquéreur fait une offre exactement au prix du mandat. Le vendeur est-il obligé d'accepter ?",o:["Oui, sinon il doit les honoraires à l'agence","Non, il reste libre de refuser et les honoraires ne sont dus que si la vente est conclue","Oui, mais seulement en mandat exclusif"],a:1,e:"Le mandat d'entremise ne permet pas à l'agence d'engager le vendeur, et aucune rémunération n'est due sans vente effectivement conclue."},
+   {q:"Un acquéreur fait une offre exactement au prix du mandat. Le vendeur est-il obligé d'accepter ?",o:["Oui, sinon il doit les honoraires à l'agence","Non, il reste libre de refuser et les honoraires ne sont dus que si la vente est conclue","Oui, mais seulement en mandat exclusif"],a:1,e:"Notre mandat le dit (article 6.2) : seul le mandant décide d'accepter ou de refuser une offre, sans avoir à motiver son refus. Nos honoraires sont dus si la vente se conclut avec un acquéreur que nous avons présenté, pendant le mandat ou dans les douze mois qui suivent (article 7)."},
    {q:"Quel est le délai de rétractation d'un particulier qui achète un immeuble d'habitation ?",o:["7 jours","10 jours","1 mois"],a:1,e:"Dix jours à compter du lendemain de la première présentation de la lettre recommandée."},
    {q:"En rendez-vous, quelle part du temps de parole doit revenir au client ?",o:["Environ 20 %","Environ 50 %","Environ 80 %"],a:2,e:"Vous parlez 20 %, il parle 80 %. C'est en écoutant que vous obtenez les informations utiles."},
    {q:"Un acheteur trouve le bien trop cher. Quel est le bon réflexe ?",o:["Clore le dossier avec lui","L'encourager à indiquer son prix et à faire une offre écrite","Lui promettre que le vendeur baissera"],a:1,e:"Au mieux l'offre passe. Au pire, elle sert d'argument auprès du vendeur pour ajuster le prix."},
-   {q:"Dans un mandat semi-exclusif, que se passe-t-il si le vendeur trouve lui-même un acquéreur que nous ne lui avons pas présenté ?",o:["Nous ne touchons rien","Nous gérons la partie administrative et percevons 50 % de la commission","Nous percevons la totalité de la commission"],a:1,e:"C'est la contrepartie de la liberté laissée au vendeur de vendre par son propre réseau."}
+   {q:"Un immeuble compte 8 logements, dont 6 sont loués, et 4 caves. Quel est son taux d'occupation ?",o:["50 %","75 %","83 %"],a:1,e:"6 logements loués sur 8 : 75 %. Les caves et les parkings ne comptent pas dans le taux d'occupation."},
+   {q:"Dans un état locatif, vous repérez un bail signé il y a douze ans, à un loyer nettement sous le marché. Comment le présentez-vous à un investisseur ?",o:["Comme un défaut à passer sous silence","Comme un potentiel de revalorisation, chiffré avec le loyer de marché","Comme un lot vacant"],a:1,e:"Un bail ancien à loyer bas est un potentiel : montrez l'écart entre le loyer en place et le loyer de marché, sans promettre de date."},
+   {q:"Un marchand de biens étudie un immeuble à gros travaux pour le revendre à la découpe. Quelle marge vise-t-il en général sur l'investissement global ?",o:["Environ 5 %","Environ 20 %","Environ 50 %"],a:1,e:"Autour de 20 % de l'investissement global ; certains regardent à partir de 10 %. Un devis, un plan ou un permis déjà obtenu le rassurent."}
   ];
   var score=0,answered=0;
   function build(){

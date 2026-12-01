@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appliquerNote, appliquerStatut, appliquerUrls, enLigne, lectureNote, libelleStatut, tauxContact, appliquerRetourLeboncoin, publieIci, enTraitement } from "./portails-etat.ts";
+import { appliquerNote, appliquerStatut, appliquerUrls, enLigne, lectureNote, libelleStatut, tauxContact, appliquerRetourLeboncoin, publieIci, enTraitement, annonceAbsente } from "./portails-etat.ts";
 
 test("le statut en français : jamais « en ligne » par défaut", () => {
   assert.deepEqual(libelleStatut(undefined), { libelle: "Pas encore envoyée", ton: "neutre" });
@@ -119,4 +119,10 @@ test("Leboncoin traite encore l'annonce : ni « hors ligne », ni un refus ordin
   const attente = { id: "a", statut: "online", retraitEnAttente: { le: "2026-12-01T10:00:00Z", motif: "offre acceptée" } };
   assert.equal(libelleStatut(attente).libelle, "Retrait demandé, en attente chez le portail");
   assert.ok(enLigne(attente));
+});
+
+test("une annonce que Leboncoin ne connaît plus est déjà retirée", () => {
+  assert.ok(annonceAbsente("Deleting a nonexistent ad refused"));
+  assert.ok(!annonceAbsente("Action on progressing ad refused"));
+  assert.ok(!annonceAbsente(undefined));
 });

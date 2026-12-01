@@ -185,26 +185,29 @@ export async function preparerCarte(
      erreur 134). Avec le lien transfer.it du dossier : MAV (02/11) « tu peux
      mettre le lien, il passait de mon côté ». On essaie du plus complet au plus
      court, et le lien ne saute qu'en dernier recours. */
+  /* Retour #635 (MAV, 25/11) : « dans mon SMS de repli je veux qu'il y ait
+     toujours le rendement. Pas besoin de mettre le numéro pour la visite. »
+     Le rendement passe donc avant la surface et le prix, qui sautent les
+     premiers quand la place manque ; puis le type de bien ; le lien en dernier. */
   const k = prixHai ? `${fr(Math.round(prixHai / 1000))} k€ HAI` : "";
-  const lieu = `${type} ${ville}${dept ? ` (${dept})` : ""}`;
-  const chiffresCourts = (avecRenta: boolean) => [
-    surface ? `${fr(Math.round(surface))} m2` : "",
-    avecRenta && renta ? `renta ${fr(renta, 1)}%` : "",
-    k,
-  ].filter(Boolean).join(", ");
+  const lieuCourt = `${ville}${dept ? ` (${dept})` : ""}`;
+  const lieu = `${type} ${lieuCourt}`;
+  const r = renta ? `renta ${fr(renta, 1)}%` : "";
+  const m2 = surface ? `${fr(Math.round(surface))} m2` : "";
+  const suiteDe = (...morceaux: string[]) => morceaux.filter(Boolean).join(", ");
   const urlDossier = lien && !lien.aRemplacer ? lien.url.replace(/^https:\/\//, "") : "";
   const stop = `STOP ${NUMERO_STOP}`;
+  const fin = (u: string) => `${u ? `Dossier ${u} ` : ""}1=interesse 2=non. ${stop}`;
   const candidats = [
     ...(urlDossier ? [
-      `France Immeuble: ${lieu}, ${chiffresCourts(true)}. Dossier ${urlDossier} Repondez 1 si interesse, 2 sinon, 3 pour visiter. ${stop}`,
-      `France Immeuble: ${lieu}, ${chiffresCourts(true)}. Dossier ${urlDossier} 1=interesse 2=non 3=visite. ${stop}`,
-      `France Immeuble: ${lieu}, ${chiffresCourts(false)}. Dossier ${urlDossier} 1=interesse 2=non 3=visite. ${stop}`,
-      `France Immeuble: ${lieu}. Dossier ${urlDossier} 1=interesse 2=non 3=visite. ${stop}`,
-      `France Immeuble: ${lieu}. Dossier ${urlDossier} 1=interesse 2=non. ${stop}`,
+      `France Immeuble: ${suiteDe(lieu, m2, r, k)}. ${fin(urlDossier)}`,
+      `France Immeuble: ${suiteDe(lieu, r, k)}. ${fin(urlDossier)}`,
+      `France Immeuble: ${suiteDe(lieu, r)}. ${fin(urlDossier)}`,
+      `France Immeuble: ${suiteDe(lieuCourt, r)}. ${fin(urlDossier)}`,
     ] : []),
-    `France Immeuble: ${lieu}, ${chiffresCourts(true)}. Repondez 1 si interesse, 2 sinon, 3 pour visiter. ${stop}`,
-    `France Immeuble: ${lieu}, ${chiffresCourts(true)}. 1=interesse 2=non 3=visite. ${stop}`,
-    `France Immeuble: ${lieu}, ${chiffresCourts(true)}. 1=interesse 2=non. ${stop}`,
+    `France Immeuble: ${suiteDe(lieu, m2, r, k)}. ${fin("")}`,
+    `France Immeuble: ${suiteDe(lieu, r, k)}. ${fin("")}`,
+    `France Immeuble: ${suiteDe(lieuCourt, r)}. ${fin("")}`,
   ];
   const repliAuto = candidats.find((t) => longueurRepli(t) <= 145) ?? candidats.at(-1)!;
   const repli = envoi.repli?.trim() ? envoi.repli.trim() : repliAuto;
