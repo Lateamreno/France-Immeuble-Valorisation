@@ -448,7 +448,7 @@ export function ModaleProposition({
             )}
             {sansLien.length > 0 && (
               <p className="rm-avert">
-                Pas de lien transfer.it valable sur {sansLien.map((b) => b.libelle).join(", ")} — à poser sur la fiche (Dossiers).
+                Pas de lien transfer.it valable sur {sansLien.map((b) => b.libelle).join(", ")} : l&apos;e-mail part avec le PDF joint, sans lien. Pour le citer, posez-le sur la fiche (Dossiers).
               </p>
             )}
             <p className="rm-aide">

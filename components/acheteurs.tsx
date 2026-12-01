@@ -438,8 +438,9 @@ function ModaleMatching({
        Bubble lit pour matcher (22/09 : 100 % et 10,1 % chez Bubble, 83 % et
        8,6 % ici, 31 acquéreurs de moins). Le dossier, lui, a ses propres
        champs, on les garde. */
-    if (n(doc.occupation)) setOccupation(n(doc.occupation));
-    else if (n(doc.imm_occupation)) setOccupation(n(doc.imm_occupation));
+    /* MAV (01/12, #634) : « le changement du prix pour le matching ne devrait
+       pas faire bouger l'occupation ». Elle vient toujours de l'état locatif
+       d'aujourd'hui, pas de celle figée dans une estimation ou un dossier. */
     if (n(doc.renta)) setRenta(n(doc.renta));
     else if (n(doc["[SUPPR] fin_best_renta"])) setRenta(n(doc["[SUPPR] fin_best_renta"]));
     else if (n(doc.fin_renta_best)) setRenta(n(doc.fin_renta_best));

@@ -292,7 +292,9 @@ export function ligneSite(b: BienData, charge: ChargeUtile, statut: StatutSite):
      comptent pas (même règle que les recherches, MAV 02/11), ni les lots
      rattachés à un autre, qui n'ont pas de loyer propre. */
   const principaux = b.lots.filter(
-    (l) => !HORS_USAGE.has(String(l.Destination ?? "")) && situationLot(l.Type_bail) !== "rattache",
+    (l) => !HORS_USAGE.has(String(l.Destination ?? "")) && situationLot(l.Type_bail) !== "rattache"
+      /* Sans bail ni loyer, un lot n'est pas renseigné : il ne compte pas (01/12). */
+      && !(["", "n.c."].includes(String(l.Type_bail ?? "").trim()) && !((N(l.loyer) ?? 0) > 0)),
   );
   const occupesNb = principaux.filter((l) => situationLot(l.Type_bail) === "loue" || (N(l.loyer) ?? 0) > 0).length;
 
