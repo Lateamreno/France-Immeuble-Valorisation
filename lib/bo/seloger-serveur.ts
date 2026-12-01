@@ -49,7 +49,8 @@ export function configSeLoger(): ConfigSeLoger {
       ...REGLAGES_DEFAUT,
       portails: liste(process.env.SELOGER_PORTAILS, REGLAGES_DEFAUT.portails),
       portailsPro: liste(process.env.SELOGER_PORTAILS_PRO, REGLAGES_DEFAUT.portailsPro),
-      lieu: process.env.SELOGER_LIEU?.trim().toLowerCase() === "quartier" ? "quartier" : "ville",
+      /* MAV, 01/12 : la rue part, sans numéro. `SELOGER_LIEU=ville` revient au code postal et à la commune seuls. */
+      lieu: process.env.SELOGER_LIEU?.trim().toLowerCase() === "ville" ? "ville" : "quartier",
     },
   };
 }

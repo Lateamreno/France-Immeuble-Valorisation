@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appliquerNote, appliquerStatut, appliquerUrls, enLigne, lectureNote, libelleStatut, tauxContact } from "./portails-etat.ts";
+import { appliquerNote, appliquerStatut, appliquerUrls, enLigne, lectureNote, libelleStatut, tauxContact, appliquerRetourLeboncoin } from "./portails-etat.ts";
 
 test("le statut en français : jamais « en ligne » par défaut", () => {
   assert.deepEqual(libelleStatut(undefined), { libelle: "Pas encore envoyée", ton: "neutre" });
@@ -76,4 +76,24 @@ test("le taux de contact ne se calcule pas sur trois vues", () => {
   assert.equal(tauxContact(s), 5);
   assert.equal(tauxContact({ ...s, vues: 12 }), undefined);
   assert.equal(tauxContact(undefined), undefined);
+});
+
+test("Leboncoin : en ligne avec son adresse, puis retirée par la modération", () => {
+  const envoyee = { id: "FI-app_1", le: "2026-12-01T10:00:00Z" };
+  assert.equal(libelleStatut(envoyee).ton, "attente");
+  assert.equal(enLigne(envoyee), true);
+  const ligne = appliquerRetourLeboncoin(envoyee, { status: "ad_online", url: "https://www.leboncoin.fr/ad/ventes_immobilieres/123" });
+  assert.equal(libelleStatut(ligne).libelle, "En ligne");
+  assert.deepEqual(ligne.urls, [{ site: "Leboncoin", url: "https://www.leboncoin.fr/ad/ventes_immobilieres/123" }]);
+  const retiree = appliquerRetourLeboncoin(ligne, { status: "ad_rejected_moderation", note: "Annonce non conforme" });
+  assert.equal(libelleStatut(retiree).ton, "erreur");
+  assert.equal(retiree.message, "Annonce non conforme");
+  assert.equal(retiree.urls, undefined);
+  /* Elle n'est plus chez Leboncoin : le prochain envoi la recrée. */
+  assert.equal(enLigne(retiree), false);
+});
+
+test("Leboncoin : une adresse qui n'est pas en https n'est pas gardée", () => {
+  const p = appliquerRetourLeboncoin({ id: "FI-app_1" }, { status: "ad_online", url: "javascript:alert(1)" });
+  assert.equal(p.urls, undefined);
 });

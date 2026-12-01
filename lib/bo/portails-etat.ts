@@ -17,12 +17,17 @@ export type StatsPortail = {
   le: string;
   depuis: string;
   jusquA: string;
-  /** Affichages dans les résultats de recherche. */
-  affichages: number;
+  /** Affichages dans les résultats de recherche (SeLoger seulement). */
+  affichages?: number;
   /** Ouvertures de l'annonce. */
   vues: number;
+  /** E-mails chez SeLoger, messages de la messagerie chez Leboncoin. */
   emails: number;
   appels: number;
+  /** Leboncoin seulement : appels restés sans réponse, affichages du numéro, mises en favori. */
+  appelsManques?: number;
+  telephones?: number;
+  favoris?: number;
 };
 
 export type PublicationPortail = {
@@ -63,19 +68,29 @@ const STATUTS: Record<string, { libelle: string; ton: TonEtat }> = {
   DELETING: { libelle: "Retrait en cours", ton: "attente" },
   DELETED: { libelle: "Retirée", ton: "neutre" },
   DELETING_FAILED: { libelle: "Retrait refusé", ton: "erreur" },
+  /* Leboncoin : les statuts de sa notification, et « online » de sa route de statut. */
+  ad_online: { libelle: "En ligne", ton: "ok" },
+  online: { libelle: "En ligne", ton: "ok" },
+  ad_edited: { libelle: "En ligne, à jour", ton: "ok" },
+  ad_deleted: { libelle: "Retirée", ton: "neutre" },
+  ad_rejected_technical: { libelle: "Refusée par Leboncoin : erreur technique", ton: "erreur" },
+  ad_rejected_moderation: { libelle: "Retirée par la modération de Leboncoin", ton: "erreur" },
 };
+
+/** Les statuts qui disent que l'annonce n'est pas (ou plus) chez le portail. */
+const HORS_LIGNE = /FAILED$|^DELET|^ad_deleted$|^ad_rejected_/;
 
 /** Le statut en français, et sa couleur. Un statut inconnu s'affiche tel quel, jamais « en ligne » par défaut. */
 export function libelleStatut(p: PublicationPortail | undefined): { libelle: string; ton: TonEtat } {
   if (!p?.id) return { libelle: "Pas encore envoyée", ton: "neutre" };
-  if (p.retireLe && (!p.statut || p.statut.startsWith("DELET"))) return STATUTS[p.statut ?? "DELETED"] ?? STATUTS.DELETED;
+  if (p.retireLe && (!p.statut || p.statut.startsWith("DELET") || p.statut === "ad_deleted")) return STATUTS[p.statut ?? "DELETED"] ?? STATUTS.DELETED;
   if (!p.statut) return { libelle: "Envoyée, en attente du retour du portail", ton: "attente" };
   return STATUTS[p.statut] ?? { libelle: p.statut, ton: "attente" };
 }
 
 /** L'annonce est-elle (ou sera-t-elle sous peu) visible sur le portail ? */
 export function enLigne(p: PublicationPortail | undefined): boolean {
-  return !!p?.id && !p.retireLe && !/FAILED$/.test(p.statut ?? "") && !/^DELET/.test(p.statut ?? "");
+  return !!p?.id && !p.retireLe && !HORS_LIGNE.test(p.statut ?? "");
 }
 
 type StatutRecu = {
@@ -102,6 +117,20 @@ export function appliquerStatut(p: PublicationPortail, s: StatutRecu): Publicati
     message: message || undefined,
     photosEnErreur: enErreur || undefined,
   };
+}
+
+/**
+ * Range un retour de Leboncoin sur une annonce : son statut, son adresse
+ * quand elle est en ligne, et la raison d'un refus. Un retrait par la
+ * modération ou un refus technique ne « retire » pas l'annonce de notre côté :
+ * l'écran le dit, l'agent corrige et renvoie.
+ */
+export function appliquerRetourLeboncoin(p: PublicationPortail, r: { status?: string; url?: string; note?: string }, le = new Date().toISOString()): PublicationPortail {
+  if (!r.status) return p;
+  const suivant: PublicationPortail = { ...p, statut: r.status, statutLe: le, message: r.note?.trim() || undefined };
+  if (r.url && /^https:\/\//.test(r.url)) suivant.urls = [{ site: "Leboncoin", url: r.url }];
+  if (HORS_LIGNE.test(r.status)) suivant.urls = undefined;
+  return suivant;
 }
 
 type UrlRecue = { portal?: string; url?: string; publicationState?: string; message?: string };
@@ -176,5 +205,5 @@ export function lectureNote(note: number | undefined): { libelle: string; ton: T
 /** Le taux de contact : contacts pour 100 ouvertures de l'annonce. Rien en dessous de 20 vues, le chiffre ne dirait rien. */
 export function tauxContact(s: StatsPortail | undefined): number | undefined {
   if (!s || s.vues < 20) return undefined;
-  return Math.round(((s.emails + s.appels) / s.vues) * 1000) / 10;
+  return Math.round(((s.emails + s.appels + (s.appelsManques ?? 0)) / s.vues) * 1000) / 10;
 }

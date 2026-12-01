@@ -36,7 +36,7 @@ const appartement = () =>
     ],
   });
 
-test("un appartement vendu : conforme au schéma, la rue sans son numéro, le prix caché par défaut", () => {
+test("un appartement vendu : conforme au schéma, la rue sans son numéro, le prix affiché", () => {
   const v = bienVenduLeboncoin(appartement(), { prix: 412_000, date: "2026-11-27" }, { enCopropriete: true, photos: PHOTOS, rue: "12 bis, rue Damrémont", userId: USER });
   assert.deepEqual(v.manques, []);
   assert.deepEqual(verifier(v.corps).erreurs, []);
@@ -44,7 +44,7 @@ test("un appartement vendu : conforme au schéma, la rue sans son numéro, le pr
   assert.equal(v.corps.external_id, "FI-app_1794297249954x774247483578");
   assert.equal(v.corps.property_type, "apartment");
   assert.equal(v.corps.address, "rue Damrémont");
-  assert.equal(v.corps.is_price_displayed, false);
+  assert.equal(v.corps.is_price_displayed, true);
   assert.equal(v.corps.sale_date, "11/2026");
   assert.equal(v.corps.rooms, 3);
   assert.equal(v.corps.floor, 4);
@@ -55,9 +55,9 @@ test("un appartement vendu : conforme au schéma, la rue sans son numéro, le pr
   assert.equal("user_id" in v.corpsMaj, false);
 });
 
-test("le prix ne s'affiche que si on le demande", () => {
-  const v = bienVenduLeboncoin(appartement(), { prix: 412_000, prixAffiche: true }, { enCopropriete: true, photos: PHOTOS, rue: "rue Damrémont", userId: USER });
-  assert.equal(v.corps.is_price_displayed, true);
+test("le prix se cache si on le demande", () => {
+  const v = bienVenduLeboncoin(appartement(), { prix: 412_000, prixAffiche: false }, { enCopropriete: true, photos: PHOTOS, rue: "rue Damrémont", userId: USER });
+  assert.equal(v.corps.is_price_displayed, false);
   assert.equal("sale_date" in v.corps, false);
 });
 

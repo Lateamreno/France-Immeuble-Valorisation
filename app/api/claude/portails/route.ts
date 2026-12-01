@@ -8,6 +8,9 @@
 //                           contacts des annonces en ligne (lecture seule chez SeLoger).
 //   GET ?seloger=abonner    abonne le BO aux retours de SeLoger (statuts, adresses,
 //                           note de qualité, contacts). À ne lancer que sur demande de MAV.
+//   GET ?lbc=verifier       Leboncoin sans rien publier : jeton, comptes rattachés, statistiques.
+//   GET ?lbc=essai          une annonce fictive envoyée puis supprimée dans l'environnement
+//                           de TEST de Leboncoin. Refusé si LBC_ENV vaut « production ».
 //   GET ?im=<id>            l'annonce d'un bien telle qu'elle partirait, et sa
 //                           conformité aux deux schémas. Lecture seule.
 //   GET ?im=<id>&photos=1   dépose les photos prévues dans le seau public,
@@ -16,7 +19,7 @@
 // Rien ici ne publie une annonce réelle et rien n'écrit sur une fiche.
 import { jetonClaudeValide } from "@/lib/bo/claude-demandes";
 import { adresseWebhook, annonceParIdentifiant, configSeLoger } from "@/lib/bo/seloger-serveur";
-import { abonnerRetoursSeLoger, essaiSeLoger } from "@/lib/bo/portails-essai";
+import { abonnerRetoursSeLoger, essaiLeboncoin, essaiSeLoger, verifierLeboncoin } from "@/lib/bo/portails-essai";
 import { configLeboncoin } from "@/lib/bo/leboncoin-serveur";
 import { preparerPortails, releverPortails } from "@/lib/bo/portails-serveur";
 import { deposerPhotos, effacerPhotos } from "@/lib/bo/photos-portails";
@@ -29,6 +32,8 @@ export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
 
   if (q.get("seloger") === "essai") return Response.json(await essaiSeLoger());
+  if (q.get("lbc") === "verifier") return Response.json(await verifierLeboncoin());
+  if (q.get("lbc") === "essai") return Response.json(await essaiLeboncoin());
   if (q.get("seloger") === "releve") return Response.json({ ok: true, ...(await releverPortails()) });
   if (q.get("seloger") === "abonner") return Response.json(await abonnerRetoursSeLoger());
 
@@ -69,12 +74,13 @@ export async function GET(req: Request) {
     ok: true,
     seloger: { branche: cfg.branche, env: cfg.env, manque: cfg.manque, reglages: cfg.reglages, webhook: adresseWebhook() ? "secret posé" : "SELOGER_WEBHOOK_SECRET absent", contacts: process.env.SELOGER_LEADS_KEY ? "clé posée" : "SELOGER_LEADS_KEY absente", authentification: auth },
     leboncoin: {
-      identifiants: lbc.identifiants, manque: lbc.manque, blocage: lbc.blocage,
+      branche: lbc.branche, env: lbc.env, identifiants: lbc.identifiants, manque: lbc.manque, blocage: lbc.blocage ?? null,
       compte: lbc.reglages.userId ? "connu" : "inconnu (LBC_USER_ID, ou webhook de contrat)",
       contrat: lbc.contrat ? { actif: lbc.contrat.actif, annonces: lbc.contrat.annonces, fin: lbc.contrat.fin } : null,
       agence: lbc.reglages.agence,
       webhookContrat: process.env.LBC_WEBHOOK_SECRET ? "secret posé" : "LBC_WEBHOOK_SECRET absent",
       contacts: process.env.LBC_LEADS_TOKEN ? "jeton posé" : "LBC_LEADS_TOKEN absent",
+      lieu: lbc.reglages.lieu, typeImmeuble: lbc.reglages.typeImmeuble,
     },
   });
 }

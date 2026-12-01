@@ -10,9 +10,10 @@ const schemas = JSON.parse(readFileSync(new URL("./leboncoin-annonces.schemas.js
 const verifier = verificateur(schemas, "root");
 
 const REGLAGES: ReglagesLeboncoin = {
+  typeImmeuble: "22",
   userId: "3972a953-cb68-4e36-aa52-814a3b5d7ca4",
   agence: { nom: "France Immeuble", adresse: "66 avenue des Champs-Élysées", codePostal: "75008", ville: "Paris", telephone: "01.72.87.52.22" },
-  lieu: "ville",
+  lieu: "quartier",
 };
 
 const charge = (plus: Partial<ChargeUtile> = {}): ChargeUtile => ({
@@ -41,7 +42,7 @@ const construire = (c: ChargeUtile, o: Partial<Parameters<typeof annonceLeboncoi
   return annonceLeboncoin(c, { titre: a.titre, texte: a.texte }, { photos: PHOTOS, mandat: { numero: "2110" }, reglages: REGLAGES, ...o });
 };
 
-test("un immeuble : type 21, conforme au schéma de Leboncoin, rien ne manque", () => {
+test("un immeuble : type « Autre » (22), conforme au schéma de Leboncoin, rien ne manque", () => {
   const a = construire(charge());
   assert.deepEqual(a.manques, []);
   assert.deepEqual(verifier(a.corps).erreurs, []);
@@ -53,7 +54,9 @@ test("un immeuble : type 21, conforme au schéma de Leboncoin, rien ne manque", 
   assert.deepEqual(corps.ad.price, [1_200_000]);
   assert.equal(corps.ad.client_reference, "FI-2110");
   const re = corps.ad.real_estate;
-  assert.equal(re.real_estate_type, "21");
+  assert.equal(re.real_estate_type, "22");
+  /* « 21 Building » reste possible par réglage. */
+  assert.equal(typeLeboncoin(charge(), false, "21").type, "21");
   assert.equal(re.is_condominium, false);
   assert.equal(re.mandate_type, "3");
   assert.equal(re.surfaces.surface, 192);
@@ -83,12 +86,12 @@ test("honoraires charge vendeur : « inclus » toujours faux, ni montant ni prix
   assert.equal(verifier(a.corps).conforme, true);
 });
 
-test("le lieu : code postal et commune seulement par défaut", () => {
-  const corps = construire(charge(), { rue: "rue de la Paix" }).corps as Record<string, any>;
-  assert.deepEqual(corps.location, { zip_code: "95100", city: "Argenteuil" });
-  const q = construire(charge(), { rue: "rue de la Paix", reglages: { ...REGLAGES, lieu: "quartier" } });
-  assert.deepEqual((q.corps as Record<string, any>).location, { zip_code: "95100", city: "Argenteuil", address_name: "rue de la Paix", latitude: 48.9472, longitude: 2.2467 });
+test("le lieu : la rue sans numéro, jamais de point sur la carte ; ou la commune seule", () => {
+  const q = construire(charge(), { rue: "12 bis, rue de la Paix" });
+  assert.deepEqual((q.corps as Record<string, any>).location, { zip_code: "95100", city: "Argenteuil", address_name: "rue de la Paix" });
   assert.equal(verifier(q.corps).conforme, true);
+  const corps = construire(charge(), { rue: "rue de la Paix", reglages: { ...REGLAGES, lieu: "ville" } }).corps as Record<string, any>;
+  assert.deepEqual(corps.location, { zip_code: "95100", city: "Argenteuil" });
 });
 
 test("le contact : l'agent, son portable à dix chiffres, l'agence en dessous", () => {
@@ -103,9 +106,12 @@ test("les photos : une seule principale, la première", () => {
   assert.ok(m.every((x: any) => x.type === 1));
 });
 
-test("le DPE : la lettre la plus défavorable, sans lettre GES", () => {
+test("le DPE : la meilleure lettre dans la case, le détail de chaque lot dans le texte, sans lettre GES", () => {
   const a = construire(charge());
-  assert.deepEqual((a.corps as Record<string, any>).ad.real_estate.energy_performance_diagnostic, { energy_rate_label: "F", is_dpe_subject: true });
+  assert.deepEqual((a.corps as Record<string, any>).ad.real_estate.energy_performance_diagnostic, { energy_rate_label: "D", is_dpe_subject: true });
+  const texte = (a.corps as Record<string, any>).ad.body as string;
+  assert.match(texte, /DPE D/); assert.match(texte, /DPE E/); assert.match(texte, /DPE F/);
+  assert.match(texte, /consommation énergétique excessive : classe F/);
   assert.ok(a.remarques.some((r) => /de D à F/.test(r)));
 });
 

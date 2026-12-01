@@ -229,9 +229,11 @@ export function PanneauPortails({ immeubleId }: { immeubleId: string }) {
               {pub.note !== undefined && <div className="ptl-tuile"><span>Note de qualité</span><b>{pub.note} / 100</b>{p.note && <i>{p.note.libelle}</i>}</div>}
               {pub.stats && (
                 <>
-                  <div className="ptl-tuile"><span>Affichages en recherche</span><b>{nombre(pub.stats.affichages)}</b><i>du {date(pub.stats.depuis)} au {date(pub.stats.jusquA)}</i></div>
-                  <div className="ptl-tuile"><span>Ouvertures de l&apos;annonce</span><b>{nombre(pub.stats.vues)}</b></div>
-                  <div className="ptl-tuile"><span>Contacts</span><b>{nombre(pub.stats.emails + pub.stats.appels)}</b><i>{pub.stats.appels} appel{pub.stats.appels > 1 ? "s" : ""}, {pub.stats.emails} e-mail{pub.stats.emails > 1 ? "s" : ""}{p.tauxContact !== undefined ? ` — ${String(p.tauxContact).replace(".", ",")} % des ouvertures` : ""}</i></div>
+                  {pub.stats.affichages !== undefined && <div className="ptl-tuile"><span>Affichages en recherche</span><b>{nombre(pub.stats.affichages)}</b></div>}
+                  <div className="ptl-tuile"><span>Ouvertures de l&apos;annonce</span><b>{nombre(pub.stats.vues)}</b><i>du {date(pub.stats.depuis)} au {date(pub.stats.jusquA)}</i></div>
+                  <div className="ptl-tuile"><span>Contacts</span><b>{nombre(pub.stats.emails + pub.stats.appels + (pub.stats.appelsManques ?? 0))}</b><i>{pub.stats.appels} appel{pub.stats.appels > 1 ? "s" : ""}{pub.stats.appelsManques ? `, ${pub.stats.appelsManques} manqué${pub.stats.appelsManques > 1 ? "s" : ""}` : ""}, {pub.stats.emails} {p.portail === "lbc" ? "message" : "e-mail"}{pub.stats.emails > 1 ? "s" : ""}{p.tauxContact !== undefined ? ` — ${String(p.tauxContact).replace(".", ",")} % des ouvertures` : ""}</i></div>
+                  {pub.stats.favoris !== undefined && <div className="ptl-tuile"><span>Mises en favori</span><b>{nombre(pub.stats.favoris)}</b></div>}
+                  {pub.stats.telephones !== undefined && <div className="ptl-tuile"><span>Numéro affiché</span><b>{nombre(pub.stats.telephones)}</b><i>fois</i></div>}
                 </>
               )}
             </div>
@@ -258,7 +260,7 @@ export function PanneauPortails({ immeubleId }: { immeubleId: string }) {
             {pending ? "En cours…" : p.enLigne ? "Mettre à jour l'annonce" : p.branche ? `Publier sur ${p.nom}` : `Essayer l'envoi (simulation)`}
           </button>
           {p.enLigne && <button type="button" className="fadd" disabled={pending} onClick={retirer}>Retirer l&apos;annonce</button>}
-          {pub?.id && p.branche && <button type="button" className="fadd" disabled={pending} onClick={actualiser}>Relire le statut et les chiffres</button>}
+          {pub?.id && !pub.retireLe && p.branche && <button type="button" className="fadd" disabled={pending} onClick={actualiser}>Relire le statut et les chiffres</button>}
           {!p.coche && <span className="ptl-msg">Cochez {p.nom} pour ce bien avant de publier.</span>}
           {p.coche && !enregistre && <span className="ptl-msg">Enregistrez d&apos;abord le texte.</span>}
         </div>

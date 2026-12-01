@@ -11,7 +11,7 @@ import { authActive, compteCourant, estDirection } from "@/lib/auth/comptes";
 import { PORTAILS, type AnnoncePortail, type Portail } from "./portails";
 import { enLigne, lectureNote, libelleStatut, tauxContact, type PublicationPortail, type TonEtat } from "./portails-etat";
 import { actualiser, ecrireMemoire, preparerPortails, publier, releverPortails, retirer, type Envoi, type ResultatPortail } from "./portails-serveur";
-import { abonnerRetoursSeLoger, essaiSeLoger } from "./portails-essai";
+import { abonnerRetoursSeLoger, essaiLeboncoin, essaiSeLoger, verifierLeboncoin } from "./portails-essai";
 
 export type ApercuPortail = {
   portail: Portail;
@@ -184,11 +184,26 @@ export async function abonnerSeLoger(): Promise<Retour> {
   };
 }
 
-/** La relève du matin, tout de suite. Lecture seule chez le portail. */
+/** La relève du matin, tout de suite. Lecture seule chez les portails. */
 export async function releverPortailsMaintenant(): Promise<Retour> {
   if (!(await estDirection())) return { ok: false, message: "Réservé à la direction." };
-  const r = (await releverPortails()) as { seloger?: string | { annonces: number; relues: number; contactsLus: number; contactsRanges: number } };
-  if (typeof r.seloger !== "object") return { ok: false, message: `SeLoger : ${r.seloger ?? "rien à relever"}.` };
-  const s = r.seloger;
-  return { ok: true, message: `SeLoger : ${s.relues} annonce${s.relues > 1 ? "s" : ""} relue${s.relues > 1 ? "s" : ""} sur ${s.annonces} en ligne ; ${s.contactsRanges} nouveau${s.contactsRanges > 1 ? "x" : ""} contact${s.contactsRanges > 1 ? "s" : ""} rangé${s.contactsRanges > 1 ? "s" : ""} (${s.contactsLus} lu${s.contactsLus > 1 ? "s" : ""}).` };
+  const r = (await releverPortails()) as Record<"seloger" | "leboncoin", string | Record<string, number>>;
+  const s = r.seloger, l = r.leboncoin;
+  const details = [
+    typeof s === "string" ? `SeLoger : ${s}.` : `SeLoger : ${s.relues} annonce(s) relue(s) sur ${s.annonces} en ligne ; ${s.contactsRanges} nouveau(x) contact(s) rangé(s), ${s.contactsLus} lu(s).`,
+    typeof l === "string" ? `Leboncoin : ${l}.` : `Leboncoin : ${l.relues} annonce(s) relue(s) sur ${l.annonces} en ligne.`,
+  ];
+  return { ok: typeof s !== "string" || typeof l !== "string", message: "Relève faite.", details };
+}
+
+/** Vérifie le branchement Leboncoin sans rien publier (jeton, compte, statistiques). */
+export async function verifierBranchementLeboncoin(): Promise<Retour> {
+  if (!(await estDirection())) return { ok: false, message: "Réservé à la direction." };
+  return verifierLeboncoin();
+}
+
+/** Une annonce fictive envoyée puis supprimée, dans l'environnement de test de Leboncoin. */
+export async function essayerLeboncoin(): Promise<Retour> {
+  if (!(await estDirection())) return { ok: false, message: "Réservé à la direction." };
+  return essaiLeboncoin();
 }

@@ -65,18 +65,18 @@ test("un immeuble mixte : conforme au schéma de SeLoger, rien ne manque", () =>
   assert.equal((a.corps.media as unknown[]).length, 10);
 });
 
-test("l'adresse : ni rue, ni numéro, ni point sur la carte par défaut", () => {
-  const d = construire(charge(), { rue: "rue de la Paix" }).corps.data as Record<string, any>;
+test("l'adresse : la commune seule, ou la rue sans numéro ; jamais de point sur la carte", () => {
+  const d = construire(charge(), { rue: "rue de la Paix", reglages: { lieu: "ville" } }).corps.data as Record<string, any>;
   assert.equal(d.location.street, "");
   assert.equal(d.location.houseNumber, "");
   assert.equal(d.location.geometry, undefined);
   assert.equal(d.location.postalcode, "95100");
-  // réglage « quartier » : la rue sans numéro et le point, toujours en précision partielle
-  const q = construire(charge(), { rue: "rue de la Paix", reglages: { lieu: "quartier" } });
+  // réglage « quartier » : la rue sans numéro, toujours en précision partielle
+  const q = construire(charge(), { rue: "12 rue de la Paix", reglages: { lieu: "quartier" } });
   const l = (q.corps.data as Record<string, any>).location;
   assert.equal(l.street, "rue de la Paix");
   assert.equal(l.houseNumber, "");
-  assert.deepEqual(l.geometry, { type: "Point", coordinates: [2.2467, 48.9472] });
+  assert.equal(l.geometry, undefined);
   assert.equal(l.mapdisplayprecision, "PARTIAL");
   assert.equal(verifier(q.corps).conforme, true);
 });
@@ -101,10 +101,10 @@ test("honoraires charge vendeur : pas de pourcentage, la mention seule", () => {
   assert.equal(verifier(a.corps).conforme, true);
 });
 
-test("le DPE : une seule case chez SeLoger, la lettre la plus défavorable, et on le dit", () => {
+test("le DPE : une seule case chez SeLoger, la meilleure lettre, et on le dit", () => {
   const a = construire(charge());
   const e = (a.corps.data as Record<string, any>).energy.countrySpecific.fr.energyCertificate;
-  assert.equal(e.efficiencyClass, "F");
+  assert.equal(e.efficiencyClass, "D");
   assert.ok(a.remarques.some((r) => /de D à F/.test(r)));
 });
 

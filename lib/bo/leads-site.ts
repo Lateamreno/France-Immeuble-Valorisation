@@ -1678,11 +1678,43 @@ async function recevoirRechercheNom(_ref: string, b: Record<string, unknown>) {
 export async function recevoirContactPortail(
   portail: "Leboncoin" | "SeLoger",
   ref: string,
-  v: { bien?: string; bienTitre?: string; prenom?: string; nom?: string; email?: string; telephone?: string; message?: string; projet?: string },
+  v: {
+    bien?: string; bienTitre?: string; prenom?: string; nom?: string; email?: string; telephone?: string; message?: string; projet?: string;
+    /** La recherche que le portail transmet (MAV, 01/12) : gardée, le contact entre en note D. */
+    recherche?: { departements: string[]; ville?: string; prixMin?: number; prixMax?: number; surfaceMin?: number; surfaceMax?: number; types: string[] };
+  },
 ): Promise<{ deja: boolean; id: string }> {
   if (!/^[0-9a-f]{32}$/.test(ref)) throw new LeadInvalide("Référence de contact invalide.");
   /* Un appel n'a ni nom ni e-mail : la fiche dit au moins d'où elle vient. */
-  return recevoirContact(ref, { ...v, nom: v.nom ?? (v.email ? undefined : `Contact ${portail}`) }, `Portail - ${portail}`);
+  const r = await recevoirContact(ref, { ...v, nom: v.nom ?? (v.email ? undefined : `Contact ${portail}`) }, `Portail - ${portail}`);
+  if (v.recherche && !r.deja) await rechercheDuPortail(ref, r.id, portail, v.recherche).catch((e) => console.error("[portails] recherche non gardée", e));
+  return r;
+}
+
+/**
+ * La recherche qu'une personne a déposée chez le portail, rangée comme l'une
+ * des siennes. Par département : le BO ne garde pas une ville qu'il ne sait
+ * pas reconnaître, elle reste dans le commentaire.
+ */
+async function rechercheDuPortail(
+  ref: string, questionId: string, portail: string,
+  c: { departements: string[]; ville?: string; prixMin?: number; prixMax?: number; surfaceMin?: number; surfaceMax?: number; types: string[] },
+) {
+  const id = `app_site_${ref}_r1`;
+  if (await existe("bo_recherche", id)) return;
+  const [q] = await lire(`bo_question?select=id,data&id=eq.${encodeURIComponent(questionId)}`);
+  const contactId = T(q?.data.CONTACT);
+  if (!contactId) return;
+  await enregistrerRecherche({
+    contactId,
+    destinations: [],
+    villes: [],
+    departements: c.departements,
+    prixMin: c.prixMin, prixMax: c.prixMax, surfaceMin: c.surfaceMin, surfaceMax: c.surfaceMax,
+    commentaire: `Recherche déposée sur ${portail}${c.ville ? ` (${c.ville})` : ""}${c.types.length ? `, type ${c.types.join(", ").toLowerCase()}` : ""}. Critères donnés par le portail, à confirmer à l'appel.`,
+    exclusions: { destinations: [], villes: [], departements: [], regions: [] },
+  }, undefined, { id, source: `Portail - ${portail}` });
+  await rpc("bo_patch_doc", { p_table: "bo_question", p_id: questionId, p_patch: { RECHERCHE: id } }).catch(() => undefined);
 }
 
 export async function recevoirLead(b: Record<string, unknown>): Promise<{ deja: boolean; id: string }> {

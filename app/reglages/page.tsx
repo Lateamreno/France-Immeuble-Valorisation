@@ -51,7 +51,7 @@ async function etatPortails(): Promise<EtatPortails> {
     import("@/lib/mails/coffre"),
   ]);
   const sl = configSeLoger();
-  const [lbc, enLigne] = await Promise.all([configLeboncoin(), annoncesEnLigne("seloger")]);
+  const [lbc, enLigne, enLigneLbc] = await Promise.all([configLeboncoin(), annoncesEnLigne("seloger"), annoncesEnLigne("lbc")]);
   const hote = `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() || "france-immeuble-valorisation.vercel.app"}`;
   const secret = (nom: string) => (process.env[nom]?.trim().length ?? 0) >= 16;
   return {
@@ -61,7 +61,8 @@ async function etatPortails(): Promise<EtatPortails> {
       chiffrement: chiffrementDisponible(), enLigne,
     },
     leboncoin: {
-      identifiants: lbc.identifiants, manque: lbc.manque, blocage: lbc.blocage, compte: !!lbc.reglages.userId,
+      branche: lbc.branche, env: lbc.env, identifiants: lbc.identifiants, manque: lbc.manque, blocage: lbc.blocage, compte: !!lbc.reglages.userId,
+      enLigne: enLigneLbc, adresseRetours: `${hote}/api/leboncoin/feedback`,
       contrat: lbc.contrat ? { actif: lbc.contrat.actif, annonces: lbc.contrat.annonces, fin: lbc.contrat.fin } : null,
       secretContrat: !!process.env.LBC_WEBHOOK_SECRET?.trim(), jetonContacts: !!process.env.LBC_LEADS_TOKEN?.trim(),
       adresseContrat: `${hote}/api/leboncoin/contrat`, adresseContacts: `${hote}/api/leboncoin/leads`,

@@ -16,7 +16,7 @@ import { BAREME_HONORAIRES } from "@/lib/vitrine";
 import { invaliderTable } from "@/lib/bo/cache-tables";
 import { regimeDe } from "@/lib/bo/mandat-doc";
 import { annoncePortail, droitPortail, PORTAILS, type AnnoncePortail, type Portail } from "./portails";
-import { appliquerNote, appliquerStatut, appliquerUrls, enLigne, type PublicationPortail } from "./portails-etat";
+import { appliquerNote, appliquerRetourLeboncoin, appliquerStatut, appliquerUrls, enLigne, type PublicationPortail } from "./portails-etat";
 import { annonceSeLoger } from "./seloger";
 import { annonceLeboncoin } from "./leboncoin";
 import {
@@ -25,7 +25,9 @@ import {
 import { ficheDeIdentifiant, lireContactSeLoger } from "./seloger-contacts";
 import { referenceContact } from "./leboncoin-serveur";
 import { recevoirContactPortail } from "./leads-site";
-import { configLeboncoin, envoyerAnnonceLeboncoin, supprimerAnnonceLeboncoin, verifierAnnonceLeboncoin } from "./leboncoin-serveur";
+import {
+  configLeboncoin, envoyerAnnonceLeboncoin, statistiquesLeboncoin, statutAnnonceLeboncoin, suiviLeboncoin, supprimerAnnonceLeboncoin, verifierAnnonceLeboncoin,
+} from "./leboncoin-serveur";
 import { deposerPhotos, effacerPhotos, planPhotos, type PhotoPrevue } from "./photos-portails";
 
 const BAREME = process.env.FI_BAREME_HONORAIRES_URL ?? BAREME_HONORAIRES;
@@ -170,7 +172,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
             { label: "Honoraires", valeur: data.prices.brokerageFee.feeNote?.fr ?? "—" },
             ...(data.prices.buy.rentalIncome ? [{ label: "Loyers", valeur: `${euros(data.prices.buy.rentalIncome.amount)} par an` }] : []),
             ...(data.energy ? [{ label: "DPE", valeur: String(data.energy.countrySpecific.fr.energyCertificate.efficiencyClass) }] : []),
-            { label: "Lieu", valeur: `${lieu}${cfgSl.reglages.lieu === "quartier" && rue ? `, ${rue} (sans numéro)` : " — ni rue ni numéro"}` },
+            { label: "Lieu", valeur: `${lieu}${cfgSl.reglages.lieu === "quartier" && rue ? `, ${rue} (sans numéro, sans point sur la carte)` : " — ni rue ni numéro"}` },
             { label: "Contact", valeur: contact },
             { label: "Référence", valeur: String(data.metaData.source.offererMarketingKey) },
           ],
@@ -187,8 +189,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
         : re.outgoings.negotiating_fees ? `${euros(re.outgoings.negotiating_fees)} à la charge de l'acquéreur` : "—";
     return {
       portail, auto, memoire, corps: a.corps, identifiant: a.reference,
-      /* Les identifiants ne suffisent pas : l'envoi lui-même n'est pas encore écrit. */
-      branche: false, blocage: cfgLbc.blocage,
+      branche: cfgLbc.branche, blocage: cfgLbc.blocage, env: cfgLbc.env === "production" ? "production" : "sandbox",
       envoi: {
         type: a.type.libelle, conforme: v.conforme, erreurs: v.erreurs, manques: a.manques, remarques: a.remarques,
         photos: urls.length, photosEcartees: photos.ecartees, empreinte: empreinte(a.corps),
@@ -198,7 +199,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
           { label: "Honoraires", valeur: hono },
           ...(re.outgoings.property_tax ? [{ label: "Taxe foncière", valeur: `${euros(re.outgoings.property_tax)} par an` }] : []),
           ...(re.energy_performance_diagnostic ? [{ label: "DPE", valeur: String(re.energy_performance_diagnostic.energy_rate_label) }] : []),
-          { label: "Lieu", valeur: `${lieu}${cfgLbc.reglages.lieu === "quartier" && rue ? `, ${rue} (sans numéro)` : " — ni rue ni numéro"}` },
+          { label: "Lieu", valeur: `${lieu}${cfgLbc.reglages.lieu === "quartier" && rue ? `, ${rue} (sans numéro, sans point sur la carte)` : " — ni rue ni numéro"}` },
           { label: "Contact", valeur: contact },
           { label: "Référence", valeur: a.reference },
         ],
@@ -253,14 +254,22 @@ export async function publier(immeubleId: string, portail: Portail, par: string 
       message: `${id ? "Mise à jour envoyée" : "Annonce envoyée"} à SeLoger${p.env === "sandbox" ? " (bac à sable : rien n'est visible du public)" : ""}. La mise en ligne prend de quelques secondes à quelques minutes ; le statut s'affiche ici.`,
     };
   }
-  const existe = !!avant?.id && !avant.retireLe;
+  /* Une annonce refusée ou retirée par Leboncoin n'existe plus chez eux : on la recrée. */
+  const existe = enLigne(avant);
+  const test = p.env === "sandbox";
   const r = await envoyerAnnonceLeboncoin(p.corps, existe);
   if (!r.ok) return { ok: false, message: `Leboncoin a refusé l'annonce : ${r.message}` };
   await ecrireMemoire(immeubleId, portail, (m) => ({
     ...m,
-    publie: { ...(existe ? m.publie : {}), id: p.identifiant, le: maintenant, par, empreinte: p.envoi.empreinte, retireLe: undefined, retireMotif: undefined },
-  }), { par, texte: existe ? "annonce mise à jour" : "annonce envoyée" });
-  return { ok: true, message: `${existe ? "Mise à jour envoyée" : "Annonce envoyée"} à Leboncoin. Leur réponse « acceptée » ne veut pas dire « en ligne » : le statut arrive ensuite.` };
+    publie: {
+      ...(existe ? m.publie : {}), id: p.identifiant, env: p.env, le: maintenant, par, empreinte: p.envoi.empreinte,
+      statut: undefined, statutLe: undefined, message: undefined, retireLe: undefined, retireMotif: undefined,
+    },
+  }), { par, texte: existe ? "annonce mise à jour" : `annonce envoyée${test ? " (environnement de test)" : ""}` });
+  return {
+    ok: true,
+    message: `${existe ? "Mise à jour envoyée" : "Annonce envoyée"} à Leboncoin${test ? " (environnement de test : rien n'est visible du public)" : ""}. Leur réponse « acceptée » ne veut pas dire « en ligne » : le statut arrive ensuite, ou se relit ici.`,
+  };
 }
 
 export async function retirer(immeubleId: string, portail: Portail, motif: string, par: string | undefined): Promise<ResultatPortail> {
@@ -305,9 +314,57 @@ export async function synchroniserPortails(immeubleId: string): Promise<void> {
 
 /* ------------------------------------------------------------------ Retours */
 
-/** Relit le statut et les statistiques d'une annonce SeLoger, à la demande. */
+/** Relit chez Leboncoin le statut d'une annonce, son adresse, l'erreur d'intégration s'il y en a une, et ses chiffres. */
+async function actualiserLeboncoin(immeubleId: string): Promise<ResultatPortail> {
+  const f = await lireFiche(`id=eq.${encodeURIComponent(immeubleId)}`);
+  const publie = f?.portails.lbc?.publie;
+  if (!publie?.id) return { ok: false, message: "Aucune annonce envoyée à Leboncoin pour ce bien." };
+  const cfg = await configLeboncoin();
+  const userId = cfg.reglages.userId;
+  if (!cfg.branche || !userId) return { ok: false, message: cfg.blocage ?? "Leboncoin n'est pas branché." };
+  const [statut, stats, suivi] = await Promise.all([statutAnnonceLeboncoin(publie.id), statistiquesLeboncoin(userId, [publie.id]), suiviLeboncoin(userId)]);
+  const m = stats.par.get(publie.id);
+  const erreur = suivi.find((l) => l.reference === publie.id)?.erreur;
+  await ecrireMemoire(immeubleId, "lbc", (mem) => {
+    let p = mem.publie ?? {};
+    /* « online » et son adresse ; un autre statut s'affiche tel que Leboncoin le dit. */
+    if (statut?.status && !p.retireLe) p = appliquerRetourLeboncoin(p, { status: statut.status, url: statut.url, note: erreur });
+    else if (erreur && !p.message) p = { ...p, message: erreur };
+    if (m) {
+      const jour = new Date().toISOString().slice(0, 10);
+      p = {
+        ...p,
+        stats: {
+          le: new Date().toISOString(), depuis: (p.le ?? jour).slice(0, 10), jusquA: jour,
+          vues: m.vues, emails: m.messages, appels: m.appels, appelsManques: m.appelsManques, telephones: m.telephones, favoris: m.favoris,
+        },
+      };
+    }
+    return { ...mem, publie: p };
+  });
+  const sansStats = !m && stats.status === 403 ? " Les statistiques ne sont pas ouvertes sur ce compte Leboncoin : à leur demander." : "";
+  return { ok: true, message: `${statut?.status || m ? "Statut et chiffres relus chez Leboncoin." : "Leboncoin n'a encore rien à dire de cette annonce."}${sansStats}` };
+}
+
+/** Un retour poussé par Leboncoin (webhook) : en ligne, modifiée, supprimée, refusée. */
+export async function retourLeboncoin(b: { partner_unique_reference?: unknown; status?: unknown; url?: unknown; note?: unknown }): Promise<{ ok: boolean; message: string }> {
+  const reference = typeof b.partner_unique_reference === "string" ? b.partner_unique_reference : "";
+  const status = typeof b.status === "string" ? b.status : "";
+  if (!reference || !status) return { ok: false, message: "Bad value [partner_unique_reference, status]" };
+  const id = await immeubleDeReference(reference);
+  /* Annonce inconnue du BO (annonce d'essai, fiche supprimée) : on accuse réception, sans rien écrire. */
+  if (!id) return { ok: true, message: "Success, ad status recorded (unknown reference, ignored)" };
+  const note = typeof b.note === "string" ? b.note.slice(0, 1000) : undefined;
+  const refus = /^ad_rejected_/.test(status);
+  await ecrireMemoire(id, "lbc", (m) => (m.publie?.id ? { ...m, publie: appliquerRetourLeboncoin(m.publie, { status, url: typeof b.url === "string" ? b.url : undefined, note }) } : m),
+    refus ? { par: "Leboncoin", texte: `${status === "ad_rejected_moderation" ? "annonce retirée par la modération" : "annonce refusée"}${note ? ` : ${note.slice(0, 200)}` : ""}` } : undefined);
+  if (refus) console.warn("[leboncoin] annonce refusée", { immeubleId: id, status, note: note?.slice(0, 200) });
+  return { ok: true, message: "Success, ad status recorded" };
+}
+
+/** Relit le statut et les statistiques d'une annonce, à la demande. */
 export async function actualiser(immeubleId: string, portail: Portail): Promise<ResultatPortail> {
-  if (portail !== "seloger") return { ok: false, message: "Le suivi des annonces Leboncoin n'est pas encore branché." };
+  if (portail === "lbc") return actualiserLeboncoin(immeubleId);
   const f = await lireFiche(`id=eq.${encodeURIComponent(immeubleId)}`);
   const publie = f?.portails.seloger?.publie;
   if (!publie?.id) return { ok: false, message: "Aucune annonce envoyée à SeLoger pour ce bien." };
@@ -381,7 +438,7 @@ export async function rangerContactSeLoger(brut: unknown): Promise<ContactRange>
     if (!bien) return { ok: true, message: "Non rangé : annonce inconnue du BO." };
   }
   const r = await recevoirContactPortail("SeLoger", referenceContact("seloger", [c.leadId]), {
-    bien, prenom: c.prenom, nom: c.nom, email: c.email, telephone: c.telephone, message: c.message, projet: c.projet,
+    bien, prenom: c.prenom, nom: c.nom, email: c.email, telephone: c.telephone, message: c.message, projet: c.projet, recherche: c.recherche,
   });
   return { ok: true, deja: r.deja, message: r.deja ? "Déjà rangé." : "Rangé." };
 }
@@ -416,8 +473,26 @@ async function derniereReleve(): Promise<string | undefined> {
  * chez le portail : rien n'est envoyé, rien n'est modifié en ligne.
  */
 export async function releverPortails(): Promise<Record<string, unknown>> {
-  if (!configSeLoger().branche) return { seloger: "non branché" };
-  if (!SB_KEY) return { seloger: "clé de service absente" };
+  const [seloger, leboncoin] = [await releverSeLoger(), await releverLeboncoin()];
+  return { seloger, leboncoin };
+}
+
+async function releverLeboncoin(): Promise<string | Record<string, number>> {
+  const cfg = await configLeboncoin();
+  if (!cfg.branche) return "non branché";
+  const enCours = await fichesEnLigne("lbc");
+  let relues = 0;
+  for (const f of enCours) {
+    const r = await actualiserLeboncoin(f.id).catch((e) => ({ ok: false as const, message: String(e) }));
+    if (r.ok) relues++;
+    else console.error("[portails] relève Leboncoin impossible", { immeubleId: f.id, message: r.message });
+  }
+  return { annonces: enCours.length, relues };
+}
+
+async function releverSeLoger(): Promise<string | Record<string, number>> {
+  if (!configSeLoger().branche) return "non branché";
+  if (!SB_KEY) return "clé de service absente";
   const enCours = await fichesEnLigne("seloger");
   let relues = 0;
   for (const f of enCours) {
@@ -441,5 +516,5 @@ export async function releverPortails(): Promise<Record<string, unknown>> {
     body: JSON.stringify({ cle: CLE_RELEVE, valeurs: { le: maintenant.toISOString() }, maj_le: maintenant.toISOString() }),
     cache: "no-store",
   }).then((r) => { if (!r.ok) console.error("[portails] date de relève non gardée", { status: r.status }); }, () => undefined);
-  return { seloger: { annonces: enCours.length, relues, contactsLus: contacts.length, contactsRanges: ranges } };
+  return { annonces: enCours.length, relues, contactsLus: contacts.length, contactsRanges: ranges };
 }

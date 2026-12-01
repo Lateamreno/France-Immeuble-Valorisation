@@ -31,7 +31,9 @@ export type ReglagesSeLoger = {
   logiciel: string;
   version: string;
   /**
-   * Ce qu'on dit du lieu. `ville` : code postal et commune, rien d'autre —
+   * Ce qu'on dit du lieu. MAV, 01/12 : « ok pour la rue » — `quartier` est
+   * devenu le réglage courant : la rue sans numéro, sans point sur la carte.
+   * `ville` : code postal et commune, rien d'autre —
    * la règle de la maison (un immeuble de rapport ne s'affiche jamais au
    * numéro près). `quartier` : on ajoute le nom de la rue, sans numéro, et le
    * point de la carte ; SeLoger place alors une épingle au hasard dans le
@@ -178,16 +180,13 @@ export function annonceSeLoger(
     city: ville ?? "",
     /* Requis par le schéma, mais vides : le numéro ne part jamais, et la rue
        seulement si le réglage le demande. */
-    street: r.lieu === "quartier" ? (o.rue ?? "") : "",
+    street: r.lieu === "quartier" ? (o.rue ?? "").replace(/^\s*\d+\s*(bis|ter|quater)?[\s,]+/i, "").trim() : "",
     houseNumber: "",
     country: "FRA",
     mapdisplayprecision: "PARTIAL",
   };
   if (o.codeInsee) location.countrySpecific = { fr: { inseeCode: o.codeInsee } };
-  const lat = N(c.bien.lat);
-  const lng = N(c.bien.lng);
-  if (r.lieu === "quartier" && lat !== undefined && lng !== undefined)
-    location.geometry = { type: "Point", coordinates: [lng, lat] };
+  /* Pas de point sur la carte : SeLoger situe l'annonce d'après la rue, en précision partielle. */
 
   /* ------------------------------------------------------------------ Prix */
   const prix = ch.prix;
@@ -238,10 +237,10 @@ export function annonceSeLoger(
      le détail lot par lot. Ne jamais faire l'inverse. */
   let energy: Record<string, unknown> | undefined;
   if (ch.dpe) {
-    energy = { countrySpecific: { fr: { energyCertificate: { certificateType: "DPE_V07_2021", efficiencyClass: ch.dpe.pire } } } };
+    energy = { countrySpecific: { fr: { energyCertificate: { certificateType: "DPE_V07_2021", efficiencyClass: ch.dpe.meilleur } } } };
     if (ch.dpe.meilleur !== ch.dpe.pire)
       remarques.push(
-        `Les lots vont de ${ch.dpe.meilleur} à ${ch.dpe.pire} : SeLoger n'a qu'une case, c'est ${ch.dpe.pire} (la plus défavorable) qui y est inscrite.`,
+        `Les lots vont de ${ch.dpe.meilleur} à ${ch.dpe.pire} : la case DPE de SeLoger porte ${ch.dpe.meilleur}, la meilleure ; le texte détaille chaque lot.`,
       );
   } else if (hab.length) {
     manques.push("La classe énergie (DPE) des logements.");

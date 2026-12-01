@@ -1,15 +1,18 @@
-// Leboncoin — côté serveur : réglages, contrat, contacts reçus, vérification.
+// Leboncoin — côté serveur : jeton, envoi, retrait, statut, statistiques,
+// contrat et contacts reçus.
 //
-// CE QUI N'EST PAS ÉCRIT, ET POURQUOI. L'envoi d'une annonce demande un jeton
-// (« Bearer JWT Cognito ») dont la page de documentation (« Authentication
-// Flow ») n'a pas encore pu être lue : ni l'adresse où le demander, ni ce
-// qu'on y envoie. Rien n'est donc deviné ici : `jetonLeboncoin` dit ce qui
-// manque, et les appels documentés (créer, remplacer, supprimer une annonce ;
-// déclarer, remplacer, retirer un bien vendu) sont prêts à s'en servir. Même
-// chose pour le webhook des statuts et les routes de suivi des diffusions.
-// Voir docs/PORTAILS-LEBONCOIN.md.
+// Tant que `LBC_ENV` ne vaut pas `production`, tout part vers l'environnement
+// de TEST de Leboncoin (rien n'y est visible du public) : c'est MAV qui
+// bascule, pas le code.
+//
+// Le jeton d'accès dure une heure ; il s'obtient avec un jeton de
+// renouvellement (un an) et un couple client_id / client_secret. Ces trois
+// valeurs se posent dans Vercel, OU le BO les demande lui-même à Leboncoin
+// avec le nom de partenaire et la clé d'API (leur route `/api/refresh-token`),
+// et les garde chiffrées. Voir docs/PORTAILS-LEBONCOIN.md.
 import "server-only";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { chiffrer, chiffrementDisponible, dechiffrer } from "@/lib/mails/coffre";
 import { lireReglages } from "@/lib/bo/reglages";
 import { decouperSiege, type ReglagesLeboncoin } from "./leboncoin";
 import { verificateur, type Verification } from "./seloger-schema";
@@ -18,7 +21,12 @@ import schemasVendus from "./leboncoin-vendus.schemas.json";
 
 const SB_URL = process.env.SUPABASE_URL ?? "https://sojtmhdrzmdbtqborxsi.supabase.co";
 const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const API = (process.env.LBC_API_URL ?? "https://api-import.bon-coin.net").trim().replace(/\/$/, "");
+export type EnvLeboncoin = "test" | "production";
+const ENV: EnvLeboncoin = process.env.LBC_ENV?.trim().toLowerCase() === "production" ? "production" : "test";
+/* Les adresses se changent par l'environnement : c'est ce qui permet d'essayer la chaîne contre un faux serveur. */
+const API = (process.env.LBC_API_URL ?? (ENV === "production" ? "https://api-import.bon-coin.net" : "https://api-import.qa3.bon-coin.net")).trim().replace(/\/$/, "");
+const AUTH = (process.env.LBC_AUTH_URL
+  ?? `https://import-pool-${ENV === "production" ? "prod" : "qa"}.auth.eu-west-3.amazoncognito.com/oauth2/token`).trim();
 const entetesBase = () => ({ apikey: SB_KEY ?? "", Authorization: `Bearer ${SB_KEY ?? ""}` });
 
 /* ------------------------------------------------------------------ Contrat */
@@ -87,30 +95,44 @@ export async function rangerContrat(b: Record<string, unknown>): Promise<{ ok: b
 /* ----------------------------------------------------------------- Réglages */
 
 export type ConfigLeboncoin = {
-  /** Les identifiants sont-ils posés ? (Ils ne suffisent pas encore à envoyer : voir `jetonLeboncoin`.) */
-  identifiants: boolean;
+  /** Peut-on envoyer : de quoi obtenir un jeton, et un compte où publier. */
+  branche: boolean;
+  env: EnvLeboncoin;
+  /** Ce qui manque, par nom de variable. */
   manque: string[];
   /** Ce qui empêche d'envoyer aujourd'hui, en clair. */
   blocage?: string;
+  /** D'où viennent les identifiants du jeton : posés dans Vercel, ou demandés par le BO avec la clé d'API. */
+  identifiants: "vercel" | "cle_api" | "aucun";
   contrat: ContratLeboncoin | null;
   reglages: ReglagesLeboncoin;
 };
 
+const env = (nom: string) => process.env[nom]?.trim() || undefined;
+const identifiantsPoses = () => !!(env("LBC_CLIENT_ID") && env("LBC_CLIENT_SECRET") && env("LBC_REFRESH_TOKEN"));
+const cleApiPosee = () => !!(env("LBC_PARTNER_NAME") && env("LBC_API_KEY"));
+
 export async function configLeboncoin(): Promise<ConfigLeboncoin> {
-  /* Ce que Leboncoin remet : le nom de partenaire et sa clé d'API, puis les
-     trois valeurs qui servent à obtenir le jeton d'accès (page « Authentification »). */
-  const requis = ["LBC_PARTNER_NAME", "LBC_API_KEY", "LBC_CLIENT_ID", "LBC_CLIENT_SECRET", "LBC_REFRESH_TOKEN"];
-  const manque = requis.filter((n) => !process.env[n]?.trim());
   const [contrat, reglages] = await Promise.all([lireContrat(), lireReglages()]);
   const siege = decouperSiege(reglages.agence.siege);
   /* Le compte : celui que Leboncoin nous a notifié, sinon celui posé à la main. */
-  const userId = (contrat?.actif ? contrat.userId : undefined) ?? (process.env.LBC_USER_ID?.trim() || undefined);
+  const userId = (contrat?.actif ? contrat.userId : undefined) ?? env("LBC_USER_ID");
+  const identifiants = identifiantsPoses() ? "vercel" : cleApiPosee() ? "cle_api" : "aucun";
+  const manque = [
+    ...(identifiants === "aucun" ? ["LBC_PARTNER_NAME", "LBC_API_KEY"].filter((n) => !env(n)) : []),
+    ...(userId ? [] : ["LBC_USER_ID"]),
+  ];
+  const blocage = identifiants === "aucun"
+    ? `Identifiants absents (${["LBC_PARTNER_NAME", "LBC_API_KEY"].filter((n) => !env(n)).join(", ")}).`
+    : identifiants === "cle_api" && !chiffrementDisponible()
+      ? "La clé de chiffrement du BO est absente : le jeton de renouvellement demandé à Leboncoin ne pourrait pas être gardé."
+      : !userId ? "Le compte Leboncoin de l'agence est inconnu (LBC_USER_ID)." : undefined;
   return {
-    identifiants: manque.length === 0,
+    branche: !blocage,
+    env: ENV,
     manque,
-    blocage: manque.length
-      ? `Identifiants absents (${manque.join(", ")}).`
-      : "Identifiants en place. Il manque la procédure de leur page « Authentification » (l'adresse où demander le jeton) : l'envoi n'est pas encore écrit.",
+    blocage,
+    identifiants,
     contrat,
     reglages: {
       userId,
@@ -121,7 +143,9 @@ export async function configLeboncoin(): Promise<ConfigLeboncoin> {
         ville: siege.ville,
         telephone: reglages.agence.telephone,
       },
-      lieu: process.env.LBC_LIEU?.trim().toLowerCase() === "quartier" ? "quartier" : "ville",
+      /* MAV, 01/12 : la rue part, sans numéro. `LBC_LIEU=ville` revient au code postal et à la commune seuls. */
+      lieu: env("LBC_LIEU")?.toLowerCase() === "ville" ? "ville" : "quartier",
+      typeImmeuble: env("LBC_TYPE_IMMEUBLE") === "21" ? "21" : "22",
     },
   };
 }
@@ -133,49 +157,285 @@ export function verifierAnnonceLeboncoin(corps: unknown): Verification {
   return verifier(corps);
 }
 
-/* -------------------------------------------------------------------- Envoi */
+/* -------------------------------------------------------------------- Jeton */
 
-/** Le jeton d'accès. Pas encore écrit : la page qui le décrit n'a pas été lue. */
-async function jetonLeboncoin(): Promise<string | null> {
-  return null;
+type Identifiants = { clientId: string; clientSecret: string; refreshToken: string };
+type Garde = { chiffre: string; expire: number };
+
+const CLE_IDENTIFIANTS = `leboncoin_identifiants:${ENV}`;
+const CLE_JETON = `leboncoin_jeton:${ENV}`;
+let jetonEnMemoire: { jeton: string; expire: number } | undefined;
+
+async function lireGarde(cle: string): Promise<{ clair: string; expire: number } | null> {
+  if (!SB_KEY) return null;
+  const r = await fetch(`${SB_URL}/rest/v1/fi_portail_etat?cle=eq.${encodeURIComponent(cle)}&select=valeurs&limit=1`, { headers: entetesBase(), cache: "no-store" }).catch(() => null);
+  if (!r?.ok) return null;
+  const [l] = (await r.json().catch(() => [])) as { valeurs?: Garde }[];
+  const clair = l?.valeurs?.chiffre ? dechiffrer(l.valeurs.chiffre) : undefined;
+  return clair && l?.valeurs ? { clair, expire: l.valeurs.expire } : null;
 }
 
-type Resultat = { ok: true } | { ok: false; status: number; message: string };
+/** Jamais en clair dans la base : sans clé de chiffrement, rien n'est gardé. */
+async function garder(cle: string, clair: string, expire: number): Promise<boolean> {
+  if (!SB_KEY || !chiffrementDisponible()) return false;
+  const r = await fetch(`${SB_URL}/rest/v1/fi_portail_etat?on_conflict=cle`, {
+    method: "POST",
+    headers: { ...entetesBase(), "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({ cle, valeurs: { chiffre: chiffrer(clair), expire } satisfies Garde, maj_le: new Date().toISOString() }),
+    cache: "no-store",
+  }).catch(() => null);
+  if (!r?.ok) console.error("[leboncoin] état non gardé", { cle, status: r?.status });
+  return !!r?.ok;
+}
 
-async function appeler(methode: "POST" | "PUT" | "DELETE", chemin: string, corps?: unknown): Promise<Resultat> {
-  const jeton = await jetonLeboncoin();
-  if (!jeton) return { ok: false, status: 0, message: (await configLeboncoin()).blocage ?? "Leboncoin n'est pas branché." };
+/** `grant_type=refresh_token` chez Cognito. `refuse` : les identifiants ne valent plus (à ne pas confondre avec une panne). */
+async function echanger(i: Identifiants): Promise<{ jeton: string; expire: number } | { refuse: boolean; message: string }> {
   try {
-    const res = await fetch(`${API}${chemin}`, {
+    const res = await fetch(AUTH, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: i.refreshToken, client_id: i.clientId, client_secret: i.clientSecret }).toString(),
+      cache: "no-store",
+      signal: AbortSignal.timeout(20_000),
+    });
+    const texte = await res.text();
+    if (!res.ok) return { refuse: res.status >= 400 && res.status < 500, message: `Leboncoin a refusé l'authentification (${res.status}) : ${texte.slice(0, 160)}` };
+    const j = JSON.parse(texte) as { access_token?: string; expires_in?: number };
+    if (!j.access_token) return { refuse: false, message: "Leboncoin n'a pas rendu de jeton." };
+    return { jeton: j.access_token, expire: Date.now() + (j.expires_in ?? 3600) * 1000 };
+  } catch (e) {
+    return { refuse: false, message: `Leboncoin ne répond pas : ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+
+/**
+ * Demande à Leboncoin de nouveaux identifiants (leur route `/api/refresh-token`),
+ * signée avec la clé d'API : HMAC-SHA256(clé, date). Le jeton de renouvellement
+ * rendu vaut un an ; il est gardé chiffré.
+ */
+async function renouvelerIdentifiants(): Promise<Identifiants | { message: string }> {
+  const partenaire = env("LBC_PARTNER_NAME");
+  const cle = env("LBC_API_KEY");
+  if (!partenaire || !cle) return { message: "LBC_PARTNER_NAME et LBC_API_KEY sont nécessaires pour redemander des identifiants." };
+  const date = new Date().toISOString().slice(0, 19).replace("T", " ");
+  try {
+    const res = await fetch(`${API}/api/refresh-token`, {
+      method: "POST",
+      headers: {
+        HTTP_AUTH_IDENTITY: partenaire,
+        HTTP_AUTH_HMAC: createHmac("sha256", cle).update(date).digest("hex"),
+        HTTP_AUTH_DATE: date,
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+      cache: "no-store",
+      signal: AbortSignal.timeout(20_000),
+    });
+    const texte = await res.text();
+    if (!res.ok) return { message: `Leboncoin a refusé de renouveler les identifiants (${res.status}) : ${texte.slice(0, 160)}` };
+    const j = JSON.parse(texte) as { ClientCredentials?: { ClientID?: string; ClientSecret?: string }; RefreshToken?: string; ExpireIn?: number };
+    const i = { clientId: j.ClientCredentials?.ClientID ?? "", clientSecret: j.ClientCredentials?.ClientSecret ?? "", refreshToken: j.RefreshToken ?? "" };
+    if (!i.clientId || !i.clientSecret || !i.refreshToken) return { message: "Réponse de Leboncoin incomplète au renouvellement des identifiants." };
+    await garder(CLE_IDENTIFIANTS, JSON.stringify(i), Date.now() + (j.ExpireIn ?? 31_536_000) * 1000);
+    console.warn("[leboncoin] identifiants renouvelés", { env: ENV });
+    return i;
+  } catch (e) {
+    return { message: `Leboncoin ne répond pas : ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+
+/**
+ * Le jeton d'accès (une heure), réutilisé tant qu'il vaut. Identifiants essayés
+ * dans l'ordre : ceux que le BO a renouvelés lui-même (les plus récents), ceux
+ * posés dans Vercel, puis un renouvellement — seulement si Leboncoin a REFUSÉ
+ * les précédents, jamais sur une simple panne.
+ */
+export async function jetonLeboncoin(forcer = false): Promise<{ jeton: string } | { message: string }> {
+  const marge = 2 * 60_000;
+  if (!forcer) {
+    if (jetonEnMemoire && jetonEnMemoire.expire - marge > Date.now()) return { jeton: jetonEnMemoire.jeton };
+    const g = await lireGarde(CLE_JETON);
+    if (g && g.expire - marge > Date.now()) {
+      jetonEnMemoire = { jeton: g.clair, expire: g.expire };
+      return { jeton: g.clair };
+    }
+  }
+  const candidats: Identifiants[] = [];
+  const gardes = await lireGarde(CLE_IDENTIFIANTS);
+  if (gardes) {
+    try { candidats.push(JSON.parse(gardes.clair) as Identifiants); } catch { /* illisible : ignoré */ }
+  }
+  if (identifiantsPoses()) candidats.push({ clientId: env("LBC_CLIENT_ID")!, clientSecret: env("LBC_CLIENT_SECRET")!, refreshToken: env("LBC_REFRESH_TOKEN")! });
+  let dernier = "Aucun identifiant Leboncoin.";
+  let tousRefuses = true;
+  for (const c of candidats) {
+    const r = await echanger(c);
+    if ("jeton" in r) return retenir(r);
+    dernier = r.message;
+    if (!r.refuse) tousRefuses = false;
+  }
+  if (tousRefuses && cleApiPosee()) {
+    if (!chiffrementDisponible()) return { message: "La clé de chiffrement du BO est absente : impossible de garder de nouveaux identifiants Leboncoin." };
+    const n = await renouvelerIdentifiants();
+    if ("message" in n) return n;
+    const r = await echanger(n);
+    if ("jeton" in r) return retenir(r);
+    dernier = r.message;
+  }
+  console.error("[leboncoin] pas de jeton", { message: dernier });
+  return { message: dernier };
+}
+
+async function retenir(r: { jeton: string; expire: number }): Promise<{ jeton: string }> {
+  jetonEnMemoire = r;
+  await garder(CLE_JETON, r.jeton, r.expire);
+  return { jeton: r.jeton };
+}
+
+/* ------------------------------------------------------------------- Appels */
+
+export type Reponse<T> = { ok: true; status: number; corps: T } | { ok: false; status: number; message: string };
+
+async function appeler<T = unknown>(methode: "GET" | "POST" | "PUT" | "DELETE", chemin: string, corps?: unknown): Promise<Reponse<T>> {
+  const envoyer = async (jeton: string) =>
+    fetch(`${API}${chemin}`, {
       method: methode,
       headers: { Authorization: `Bearer ${jeton}`, Accept: "application/json", ...(corps !== undefined ? { "Content-Type": "application/json" } : {}) },
       body: corps !== undefined ? JSON.stringify(corps) : undefined,
       cache: "no-store",
       signal: AbortSignal.timeout(30_000),
     });
-    if (res.ok) return { ok: true };
-    /* Deux formats de refus : { result: { code, message } } pour les annonces, { error } pour les biens vendus. */
+  try {
+    let j = await jetonLeboncoin();
+    if ("message" in j) return { ok: false, status: 0, message: j.message };
+    let res = await envoyer(j.jeton);
+    /* Un jeton révoqué avant son heure : on en redemande UN, une seule fois. */
+    if (res.status === 401) {
+      j = await jetonLeboncoin(true);
+      if ("message" in j) return { ok: false, status: 401, message: j.message };
+      res = await envoyer(j.jeton);
+    }
     const texte = await res.text();
+    if (res.ok) {
+      let lu: unknown = {};
+      try { lu = texte ? JSON.parse(texte) : {}; } catch { /* réponse vide ou qui n'est pas du JSON */ }
+      return { ok: true, status: res.status, corps: lu as T };
+    }
+    /* Trois formats de refus : { result: { code, message } }, { error }, { message }. */
     let message = texte.slice(0, 300);
     try {
-      const p = JSON.parse(texte) as { result?: { message?: string }; error?: string };
-      message = p.result?.message ?? p.error ?? message;
+      const p = JSON.parse(texte) as { result?: { message?: string }; error?: string; message?: string };
+      message = p.result?.message ?? p.error ?? p.message ?? message;
     } catch { /* réponse qui n'est pas du JSON : on garde le texte */ }
-    console.error("[leboncoin] refus", { methode, chemin, status: res.status, message });
+    if (res.status !== 404) console.error("[leboncoin] refus", { methode, chemin: chemin.split("?")[0], status: res.status, message });
     return { ok: false, status: res.status, message: message || `Refus ${res.status}` };
   } catch (e) {
     return { ok: false, status: 0, message: `Leboncoin ne répond pas : ${e instanceof Error ? e.message : String(e)}` };
   }
 }
 
+type Resultat = { ok: true } | { ok: false; status: number; message: string };
+const sansCorps = (r: Reponse<unknown>): Resultat => (r.ok ? { ok: true } : r);
+
+/* ----------------------------------------------------------------- Annonces */
+
 /** Crée l'annonce, ou la remplace si elle existe déjà. Un « 200 » veut dire « acceptée », pas « en ligne ». */
 export async function envoyerAnnonceLeboncoin(corps: Record<string, unknown>, existe: boolean): Promise<Resultat> {
   const ref = encodeURIComponent(String(corps.partner_unique_reference ?? ""));
-  return existe ? appeler("PUT", `/api/ad/real_estate/${ref}`, corps) : appeler("POST", "/api/ad/real_estate", corps);
+  return sansCorps(existe ? await appeler("PUT", `/api/ad/real_estate/${ref}`, corps) : await appeler("POST", "/api/ad/real_estate", corps));
 }
 
 export async function supprimerAnnonceLeboncoin(userId: string, reference: string): Promise<Resultat> {
-  return appeler("DELETE", `/api/ad/real_estate/user_id/${encodeURIComponent(userId)}/${encodeURIComponent(reference)}`);
+  return sansCorps(await appeler("DELETE", `/api/ad/real_estate/user_id/${encodeURIComponent(userId)}/${encodeURIComponent(reference)}`));
+}
+
+/** Le statut d'une annonce, et son adresse si elle est en ligne. */
+export async function statutAnnonceLeboncoin(reference: string): Promise<{ status?: string; url?: string } | undefined> {
+  const r = await appeler<{ status?: string; url?: string }>("GET", `/api/v2/ads/status/${encodeURIComponent(reference)}`);
+  return r.ok ? r.corps : undefined;
+}
+
+/** Les références de nos annonces en ligne sur ce compte. */
+export async function annoncesEnLigneLeboncoin(userId: string): Promise<string[] | undefined> {
+  const r = await appeler<{ ads_online?: string[] }>("GET", `/api/v2/ads/online/user/${encodeURIComponent(userId)}`);
+  return r.ok ? r.corps.ads_online ?? [] : r.status === 404 ? [] : undefined;
+}
+
+/** Le suivi d'intégration : pour chaque annonce envoyée, la date et le message d'erreur s'il y en a un. */
+export async function suiviLeboncoin(userId: string): Promise<{ reference: string; le?: string; erreur?: string }[]> {
+  const r = await appeler<{ partner_unique_reference?: string; diffusion_date?: string; error_message?: string }[]>("GET", `/api/monitoring/v1/ads/user_id/${encodeURIComponent(userId)}`);
+  if (!r.ok || !Array.isArray(r.corps)) return [];
+  return r.corps.filter((l) => l.partner_unique_reference).map((l) => ({ reference: l.partner_unique_reference!, le: l.diffusion_date, erreur: l.error_message?.trim() || undefined }));
+}
+
+/** Les comptes actifs que Leboncoin nous rattache : dit si le contrat est bien ouvert pour le nôtre. */
+export async function comptesActifsLeboncoin(): Promise<Reponse<string[]>> {
+  const r = await appeler<string[]>("GET", "/api/contract/partner-active-user-ids");
+  return r.ok ? { ...r, corps: Array.isArray(r.corps) ? r.corps : [] } : r;
+}
+
+/* -------------------------------------------------------------- Statistiques */
+
+export type MesuresLeboncoin = {
+  /** Ouvertures de l'annonce. */
+  vues: number;
+  /** Affichages du numéro de téléphone. */
+  telephones: number;
+  appels: number;
+  appelsManques: number;
+  messages: number;
+  favoris: number;
+};
+
+/** Leboncoin n'ouvre les statistiques qu'aux comptes « éligibles ». */
+export async function statistiquesOuvertesLeboncoin(userId: string): Promise<boolean | undefined> {
+  const r = await appeler<{ eligible?: boolean }>("GET", `/api/stats/v1/eligible/user_id/${encodeURIComponent(userId)}`);
+  if (r.ok) return r.corps.eligible !== false;
+  return r.status === 403 ? false : undefined;
+}
+
+/** Les chiffres de nos annonces, 500 références par appel. Les noms de champs sont ceux de Leboncoin, casse comprise. */
+export async function statistiquesLeboncoin(userId: string, references: string[]): Promise<{ ok: boolean; status: number; par: Map<string, MesuresLeboncoin> }> {
+  const par = new Map<string, MesuresLeboncoin>();
+  let status = 200;
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  for (let i = 0; i < references.length; i += 500) {
+    const r = await appeler<Record<string, Record<string, unknown>>>(
+      "GET", `/api/stats/v1/ads/user_id/${encodeURIComponent(userId)}?partner_unique_references=${references.slice(i, i + 500).map(encodeURIComponent).join(",")}`,
+    );
+    if (!r.ok) { status = r.status; continue; }
+    for (const [ref, m] of Object.entries(r.corps ?? {})) {
+      if (!m || typeof m !== "object") continue;
+      par.set(ref, { vues: n(m.views), telephones: n(m.Phones), appels: n(m.Calls), appelsManques: n(m.missedCalls), messages: n(m.Totalmessages), favoris: n(m.Totalfavorites) });
+    }
+  }
+  return { ok: status === 200, status, par };
+}
+
+/* ---------------------------------------------------- Retours sur une annonce */
+
+/**
+ * Le retour de Leboncoin sur une annonce est-il authentique ? Deux façons,
+ * au choix lors de la mise en place avec leur chef de projet :
+ *  - signature : `X-Hmac-Signature` = HMAC-SHA256(clé d'API + nom de partenaire, horodatage + corps),
+ *    horodatage de moins de cinq minutes — aucun secret de plus à poser ;
+ *  - jeton : `Authorization: Bearer <LBC_FEEDBACK_TOKEN>`.
+ */
+export function retourAuthentique(req: Request, corpsBrut: string): boolean {
+  const egal = (a: string, b: string) => {
+    const x = Buffer.from(a), y = Buffer.from(b);
+    return x.length === y.length && timingSafeEqual(x, y);
+  };
+  const signature = req.headers.get("x-hmac-signature")?.trim().toLowerCase();
+  const horodatage = req.headers.get("x-hmac-timestamp")?.trim();
+  const cle = env("LBC_API_KEY"), partenaire = env("LBC_PARTNER_NAME");
+  if (signature && horodatage && cle && partenaire) {
+    if (Math.abs(Date.now() / 1000 - Number(horodatage)) > 300) return false;
+    return egal(createHmac("sha256", cle + partenaire).update(horodatage + corpsBrut).digest("hex"), signature);
+  }
+  const jeton = env("LBC_FEEDBACK_TOKEN");
+  const recu = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
+  return !!jeton && !!recu && egal(jeton, recu);
 }
 
 /* -------------------------------------------------------------- Biens vendus */
@@ -192,13 +452,13 @@ export function verifierBienVendu(corps: unknown): Verification {
 /** Déclare un bien vendu (201), ou remplace sa déclaration. Aucun écran ne l'appelle encore : voir docs/PORTAILS-LEBONCOIN.md. */
 export async function declarerBienVendu(v: { corps: Record<string, unknown>; corpsMaj: Record<string, unknown>; reference: string }, existe: boolean): Promise<Resultat> {
   const userId = String(v.corps.user_id ?? "");
-  return existe
-    ? appeler("PUT", `${VENDUS}/${encodeURIComponent(userId)}/${encodeURIComponent(v.reference)}`, v.corpsMaj)
-    : appeler("POST", VENDUS, v.corps);
+  return sansCorps(existe
+    ? await appeler("PUT", `${VENDUS}/${encodeURIComponent(userId)}/${encodeURIComponent(v.reference)}`, v.corpsMaj)
+    : await appeler("POST", VENDUS, v.corps));
 }
 
 export async function retirerBienVendu(userId: string, reference: string): Promise<Resultat> {
-  return appeler("DELETE", `${VENDUS}/${encodeURIComponent(userId)}/${encodeURIComponent(reference)}`);
+  return sansCorps(await appeler("DELETE", `${VENDUS}/${encodeURIComponent(userId)}/${encodeURIComponent(reference)}`));
 }
 
 /* ----------------------------------------------------------------- Contacts */

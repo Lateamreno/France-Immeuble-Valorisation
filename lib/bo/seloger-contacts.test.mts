@@ -70,13 +70,28 @@ test("un contact adressé à l'agence : pas de bien, et le projet quand il est d
 
 test("une recherche déposée : ses critères en une phrase", () => {
   const r = lireContactSeLoger({
-    metadata: { ...META, leadCategory: "PROPERTY_SEARCH", estateType: ["HOUSE"], budget: { amountMax: 1500000 }, geo: { city: "Paris", postalCodes: ["75018"] } },
+    metadata: { ...META, leadCategory: "PROPERTY_SEARCH" },
+    property: { estateType: ["HOUSE"], budget: { amountMax: 1500000 }, spaces: { spaceMin: 200 }, geo: { city: "Paris", postalCodes: ["75018", "93100"], departments: ["92"] } },
     distributionType: ["BUY"],
     contactRequest: { email: "a@exemple.fr", message: "Je cherche un immeuble de rapport." },
   });
   assert.ok(r.ok);
   assert.equal(r.contact.projet, "Acheter");
-  assert.match(r.contact.message, /type house ; secteur Paris, 75018 ; budget jusqu'à 1 500 000 €/);
+  assert.match(r.contact.message, /type house ; secteur Paris, 92, 75, 93 ; budget jusqu'à 1 500 000 € ; 200 m² au moins/);
+  /* La recherche est gardée telle que le BO sait la ranger : par département. */
+  assert.deepEqual(r.contact.recherche, { departements: ["92", "75", "93"], ville: "Paris", prixMin: undefined, prixMax: 1500000, surfaceMin: 200, surfaceMax: undefined, types: ["HOUSE"] });
+});
+
+test("une recherche de location n'est pas gardée comme une recherche d'achat", () => {
+  const r = lireContactSeLoger({
+    metadata: { ...META, leadCategory: "PROPERTY_SEARCH" },
+    property: { budget: { amountMax: 1200 }, geo: { postalCodes: ["75011"] } },
+    distributionType: ["RENT"],
+    contactRequest: { email: "a@exemple.fr", message: "" },
+  });
+  assert.ok(r.ok);
+  assert.equal(r.contact.recherche, undefined);
+  assert.equal(r.contact.projet, undefined);
 });
 
 test("un identifiant qui n'est pas le nôtre ne désigne aucune fiche", () => {

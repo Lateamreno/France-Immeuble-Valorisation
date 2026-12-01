@@ -12,9 +12,8 @@
  *    deviné : sans réponse de Leboncoin (`typeImmeuble`), un immeuble entier
  *    ne se déclare pas ;
  *  - une adresse est exigée. Seule la RUE part, jamais le numéro ;
- *  - le prix de vente est exigé, mais son affichage est un choix
- *    (`is_price_displayed`), décoché au départ : c'est le prix réel d'une
- *    vente, il regarde le vendeur et l'acquéreur.
+ *  - le prix de vente réel est exigé, et il s'affiche (MAV, 01/12) ; la rue
+ *    part aussi, sans numéro.
  */
 import type { ChargeUtile } from "../diffusion";
 import { chiffresAnnonce } from "./portails";
@@ -32,7 +31,7 @@ export type VenteDeclaree = {
   prix: number;
   /** La date de l'acte (ISO). Leboncoin n'en garde que le mois. */
   date?: string;
-  /** Afficher le prix au public. Décoché au départ. */
+  /** Afficher le prix au public. Oui par défaut (MAV, 01/12 : « on l'affiche bien entendu »). */
   prixAffiche?: boolean;
   /** Un texte court, facultatif. Jamais de nom : ni vendeur, ni acquéreur, ni locataire. */
   description?: string;
@@ -102,7 +101,7 @@ export function bienVenduLeboncoin(c: ChargeUtile, vente: VenteDeclaree, o: Opti
   const commun: Record<string, unknown> = {
     property_type: t.type ?? "",
     sale_price: prix ?? 0,
-    is_price_displayed: vente.prixAffiche === true,
+    is_price_displayed: vente.prixAffiche !== false,
     images: photos,
     address: rue ?? "",
     postal_code: cp ?? "",

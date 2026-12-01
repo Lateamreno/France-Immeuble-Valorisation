@@ -27,8 +27,10 @@ export type ReglagesLeboncoin = {
   /** L'identifiant du compte Leboncoin de l'agence, donné par Leboncoin. */
   userId?: string;
   agence: AgenceLeboncoin;
-  /** `ville` : code postal et commune seulement (règle de la maison). `quartier` : la rue sans numéro et le point de la carte. */
+  /** `quartier` : la rue, sans numéro ni point sur la carte (MAV, 01/12 : « ok pour la rue »). `ville` : code postal et commune seulement. */
   lieu: "ville" | "quartier";
+  /** Le type d'un immeuble entier : « 22 » Autre (MAV, 01/12), ou « 21 » Building, que leur liste propose aussi. */
+  typeImmeuble?: "21" | "22";
 };
 
 export type OptionsLeboncoin = {
@@ -43,16 +45,20 @@ export type OptionsLeboncoin = {
 export type TypeLeboncoin = {
   /** 1 Vente, 4 Bureaux et commerces. */
   categorie: 1 | 4;
-  /** `real_estate_type` : 21 Immeuble, 2 Appartement, 1 Maison, 4 Parking, 14 Local commercial, 19 Bureau, 22 Autre. */
+  /** `real_estate_type` : 22 Autre, 21 Immeuble, 2 Appartement, 1 Maison, 4 Parking, 14 Local commercial, 19 Bureau. */
   type: string;
   activite?: "offices" | "shops&kiosks" | "othershops";
   libelle: string;
   aConfirmer?: string;
 };
 
-/** Le type du bien dans le vocabulaire de Leboncoin. Leur liste a un type « Immeuble » (21). */
-export function typeLeboncoin(c: ChargeUtile, enCopropriete: boolean): TypeLeboncoin {
-  if (!enCopropriete) return { categorie: 1, type: "21", libelle: "Immeuble" };
+/**
+ * Le type du bien dans le vocabulaire de Leboncoin. Pour un immeuble entier :
+ * « Autre » (22), décision de MAV du 01/12 — c'est sous ce type que les
+ * immeubles se rangent sur leur site. Leur liste propose aussi « 21 Building ».
+ */
+export function typeLeboncoin(c: ChargeUtile, enCopropriete: boolean, typeImmeuble: "21" | "22" = "22"): TypeLeboncoin {
+  if (!enCopropriete) return typeImmeuble === "21" ? { categorie: 1, type: "21", libelle: "Immeuble" } : { categorie: 1, type: "22", libelle: "Autre (immeuble)" };
   const usage = c.lots.filter((l) => !ANNEXES.has(l.type_lot));
   const t = (usage[0] ?? c.lots[0])?.type_lot ?? "";
   if (t === "commerce")
@@ -102,7 +108,7 @@ export function annonceLeboncoin(c: ChargeUtile, annonce: { titre: string; texte
   const r = o.reglages;
   const enCopro = o.enCopropriete === true;
   const ch = chiffresAnnonce(c);
-  const type = typeLeboncoin(c, enCopro);
+  const type = typeLeboncoin(c, enCopro, r.typeImmeuble);
   const manques: string[] = [];
   const remarques: string[] = [];
   if (type.aConfirmer) remarques.push(type.aConfirmer);
@@ -169,13 +175,14 @@ export function annonceLeboncoin(c: ChargeUtile, annonce: { titre: string; texte
   if (enCopro && premier?.etage !== undefined && premier.etage >= 0 && premier.etage <= 99) details.floor_number = premier.etage;
   if (Object.keys(details).length) real_estate.details = details;
 
-  /* Une seule case pour tout le bien : la lettre la PLUS DÉFAVORABLE, le texte
-     donne le détail lot par lot. Sans la valeur des émissions, pas de lettre
-     GES (Leboncoin exige la valeur dès qu'il y a la lettre). */
+  /* Une seule case pour tout le bien : la MEILLEURE lettre des lots, décision
+     de MAV du 01/12 ; le texte donne le DPE de chaque lot, et la mention des
+     logements F et G. Sans la valeur des émissions, pas de lettre GES
+     (Leboncoin exige la valeur dès qu'il y a la lettre). */
   if (ch.dpe) {
-    real_estate.energy_performance_diagnostic = { energy_rate_label: ch.dpe.pire, is_dpe_subject: true };
+    real_estate.energy_performance_diagnostic = { energy_rate_label: ch.dpe.meilleur, is_dpe_subject: true };
     if (ch.dpe.meilleur !== ch.dpe.pire)
-      remarques.push(`Les lots vont de ${ch.dpe.meilleur} à ${ch.dpe.pire} : Leboncoin n'a qu'une case, c'est ${ch.dpe.pire} (la plus défavorable) qui y est inscrite.`);
+      remarques.push(`Les lots vont de ${ch.dpe.meilleur} à ${ch.dpe.pire} : la case DPE de Leboncoin porte ${ch.dpe.meilleur}, la meilleure ; le texte détaille chaque lot.`);
   } else if (hab.length) {
     manques.push("La classe énergie (DPE) des logements.");
   }
@@ -211,15 +218,8 @@ export function annonceLeboncoin(c: ChargeUtile, annonce: { titre: string; texte
   const ville = S(c.bien.ville);
   if (!cp || !/^\d{4,5}$/.test(cp) || !ville) manques.push("Le code postal et la commune du bien.");
   const location: Record<string, unknown> = { zip_code: cp ?? "", city: ville ?? "" };
-  const lat = N(c.bien.lat);
-  const lng = N(c.bien.lng);
-  if (r.lieu === "quartier") {
-    if (o.rue) location.address_name = o.rue.slice(0, 100);
-    if (lat !== undefined && lng !== undefined) {
-      location.latitude = lat;
-      location.longitude = lng;
-    }
-  }
+  /* La rue, jamais le numéro, et pas de point sur la carte : Leboncoin situe l'annonce d'après la rue. */
+  if (r.lieu === "quartier" && o.rue) location.address_name = o.rue.replace(/^\s*\d+\s*(bis|ter|quater)?[\s,]+/i, "").trim().slice(0, 100);
 
   /* ---------------------------------------------------------------- Photos */
   const photos = o.photos.filter(Boolean);

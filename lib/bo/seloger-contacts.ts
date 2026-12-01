@@ -29,6 +29,8 @@ export type ContactSeLoger = {
   message: string;
   /** « Acheter » ou « Vendre », quand la personne l'a dit : c'est ce qui range la fiche contact. */
   projet?: string;
+  /** Sa recherche, quand c'est elle que le portail transmet. */
+  recherche?: RecherchePortail;
 };
 
 export type LectureContact = { ok: true; contact: ContactSeLoger } | { ok: false; raison: string };
@@ -52,20 +54,35 @@ const INTENTIONS: Record<string, { texte: string; projet?: string }> = {
 
 const euros = (n: number) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} €`;
 
-/** Les critères d'une recherche déposée chez SeLoger, en une phrase. */
-function criteres(lead: Record<string, unknown>): string | undefined {
-  const p = O(lead.propertySearch ?? lead.search ?? lead.psearch);
-  const m = O(lead.metadata);
-  const src = Object.keys(p).length ? p : m;
-  const geo = O(src.geo);
-  const budget = O(src.budget);
-  const espaces = O(src.spaces);
-  const lieux = [S(geo.city, 80), ...(Array.isArray(geo.postalCodes) ? geo.postalCodes.map((x) => S(x, 10)) : []), ...(Array.isArray(geo.departments) ? geo.departments.map((x) => S(x, 10)) : [])].filter(Boolean);
+/** Les critères qu'une personne a déposés chez le portail, tels que le BO sait les garder. */
+export type RecherchePortail = { departements: string[]; ville?: string; prixMin?: number; prixMax?: number; surfaceMin?: number; surfaceMax?: number; types: string[] };
+
+/** « 75018 » → « 75 », « 97410 » → « 974 », « 2A004 » → « 2A ». */
+const departementDe = (cp: string) => (/^97\d/.test(cp) ? cp.slice(0, 3) : cp.slice(0, 2).toUpperCase());
+
+/** Les critères d'une recherche déposée chez SeLoger (`property`, dans leur schéma). */
+function rechercheDeposee(lead: Record<string, unknown>): RecherchePortail | undefined {
+  const p = O(lead.property);
+  const geo = O(p.geo), budget = O(p.budget), espaces = O(p.spaces);
+  const liste = (v: unknown) => (Array.isArray(v) ? v.map((x) => S(x, 20)).filter((x): x is string => !!x) : []);
+  const departements = [...new Set([...liste(geo.departments).map((d) => d.toUpperCase()), ...liste(geo.postalCodes).filter((c) => /^\d{5}$|^2[AB]\d{3}$/i.test(c)).map(departementDe)])]
+    .filter((d) => /^(\d{2,3}|2[AB])$/.test(d));
+  const r: RecherchePortail = {
+    departements, ville: S(geo.city, 80),
+    prixMin: N(budget.amountMin), prixMax: N(budget.amountMax), surfaceMin: N(espaces.spaceMin), surfaceMax: N(espaces.spaceMax),
+    types: liste(p.estateType),
+  };
+  return departements.length || r.ville || r.prixMin || r.prixMax ? r : undefined;
+}
+
+function criteres(r: RecherchePortail | undefined): string | undefined {
+  if (!r) return undefined;
+  const lieux = [r.ville, ...r.departements].filter(Boolean);
   const morceaux = [
-    Array.isArray(src.estateType) && src.estateType.length ? `type ${src.estateType.map(String).join(", ").toLowerCase()}` : undefined,
+    r.types.length ? `type ${r.types.join(", ").toLowerCase()}` : undefined,
     lieux.length ? `secteur ${lieux.join(", ")}` : undefined,
-    N(budget.amountMax) ? `budget jusqu'à ${euros(N(budget.amountMax)!)}` : N(budget.amountMin) ? `budget à partir de ${euros(N(budget.amountMin)!)}` : undefined,
-    N(espaces.spaceMin) ? `${N(espaces.spaceMin)} m² au moins` : undefined,
+    r.prixMax ? `budget jusqu'à ${euros(r.prixMax)}` : r.prixMin ? `budget à partir de ${euros(r.prixMin)}` : undefined,
+    r.surfaceMin ? `${r.surfaceMin} m² au moins` : undefined,
   ].filter(Boolean);
   return morceaux.length ? morceaux.join(" ; ") : undefined;
 }
@@ -118,13 +135,15 @@ export function lireContactSeLoger(brut: unknown): LectureContact {
     };
   }
   if (categorie === "PROPERTY_SEARCH") {
-    const c = criteres(lead);
-    const types = Array.isArray(lead.distributionType) ? lead.distributionType.map(String) : Array.isArray(meta.distributionType) ? meta.distributionType.map(String) : [];
+    const r = rechercheDeposee(lead);
+    const achat = (Array.isArray(lead.distributionType) ? lead.distributionType.map(String) : []).includes("BUY");
     return {
       ok: true,
       contact: {
-        ...base, identifiantBien: undefined, categorie, projet: types.includes("BUY") ? "Acheter" : undefined,
-        message: [`Recherche déposée sur SeLoger${c ? ` : ${c}` : ""}.`, texte].filter(Boolean).join("\n\n"),
+        ...base, identifiantBien: undefined, categorie, projet: achat ? "Acheter" : undefined,
+        /* MAV, 01/12 : la recherche que le portail nous donne est gardée — pour un achat seulement. */
+        recherche: achat ? r : undefined,
+        message: [`Recherche déposée sur SeLoger${criteres(r) ? ` : ${criteres(r)}` : ""}.`, texte].filter(Boolean).join("\n\n"),
       },
     };
   }
