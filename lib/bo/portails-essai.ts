@@ -32,7 +32,13 @@ const FICTIF: ChargeUtile = {
   photos: [],
 };
 
-export async function essaiSeLoger(): Promise<{ ok: boolean; message?: string; etapes?: Record<string, unknown> }> {
+/**
+ * `type` : essayer un autre type de bien que celui que le BO choisit (MAV,
+ * 02/12 : « essaie un building » — la valeur qui range une annonce en
+ * « Immeuble » sur seloger.com n'est pas documentée). Bac à sable seulement,
+ * annonce fictive, retirée à la fin comme les autres essais.
+ */
+export async function essaiSeLoger(type?: { estateType: string; estateSubType?: Record<string, string> }): Promise<{ ok: boolean; message?: string; etapes?: Record<string, unknown> }> {
   const cfg = configSeLoger();
   if (!cfg.branche) return { ok: false, message: `SeLoger n'est pas branché (${cfg.manque.join(", ")}).` };
   if (cfg.env === "production") return { ok: false, message: "Essai refusé : SELOGER_ENV vaut « production ». L'essai ne tourne que dans le bac à sable." };
@@ -41,7 +47,13 @@ export async function essaiSeLoger(): Promise<{ ok: boolean; message?: string; e
     { titre: "ESSAI DE BRANCHEMENT - ne pas publier", texte: "Annonce d'essai envoyée par le back-office France Immeuble pour vérifier le branchement technique. Elle ne correspond à aucun bien et sera supprimée dans la minute. ".repeat(2) },
     { photos: ["https://www.france-immeuble.fr/favicon.ico"], mandat: { numero: "ESSAI" }, reglages: cfg.reglages },
   );
-  const etapes: Record<string, unknown> = { conforme: verifierAnnonce(a.corps) };
+  if (type) {
+    const data = (a.corps.data ?? a.corps) as Record<string, unknown>;
+    data.estateType = type.estateType;
+    if (type.estateSubType) data.estateSubType = type.estateSubType;
+    else delete data.estateSubType;
+  }
+  const etapes: Record<string, unknown> = { type: type ?? "celui du BO", conforme: verifierAnnonce(a.corps) };
   const deja = await annonceParIdentifiant(a.identifiant);
   etapes.dejaLa = deja ?? null;
   const envoi = await envoyerAnnonce(a.corps, deja);
