@@ -59,7 +59,7 @@ export default async function ImprimerMandat({
     <>
       {/* « nu » : rendu sans barre ni décor, c'est ce que capture le PDF. */}
       {!nu && (
-        <BarreImpression retour={`/bien/${id}/mandat/${mid}`}>
+        <BarreImpression retour={`/bien/${id}/mandat/${mid}`} fiches={[id, mid]}>
           {doc.titre}
           {doc.sansNumero ? " — sans numéro de registre" : ` n° ${doc.numero}`}
           {trous.length > 0 ? ` · ${trous.length} information(s) manquante(s)` : ""}

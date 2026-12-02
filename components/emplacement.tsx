@@ -339,7 +339,7 @@ function AdresseTab({ b }: { b: BienData }) {
      d'origine avant modification ». Les chiffres officiels (INSEE) ne sont
      pas une saisie : quand ils sont verrouillés, ils restent. */
   const annuler = () => {
-    const v = JSON.parse(enBase.current) as { poi: Record<string, string>; pts: PointLibre[]; pop: string; rev: string; zt: boolean; tension: string };
+    const v = JSON.parse(enBase.current) as EtatSecteur;
     setPoi(v.poi); setPts(v.pts); setTension(v.tension);
     if (!verrou.pop) setPop(v.pop);
     if (!verrou.rev) setRev(v.rev);
@@ -643,7 +643,18 @@ function AdresseTab({ b }: { b: BienData }) {
         )}
       </div>
 
-      <BarreEnregistrer modifie={modifie} pending={pending} onEnregistrer={save} onAnnuler={annuler} />
+      <BarreEnregistrer modifie={modifie} pending={pending} onEnregistrer={save} onAnnuler={annuler}
+        brouillon={{
+          fiche: immeubleId, ecran: "emplacement",
+          etat: JSON.parse(courant) as EtatSecteur,
+          base: JSON.parse(enBase.current) as EtatSecteur,
+          restaurer: (v) => {
+            setPoi(v.poi); setPts(v.pts); setTension(v.tension);
+            if (!verrou.pop) setPop(v.pop);
+            if (!verrou.rev) setRev(v.rev);
+            if (!verrou.zt) setZt(v.zt);
+          },
+        }} />
       {question}
     </>
   );
@@ -808,6 +819,8 @@ function lancerRemplissage(immeubleId: string, lat: number, lon: number, cp: str
     .catch((e) => { r.erreur = e instanceof Error ? e.message : String(e); })
     .finally(prevenir);
 }
+
+type EtatSecteur = { poi: Record<string, string>; pts: PointLibre[]; pop: string; rev: string; zt: boolean; tension: string };
 
 function ParcellesTab({ b }: { b: BienData }) {
   const im = b.im;
@@ -1163,7 +1176,19 @@ function ParcellesTab({ b }: { b: BienData }) {
           <i>%</i>
         </label>
       </div>
-      <BarreEnregistrer modifie={pluModifie || parcModifie} pending={pending} onEnregistrer={savePlu} onAnnuler={annulerPlu} />
+      <BarreEnregistrer modifie={pluModifie || parcModifie} pending={pending} onEnregistrer={savePlu} onAnnuler={annulerPlu}
+        brouillon={{
+          fiche: immeubleId, ecran: "plu",
+          etat: { zone, typeZone, hauteur, emprise, parcs, facadeT },
+          base: {
+            zone: S(im.plu_zone), typeZone: S(im.plu_Type_zone), hauteur: S(num(im.plu_hauteur)),
+            emprise: S(num(im.plu_emprise)), parcs: parcServies, facadeT: facadeServie,
+          },
+          restaurer: (v) => {
+            setZone(v.zone); setTypeZone(v.typeZone); setHauteur(v.hauteur); setEmprise(v.emprise);
+            setParcs(v.parcs); setFacadeT(v.facadeT);
+          },
+        }} />
     </>
   );
 }

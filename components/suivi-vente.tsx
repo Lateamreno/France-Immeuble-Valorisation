@@ -120,6 +120,11 @@ function Jalons({ d, immeubleId, onFait }: { d: DonneesVente; immeubleId: string
       {o && (
         <BarreEnregistrer modifie={modifie} pending={pending}
           onAnnuler={() => { setCompromis(dateInput(o.dateCompromis)); setActe(dateInput(o.dateActe)); }}
+          brouillon={{
+            fiche: immeubleId, ecran: `vente-${o.id}`,
+            etat: { compromis, acte }, base: { compromis: dateInput(o.dateCompromis), acte: dateInput(o.dateActe) },
+            restaurer: (v) => { setCompromis(v.compromis); setActe(v.acte); },
+          }}
           onEnregistrer={() => start(async () => {
             const r = await enregistrerJalons(immeubleId, o.id, {
               dateCompromis: compromis !== dateInput(o.dateCompromis) ? compromis || null : undefined,

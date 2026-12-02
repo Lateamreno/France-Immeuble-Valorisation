@@ -75,7 +75,7 @@ export default async function ApercuDossier({
   return (
     <>
       {!nu && (
-        <BarreImpression retour={`/bien/${id}`}>
+        <BarreImpression retour={`/bien/${id}`} fiches={[id]}>
           Aperçu — dossier complet V{d.version} — {d.adresse}
         </BarreImpression>
       )}

@@ -35,7 +35,7 @@ export default async function ImprimerEstimation({
     <>
       {/* « nu » : rendu sans barre ni décor, utilisé par la génération PDF. */}
       {!nu && (
-        <BarreImpression retour={`/bien/${id}`}>
+        <BarreImpression retour={`/bien/${id}`} fiches={[id]}>
           Dossier figé au {d.date} — 6 pages
         </BarreImpression>
       )}

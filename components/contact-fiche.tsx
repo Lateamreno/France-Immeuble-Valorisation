@@ -8,6 +8,7 @@
  * correspondant : une recherche vue depuis la fiche est la même carte que sur
  * l'écran Recherches. */
 
+import { phraseReprise, useBrouillonEcran } from "@/components/brouillon";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -244,6 +245,25 @@ export function ContactFiche({ d, echanges = [] }: {
   });
   const [enBase, setEnBase] = useState(courant);
   const modifie = courant !== enBase;
+  /* MAV, 02/12 : une saisie non enregistrée reste là, même après être allé
+     voir ailleurs, jusqu'à Enregistrer ou Annuler. */
+  type EtatContact = {
+    prenom: string; nom: string; civ: string; email: string; portable: string; fixe: string;
+    acheteur: boolean; vendeur: boolean; interagence: boolean; types: string[]; note: string; naissance: string;
+    lieuNaissance: string; adresse: string; entreprise: string; poste: string; capital: string; siren: string;
+    rcs: string; siege: string; societes: Soc[]; remarques: string; source: string; notifSms: boolean; notifMail: boolean;
+  };
+  const { reprise, oublier } = useBrouillonEcran<EtatContact>({
+    fiche: id, ecran: "contact",
+    etat: JSON.parse(courant) as EtatContact, base: JSON.parse(enBase) as EtatContact,
+    restaurer: (v) => {
+      setPrenom(v.prenom); setNom(v.nom); setCiv(v.civ); setEmail(v.email); setPortable(v.portable); setFixe(v.fixe);
+      setAcheteur(v.acheteur); setVendeur(v.vendeur); setInteragence(v.interagence); setTypes(v.types); setNote(v.note);
+      setNaissance(v.naissance); setLieuNaissance(v.lieuNaissance); setAdresse(v.adresse); setEntreprise(v.entreprise);
+      setPoste(v.poste); setCapital(v.capital); setSiren(v.siren); setRcs(v.rcs); setSiege(v.siege);
+      setSocietes(v.societes); setRemarques(v.remarques); setSource(v.source); setNotifSms(v.notifSms); setNotifMail(v.notifMail);
+    },
+  }, modifie);
 
   const civCourt = civ === "Monsieur" ? "M." : civ === "Madame" ? "Mme" : civ;
   const nomComplet = [civCourt, prenom, nom.toUpperCase()].filter(Boolean).join(" ")
@@ -254,6 +274,7 @@ export function ContactFiche({ d, echanges = [] }: {
   const save = () =>
     start(async () => {
       setEnBase(courant);
+      oublier();
       await updateContact(id, {
         "Civilité": civ || undefined, "prénom": prenom || undefined, nom: nom || undefined,
         email: email || undefined, portable: portable || undefined, fixe: fixe || undefined,
@@ -755,10 +776,10 @@ export function ContactFiche({ d, echanges = [] }: {
           autres onglets n'ont rien à sauvegarder. */}
       {tab === "infos" && (
         <div className="savebar plein">
-          <span className="savebar-t">Fiche contact</span>
+          <span className="savebar-t">{modifie && reprise ? phraseReprise(reprise) : "Fiche contact"}</span>
           <span className="sp" />
           <Link className="fadd" href="/contacts">✕ Retour aux contacts</Link>
-          <button className="savebar-x" type="button" disabled={pending || !modifie} onClick={annuler}>Annuler</button>
+          <button className="savebar-x" type="button" disabled={pending || !modifie} onClick={() => { annuler(); oublier(); }}>Annuler</button>
           <button className="savebar-go" type="button" disabled={pending || !modifie} onClick={save}>
             <span className="ch">›</span> Enregistrer
           </button>

@@ -61,7 +61,7 @@ export default async function ImprimerDossier({
     <>
       {/* « nu » : rendu sans barre ni décor, c'est ce que capture le PDF. */}
       {!nu && (
-        <BarreImpression retour={`/bien/${id}`}>
+        <BarreImpression retour={`/bien/${id}`} fiches={[id]}>
           Dossier complet V{d.version} — {d.adresse}
         </BarreImpression>
       )}

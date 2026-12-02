@@ -1231,6 +1231,41 @@ quand `peutReviser()` est faux).
   01/12 : `lib/mandat-texte.ts` (sans clause pénale, « articles 6.2 et 7 »)
   n'est plus imprimé depuis octobre — ne jamais s'en servir comme référence.
 
+## 10 nonies. La saisie non enregistrée reste en mémoire (02/12/26)
+
+MAV : « les données rentrées dans le BO restent en mémoire même si on ne les
+enregistre pas […] elles ne disparaissent pas quand on change de page ou
+d'onglet ; si j'annule, c'est l'ancienne valeur qui se réaffiche et qui est
+comptabilisée ; si j'enregistre, c'est la nouvelle […] pareil sur tout le site.
+On ne peut pas faire d'édition de document si ce n'est pas enregistré. »
+
+- **Une seule mécanique** : `useBrouillonEcran` (`components/brouillon.ts`),
+  que `BarreEnregistrer` porte par sa prop `brouillon` (`fiche`, `ecran`,
+  `etat`, `base`, `restaurer`). Les écrans à barre propre (grille des lots,
+  fiche contact, fiche société) appellent le crochet eux-mêmes et `oublier()`
+  après un enregistrement réussi et à l'annulation. **Tout nouveau formulaire
+  passe par là.**
+- La saisie vit dans le **navigateur de l'agent** (`localStorage`, clés
+  `fi_brouillon:v1:<fiche>:<écran>`) : elle survit à un changement d'onglet,
+  de page, à la fermeture de la fenêtre ; elle ne suit pas l'agent sur un autre
+  poste et rien ne part au serveur avant « Enregistrer ».
+- **Au retour**, la saisie est calée sur la fiche telle qu'elle est
+  maintenant (`reprendre`, `lib/brouillons.ts`, pur, testé) : seul ce que
+  l'agent a modifié est repris, ligne par ligne quand les lignes ont un
+  identifiant ; si la fiche a changé ailleurs sur le même point, la saisie
+  l'emporte et la barre le dit.
+- Les chiffres enregistrés (fiche, matching, dossiers, annonces) ne lisent que
+  ce qui est enregistré ; l'écran, lui, continue de recalculer en direct
+  pendant la saisie.
+- **Pas de document tant qu'une saisie attend** sur la fiche (ou le mandat) :
+  `BarreImpression` masque le document à l'écran et à l'impression et dit
+  quels écrans attendent (dossier, aperçu, mandat, avenant, estimation, état
+  locatif) ; « + Nouveau dossier » est grisé. La fabrication des PDF côté
+  serveur n'a pas de navigateur : elle n'est pas concernée.
+- Mémoire plus ancienne, gardée : `lib/memoire.ts` (sessionStorage) pour
+  l'estimation, la commercialisation, les parcelles et le mandat. Les deux
+  cohabitent.
+
 ## 11. À trancher plus tard (non bloquant pour M1)
 - Nom + domaine du produit (conditionne le domaine de la boîte `devis@`).
 - Société porteuse (Grey Stone Capital ou entité dédiée).

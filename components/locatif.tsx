@@ -390,7 +390,8 @@ function ChargesTab({ b }: { b: BienData }) {
         </>
       )}
 
-      <BarreEnregistrer modifie={modifie} pending={pending} onEnregistrer={enregistrer} onAnnuler={annuler} />
+      <BarreEnregistrer modifie={modifie} pending={pending} onEnregistrer={enregistrer} onAnnuler={annuler}
+        brouillon={{ fiche: immeubleId, ecran: "charges", etat: saisie, base: enBase(), restaurer: setSaisie }} />
 
       {creation && <ModaleCharge b={b} onFermer={() => setCreation(false)} />}
       {ouverte && <ModaleCharge b={b} charge={ouverte} onFermer={() => setOuverte(null)} />}

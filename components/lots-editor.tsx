@@ -34,6 +34,7 @@ import { typesFor } from "@/lib/typologies";
 import { ModaleDpe } from "@/components/dpe-modale";
 import { Modale } from "@/components/modale";
 import { useSaisieOuverte } from "@/components/barre-enregistrer";
+import { phraseReprise, useBrouillonEcran } from "@/components/brouillon";
 import { ClaudeDrive } from "@/components/claude-drive";
 import { loyerSecteurDuLot } from "@/lib/bo/loyer-secteur-actions";
 import type { LoyerSecteur } from "@/lib/bo/loyer-secteur";
@@ -907,6 +908,14 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
   /* Retour #584 : tant que des lignes attendent « Enregistrer », la fiche ne
      remonte pas l'éditeur (une note enregistrée ailleurs les aurait effacées). */
   useSaisieOuverte(dirty.size > 0 || pending);
+  /* MAV, 02/12 : un loyer modifié et pas enregistré reste à l'écran, même
+     après être allé voir ailleurs ; Annuler rend l'ancien, Enregistrer garde
+     le nouveau. */
+  const { reprise, oublier } = useBrouillonEcran<Row[]>({
+    fiche: immeubleId, ecran: "locatif",
+    etat: rows, base: enregistre.current,
+    restaurer: (v) => { setRows(v); setDirty(new Set(v.map((r) => r.id))); },
+  }, dirty.size > 0);
   const [destOff, setDestOff] = useState<Set<string>>(new Set());
 
   // Largeur réellement disponible : en dessous du seuil on bascule en vue
@@ -1261,11 +1270,13 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
       setImporte(null);
       setProposes(new Map());
       setDirty(new Set());
+      oublier();
     });
 
   /* Annuler (#85) : on revient à la dernière version enregistrée, les lots
      créés et pas encore validés disparaissent. */
   const annuler = () => {
+    oublier();
     setProposes(new Map());
     setRows(enregistre.current);
     setDirty(new Set());
@@ -2118,6 +2129,7 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
           <span className="ch">›</span> Enregistrer{dirty.size > 0 ? ` (${dirty.size})` : ""}
         </button>
       </div>
+      {reprise && dirty.size > 0 && <div className={`brouillon-reprise${reprise.conflit ? " conflit" : ""}`}>{phraseReprise(reprise)}</div>}
       {plus && (
         <>
           <div className="ltools-voile" onClick={() => setPlus(false)} />

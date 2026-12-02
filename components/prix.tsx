@@ -647,6 +647,12 @@ export function PrixEcran({ b }: {
           const v = JSON.parse(enBase.current) as { nvMin: string; financement: boolean; permis: boolean };
           setNvMin(v.nvMin); setFinancement(v.financement); setPermis(v.permis);
         }}
+        brouillon={{
+          fiche: immeubleId, ecran: "prix",
+          etat: JSON.parse(courant) as { nvMin: string; financement: boolean; permis: boolean },
+          base: JSON.parse(enBase.current) as { nvMin: string; financement: boolean; permis: boolean },
+          restaurer: (v) => { setNvMin(v.nvMin); setFinancement(v.financement); setPermis(v.permis); },
+        }}
       />
 
       <div className="fsub" style={{ marginTop: 18 }}>Historique des prix</div>
