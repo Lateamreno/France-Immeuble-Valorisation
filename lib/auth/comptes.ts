@@ -115,6 +115,19 @@ export async function exigerMav() {
   if (!(await estMav())) redirect("/");
 }
 
+/**
+ * La boîte e-mail d'un agent : à lui seul, et à Marc-Antoine (MAV, 02/12 :
+ * « que les autres agents n'aient pas accès aux boîtes e-mail des autres […]
+ * il n'y a que moi en admin qui peut le faire »). Lire, ranger, répondre,
+ * régler ou débrancher, tout passe par là. Pas le rôle direction : MAV seul.
+ */
+export async function peutOuvrirBoite(agentId: string | null | undefined): Promise<boolean> {
+  const c = await compteCourant();
+  if (!c) return !authActive();
+  if (c.email.toLowerCase() === COMPTE_REVUE) return true;
+  return !!agentId && c.agent_id === agentId;
+}
+
 /** Pour les pages réservées à la direction : un agent revient au tableau de bord. */
 export async function exigerDirection() {
   if (!(await estDirection())) redirect("/");

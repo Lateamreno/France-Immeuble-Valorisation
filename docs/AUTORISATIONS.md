@@ -11,6 +11,26 @@
   de MAV le 27/10 : les liens par e-mail se perdaient), ou elle fait choisir le
   sien à l'agent par un lien — envoyé par e-mail, ou copié et passé par SMS.
   Chacun le change ensuite quand il veut (« Mon mot de passe », bas du menu).
+- **Le mot de passe d'un autre compte est à Marc-Antoine seul** (MAV, 02/12 :
+  « il n'y a que moi en admin qui peut le faire ») — le définir, fabriquer ou
+  envoyer le lien qui le fait choisir. Pas à la direction en général
+  (`estMav`, `lib/auth/actions.ts`). Seule exception : le premier lien d'un
+  agent qu'on vient de créer, qui n'a encore aucun mot de passe.
+
+## Boîtes e-mail
+
+- **Chacun n'ouvre que sa boîte ; Marc-Antoine seul ouvre celles des autres**
+  (MAV, 02/12). Lire, ranger, répondre, régler, changer le mot de passe de la
+  boîte ou la débrancher : tout passe par `peutOuvrirBoite`
+  (`lib/auth/comptes.ts`), vérifié dans chaque action de
+  `lib/bo/boite-actions.ts`. Les écrans Mails et Mails › Réglages ne montrent
+  à un agent que sa propre boîte ; une adresse tapée à la main n'y change rien.
+- Reste lisible par tous : le **Suivi de la vente** d'un bien, qui lit dans la
+  boîte de l'agent du bien les seuls échanges avec les parties de cette vente
+  (`ouvrirEchange` refuse tout autre message).
+- Une commercialisation part toujours de la boîte de l'agent du mandat, quel
+  que soit celui qui la lance (§10 ter de CLAUDE.md) : c'est un envoi, pas une
+  lecture.
 - Un lien ne sert qu'une fois, vaut une heure, et chaque nouveau lien annule
   les précédents.
 - Session de 30 jours (cookie signé). Couper un accès agit **tout de suite**,

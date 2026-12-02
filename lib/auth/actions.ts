@@ -7,7 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { adresseBo } from "@/lib/bo/adresse";
 import { COOKIE_SESSION, DUREE_SESSION_MS, signerSession, type Role } from "@/lib/auth/jeton";
 import {
-  compteCourant, compteParEmail, compteParId, estDirection, sbComptes, tousLesComptes, type Compte,
+  compteCourant, compteParEmail, compteParId, estDirection, estMav, sbComptes, tousLesComptes, type Compte,
 } from "@/lib/auth/comptes";
 
 /**
@@ -183,6 +183,12 @@ export async function definirMotDePasse(_: Retour | null, fd: FormData): Promise
 
 const REFUS = { ok: false, message: "Réservé à la direction." } as const;
 
+/* Le mot de passe d'un AUTRE compte — le poser, fabriquer ou envoyer le lien
+   qui le fait choisir — est à Marc-Antoine seul (MAV, 02/12 : « il n'y a que
+   moi en admin qui peut le faire »), pas à la direction en général. Chacun
+   change toujours le sien dans « Mon mot de passe ». */
+const REFUS_MDP = { ok: false, message: "Seul Marc-Antoine peut changer le mot de passe d'un autre compte." } as const;
+
 /** Ouvre l'accès d'un agent (ou le renvoie) : crée son compte au besoin, puis lui envoie le lien. */
 /** Le compte d'un agent, créé depuis sa fiche s'il n'existe pas encore. */
 async function assurerCompte(agentId: string, role: Role = "agent"): Promise<Compte | Retour> {
@@ -204,7 +210,13 @@ async function assurerCompte(agentId: string, role: Role = "agent"): Promise<Com
 }
 
 export async function inviterAgent(agentId: string, role: Role = "agent"): Promise<Retour> {
-  if (!(await estDirection())) return REFUS;
+  if (!(await estMav())) return REFUS_MDP;
+  return inviter(agentId, role);
+}
+
+/* Le premier lien d'un agent qu'on vient de créer : il n'a pas encore de mot
+   de passe, ce n'est donc pas changer celui d'un autre. La direction le peut. */
+async function inviter(agentId: string, role: Role): Promise<Retour> {
   const compte = await assurerCompte(agentId, role);
   if ("ok" in compte) return compte;
   try {
@@ -221,7 +233,7 @@ export async function inviterAgent(agentId: string, role: Role = "agent"): Promi
  * quand l'e-mail se perd. Rien n'est envoyé.
  */
 export async function lienAgent(agentId: string): Promise<Retour & { lien?: string }> {
-  if (!(await estDirection())) return REFUS;
+  if (!(await estMav())) return REFUS_MDP;
   const compte = await assurerCompte(agentId);
   if ("ok" in compte) return compte;
   try {
@@ -235,7 +247,7 @@ export async function lienAgent(agentId: string): Promise<Retour & { lien?: stri
 
 /** Un premier mot de passe posé par la direction ; l'agent le change ensuite quand il veut. */
 export async function poserMotDePasse(agentId: string, mdp: string): Promise<Retour> {
-  if (!(await estDirection())) return REFUS;
+  if (!(await estMav())) return REFUS_MDP;
   if (mdp.length < 10) return { ok: false, message: "Dix caractères au moins." };
   const compte = await assurerCompte(agentId);
   if ("ok" in compte) return compte;
@@ -348,7 +360,7 @@ export async function creerAgent(input: {
   });
   /* La liste des agents est en cache sous l'étiquette de sa table. */
   revalidateTag("bo_agentfi", { expire: 0 });
-  const r = await inviterAgent(id, input.role);
+  const r = await inviter(id, input.role);
   revalidatePath("/", "layout");
   return r.ok ? { ok: true, message: `${prenom} ${nom} est créé ; ${r.message}` } : r;
 }

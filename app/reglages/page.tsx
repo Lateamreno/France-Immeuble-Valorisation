@@ -4,7 +4,7 @@ import { ReglagesAgence } from "@/components/reglages-agence";
 import { ReglagesEnvois, type EtatEnvois } from "@/components/reglages-envois";
 import { ReglagesPortails, type EtatPortails } from "@/components/reglages-portails";
 import { Equipe, type LigneEquipe } from "@/components/equipe";
-import { compteCourant, exigerDirection, peutReviser, tousLesComptes } from "@/lib/auth/comptes";
+import { compteCourant, estMav, exigerDirection, peutReviser, tousLesComptes } from "@/lib/auth/comptes";
 import { getAgents } from "@/lib/bubble/server";
 
 export const dynamic = "force-dynamic";
@@ -93,7 +93,7 @@ export default async function PageReglages() {
     <ReglagesAgence
       initial={initial}
       envois={<><ReglagesEnvois etat={envois} /><ReglagesPortails etat={portails} /></>}
-      equipe={<Equipe lignes={lignes} />}
+      equipe={<Equipe lignes={lignes} gereMdp={await estMav()} />}
     />
   );
 }

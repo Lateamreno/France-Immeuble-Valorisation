@@ -44,7 +44,8 @@ export type LigneEquipe = {
 
 const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" }) : "jamais");
 
-export function Equipe({ lignes }: { lignes: LigneEquipe[] }) {
+/* `gereMdp` : le mot de passe des autres est à Marc-Antoine seul (MAV, 02/12). */
+export function Equipe({ lignes, gereMdp }: { lignes: LigneEquipe[]; gereMdp: boolean }) {
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [nouveau, setNouveau] = useState(false);
   const [anciens, setAnciens] = useState(false);
@@ -105,7 +106,7 @@ export function Equipe({ lignes }: { lignes: LigneEquipe[] }) {
                   </td>
                   <td>{c ? date(c.derniere) : "—"}</td>
                   <td className="eqp-a">
-                    {(c ? c.actif : l.actifBo) && (
+                    {gereMdp && (c ? c.actif : l.actifBo) && (
                       <button type="button" className="fadd" disabled={pending} onClick={() => { setMsg(null); setAcces(l); }}
                         title="Définir son mot de passe, copier un lien ou l'envoyer par e-mail">
                         {c ? "Mot de passe" : "Ouvrir l'accès"}

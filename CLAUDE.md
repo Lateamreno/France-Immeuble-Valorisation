@@ -1145,6 +1145,11 @@ complète, validée par MAV, est dans `docs/AUTORISATIONS.md` et fait foi.
   précédents.
 - L'outil de correction (`bo_feedback`, « Signaler un écart », `/revue`) n'est
   visible et utilisable que par ma.voci@france-immeuble.fr (`peutReviser`).
+- **Boîtes e-mail et mots de passe des autres : MAV seul** (02/12). Un agent
+  n'ouvre, ne règle et ne débranche que SA boîte (`peutOuvrirBoite`, dans
+  chaque action de `lib/bo/boite-actions.ts`) ; le mot de passe d'un autre
+  compte (le poser, le lien pour le choisir) passe par `estMav`, pas par le
+  rôle direction. Détail : `docs/AUTORISATIONS.md` › Boîtes e-mail.
 - La porte ne se ferme qu'avec `BO_AUTH=on` (Vercel) ; `off` ou absent = BO ouvert, en secours.
 
 ## 10 quater. Deux règles posées le 23/11/26
