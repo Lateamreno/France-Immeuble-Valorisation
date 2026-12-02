@@ -132,6 +132,7 @@ export function ReglagesAgence({ initial, envois, equipe }: { initial: Reglages;
         modifie={modifie} pending={pending} plein
         onEnregistrer={() => setConfirme(true)}
         onAnnuler={() => { setV(initial); setMsg(null); }}
+        brouillon={{ fiche: "agence", ecran: "reglages", etat: v, base: initial, restaurer: setV }}
       >
         {modifie ? "Ces réglages s'appliquent à tout le site" : "Aucune modification en attente"}
       </BarreEnregistrer>

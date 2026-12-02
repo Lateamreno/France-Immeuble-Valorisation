@@ -2,6 +2,7 @@
 
 // Modale « Nouveau dossier » — stepper Immeuble → Prix → PDF (réplique BO).
 // Chaque génération crée une version (V1, V2…) figée dans bo_dossier.
+import { nomEcran, useBrouillonsDe } from "@/components/brouillon";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import type { BienData } from "@/lib/bubble/server";
@@ -149,7 +150,10 @@ export function AddDossierButton({ b }: { b: BienData }) {
      première page raconte l'immeuble d'avant. C'est le pire cas — le document
      part chez l'acquéreur et se contredit lui-même page après page. */
   const descPerime = descriptifAVerifier({ im: b.im, lots: b.lots, parcelles: b.parcelles });
-  const bloque = manquants.length > 0 || descPerime;
+  /* MAV, 02/12 : pas de document tant qu'une saisie de la fiche attend
+     Enregistrer ou Annuler — le dossier se fait sur ce qui est enregistré. */
+  const enAttente = [...new Set(useBrouillonsDe(immeubleId).map(nomEcran))];
+  const bloque = manquants.length > 0 || descPerime || enAttente.length > 0;
 
   return (
     <>
@@ -164,6 +168,12 @@ export function AddDossierButton({ b }: { b: BienData }) {
         onClick={() => { setAttribuee(null); setCreatedId(null); setStep(0); setOpen(true); }}>
         + Nouveau dossier
       </button>
+      {enAttente.length > 0 && (
+        <p className="dos-bloque">
+          Modifications non enregistrées sur ce bien : <b>{enAttente.join(" · ")}</b>. Enregistrez-les ou annulez-les
+          avant de faire le dossier.
+        </p>
+      )}
       {sansCartes && (
         <p className="dos-bloque">
           Le dossier sortira <b>sans ses deux cartes</b> : {sansCartes}. Les autres pages ne sont pas touchées.

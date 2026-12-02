@@ -7,6 +7,7 @@
  * leur fonction) — et c'est elle qui signe le mandat et reçoit la facture.
  * D'où une fiche courte : identité, associés, ce qu'elle détient, ce qu'elle
  * a signé. */
+import { useBrouillonEcran } from "@/components/brouillon";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Champ } from "@/components/champ";
@@ -32,6 +33,13 @@ export function SocieteFiche({ s, immeubles, mandats }: {
   const courant = JSON.stringify({ nom, forme, siren, rcs, capital, siege });
   const [enBase, setEnBase] = useState(courant);
   const modifie = courant !== enBase;
+  /* MAV, 02/12 : la saisie reste en mémoire jusqu'à Enregistrer ou Annuler. */
+  type EtatSociete = { nom: string; forme: string; siren: string; rcs: string; capital: string; siege: string };
+  const { oublier } = useBrouillonEcran<EtatSociete>({
+    fiche: s.id, ecran: "societe",
+    etat: JSON.parse(courant) as EtatSociete, base: JSON.parse(enBase) as EtatSociete,
+    restaurer: (v) => { setNom(v.nom); setForme(v.forme); setSiren(v.siren); setRcs(v.rcs); setCapital(v.capital); setSiege(v.siege); },
+  }, modifie);
   const [pending, start] = useTransition();
   const [picker, setPicker] = useState(false);
   const { confirmer, question } = useQuestion();
@@ -40,6 +48,7 @@ export function SocieteFiche({ s, immeubles, mandats }: {
   const save = () =>
     start(async () => {
       setEnBase(courant);
+      oublier();
       await majSociete(s.id, {
         nom: nom.trim(), forme: forme.trim(), siren: siren.trim(), rcs: rcs.trim(),
         capital: capital ? Number(capital.replace(/[^\d.]/g, "")) : undefined, siege: siege.trim(),
@@ -113,6 +122,7 @@ export function SocieteFiche({ s, immeubles, mandats }: {
                   <button type="button" className="fadd" onClick={() => {
                     setNom(s.nom); setForme(s.forme ?? ""); setSiren(s.siren ?? ""); setRcs(s.rcs ?? "");
                     setCapital(s.capital === undefined ? "" : String(s.capital)); setSiege(s.siege ?? "");
+                    oublier();
                   }}>Annuler</button>
                   <button type="button" className="kgo" disabled={pending} onClick={save}>
                     <span className="ch">›</span> Enregistrer

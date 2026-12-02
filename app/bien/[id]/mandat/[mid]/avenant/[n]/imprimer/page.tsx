@@ -49,7 +49,7 @@ export default async function ImprimerAvenant({
   return (
     <>
       {!nu && (
-        <BarreImpression retour={`/bien/${id}/mandat/${mid}`}>
+        <BarreImpression retour={`/bien/${id}/mandat/${mid}`} fiches={[id, mid]}>
           {doc.titre} · mandat n° {doc.numeroMandat}
           {trous.length > 0 ? ` · ${trous.length} information(s) manquante(s)` : ""}
         </BarreImpression>

@@ -10225,3 +10225,15 @@ button.rep-bloc-h { width: 100%; border: 0; background: none; cursor: pointer; t
 .sv2-m:hover .sv2-ecarter, .sv2-ecarter:focus-visible { opacity: 1; }
 .sv2-voir-ecartes { margin-top: 8px; }
 @media (hover: none) { .sv2-ecarter { opacity: 1; } }
+
+/* Saisie non enregistrée reprise (MAV, 02/12) */
+.brouillon-reprise { margin: 6px 0 8px; padding: 6px 10px; border-left: 3px solid #c78a1c; background: #fdf6e7; color: #6b4a0c; font-size: 13px; border-radius: 4px; }
+.brouillon-reprise.conflit { border-left-color: #b4321b; background: #fbe9e4; color: #7a2412; }
+.doc-attente { margin: 6px 0; padding: 8px 10px; border-left: 3px solid #c78a1c; background: #fdf6e7; color: #6b4a0c; font-size: 13px; border-radius: 4px; }
+/* Document bloqué tant qu'une saisie attend (MAV, 02/12) : masqué à l'écran ET à l'impression. */
+body.doc-bloque-actif * { visibility: hidden; }
+body.doc-bloque-actif .doc-bloque, body.doc-bloque-actif .doc-bloque * , body.doc-bloque-actif .dos-bar, body.doc-bloque-actif .dos-bar * { visibility: visible; }
+.doc-bloque { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: rgba(250, 248, 243, .96); padding: 16px; }
+.doc-bloque-c { max-width: 520px; background: #fff; border: 1px solid #e3dccb; border-radius: 8px; padding: 22px 24px; box-shadow: 0 6px 24px rgba(0,0,0,.08); }
+.doc-bloque-c b { display: block; font-size: 18px; margin-bottom: 8px; }
+.doc-bloque-c p { margin: 0 0 14px; line-height: 1.5; }

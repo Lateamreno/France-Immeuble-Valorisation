@@ -72,7 +72,7 @@ export default async function ImprimerEtatLocatif({
 
   return (
     <>
-      {nu !== "1" && <BarreImpression retour={`/bien/${id}`}>État locatif</BarreImpression>}
+      {nu !== "1" && <BarreImpression retour={`/bien/${id}`} fiches={[id]}>État locatif</BarreImpression>}
       <div className="el-page">
         <header className="el-h">
           <div>

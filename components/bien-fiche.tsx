@@ -1905,6 +1905,12 @@ function DescriptifForm({ b }: { b: BienData }) {
         modifie={modifie} pending={pending}
         onEnregistrer={() => sauver(txt)}
         onAnnuler={() => { setTxt(enregistre || auto); setALaMain(!!enregistre.trim()); setCibles(ciblesEnregistrees); }}
+        brouillon={{
+          fiche: String(b.im._id), ecran: "descriptif",
+          etat: { txt, aLaMain, cibles },
+          base: { txt: enregistre || auto, aLaMain: !!enregistre.trim(), cibles: ciblesEnregistrees },
+          restaurer: (v) => { setTxt(v.txt); setALaMain(v.aLaMain); setCibles(v.cibles); },
+        }}
       >
         {modifie
           ? "Ce texte part au vendeur, dans le dossier et dans l'annonce — modifications non enregistrées"

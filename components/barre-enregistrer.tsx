@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { phraseReprise, useBrouillonEcran, type BrouillonEcran } from "@/components/brouillon";
 
 // Barre d'enregistrement collée en bas (retours #79, #81, #83, puis #192 et #196).
 //
@@ -65,8 +66,10 @@ export function useCleStable(cle: string): string {
   return ouverte ? stable : cle;
 }
 
-export function BarreEnregistrer({
-  modifie, pending, onEnregistrer, onAnnuler, libelle = "Enregistrer", plein, children,
+export type { BrouillonEcran } from "@/components/brouillon";
+
+export function BarreEnregistrer<T = unknown>({
+  modifie, pending, onEnregistrer, onAnnuler, libelle = "Enregistrer", plein, children, brouillon,
 }: {
   /** Vrai dès qu'une valeur diffère de ce qui est en base. */
   modifie: boolean;
@@ -79,14 +82,24 @@ export function BarreEnregistrer({
   plein?: boolean;
   /** Message à gauche, sinon le rappel par défaut. */
   children?: React.ReactNode;
+  /** Garder la saisie non enregistrée (voir BrouillonEcran). */
+  brouillon?: BrouillonEcran<T>;
 }) {
   const [ouverte, setOuverte] = useState(false);
+  /* La saisie gardée en mémoire (MAV, 02/12) : « les données rentrées restent
+     en mémoire même si on ne les enregistre pas […] Annuler rend l'ancienne
+     valeur, Enregistrer garde la nouvelle ». */
+  const { reprise, oublier } = useBrouillonEcran(brouillon, modifie);
   /* Vrai entre le clic sur Enregistrer et la fin de l'enregistrement. */
   const [aFermer, setAFermer] = useState(false);
   useEffect(() => { if (modifie) setOuverte(true); }, [modifie]);
   useEffect(() => {
-    if (aFermer && !pending && !modifie) { setOuverte(false); setAFermer(false); }
-  }, [aFermer, pending, modifie]);
+    if (aFermer && !pending && !modifie) {
+      setOuverte(false); setAFermer(false);
+      // Enregistré : la mémoire n'a plus lieu d'être.
+      oublier();
+    }
+  }, [aFermer, pending, modifie]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const visible = ouverte || !!pending;
   useSaisieOuverte(visible);
@@ -97,7 +110,10 @@ export function BarreEnregistrer({
     // Rien à écrire : le clic vaut fermeture.
     if (modifie) onEnregistrer();
   };
-  const annuler = () => { onAnnuler?.(); setAFermer(false); setOuverte(false); };
+  const annuler = () => {
+    onAnnuler?.(); setAFermer(false); setOuverte(false);
+    oublier();
+  };
   return (
     <div className={`savebar${plein ? " plein" : ""}${modifie ? "" : " calme"}`} role="status">
       <span className="savebar-t">
@@ -106,7 +122,9 @@ export function BarreEnregistrer({
             ? <><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.2M12 16.2v.2" /></>
             : <path d="m5 13 4 4L19 7" />}
         </svg>
-        {children ?? (modifie ? "Modifications non enregistrées" : "Aucune modification en attente")}
+        {children ?? (modifie
+          ? reprise ? phraseReprise(reprise) : "Modifications non enregistrées"
+          : "Aucune modification en attente")}
       </span>
       <span className="sp" />
       {(onAnnuler || !modifie) && (

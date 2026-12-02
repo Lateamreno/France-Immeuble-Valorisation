@@ -347,7 +347,8 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
           <Texte libelle="Note interne" valeur={loc.note_interne} onChange={(v) => majLoc("note_interne", v)} lignes={2} aide="Ne sort jamais du BO" />
         </div>
       </div>
-      <BarreEnregistrer modifie={modifie} pending={pending} onEnregistrer={enregistrer} onAnnuler={annuler} />
+      <BarreEnregistrer modifie={modifie} pending={pending} onEnregistrer={enregistrer} onAnnuler={annuler}
+        brouillon={{ fiche: id, ecran: "bail", etat: courant, base: avant(), restaurer: (v) => { setBail(v.bail); setLoc(v.loc); } }} />
     </div>
   );
 }
@@ -483,7 +484,8 @@ export function CoproSection({ b }: { b: BienData }) {
         </div>
       </div>
       <BarreEnregistrer modifie={modifie} pending={pending} onEnregistrer={enregistrer}
-        onAnnuler={() => setC(avant())} />
+        onAnnuler={() => setC(avant())}
+        brouillon={{ fiche: id, ecran: "copro", etat: courant, base: avant(), restaurer: setC }} />
     </div>
   );
 }
@@ -532,7 +534,8 @@ export function EmplacementCommerceSection({ b }: { b: BienData }) {
       </div>
       <BarreEnregistrer modifie={modifie} pending={pending}
         onEnregistrer={() => start(async () => { await updateLotCopro(id, { emp_commerce: courant }); poser(courant); router.refresh(); })}
-        onAnnuler={() => setE(avant())} />
+        onAnnuler={() => setE(avant())}
+        brouillon={{ fiche: id, ecran: "commerce", etat: courant, base: avant(), restaurer: setE }} />
     </div>
   );
 }

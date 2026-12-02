@@ -591,7 +591,8 @@ function OngletMandants({
 
       {!locked && (
         <BarreEnregistrer modifie={modifie} pending={pending} onEnregistrer={save}
-          onAnnuler={() => setRows(depart)}>
+          onAnnuler={() => setRows(depart)}
+          brouillon={{ fiche: mandatId, ecran: "mandat-mandants", etat: rows, base: depart, restaurer: setRows }}>
           {modifie
             ? `${rows.length} mandant${rows.length > 1 ? "s" : ""} — modifications non enregistrées`
             : "Indivision, usufruit et sociétés : autant de lignes que nécessaire"}
@@ -1655,7 +1656,16 @@ function OngletObjet({
       )}
 
       {!locked && (
-        <BarreEnregistrer modifie={modifie} pending={pending} onEnregistrer={save} onAnnuler={annuler} />
+        <BarreEnregistrer modifie={modifie} pending={pending} onEnregistrer={save} onAnnuler={annuler}
+          brouillon={{
+            fiche: mandatId, ecran: "mandat-objet",
+            etat: { cad, terrain, libre, desc },
+            base: {
+              cad: refsEmplacement || S(m.ref_cadastre), terrain: S(surfaceEmplacement ?? num(m.surface_terrain)),
+              libre: !!dejaEcrit && dejaEcrit !== auto, desc: dejaEcrit || auto,
+            },
+            restaurer: (v) => { setCad(v.cad); setTerrain(v.terrain); setLibre(v.libre); setDesc(v.desc); },
+          }} />
       )}
     </>
   );
@@ -1840,7 +1850,16 @@ function OngletPrix({
       )}
 
       {!locked && (
-        <BarreEnregistrer modifie={modifie} pending={pending} onEnregistrer={save} onAnnuler={annuler} />
+        <BarreEnregistrer modifie={modifie} pending={pending} onEnregistrer={save} onAnnuler={annuler}
+          brouillon={{
+            fiche: mandatId, ecran: "mandat-prix",
+            etat: { p, charge, mode, force },
+            base: {
+              p: { nv: num(m.prix_nv), hai: num(m.prix_hai), taux: num(m.honos_taux), honos: num(m.honos_ttc) },
+              charge: S(m.Charge_hono) || "Acheteur", mode: modeVente(m), force: m.Charge_forcee === true,
+            },
+            restaurer: (v) => { setP(v.p); setCharge(v.charge); setMode(v.mode); setForce(v.force); },
+          }} />
       )}
     </>
   );
@@ -2328,7 +2347,21 @@ function OngletConditions({
       </button>
 
       {!locked && (
-        <BarreEnregistrer modifie={modifie} pending={pending} onEnregistrer={save} onAnnuler={annuler}>
+        <BarreEnregistrer modifie={modifie} pending={pending} onEnregistrer={save} onAnnuler={annuler}
+          brouillon={{
+            fiche: mandatId, ecran: "mandat-conditions",
+            etat: { debut, duree, exclu, dExclu, dExcluU, irrevoc, irrevocU, revocN, revocU, web },
+            base: {
+              debut: dateInput(m.date_effet) || new Date().toISOString().slice(0, 10),
+              duree: S(num(m["durée_tot_month"]) ?? 12), exclu: S(m.Type_exclu) || "Simple",
+              dExclu: dEx0.n, dExcluU: dEx0.u, irrevoc: irr0.n, irrevocU: irr0.u,
+              revocN: revoc0.n, revocU: revoc0.unite, web: publicationWeb(m),
+            },
+            restaurer: (v) => {
+              setDebut(v.debut); setDuree(v.duree); setExclu(v.exclu); setDExclu(v.dExclu); setDExcluU(v.dExcluU);
+              setIrrevoc(v.irrevoc); setIrrevocU(v.irrevocU); setRevocN(v.revocN); setRevocU(v.revocU); setWeb(v.web);
+            },
+          }}>
           {modifie
             ? "Ces réglages réécrivent les articles du mandat — modifications non enregistrées"
             : "Ces réglages réécrivent les articles du mandat"}

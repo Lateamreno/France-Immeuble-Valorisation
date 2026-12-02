@@ -364,6 +364,11 @@ function ComposantsTab({ b }: { b: BienData }) {
       <BarreEnregistrer
         modifie={modifie} pending={pending}
         onEnregistrer={enregistrer} onAnnuler={annuler}
+        brouillon={{
+          fiche: immeubleId, ecran: "technique",
+          etat: { annee, etat, lignes }, base: enBase(),
+          restaurer: (v) => { setAnnee(v.annee); setEtat(v.etat); setLignes(v.lignes); },
+        }}
       />
     </div>
   );
