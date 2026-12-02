@@ -174,7 +174,11 @@ async function appeler<T>(api: Api, methode: string, chemin: string, corps?: unk
       console.error("[seloger] refus", { methode, chemin, status: res.status, message: e.message, erreurs: e.erreurs.slice(0, 5), trace });
       return { ok: false, status: res.status, ...e, trace };
     }
-    return { ok: true, status: res.status, corps: (texte ? JSON.parse(texte) : {}) as T, trace };
+    /* Certaines réponses sont du texte nu (« success » à l'abonnement aux
+       webhooks, vu le 02/12 en bac à sable) : un 2xx reste un succès. */
+    let lu: unknown = {};
+    if (texte) { try { lu = JSON.parse(texte); } catch { lu = { texte: texte.slice(0, 200) }; } }
+    return { ok: true, status: res.status, corps: lu as T, trace };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.error("[seloger] appel impossible", { methode, chemin, message });
