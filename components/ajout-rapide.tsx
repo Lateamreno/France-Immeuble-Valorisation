@@ -21,7 +21,7 @@
  * visite, offre) passent par ici : une seule source, modifiée partout.
  */
 import { useState, type ReactNode } from "react";
-import { Modale } from "@/components/modale";
+import { Modale, useFenetreReductible } from "@/components/modale";
 
 /** Les icônes des lignes, au trait, dans la grammaire des pictos du BO. */
 export const ICA = {
@@ -59,10 +59,12 @@ export function FenetreAjout({
   className?: string;
   children: ReactNode;
 }) {
+  /* Ouverte depuis la barre du bas : elle peut se réduire (MAV, 02/12). */
+  const reductible = useFenetreReductible();
   return (
     <Modale
       titre={<span className="aj-titre"><svg viewBox="0 0 24 24" aria-hidden>{icone}</svg>{titre}</span>}
-      onFermer={onFermer} fermeDehors={false}
+      onFermer={onFermer} fermeDehors={false} reductible={reductible}
       className={`aj${large ? " lg" : ""}${className ? ` ${className}` : ""}`}
       pied={pied}
     >

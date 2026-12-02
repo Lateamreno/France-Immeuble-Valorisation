@@ -19,14 +19,48 @@
  * Les classes CSS restent `modal-ov`, `modal`, `modal-h`, `modal-b`,
  * `modal-f` : le dessin ne change pas, seul le code est partagé.
  */
-import { useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-/** Les fenêtres ouvertes, de la plus ancienne à la plus récente. */
-const PILE: Array<() => void> = [];
+/** Les fenêtres ouvertes, de la plus ancienne à la plus récente. Une
+ *  fenêtre réduite n'a pas la main : Échap vise la dernière visible. */
+const PILE: Array<{ fermer: () => void; reduite: () => boolean }> = [];
+
+/*
+ * Réduire une fenêtre, comme un message dans Gmail (MAV, 02/12 : « peut-être
+ * un bouton réduire, comme sur Google Mail »). Seules les fenêtres de la
+ * barre du bas (Contact, Immeuble, Recherche, Proposition, Visite, Offre) le
+ * proposent : elles vivent dans la mise en page commune, donc une fenêtre
+ * réduite survit au changement de page. Une fenêtre ouverte depuis une page
+ * disparaîtrait avec elle : on ne leur offre pas ce bouton.
+ *
+ * La barre du bas pose ce contexte avec le nom de la fenêtre ; `FenetreAjout`
+ * et la fenêtre de recherche le lisent et le passent à `Modale`.
+ */
+export const FenetreReductible = createContext<string | null>(null);
+export const useFenetreReductible = () => useContext(FenetreReductible);
+
+const EVT_AGRANDIR = "fi-fenetre-agrandir";
+/** Rouvre une fenêtre réduite (la barre du bas, quand on reclique dessus). */
+export function agrandirFenetre(cle: string) {
+  try { window.dispatchEvent(new CustomEvent(EVT_AGRANDIR, { detail: cle })); } catch { /* hors navigateur */ }
+}
+
+/** Le dock des fenêtres réduites, en bas à droite, créé à la première. */
+function dock(): HTMLElement {
+  let d = document.getElementById("fi-dock");
+  if (!d) {
+    d = document.createElement("div");
+    d.id = "fi-dock";
+    d.className = "fen-dock";
+    document.body.appendChild(d);
+  }
+  return d;
+}
 
 export function Modale({
   titre, onFermer, children, pied, className, style, largeur, fermeDehors = true, entete = true, brut = false, apresTitre,
+  reductible, titreReduit,
 }: {
   titre?: ReactNode;
   /** Ce qui se passe quand on ferme (croix, Échap, clic dehors). Absent : pas de croix. */
@@ -47,7 +81,21 @@ export function Modale({
   brut?: boolean;
   /** Quelque chose à ranger juste après le titre (une copie d'adresse, #274). */
   apresTitre?: ReactNode;
+  /** Le nom de la fenêtre, si elle peut se réduire (voir FenetreReductible). */
+  reductible?: string | null;
+  /** Le texte de l'étiquette quand elle est réduite ; le titre à défaut. */
+  titreReduit?: ReactNode;
 }) {
+  const [reduit, setReduit] = useState(false);
+  /* Réduite, la fenêtre n'a plus la main : Échap ne la ferme pas. */
+  const reduitRef = useRef(false);
+  useEffect(() => { reduitRef.current = reduit; }, [reduit]);
+  useEffect(() => {
+    if (!reductible) return;
+    const f = (e: Event) => { if ((e as CustomEvent).detail === reductible) setReduit(false); };
+    window.addEventListener(EVT_AGRANDIR, f);
+    return () => window.removeEventListener(EVT_AGRANDIR, f);
+  }, [reductible]);
   /* Le portail n'existe qu'au navigateur : au rendu serveur (et pendant
      l'hydratation) on ne dessine rien, puis la fenêtre apparaît. */
   const monte = useSyncExternalStore(() => () => {}, () => true, () => false);
@@ -57,12 +105,14 @@ export function Modale({
      dessous reste. D'où une pile : la dernière ouverte a la main. */
   useEffect(() => {
     if (!onFermer) return;
-    const moi = () => onFermer();
+    const moi = { fermer: () => onFermer(), reduite: () => reduitRef.current };
     PILE.push(moi);
     const echap = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || PILE[PILE.length - 1] !== moi) return;
+      if (e.key !== "Escape") return;
+      const dessus = [...PILE].reverse().find((x) => !x.reduite());
+      if (dessus !== moi) return;
       e.stopPropagation();
-      moi();
+      moi.fermer();
     };
     document.addEventListener("keydown", echap);
     return () => {
@@ -75,9 +125,23 @@ export function Modale({
   if (!monte) return null;
 
   const largeurStyle: CSSProperties | undefined = largeur ? { maxWidth: largeur, width: "100%" } : undefined;
-  return createPortal(
+  /* Réduite, la fenêtre reste montée — sa saisie aussi — mais cachée ;
+     l'étiquette du dock la rouvre. */
+  const etiquette = reduit && reductible ? createPortal(
+    <div className="fen-reduite" role="group" aria-label="Fenêtre réduite">
+      <button type="button" className="fen-reduite-t" title="Agrandir" onClick={() => setReduit(false)}>
+        {titreReduit ?? titre}
+      </button>
+      <button type="button" className="fen-reduite-b" title="Agrandir" aria-label="Agrandir" onClick={() => setReduit(false)}>▢</button>
+      {onFermer && (
+        <button type="button" className="fen-reduite-b" title="Fermer : la saisie est abandonnée" aria-label="Fermer" onClick={onFermer}>✕</button>
+      )}
+    </div>,
+    dock(),
+  ) : null;
+  return <>{etiquette}{createPortal(
     <div
-      className="modal-ov"
+      className="modal-ov" hidden={reduit}
       onMouseDown={(e) => { if (fermeDehors && onFermer && e.target === e.currentTarget) onFermer(); }}
     >
       <div
@@ -90,6 +154,10 @@ export function Modale({
         {entete && (
           <div className="modal-h">
             <span className="modal-t">{titre}{apresTitre}</span>
+            {reductible && (
+              <button type="button" className="modal-reduire" aria-label="Réduire"
+                title="Réduire : la fenêtre se range en bas, votre saisie reste" onClick={() => setReduit(true)}>—</button>
+            )}
             {onFermer && <button type="button" aria-label="Fermer" title="Fermer (Échap)" onClick={onFermer}>✕</button>}
           </div>
         )}
@@ -98,7 +166,7 @@ export function Modale({
       </div>
     </div>,
     document.body,
-  );
+  )}</>;
 }
 
 /* ------------------------------------------------------------------ Questions */
