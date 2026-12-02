@@ -31,7 +31,15 @@ export async function GET(req: Request) {
   if (!jetonClaudeValide(req.headers.get("authorization"))) return Response.json({ ok: false, message: "Jeton refusé." }, { status: 401 });
   const q = new URL(req.url).searchParams;
 
-  if (q.get("seloger") === "essai") return Response.json(await essaiSeLoger());
+  if (q.get("seloger") === "essai") {
+    /* ?type=BUILDING ou ?type=HOUSE&sous=house:MULTI_FAMILY_HOUSE : essayer un autre type de bien. */
+    const t = q.get("type")?.trim().toUpperCase();
+    const sous = q.get("sous")?.split(":");
+    const type = t && /^[A-Z_]{2,40}$/.test(t)
+      ? { estateType: t, ...(sous && sous.length === 2 && /^[a-zA-Z]{2,30}$/.test(sous[0]) && /^[A-Z_]{2,40}$/.test(sous[1]) ? { estateSubType: { [sous[0]]: sous[1] } } : {}) }
+      : undefined;
+    return Response.json(await essaiSeLoger(type));
+  }
   if (q.get("lbc") === "verifier") return Response.json(await verifierLeboncoin());
   if (q.get("lbc") === "essai") return Response.json(await essaiLeboncoin());
   if (q.get("lbc") === "retirer-essai") return Response.json(await retirerEssaiLeboncoin());
