@@ -1265,6 +1265,14 @@ On ne peut pas faire d'édition de document si ce n'est pas enregistré. »
 - Mémoire plus ancienne, gardée : `lib/memoire.ts` (sessionStorage) pour
   l'estimation, la commercialisation, les parcelles et le mandat. Les deux
   cohabitent.
+- **Les fenêtres** (MAV, 02/12) : fermer une fenêtre vaut toujours annuler.
+  Les six fenêtres de la barre du bas (Contact, Immeuble, Recherche,
+  Proposition, Visite, Offre) ont un bouton **Réduire**, comme un message dans
+  Gmail : la fenêtre se range sur la barre du bas, sa saisie intacte, et suit
+  la navigation (elles vivent dans la mise en page commune). Recliquer sur le
+  bouton de la barre la rouvre. `Modale` (`reductible`, `FenetreReductible`,
+  `agrandirFenetre`) ; une fenêtre ouverte depuis une page n'a pas ce bouton,
+  elle disparaîtrait avec la page. Échap vise la dernière fenêtre visible.
 
 ## 11. À trancher plus tard (non bloquant pour M1)
 - Nom + domaine du produit (conditionne le domaine de la boîte `devis@`).

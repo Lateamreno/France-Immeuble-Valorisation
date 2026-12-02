@@ -26,7 +26,7 @@ import { useRouter } from "next/navigation";
 import { ContactPicker } from "@/components/contact-picker";
 import { DESTINATIONS, ModaleAttenteRecherche } from "@/components/carte-recherche";
 import { ICA } from "@/components/ajout-rapide";
-import { Modale, useQuestion } from "@/components/modale";
+import { Modale, useQuestion, useFenetreReductible } from "@/components/modale";
 import { Champ } from "@/components/champ";
 import { Copier } from "@/components/copier";
 import { CIBLES } from "@/lib/referentiels";
@@ -399,6 +399,8 @@ export function ModaleRechercheEdition({
   onEnregistre: (r: RetourModale) => void;
 }) {
   const creation = !depart;
+  /* Ouverte depuis la barre du bas : elle peut se réduire (MAV, 02/12). */
+  const reductible = useFenetreReductible();
   const [pending, start] = useTransition();
   const [picker, setPicker] = useState(false);
   /* Retour #453 — « reprends les mêmes boutons en bas que le BO Bubble avec
@@ -556,6 +558,7 @@ export function ModaleRechercheEdition({
             {creation ? "Nouvelle recherche" : "Modifier la recherche"}</span>
         }
         onFermer={picker ? undefined : onFermer}
+        reductible={reductible}
         className="rmod aj-tete"
         fermeDehors={false}
         brut

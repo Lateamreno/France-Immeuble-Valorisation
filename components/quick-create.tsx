@@ -1,5 +1,6 @@
 "use client";
 
+import { agrandirFenetre, FenetreReductible } from "@/components/modale";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { enregistrerAgents, useAgentCourant } from "@/lib/bo/agent-courant";
@@ -30,12 +31,29 @@ const IC: Record<string, React.ReactNode> = {
    registre, se rattache à un bien précis et engage l'agence. Il n'est plus dans
    la barre (MAV, 02/10). Tous les autres ouvrent leur modale (#333 à #336). */
 
-type Ouverte = "Contact" | "Immeuble" | "Recherche" | "Proposition" | "Visite" | "Offre" | null;
+type Ouverte = "Contact" | "Immeuble" | "Recherche" | "Proposition" | "Visite" | "Offre";
 
 // Barre de création rapide fixe en bas — 7 cellules égales (réplique).
 export function QuickCreate({ agents = [] }: { agents?: Agent[] }) {
-  const [modal, setModal] = useState<Ouverte>(null);
-  const fermer = () => setModal(null);
+  /* Plusieurs fenêtres peuvent attendre, réduites en bas à droite (MAV, 02/12 :
+     « un bouton réduire, comme sur Google Mail »). Recliquer sur une fenêtre
+     déjà ouverte la rouvre au lieu d'en créer une seconde. */
+  const [ouvertes, setOuvertes] = useState<Ouverte[]>([]);
+  const ouvrir = (f: Ouverte) => {
+    if (ouvertes.includes(f)) agrandirFenetre(f);
+    else setOuvertes((o) => [...o, f]);
+  };
+  const fermerDe = (f: Ouverte) => () => setOuvertes((o) => o.filter((x) => x !== f));
+  const fenetre = (f: Ouverte) => {
+    const fermer = fermerDe(f);
+    const corps = f === "Contact" ? <NewContactModal agents={agents} onClose={fermer} />
+      : f === "Immeuble" ? <NewImmeubleModal agents={agents} onClose={fermer} />
+      : f === "Recherche" ? <ModaleRechercheEdition onFermer={fermer} onEnregistre={fermer} />
+      : f === "Proposition" ? <ModaleProposition onFermer={fermer} />
+      : f === "Visite" ? <ModaleVisite onFermer={fermer} />
+      : <ModaleOffre onFermer={fermer} />;
+    return <FenetreReductible.Provider key={f} value={f}>{corps}</FenetreReductible.Provider>;
+  };
   /* Retour #476 : « E-mail » ouvre la fenêtre flottante de rédaction, avec
      l'agent aux commandes et ses messages types. */
   const { slug: agentSlug } = useAgentCourant(agents);
@@ -56,21 +74,14 @@ export function QuickCreate({ agents = [] }: { agents?: Agent[] }) {
             key={label}
             type="button"
             title={label === "E-mail" ? "Écrire un e-mail" : `Créer : ${label}`}
-            onClick={() => (label === "E-mail" ? ecrire() : setModal(label as Ouverte))}
+            onClick={() => (label === "E-mail" ? ecrire() : ouvrir(label as Ouverte))}
           >
             <svg viewBox="0 0 24 24">{IC[label]}</svg>
             {label}
           </button>
         ))}
       </div>
-      {modal === "Contact" && <NewContactModal agents={agents} onClose={fermer} />}
-      {modal === "Immeuble" && <NewImmeubleModal agents={agents} onClose={fermer} />}
-      {modal === "Recherche" && (
-        <ModaleRechercheEdition onFermer={fermer} onEnregistre={fermer} />
-      )}
-      {modal === "Proposition" && <ModaleProposition onFermer={fermer} />}
-      {modal === "Visite" && <ModaleVisite onFermer={fermer} />}
-      {modal === "Offre" && <ModaleOffre onFermer={fermer} />}
+      {ouvertes.map(fenetre)}
       {mail && mail !== "chargement" && (
         <FenetreRedaction agent={mail.agent} modeles={mail.modeles}
           flottante={{ titre: "Nouveau message" }} onClose={() => setMail(null)} />
