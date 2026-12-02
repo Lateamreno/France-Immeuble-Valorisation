@@ -199,6 +199,14 @@ Livré le 21/10 au soir (lot 3) : `BO_LEAD_ENDPOINT` =
   `lotsCommerces`, `lotsBureaux`, `lotsActivite` ; `occupation` parmi
   « Entièrement loué », « Partiellement loué », « Libre » ; `travaux`,
   `echeance`, `valeurEstimee`, `message`.
+  **Depuis le 02/12 (MAV)**, les nombres de lots et l'occupation préremplissent
+  l'état locatif : une ligne provisoire par lot déclaré (Logement, Commerce,
+  Bureau, Local d'activité), « Nu » ou « 3/6/9 » si l'immeuble est entièrement
+  loué, « Vide » s'il est libre, « n.c. » s'il l'est partiellement ou si rien
+  n'est dit — l'occupation de la fiche vaut alors 100 %, 0 % ou reste
+  inconnue. Ni surface ni loyer inventés. Ces lignes (`site_formulaire`)
+  cèdent la place à l'état locatif détaillé du §11.2, sauf si un agent les a
+  retouchées (`lib/bo/lots-formulaire.ts`).
 - **Recherche** : `prenom`, `nom`, `email`, `telephone`, et `recherches`, un
   tableau. Chaque recherche : `cible` parmi Investisseur, Marchand de biens,
   Patrimonial, Promoteur ; `departements` (codes) ; `villes` (facultatif) ;
