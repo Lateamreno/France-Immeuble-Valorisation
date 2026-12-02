@@ -1210,6 +1210,13 @@ quand `peutReviser()` est faux).
   loyers potentiels ÷ prix tiré au curseur, sauf valeur tapée à la main. Sous
   le compteur, le nombre de recherches qui échouent sur le seul budget ou le
   seul rendement minimum.
+- **Lots déclarés au formulaire du site** (MAV, 02/12) : une estimation du
+  site crée une ligne d'état locatif provisoire par lot déclaré, avec
+  l'occupation déclarée (entièrement loué → 100 %, libre → 0 %, partiellement
+  → « n.c. », occupation inconnue). Le nombre de lots et l'occupation sont
+  posés sur la fiche **sans** `bo_recompute_immeuble`, qui remettrait à zéro
+  le loyer annuel déclaré. L'état locatif détaillé du vendeur les remplace,
+  sauf retouche d'un agent (`lib/bo/lots-formulaire.ts`, `poserLotsProvisoires`).
 - **Arrondissements** (#636) : une recherche peut viser « Paris 18e (75) »
   (aussi Lyon, Marseille). Les fiches disent « Paris » : le matching lit
   l'arrondissement dans le code postal (`memeVille`, `lib/bo/villes.ts`) ; sans

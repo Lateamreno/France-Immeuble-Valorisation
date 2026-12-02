@@ -25,6 +25,7 @@ import { AGENT_DEFAUT_INITIALES } from "@/lib/bo/agent-defaut";
 import { CIBLES } from "@/lib/referentiels";
 import { noterOrigine } from "@/lib/bo/lead-origine";
 import { invaliderTable } from "@/lib/bo/cache-tables";
+import { lotsDuFormulaire } from "@/lib/bo/lots-formulaire";
 
 const BO_URL = process.env.SUPABASE_URL ?? "https://sojtmhdrzmdbtqborxsi.supabase.co";
 const BO_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -452,10 +453,12 @@ async function recevoirDossier(ref: string, b: Record<string, unknown>) {
      remplace que ce qui vient du site et n'a pas été touché depuis. */
   const duSite = existants.filter((l) => T(l.data.site_dossier))
     .sort((x, y) => (N(x.data.site_rang) ?? 999) - (N(y.data.site_rang) ?? 999) || x.id.localeCompare(y.id));
-  /* Retouché par un agent = modifié après notre dernier passage (`site_maj_le`). */
-  const retouche = (l: { data: Record<string, unknown> }) =>
-    Date.parse(String(l.data["Modified Date"] ?? "")) - Date.parse(String(l.data.site_maj_le ?? l.data["Created Date"] ?? "")) > 60_000;
-  const agentAPrisLaMain = existants.some((l) => !T(l.data.site_dossier)) || duSite.some(retouche);
+  const retouche = retoucheParUnAgent;
+  /* Les lignes provisoires du formulaire (MAV, 02/12) cèdent la place à
+     l'état locatif détaillé — sauf si un agent les a retouchées. */
+  const provisoires = existants.filter((l) => T(l.data.site_formulaire) && !T(l.data.site_dossier));
+  const agentAPrisLaMain = existants.some((l) => !T(l.data.site_dossier) && !T(l.data.site_formulaire))
+    || duSite.some(retouche) || provisoires.some(retouche);
   const now = new Date().toISOString();
   let lotsCrees = 0;
   if (lotsSite.length && !agentAPrisLaMain && !memesLots) {
@@ -478,6 +481,7 @@ async function recevoirDossier(ref: string, b: Record<string, unknown>) {
       }
     }
     for (const l of duSite.slice(lotsSite.length)) await rpc("bo_delete_doc", { p_table: "bo_lot", p_id: l.id });
+    for (const l of provisoires) await rpc("bo_delete_doc", { p_table: "bo_lot", p_id: l.id });
     const relus = await lire(`bo_lot?select=id&data->>IMMEUBLE=eq.${encodeURIComponent(immeubleId)}&data->>site_dossier_empreinte=eq.${empreinte}&limit=500`);
     if (relus.length !== lotsSite.length) throw new Error(`Lots du dossier : ${relus.length} en base sur ${lotsSite.length} envoyés.`);
     lotsCrees = relus.length;
@@ -595,6 +599,59 @@ async function geocoder(q: string) {
   return null;
 }
 
+/* Retouché par un agent = modifié après notre dernier passage (`site_maj_le`). */
+const retoucheParUnAgent = (l: { data: Record<string, unknown> }) =>
+  Date.parse(String(l.data["Modified Date"] ?? "")) - Date.parse(String(l.data.site_maj_le ?? l.data["Created Date"] ?? "")) > 60_000;
+
+/**
+ * L'état locatif provisoire tiré du formulaire (MAV, 02/12) : une ligne par
+ * lot déclaré, avec l'occupation déclarée (lib/bo/lots-formulaire.ts). On ne
+ * touche à rien dès qu'un agent ou l'état locatif détaillé du vendeur a mis
+ * la main sur les lots ; un complément aux mêmes nombres ne refait rien.
+ *
+ * Le nombre de lots et l'occupation sont posés directement sur la fiche, sans
+ * `bo_recompute_immeuble` : ces lignes n'ont pas de loyer, et le recalcul
+ * remettrait à zéro le loyer annuel que le vendeur a déclaré.
+ */
+async function poserLotsProvisoires(immeubleId: string, ref: string, b: Record<string, unknown>) {
+  const plan = lotsDuFormulaire(b);
+  if (!plan.lots.length) return;
+  const existants = await lire(`bo_lot?select=id,data&data->>IMMEUBLE=eq.${encodeURIComponent(immeubleId)}&limit=500`);
+  const provisoire = (l: { data: Record<string, unknown> }) => !!T(l.data.site_formulaire) && !T(l.data.site_dossier);
+  if (existants.some((l) => !provisoire(l) || retoucheParUnAgent(l))) return;
+  if (existants.length === plan.lots.length && existants.every((l) => l.data.site_formulaire_empreinte === plan.empreinte)) return;
+  for (const l of existants) await rpc("bo_delete_doc", { p_table: "bo_lot", p_id: l.id });
+  const now = new Date().toISOString();
+  /* L'identifiant porte l'heure : la base refuse de recréer un identifiant
+     passé à la corbeille, et un complément peut changer les nombres. */
+  const tampon = Date.now().toString(36);
+  for (const [i, l] of plan.lots.entries()) {
+    await rpc("bo_insert_doc", {
+      p_table: "bo_lot", p_id: `app_site_${ref}_f${tampon}_${i + 1}`,
+      p_doc: sansVides({
+        IMMEUBLE: immeubleId, ...l,
+        site_formulaire: ref, site_formulaire_empreinte: plan.empreinte,
+        site_maj_le: now, "Created Date": now, "Modified Date": now,
+      }),
+    });
+  }
+  await rpc("bo_patch_doc", {
+    p_table: "bo_immeuble", p_id: immeubleId,
+    p_patch: {
+      lots_tot: plan.total, lots_occ: plan.occupes,
+      occupation_lots: plan.occupation ?? null,
+      "Modified Date": now,
+    },
+  });
+}
+
+/** Les lots provisoires, sans faire échouer le formulaire s'ils ne passent pas. */
+async function preremplirLots(immeubleId: string, ref: string, b: Record<string, unknown>) {
+  await poserLotsProvisoires(immeubleId, ref, b).catch((e) => {
+    console.error("[site] lots du formulaire", immeubleId, e instanceof Error ? e.message : e);
+  });
+}
+
 async function recevoirEstimation(ref: string, b: Record<string, unknown>) {
   /* Trois envois sous la même référence : le formulaire, son complément, et
      l'état locatif du vendeur. Un état inconnu n'est pas « déjà reçu » : c'est
@@ -640,6 +697,7 @@ async function recevoirEstimation(ref: string, b: Record<string, unknown>) {
       }),
     });
     await noterClient(immeubleId, ajout);
+    await preremplirLots(immeubleId, ref, b);
     /* Le complément rejoint le suivi du formulaire au lieu d'en ouvrir un
        second : la carte du tableau de bord affiche le DERNIER suivi, et elle
        doit continuer de montrer le message du propriétaire. */
@@ -723,6 +781,7 @@ async function recevoirEstimation(ref: string, b: Record<string, unknown>) {
     "Modified Date": now,
   });
   await rpc("bo_append_ref", { p_table: "bo_contact", p_id: contactId, p_key: "IMMEUBLES", p_value: immeubleId }).catch(() => undefined);
+  await preremplirLots(immeubleId, ref, b);
   await suiviFormulaire(`app_site_${ref}_s${complement ? 2 : 1}`, { agentId, contactId, immeubleId, notes: texte });
   await lier(immeubleId);
   // Depuis le compte : l'immeuble apparaît aussitôt, « en cours d'estimation » (§9.3).
