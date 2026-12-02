@@ -13,7 +13,7 @@ import {
   deplacer, envoisAilleurs, envoyerDepuis, lireMessage, listerMessages, marquerLus, marquerRepondu, rapatrierEnvois,
   telechargerPiece, messageClair, verifier, type EnvoisAilleurs, type RoleDossier,
 } from "@/lib/mails/client";
-import { compteCourant } from "@/lib/auth/comptes";
+import { peutOuvrirBoite } from "@/lib/auth/comptes";
 import { getAgents } from "@/lib/bubble/server";
 import { CLE_VERSION, VERSION_DOSSIERS } from "@/lib/mails/dossiers";
 
@@ -44,8 +44,17 @@ async function ecrire(chemin: string, init: RequestInit) {
 const BOITES = new Map<string, { b: Boite; le: number }>();
 const BOITE_MS = 60_000;
 
-/** La boîte de l'agent, résolue avec les agents connus. */
+const PAS_LA_VOTRE = "Ce n'est pas votre boîte e-mail.";
+
+/** Refuse tout geste sur la boîte d'un collègue (MAV, 02/12). */
+async function garder(agentId: string) {
+  if (!(await peutOuvrirBoite(agentId))) throw new Error(PAS_LA_VOTRE);
+}
+
+/** La boîte de l'agent, résolue avec les agents connus — si la personne
+ *  connectée a le droit de l'ouvrir. Tous les gestes passent par ici. */
 async function boite(agentId: string): Promise<Boite> {
+  await garder(agentId);
   const garde = BOITES.get(agentId);
   if (garde && Date.now() - garde.le < BOITE_MS) return garde.b;
   const agents = await getAgents().catch(() => []);
@@ -79,6 +88,7 @@ export type Reglage = {
  * premier message.
  */
 export async function verifierBoite(r: Reglage) {
+  if (!(await peutOuvrirBoite(r.agentId))) return { ok: false as const, erreur: PAS_LA_VOTRE };
   if (!r.motDePasse) {
     /* Sans mot de passe neuf, on teste celui déjà en base. */
     try {
@@ -108,6 +118,7 @@ export async function verifierBoite(r: Reglage) {
  * connecter.
  */
 export async function enregistrerBoite(r: Reglage) {
+  await garder(r.agentId);
   if (r.motDePasse && !chiffrementDisponible()) {
     throw new Error(
       "MAIL_CRYPTO_KEY absente : impossible de chiffrer le mot de passe, donc impossible de l'enregistrer.",
@@ -148,12 +159,8 @@ export async function enregistrerBoite(r: Reglage) {
 
 /* Les envois que le BO a rangés dans le mauvais dossier (MAV, 19/11/26) : on
    les compte à l'ouverture du réglage, on les déplace sur un clic. Chacun le
-   fait pour SA boîte ; la direction pour toutes. */
-async function peutToucher(agentId: string): Promise<boolean> {
-  const moi = await compteCourant();
-  if (!moi) return process.env.BO_AUTH?.trim().toLowerCase() !== "on";
-  return moi.agent_id === agentId || moi.role === "direction";
-}
+   fait pour SA boîte ; Marc-Antoine pour toutes. */
+const peutToucher = peutOuvrirBoite;
 
 /** Depuis quand la boîte est branchée au BO : avant, rien n'est de son fait. */
 async function brancheeDepuis(agentId: string): Promise<Date> {
@@ -195,6 +202,7 @@ export async function rapatrierEnvoisBoite(agentId: string): Promise<{ ok: boole
 }
 
 export async function supprimerBoite(agentId: string) {
+  await garder(agentId);
   BOITES.delete(agentId);
   await ecrire(`fi_boite_agent?agent_id=eq.${encodeURIComponent(agentId)}`, { method: "DELETE" });
   revalidatePath("/mails");

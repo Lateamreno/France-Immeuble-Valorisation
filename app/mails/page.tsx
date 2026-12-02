@@ -8,6 +8,7 @@ import { getAgentFiche, getAgents } from "@/lib/bubble/server";
 import { brouillons, messagesTypes, salves } from "@/lib/mails/serveur";
 import { boiteDe } from "@/lib/mails/boites";
 import { EcranMails } from "@/components/mails/ecran";
+import { compteCourant, estMav } from "@/lib/auth/comptes";
 
 export const dynamic = "force-dynamic";
 /* Une salve part depuis cette page, un message par destinataire et une pause
@@ -29,7 +30,12 @@ export default async function MailsPage({
     getAgents().catch(() => []),
   ]);
 
-  const actifs = agents.filter((a) => a.actif);
+  /* Chacun ne voit que SA boîte ; Marc-Antoine seul passe de l'une à l'autre
+     (MAV, 02/12). Un agent qui tape l'adresse d'une autre boîte retombe sur
+     la sienne. Les gestes eux-mêmes refusent aussi côté serveur. */
+  const [moi, mav] = await Promise.all([compteCourant(), estMav()]);
+  const tous = agents.filter((a) => a.actif);
+  const actifs = mav ? tous : tous.filter((a) => a.id === moi?.agent_id);
   const courant = actifs.find((a) => a.slug === agent) ?? actifs[0];
   const fiche = courant ? await getAgentFiche(courant.id).catch(() => null) : null;
   const s2 = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);

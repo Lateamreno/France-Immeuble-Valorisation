@@ -3,11 +3,15 @@ import { getAgents } from "@/lib/bubble/server";
 import { toutesLesBoites } from "@/lib/mails/boites";
 import { chiffrementDisponible } from "@/lib/mails/coffre";
 import { EcranReglages, type BoiteAffichee } from "@/components/mails/reglages";
+import { compteCourant, estMav } from "@/lib/auth/comptes";
 
 export const dynamic = "force-dynamic";
 
 export default async function ReglagesMails() {
-  const agents = (await getAgents().catch(() => [])).filter((a) => a.actif);
+  /* Un agent ne règle que SA boîte ; Marc-Antoine toutes (MAV, 02/12). */
+  const [moi, mav] = await Promise.all([compteCourant(), estMav()]);
+  const agents = (await getAgents().catch(() => []))
+    .filter((a) => a.actif && (mav || a.id === moi?.agent_id));
   const boites = await toutesLesBoites(agents).catch(() => []);
 
   /* Un agent sans boîte doit apparaître quand même : c'est là qu'il la branche. */
