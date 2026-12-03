@@ -8,7 +8,8 @@ import { compteCourant, estMav } from "@/lib/auth/comptes";
 export const dynamic = "force-dynamic";
 
 export default async function ReglagesMails() {
-  /* Un agent ne règle que SA boîte ; Marc-Antoine toutes (MAV, 02/12). */
+  /* Un agent ne voit que SA boîte ; Marc-Antoine toutes (MAV, 02/12). Et seul
+     Marc-Antoine la règle (MAV, 03/12) : l'agent la vérifie, sans plus. */
   const [moi, mav] = await Promise.all([compteCourant(), estMav()]);
   const agents = (await getAgents().catch(() => []))
     .filter((a) => a.actif && (mav || a.id === moi?.agent_id));
@@ -30,5 +31,5 @@ export default async function ReglagesMails() {
     };
   });
 
-  return <EcranReglages boites={lignes} chiffrementOk={chiffrementDisponible()} />;
+  return <EcranReglages boites={lignes} chiffrementOk={chiffrementDisponible()} reglable={mav} />;
 }

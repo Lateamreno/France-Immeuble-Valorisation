@@ -3,7 +3,7 @@
 /* Les gestes du suivi de la vente (lib/bo/vente.ts pour la lecture). */
 
 import { revalidatePath } from "next/cache";
-import { compteCourant } from "@/lib/auth/comptes";
+import { compteCourant, peutOuvrirBoite } from "@/lib/auth/comptes";
 import {
   donneesVente, echangesVente, POSTES, PROFIL_DU_POSTE,
   type DonneesVente, type Echange, type LienPieces, type Poste,
@@ -65,19 +65,32 @@ async function exclusDe(immeubleId: string): Promise<string[]> {
 
 /** Les e-mails avec les parties — lents (deux recherches IMAP), donc à part. */
 export async function chargerEchanges(immeubleId: string): Promise<
-  { ok: true; echanges: (Echange & { cle: string; exclu: boolean })[]; boite: string } | { ok: false; erreur: string }
+  { ok: true; echanges: (Echange & { cle: string; exclu: boolean })[]; boite: string; peutEcarter: boolean } | { ok: false; erreur: string }
 > {
   if (!ID.test(immeubleId)) return { ok: false, erreur: "Bien introuvable." };
   const [d, moi, exclus] = await Promise.all([donneesVente(immeubleId), compteCourant(), exclusDe(immeubleId)]);
   const r = await echangesVente(d, moi?.agent_id);
   if (!r.ok) return r;
   const set = new Set(exclus);
-  return { ...r, echanges: r.echanges.map((e) => ({ ...e, cle: cleEchange(e), exclu: set.has(cleEchange(e)) })) };
+  return {
+    ...r,
+    peutEcarter: await peutOuvrirBoite(d.agentId),
+    echanges: r.echanges.map((e) => ({ ...e, cle: cleEchange(e), exclu: set.has(cleEchange(e)) })),
+  };
 }
 
-/** Écarte un message du suivi de la vente, ou le remet. */
+/**
+ * Écarte un message du suivi de la vente, ou le remet. MAV, 03/12 : « les
+ * autres agents peuvent voir les échanges, mais seul l'agent doit pouvoir
+ * faire disparaître des messages avec la petite poubelle » — l'agent du bien,
+ * et Marc-Antoine.
+ */
 export async function exclureEchange(immeubleId: string, cle: string, exclu: boolean): Promise<{ ok: boolean; message: string }> {
   if (!ID.test(immeubleId) || !cle || cle.length > 300) return { ok: false, message: "Message invalide." };
+  const d = await donneesVente(immeubleId);
+  if (!(await peutOuvrirBoite(d.agentId))) {
+    return { ok: false, message: "Seul l'agent qui suit ce bien peut écarter ou remettre un message." };
+  }
   const avant = await exclusDe(immeubleId);
   const apres = exclu ? [...new Set([...avant, cle])].slice(-500) : avant.filter((x) => x !== cle);
   await patch("bo_immeuble", immeubleId, { [CLE_EXCLUS]: apres });

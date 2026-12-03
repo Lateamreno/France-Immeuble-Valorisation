@@ -60,9 +60,11 @@ const fournisseurDe = (imapHost?: string) =>
     /* Rien de branché : on propose le cas courant de l'agence. */
     : "ovh-pro";
 
-export function EcranReglages({ boites, chiffrementOk }: {
+export function EcranReglages({ boites, chiffrementOk, reglable }: {
   boites: BoiteAffichee[];
   chiffrementOk: boolean;
+  /** Marc-Antoine seul règle les boîtes (MAV, 03/12) ; un agent voit et vérifie la sienne. */
+  reglable: boolean;
 }) {
   return (
     <div className="rgl">
@@ -76,8 +78,15 @@ export function EcranReglages({ boites, chiffrementOk }: {
           Retour aux mails
         </Link>
         <h1>Boîtes e-mail</h1>
+        {!reglable && (
+          <p className="rgl-lecture">
+            Les boîtes e-mail sont réglées par Marc-Antoine : vous pouvez vérifier la connexion de
+            la vôtre, pas en changer l&apos;adresse ni le mot de passe. Si le mot de passe de votre
+            boîte a changé, prévenez-le.
+          </p>
+        )}
         <p>
-          Chaque commercial branche sa propre boîte. L&apos;application lit et écrit
+          Chaque commercial a sa propre boîte. L&apos;application lit et écrit
           directement dessus : un message lu sur le téléphone apparaît lu ici, et un
           message supprimé ici disparaît du téléphone.
         </p>
@@ -98,7 +107,7 @@ export function EcranReglages({ boites, chiffrementOk }: {
       )}
 
       <div className="rgl-liste">
-        {boites.map((b) => <Carte key={b.agentId} b={b} actif={chiffrementOk} />)}
+        {boites.map((b) => <Carte key={b.agentId} b={b} actif={chiffrementOk} reglable={reglable} />)}
       </div>
     </div>
   );
@@ -138,8 +147,8 @@ function EnvoisAilleurs({ agentId }: { agentId: string }) {
   );
 }
 
-function Carte({ b, actif }: { b: BoiteAffichee; actif: boolean }) {
-  const [ouvert, setOuvert] = useState(!b.adresse);
+function Carte({ b, actif, reglable }: { b: BoiteAffichee; actif: boolean; reglable: boolean }) {
+  const [ouvert, setOuvert] = useState(!b.adresse || !reglable);
   const [fournisseur, setFournisseur] = useState(fournisseurDe(b.imapHost));
   const f = FOURNISSEURS.find((x) => x.cle === fournisseur) ?? FOURNISSEURS[0];
 
@@ -207,7 +216,29 @@ function Carte({ b, actif }: { b: BoiteAffichee; actif: boolean }) {
         <span className="rgl-chev">{ouvert ? "˄" : "˅"}</span>
       </header>
 
-      {ouvert && (
+      {ouvert && !reglable && (
+        <div className="rgl-b">
+          <p className="rgl-note">
+            {b.adresse
+              ? <>Réception <b>{b.imapHost ?? "—"}:{b.imapPort ?? "—"}</b> · envoi <b>{b.smtpHost ?? "—"}:{b.smtpPort ?? "—"}</b>.</>
+              : <>Aucune boîte branchée : Marc-Antoine la branche pour vous.</>}
+          </p>
+          {b.adresse && <EnvoisAilleurs agentId={b.agentId} />}
+          {verdict && (
+            <div className={verdict.ok ? "rgl-ok" : "dif-avis"} style={{ marginTop: 10 }}>{verdict.texte}</div>
+          )}
+          {b.adresse && (
+            <div className="rgl-f">
+              <span style={{ flex: 1 }} />
+              <button type="button" className="fadd" disabled={pending} onClick={verifier}>
+                Vérifier la connexion
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {ouvert && reglable && (
         <div className="rgl-b">
           <div className="rgl-duo">
             <label><span>Fournisseur</span>
