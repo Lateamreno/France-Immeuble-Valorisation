@@ -718,11 +718,15 @@ function Echanges({ d, immeubleId, tour: tourVente, onEcrire }: {
                     <span className="sv2-obj"><b>{e.objet}</b><i>{e.extrait}</i></span>
                     {e.pj > 0 && <span className="sv2-pj" title={`${e.pj} pièce${e.pj > 1 ? "s" : ""} jointe${e.pj > 1 ? "s" : ""}`}>📎 {e.pj}</span>}
                   </button>
-                  <button type="button" className="sv2-ecarter" disabled={pendingEx}
-                    title={estEcarte(e) ? "Remettre ce message dans le suivi" : "Écarter ce message : il n'a rien à faire dans le suivi de cette vente"}
-                    onClick={() => ecarter(e.cle, !estEcarte(e))}>
-                    {estEcarte(e) ? "Remettre" : "Écarter"}
-                  </button>
+                  {/* MAV, 03/12 : les collègues voient les échanges, seul
+                      l'agent du bien (et Marc-Antoine) les écarte. */}
+                  {r.peutEcarter && (
+                    <button type="button" className="sv2-ecarter" disabled={pendingEx}
+                      title={estEcarte(e) ? "Remettre ce message dans le suivi" : "Écarter ce message : il n'a rien à faire dans le suivi de cette vente"}
+                      onClick={() => ecarter(e.cle, !estEcarte(e))}>
+                      {estEcarte(e) ? "Remettre" : "Écarter"}
+                    </button>
+                  )}
                   {ouvert === k && (
                     <div className="sv2-corps">
                       {!message ? <span className="mhint">Ouverture…</span>

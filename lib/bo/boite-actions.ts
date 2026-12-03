@@ -13,7 +13,7 @@ import {
   deplacer, envoisAilleurs, envoyerDepuis, lireMessage, listerMessages, marquerLus, marquerRepondu, rapatrierEnvois,
   telechargerPiece, messageClair, verifier, type EnvoisAilleurs, type RoleDossier,
 } from "@/lib/mails/client";
-import { peutOuvrirBoite } from "@/lib/auth/comptes";
+import { estMav, peutOuvrirBoite } from "@/lib/auth/comptes";
 import { getAgents } from "@/lib/bubble/server";
 import { CLE_VERSION, VERSION_DOSSIERS } from "@/lib/mails/dossiers";
 
@@ -49,6 +49,17 @@ const PAS_LA_VOTRE = "Ce n'est pas votre boîte e-mail.";
 /** Refuse tout geste sur la boîte d'un collègue (MAV, 02/12). */
 async function garder(agentId: string) {
   if (!(await peutOuvrirBoite(agentId))) throw new Error(PAS_LA_VOTRE);
+}
+
+/**
+ * Régler une boîte — adresse, serveurs, mot de passe — ou la débrancher : à
+ * Marc-Antoine seul (MAV, 03/12 : « pour les e-mails je préfère pas, car je
+ * veux avoir accès à leurs e-mails tout le temps »). Un agent lit, range,
+ * écrit et vérifie SA boîte ; il n'en change pas le mot de passe.
+ */
+const REGLAGE_MAV = "Seul Marc-Antoine règle les boîtes e-mail. Si le mot de passe de votre boîte a changé, prévenez-le.";
+async function garderReglage() {
+  if (!(await estMav())) throw new Error(REGLAGE_MAV);
 }
 
 /** La boîte de l'agent, résolue avec les agents connus — si la personne
@@ -89,6 +100,8 @@ export type Reglage = {
  */
 export async function verifierBoite(r: Reglage) {
   if (!(await peutOuvrirBoite(r.agentId))) return { ok: false as const, erreur: PAS_LA_VOTRE };
+  /* Essayer un autre mot de passe, c'est déjà régler la boîte. */
+  if (r.motDePasse && !(await estMav())) return { ok: false as const, erreur: REGLAGE_MAV };
   if (!r.motDePasse) {
     /* Sans mot de passe neuf, on teste celui déjà en base. */
     try {
@@ -119,6 +132,7 @@ export async function verifierBoite(r: Reglage) {
  */
 export async function enregistrerBoite(r: Reglage) {
   await garder(r.agentId);
+  await garderReglage();
   if (r.motDePasse && !chiffrementDisponible()) {
     throw new Error(
       "MAIL_CRYPTO_KEY absente : impossible de chiffrer le mot de passe, donc impossible de l'enregistrer.",
@@ -203,6 +217,7 @@ export async function rapatrierEnvoisBoite(agentId: string): Promise<{ ok: boole
 
 export async function supprimerBoite(agentId: string) {
   await garder(agentId);
+  await garderReglage();
   BOITES.delete(agentId);
   await ecrire(`fi_boite_agent?agent_id=eq.${encodeURIComponent(agentId)}`, { method: "DELETE" });
   revalidatePath("/mails");

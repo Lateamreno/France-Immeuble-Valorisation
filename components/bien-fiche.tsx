@@ -502,6 +502,10 @@ export function BienFiche({
       });
     } else {
       setSect(k);
+      /* MAV, 03/12 : « si je clique sur état locatif j'arrive sur état
+         locatif », pas sur le dernier sous-onglet vu (Baux, Étude découpe…).
+         Le retour arrière, lui, garde sa place : il passe par l'adresse. */
+      if (k === "locatif") setSous((p) => ({ ...p, locatif: "lots" }));
       setPlies((p) => { const n = new Set(p); n.delete(k); return n; });
     }
   };
@@ -812,6 +816,16 @@ export function BienFiche({
                 {s.key === "emplacement" && <CopieAdresse b={b} />}
                 <span className="right">{s.indicator}</span>
               </button>
+              {/* MAV, 03/12 : « un sous-menu dans l'onglet état locatif de la
+                  sidebar avec découpe, pour qu'on arrive sur le bon truc
+                  direct ». Rubrique fermée, l'étude de découpe reste à un clic. */}
+              {s.key === "locatif" && sect !== "locatif" && (
+                <button type="button" className="srow2 sub"
+                  onClick={() => { setSous((p) => ({ ...p, locatif: "etude" })); setSect("locatif"); }}>
+                  <Picto nom="etude" />
+                  Étude découpe
+                </button>
+              )}
               {sect === s.key && !plies.has(s.key) && SOUS_ONGLETS[s.key]?.map((o) => (
                 <button key={o.key} type="button"
                   className={`srow2 sub${(sous[s.key] ?? SOUS_ONGLETS[s.key]![0].key) === o.key ? " on" : ""}`}

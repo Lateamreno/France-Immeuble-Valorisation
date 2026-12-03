@@ -177,6 +177,6 @@ test("coût d'une lecture : jetons lus et écrits au prix du modèle", () => {
   assert.equal(coutLecture(1_000_000, 0), 4);
   assert.equal(coutLecture(0, 1_000_000), 20);
   assert.equal(coutLecture(120_000, 12_000), 0.72);
-  assert.equal(phraseConso({ appels: 2, entree: 120000, sortie: 12000, cout_usd: 0.72 }), "environ 0,72 $ (120 000 jetons lus, 12 000 écrits, 2 appels)");
-  assert.equal(phraseConso({ appels: 1, entree: 900, sortie: 50, cout_usd: 0 }), "environ 0,00 $ (900 jetons lus, 50 écrits, 1 appel)");
+  assert.equal(phraseConso({ appels: 2, entree: 120000, sortie: 12000, cout_usd: 0.72 }), "environ 0,62 € (0,72 $ — 120 000 jetons lus, 12 000 écrits, 2 appels)");
+  assert.equal(phraseConso({ appels: 1, entree: 900, sortie: 50, cout_usd: 0 }), "environ 0,00 € (0,00 $ — 900 jetons lus, 50 écrits, 1 appel)");
 });

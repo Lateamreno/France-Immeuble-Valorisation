@@ -10,7 +10,7 @@
 // totales du bien en cliquant sur ce dont j'ai besoin ».
 import { EtudeDecoupe } from "@/components/etude-decoupe";
 import { VenteParLot } from "@/components/scission";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import type { BienData } from "@/lib/bubble/server";
 import { Picto } from "@/components/pictos";
 import { euros, S } from "@/lib/format";
@@ -407,7 +407,7 @@ function ChargesTab({ b }: { b: BienData }) {
    du tableau des lots (#379), mais le rail y mène directement (#507) :
    « c'est pratique de pouvoir y avoir accès direct ». */
 export const ONGLETS_LOCATIF = [
-  { key: "lots", label: "Lots" },
+  { key: "lots", label: "État locatif" },
   { key: "baux", label: "Baux" },
   { key: "locataires", label: "Locataires" },
   { key: "valeurs", label: "Valeurs" },
@@ -441,15 +441,16 @@ export function LocatifTabs({ b, tab: pilote, onTab }: {
   const onglet = tab === "charges" ? "charges" : tab === "etude" ? "etude" : "lots";
   const { vue, colonnes, setVue, basculer } = useVueLocatif();
   /* Le rail choisit la vue : « Baux » et « Locataires » ouvrent le tableau
-     sur la leur, « Lots » le ramène à l'état locatif s'il montrait l'une
-     des deux (une vue composée à la main, elle, est gardée). À l'ouverture,
-     « lots » ne touche pas la vue mémorisée. */
-  const premier = useRef(true);
+     sur la leur, « État locatif » le ramène à la base s'il montrait l'une
+     des autres (une vue composée à la main, elle, est gardée). */
   useEffect(() => {
-    const ouverture = premier.current;
-    premier.current = false;
     if (tab === "baux" || tab === "locataires" || tab === "valeurs" || tab === "copro") { if (vue !== tab) setVue(tab); }
-    else if (!ouverture && tab === "lots" && (vue === "baux" || vue === "locataires" || vue === "valeurs" || vue === "copro")) setVue("base");
+    /* MAV, 03/12 : « quand j'arrive sur l'état locatif il me met sur le volet
+       découpe, ou locataires, ou baux […] si je clique sur état locatif
+       j'arrive sur état locatif ». La vue mémorisée ne survit donc plus à
+       l'ouverture : on arrive sur la base. Seule une vue composée à la main
+       (« Colonnes ▾ ») est gardée — c'est encore l'état locatif, à sa façon. */
+    else if (tab === "lots" && (vue === "baux" || vue === "locataires" || vue === "valeurs" || vue === "copro")) setVue("base");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
   const compte: Record<(typeof VUES_LISTE)[number]["key"], number> = {

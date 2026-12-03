@@ -150,6 +150,8 @@ export function LecturePluIa({ immeubleId, im, actuel, localise, onReprendre }: 
             <p>
               La zone et son type sont pris au Géoportail de l&apos;urbanisme. L&apos;emprise et la hauteur sont lues dans le
               règlement, chacune avec l&apos;extrait qui la justifie et la page où le retrouver. Rien n&apos;est enregistré sans vous.
+              {/* MAV, 03/12 : dire le coût en euros avant de lancer. */}
+              {" "}Une lecture coûte de l&apos;ordre de 0,50 à 1,50 € ; le coût exact s&apos;affiche ensuite.
             </p>
           </div>
           <button type="button" className="terr-auto plu-go" disabled={enCours || !localise} onClick={lancer}>

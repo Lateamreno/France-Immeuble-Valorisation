@@ -289,10 +289,18 @@ export function coutLecture(entree: number, sortie: number): number {
   return Math.round(((entree * PRIX_ENTREE_USD + sortie * PRIX_SORTIE_USD) / 1e6) * 100) / 100;
 }
 
-/** « environ 0,62 $ (112 000 jetons lus, 9 400 écrits, 2 appels) » */
+/**
+ * Le dollar en euros, pour dire le coût dans la monnaie de MAV (03/12 : « tu
+ * ne m'as pas dit le coût en jetons converti en euros »). Un ordre de
+ * grandeur, pas un cours du jour : la facture, en dollars, fait foi.
+ */
+export const EUROS_PAR_DOLLAR = 0.86;
+
+/** « environ 0,62 € (0,72 $ — 120 000 jetons lus, 12 000 écrits, 2 appels) » */
 export function phraseConso(c: ConsoLecture): string {
   const n = (v: number) => Math.round(v).toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, " ");
-  return `environ ${c.cout_usd.toFixed(2).replace(".", ",")} $ (${n(c.entree)} jetons lus, ${n(c.sortie)} écrits, ${c.appels} appel${c.appels > 1 ? "s" : ""})`;
+  const v = (x: number) => x.toFixed(2).replace(".", ",");
+  return `environ ${v(c.cout_usd * EUROS_PAR_DOLLAR)} € (${v(c.cout_usd)} $ — ${n(c.entree)} jetons lus, ${n(c.sortie)} écrits, ${c.appels} appel${c.appels > 1 ? "s" : ""})`;
 }
 
 /** Un bloc de la réponse : son texte, et les passages du PDF qu'il cite. */

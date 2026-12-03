@@ -10248,3 +10248,5 @@ body.doc-bloque-actif .doc-bloque, body.doc-bloque-actif .doc-bloque * , body.do
 .fen-reduite-b:hover, .fen-reduite-t:hover { background: rgba(255,255,255,.12); }
 /* Des fenêtres réduites posées sur la barre du bas : le bouton « Signaler un écart » monte d'un cran. */
 body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
+/* MAV, 03/12 : un agent voit sa boîte, Marc-Antoine la règle. */
+.rgl-lecture { margin: 0 0 10px; padding: 10px 12px; border-radius: 8px; background: #fffbeb; border: 1px solid #fde68a; color: #78350f; font-size: 13px; line-height: 1.5; }
