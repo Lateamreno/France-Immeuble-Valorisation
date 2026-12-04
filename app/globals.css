@@ -10235,9 +10235,7 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 .kgo.plein-vert:hover { filter: brightness(.95); }
 .cm-bas { display: flex; justify-content: flex-end; gap: 8px; }
 
-/* Bail ferme : sa durée en années, à côté du type (MAV, 04/12 : « Ferme 12 ans »). */
-td:has(> .bail-ferme) { white-space: nowrap; }
-td:has(> .bail-ferme) > select.lcell { width: auto; display: inline-block; }
-.bail-ferme { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; vertical-align: middle; }
-.bail-ferme input.lcell { width: 30px; text-align: right; padding: 0 3px; }
-.bail-ferme i { font-style: normal; font-size: 11.5px; color: var(--gray-txt); }
+/* Bail ferme (MAV, 04/12) : « Ferme — durée ? » tant que la durée manque. */
+.lot-avec.a-dire { color: var(--orange); }
+.lcell.lot-avec.ferme { color: var(--slate); font-weight: 600; font-size: 12.5px; letter-spacing: -.1px; }
+.lcell.lot-avec.ferme.a-dire { color: var(--orange); }
