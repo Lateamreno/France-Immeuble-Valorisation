@@ -1,4 +1,5 @@
 import { ventilerHai } from "@/lib/bareme";
+import { rendementMethode } from "./dossier-limitant";
 // Dossier d'estimation — les 6 pages envoyées au propriétaire.
 //
 // Tout se reconstruit depuis l'enregistrement d'estimation, jamais depuis la
@@ -159,7 +160,6 @@ export function construireDossier(
     renta: 0,
   };
   parM2.m2 = carrez > 0 ? parM2.prix / carrez : 0;
-  parM2.renta = parM2.prix > 0 ? (loyers / parM2.prix) * 100 : 0;
   /* Retour #486 : « dans la définition du facteur limitant tu t'es basé sur
      le loyer actuel et non le potentiel après travaux ». Même logique que la
      méthode au m² : l'acquéreur qui paie le rendement du secteur l'obtient
@@ -167,6 +167,13 @@ export function construireDossier(
      valorisent donc, et les travaux se retranchent. Sans loyer potentiel
      saisi, les loyers en place font foi. */
   const loyersValo = loyersMax > 0 ? loyersMax : loyers;
+  /* MAV, 04/12 : « c'est chelou, le rendement est plus faible pour un prix
+     plus faible ». La ligne « Prix au m² » divisait les loyers EN PLACE par le
+     prix seul, quand la ligne « Rendement » vaut loyers POTENTIELS ÷ (prix +
+     travaux) : deux règles dans un même tableau, un prix plus bas sortait un
+     rendement plus bas. Une seule règle désormais, celle que la légende
+     annonce. */
+  parM2.renta = rendementMethode(loyersValo, parM2.prix, travaux);
   const parRenta = {
     prix: refRenta > 0 ? Math.max(0, Math.round((loyersValo / (refRenta / 100) - travaux) / 1000) * 1000) : 0,
     renta: refRenta,
@@ -290,3 +297,4 @@ export function photoUrl(u: string, rogner?: boolean) {
   if (u.startsWith("storage:")) return `/api/photo?s=${encodeURIComponent(u.slice("storage:".length))}${t}`;
   return `/api/photo?u=${encodeURIComponent(u.startsWith("//") ? `https:${u}` : u)}${t}`;
 }
+
