@@ -10128,7 +10128,8 @@ button.rep-bloc-h { width: 100%; border: 0; background: none; cursor: pointer; t
 .rgl-ptl-d { margin: 6px 0 0; padding-left: 18px; font-weight: 400; }
 
 /* #641 — la couleur de chaque agent (Réglages › Équipe). */
-.eqp-photo { display: inline-flex; align-items: center; gap: 6px; }
+.eqp-photo { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-wrap: nowrap; }
+.eqp-photo .fadd { height: 26px; padding: 0 9px; font-size: 11px; flex: none; }
 .eqp-photo img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line); }
 .eqp-photo-vide { width: 34px; height: 34px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--chip); color: var(--gray-lt); }
 .eqp-photo label.fadd { cursor: pointer; }

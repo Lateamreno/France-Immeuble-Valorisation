@@ -3700,7 +3700,7 @@ export async function repartitionDes(ids: string[]): Promise<Map<string, NonNull
 /** Les clés d'une recherche que l'écran et le moteur de matching lisent. */
 const CHAMPS_RECHERCHE = [
   "ACHETEUR", "SUIVI", "Cible", "Destinations", "IMMEUBLES_hidden", "IMMEUBLEs_proposed", "MANDATs", "Note",
-  "agent", "archived", "standby", "commentaire", "dpts", "villes", "email", "phone", "occup_max", "occup_min",
+  "agent", "archived", "standby", "standby_fin", "standby_motif", "standby_start", "commentaire", "dpts", "villes", "email", "phone", "occup_max", "occup_min",
   "prix_max", "prix_min", "renta", "surface_max", "surface_min", "Modified Date", "Created Date",
 ];
 /** Les clés d'un immeuble qu'il faut pour le proposer : critères, statut, libellé. */
