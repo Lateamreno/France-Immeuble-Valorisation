@@ -885,16 +885,20 @@ function Resultats({
             Matching en cours
             <span className="cm-enc">{ciblees.length} ciblés</span>
             <span className="sp" style={{ flex: 1 }} />
-            <button className="fadd" type="button" onClick={onFermer}
-              title="Jeter cette sélection et repartir de zéro">Abandonner</button>
-            <button className="fadd" type="button" onClick={onRelancer}>Relancer une recherche</button>
+            {/* Retour #649 : Commercialiser en vert, en haut à droite ;
+                Abandonner (rouge) et Relancer une recherche (jaune) en bas à droite. */}
             <button
-              className="kgo" type="button" disabled={pending || ciblees.length === 0}
+              className="kgo plein-vert" type="button" disabled={pending || ciblees.length === 0}
               style={pending || ciblees.length === 0 ? { opacity: 0.5 } : undefined}
               onClick={() => enregistrer(() => setAssistant(true))}
             ><span className="ch">›</span> Commercialiser</button>
           </div>
           <CriteresMatching r={resume} />
+          <div className="cm-bas">
+            <button className="fadd danger" type="button" onClick={onFermer}
+              title="Jeter cette sélection et repartir de zéro">Abandonner</button>
+            <button className="fadd jaune" type="button" onClick={onRelancer}>Relancer une recherche</button>
+          </div>
         </div>
         <ComptesGrades parGrade={comptes.parGrade} total={comptes.total} compact />
       </div>

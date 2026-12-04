@@ -10259,3 +10259,12 @@ body.doc-bloque-actif .doc-bloque, body.doc-bloque-actif .doc-bloque * , body.do
 body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 /* MAV, 03/12 : un agent voit sa boîte, Marc-Antoine la règle. */
 .rgl-lecture { margin: 0 0 10px; padding: 10px 12px; border-radius: 8px; background: #fffbeb; border: 1px solid #fde68a; color: #78350f; font-size: 13px; line-height: 1.5; }
+
+/* Retours #649 et #650 : couleurs des boutons de proposition et du matching. */
+.acx-add.ardoise { background: var(--slate); border-color: var(--slate); color: #fff; }
+.acx-add.ardoise:hover { background: #3a3f47; border-color: #3a3f47; color: #fff; }
+.acx-add.jaune, .fadd.jaune { background: #f5c518; border-color: #e0b20f; color: #3d3100; }
+.acx-add.jaune:hover, .fadd.jaune:hover { background: #e9b90c; border-color: #d3a50a; color: #3d3100; }
+.kgo.plein-vert { background: var(--green); border-color: var(--green); color: #fff; }
+.kgo.plein-vert:hover { filter: brightness(.95); }
+.cm-bas { display: flex; justify-content: flex-end; gap: 8px; }

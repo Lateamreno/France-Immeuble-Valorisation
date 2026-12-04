@@ -6439,10 +6439,11 @@ export type ImmeubleTrouve = {
  * on rend les immeubles en commercialisation, les seuls qu'on propose vraiment
  * — c'est le cas courant, et il évite une page blanche.
  */
-export async function chercherImmeubles(q: string, pour?: "offre"): Promise<ImmeubleTrouve[]> {
+export async function chercherImmeubles(q: string, pour?: "offre" | "proposition"): Promise<ImmeubleTrouve[]> {
   const { chercherImmeublesBO } = await import("@/lib/bubble/server");
-  /* Pour une offre (#445) : sous mandat et déjà distribué, rien d'autre. */
-  return chercherImmeublesBO(q, { sousMandat: pour === "offre" });
+  /* Pour une offre (#445) : sous mandat et déjà distribué, rien d'autre.
+     Pour une proposition (#652) : sous mandat, avec un dossier. */
+  return chercherImmeublesBO(q, { sousMandat: pour === "offre", aProposer: pour === "proposition" });
 }
 
 /**

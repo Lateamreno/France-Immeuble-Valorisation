@@ -1436,7 +1436,35 @@ export async function getBien(id: string): Promise<BienData | null> {
     dossiers: [...dossiers].sort((a, b) => Number(b.version ?? 0) - Number(a.version ?? 0)),
     propositions: { total: propositions.remaining + propositions.results.length, rows: propositions.results },
     visites: [...visites].sort((a, b) => String(b.date ?? "").localeCompare(String(a.date ?? ""))),
-    offres: [...offres].sort((a, b) => String(b.date ?? "").localeCompare(String(a.date ?? ""))),
+    offres: await (async () => {
+      /* Retour #648 (MAV, 02/12) : « il faut que j'aie l'acquéreur, que je
+         puisse voir son nom et cliquer sur sa fiche ». L'offre ne porte que
+         l'identifiant (`ACHETEURs`) : on y joint sa vignette. */
+      const premierAcq = (o: Record<string, unknown>) => (Array.isArray(o.ACHETEURs) ? String(o.ACHETEURs[0] ?? "") : "");
+      const acq = await contactMap(offres.map(premierAcq)).catch(() => new Map<string, Record<string, unknown>>());
+      return [...offres]
+        .sort((a, b) => String(b.date ?? "").localeCompare(String(a.date ?? "")))
+        .map((o) => {
+          const c = acq.get(premierAcq(o));
+          if (!c) return o;
+          const civ = S2(c["Civilité"]);
+          const prenom = S2(c["prénom"]);
+          const nomFamille = S2(c.nom)?.toUpperCase();
+          return {
+            ...o,
+            _acheteur: {
+              id: String(c._id),
+              nom: [civ === "Monsieur" ? "M." : civ === "Madame" ? "Mme" : civ, prenom, nomFamille].filter(Boolean).join(" ") || S2(c.email) || "Acquéreur",
+              prenom, nomFamille,
+              tel: S2(c.portable_formatted) ?? S2(c.portable) ?? S2(c.fixe_formatted) ?? S2(c.fixe),
+              email: S2(c.email),
+              immeubles: Array.isArray(c.IMMEUBLES) ? c.IMMEUBLES.length : 0,
+              recherches: Array.isArray(c.RECHERCHEs) ? c.RECHERCHEs.length : 0,
+              note: S2(c.Note),
+            },
+          };
+        });
+    })(),
   };
 }
 
@@ -2783,9 +2811,16 @@ export function motsRecherche(q: string): string[] {
  * Le filtre PostgREST correspondant : un ET de OU — un OU par mot, sur toutes
  * les colonnes interrogées. Rend `null` quand il n'y a rien à chercher.
  */
+/** Comme `fi_sans_accents` en base : minuscules, accents ôtés, œ → o, æ → a. */
+export const sansAccents = (t: string) =>
+  t.toLowerCase().replace(/œ/g, "o").replace(/æ/g, "a").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
 export function filtreMots(champs: string[], mots: string[]): [string, string] | null {
   if (!mots.length || !champs.length) return null;
-  const liste = (m: string) => champs.map((c) => `data->>${c}.ilike.*${m}*`).join(",");
+  /* Retour #651 : « je veux ne pas avoir à écrire les accents ». Chaque mot
+     est aussi cherché, sans accents, dans la colonne `cherche` que la base
+     calcule sans accents (immeubles, contacts, mandats, propositions). */
+  const liste = (m: string) => [...champs.map((c) => `data->>${c}.ilike.*${m}*`), `cherche.ilike.*${sansAccents(m)}*`].join(",");
   if (mots.length === 1) return ["or", `(${liste(mots[0])})`];
   return ["and", `(${mots.map((m) => `or(${liste(m)})`).join(",")})`];
 }
@@ -3831,6 +3866,22 @@ export async function listRecherchesBO(
  * Les immeubles qui ont au moins une proposition encore vivante (ni refusée,
  * ni archivée) : ceux qu'on a vraiment distribués à des acquéreurs.
  */
+/** Les immeubles qui ont au moins un dossier de présentation (retour #652). */
+async function immeublesAvecDossier(ids: string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (!USE_SB || ids.length === 0) return out;
+  for (let i = 0; i < ids.length; i += 100) {
+    const lot = ids.slice(i, i + 100).map((x) => `"${x.replace(/"/g, "")}"`).join(",");
+    const res = await fetch(`${SB_URL}/rest/v1/bo_dossier?select=im:data->>IMMEUBLE&data->>IMMEUBLE=in.(${encodeURIComponent(lot)})&limit=1000`, {
+      headers: { apikey: SB_KEY!, Authorization: `Bearer ${SB_KEY!}` },
+      cache: "no-store",
+    }).catch(() => null);
+    if (!res?.ok) continue;
+    for (const r of (await res.json()) as { im: string | null }[]) if (r.im) out.add(r.im);
+  }
+  return out;
+}
+
 async function immeublesAvecPropositionsVivantes(ids: string[]): Promise<Set<string>> {
   const out = new Set<string>();
   if (!USE_SB || ids.length === 0) return out;
@@ -3854,7 +3905,7 @@ async function immeublesAvecPropositionsVivantes(ids: string[]): Promise<Set<str
   return out;
 }
 
-export async function chercherImmeublesBO(q: string, opts: { sousMandat?: boolean } = {}) {
+export async function chercherImmeublesBO(q: string, opts: { sousMandat?: boolean; aProposer?: boolean } = {}) {
   await loadInitials();
   const mots = motsRecherche(q);
   const carte = (im: Record<string, unknown>) => ({
@@ -3871,6 +3922,15 @@ export async function chercherImmeublesBO(q: string, opts: { sousMandat?: boolea
      qu'on a distribué à nos clients ». Sous mandat ET au moins une proposition
      vivante — tous les immeubles, « ça sert à rien ». */
   const retenir = async (liste: Record<string, unknown>[]) => {
+    /* Retour #652 (MAV, 03/12) : pour une proposition, « ça sert à rien de me
+       proposer les immeubles qui n'ont pas de dossier ou qui ne sont pas sous
+       mandat » — ni une estimation, ni un formulaire. Sous mandat (statut 4
+       à 7) ET au moins un dossier. */
+    if (opts.aProposer) {
+      const candidats = liste.filter((im) => { const r = statutOf(im); return r >= 4 && r <= 7; });
+      const avec = await immeublesAvecDossier(candidats.map((im) => String(im._id)));
+      return candidats.filter((im) => avec.has(String(im._id)));
+    }
     if (!opts.sousMandat) return liste;
     const candidats = liste.filter(enVente);
     const vivants = await immeublesAvecPropositionsVivantes(candidats.map((im) => String(im._id)));

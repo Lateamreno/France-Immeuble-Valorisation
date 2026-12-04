@@ -19,6 +19,7 @@ import {
 import { MOTIFS_ARCHIVAGE } from "@/lib/referentiels";
 import { regrouperLots } from "@/lib/bo/scission";
 import { VICTOIRE } from "@/lib/bo/victoire";
+import { ModaleProposition } from "@/components/actions-rapides";
 import { confierAVictoire, reprendreDeVictoire } from "@/lib/bo/victoire-actions";
 
 const COL_IC: Record<KCol["icon"], React.ReactNode> = {
@@ -58,6 +59,7 @@ export function Card({
   const [menu, setMenu] = useState(false);
   const [hist, setHist] = useState(false);
   const [moyen, setMoyen] = useState(false);
+  const [proposer, setProposer] = useState(false);
   const [transfert, setTransfert] = useState(false);
   const [refus, setRefus] = useState<string | null>(null);
   const [archivage, setArchivage] = useState(false);
@@ -323,6 +325,15 @@ export function Card({
                 <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" /><path d="M5 8v12h14V8M10 12h4" /></svg>
                 Archiver
               </button>
+              {/* Retour #647 (MAV, 02/12) : « mets-moi un bouton pour faire une
+                  proposition à un acquéreur » — sur un bien en vente (cadrage
+                  du 04/12 : « Envoyer le dossier à un acquéreur »). */}
+              {(c.statutNum ?? 0) >= 5 && (c.statutNum ?? 0) <= 7 && (
+                <button type="button" onClick={() => { setMenu(false); setProposer(true); }}>
+                  <svg viewBox="0 0 24 24"><path d="m3 11 18-8-8 18-2-8z" /></svg>
+                  Envoyer le dossier à un acquéreur
+                </button>
+              )}
               <button type="button" onClick={() => { setMenu(false); setTransfert(true); }}>
                 <svg viewBox="0 0 24 24"><path d="M4 12h14M13 7l5 5-5 5" /></svg>
                 Transférer à un collègue
@@ -457,6 +468,9 @@ export function Card({
         />
       )}
 
+      {proposer && (
+        <ModaleProposition bien={{ id: c.id, libelle: [c.ville, c.adresse].filter(Boolean).join(" - ") || "Immeuble" }} onFermer={() => setProposer(false)} />
+      )}
       {transfert && (
         <ModaleTransfert
           bien={{ ville: c.ville, adresse: c.adresse, contact: c.contact, photoUrl: c.photoUrl, initiales: c.rvText, initialesCouleur: c.rvCouleur, note: c.note }}

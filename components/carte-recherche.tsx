@@ -171,7 +171,10 @@ export function CarteRecherche({
           )}
           {mention && <span className="rc-mention">● {mention}</span>}
           {!mention && r.attente && (
-            <span className="rc-mention att">● En attente{r.attente.fin ? ` jusqu'au ${r.attente.fin}` : ""}</span>
+            /* Retour #653 : jusqu'à quand, et pourquoi si on l'a dit. */
+            <span className="rc-mention att" title={r.attente.motif ? `Motif : ${r.attente.motif}` : undefined}>
+              ● En attente {r.attente.fin ? `jusqu'au ${r.attente.fin}` : "sans date"}{r.attente.motif ? ` — ${r.attente.motif}` : ""}
+            </span>
           )}
         </div>
 

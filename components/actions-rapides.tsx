@@ -63,7 +63,7 @@ function ChoixBien({
   onChoisir: (b: Bien | undefined) => void;
   /** Retour #445 : pour une offre, seuls les immeubles sous mandat déjà
    *  distribués ont un sens. */
-  pour?: "offre";
+  pour?: "offre" | "proposition";
   /** Les biens déjà dans la proposition : inutile de les reproposer. */
   exclure?: string[];
   libelleChanger?: string;
@@ -110,7 +110,9 @@ function ChoixBien({
           <div className="fempty">
             {pour === "offre"
               ? "Aucun immeuble sous mandat déjà distribué ne correspond."
-              : "Aucun immeuble ne correspond."}
+              : pour === "proposition"
+                ? "Aucun immeuble sous mandat avec un dossier ne correspond."
+                : "Aucun immeuble ne correspond."}
           </div>
         )}
         {/* Retour #449 : « un peu de couleur dans le popup ». Le statut prend
@@ -392,7 +394,7 @@ export function ModaleProposition({
         {chargement && <div className="fempty">Lecture du bien…</div>}
         {choix && (
           <>
-            <ChoixBien onChoisir={ajouterBien} exclure={biens.map((b) => b.id)} />
+            <ChoixBien onChoisir={ajouterBien} exclure={biens.map((b) => b.id)} pour="proposition" />
             {biens.length > 0 && (
               <button type="button" className="fadd" style={{ marginTop: 6 }} onClick={() => setChoix(false)}>Annuler l&apos;ajout</button>
             )}
