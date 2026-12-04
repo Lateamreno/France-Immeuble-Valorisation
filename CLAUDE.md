@@ -1040,9 +1040,9 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   **sans aucun nom**, le rendement, la taxe foncière, les mentions d'agence et
   l'appel à l'agent ; « Ce qui partira », la conformité, puis le suivi (statut,
   note de qualité, vues, contacts). Un texte retouché est gardé tel quel.
-- **L'étiquette de la première photo dit ce qu'elle mesure** : « Rendement
-  brut » (loyers en place ÷ prix honoraires inclus) ; pour un bien vide,
-  « Rendement potentiel », jamais un potentiel présenté comme un rendement.
+- **L'étiquette de la première photo dit ce qu'elle mesure** : depuis le
+  04/12, toujours « Rendement potentiel » (loyers au prix de marché ÷ prix
+  honoraires inclus, travaux compris) — voir plus bas.
 - **Photos** : les portails les téléchargent par adresse. Des copies à
   1 600 px vont dans le seau **public** `annonces` au clic « Publier » et en
   sortent au retrait. Une **capture Street View est écartée** (§7.8). Ne
@@ -1052,7 +1052,8 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   la commune seule. **Exception SeLoger (leur réponse du 04/12, relayée par
   MAV)** : avec la rue partent aussi le numéro, le code INSEE et le point GPS
   (longitude d'abord), que SeLoger n'affiche jamais en précision PARTIAL — il
-  les demande pour une adresse complète. Leboncoin : jamais le numéro.
+  les demande pour une adresse complète. Leboncoin : pas de numéro (voir
+  plus bas).
 - **DPE** (MAV, 01/12) : les portails n'ont qu'une case ; elle porte la
   **meilleure** lettre des lots, le texte détaille le DPE de chaque lot et
   garde la mention des logements F et G.
