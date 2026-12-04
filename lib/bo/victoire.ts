@@ -79,7 +79,7 @@ export type ContexteVictoire = {
 
 const jjmmaaaa = (s?: string) => {
   const t = date(s);
-  return t === undefined ? undefined : new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" });
+  return t === undefined ? undefined : new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" }).replace(/^1 /, "1er ");
 };
 
 /** « Bonjour Monsieur Dupont, » — sans civilité ni nom, « Bonjour, ». */
@@ -96,16 +96,22 @@ export function salutation(c: ContexteVictoire): string {
  * point », la même à J+7 puis J+15 sans réponse ; jamais un message qui ferme
  * la porte.
  */
+/** « BRUNET » → « Brunet », « FIESCHI-PAUWELS » → « Fieschi-Pauwels ». */
+export const nomPropre = (t: string) => t.trim().toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
+
+/** « de Romain », « d'Antoine », « d'Hélène ». */
+export const de = (t: string) => (/^[aeiouyhàâéèêëîïôöùûü]/i.test(t.trim()) ? `d'${t.trim()}` : `de ${t.trim()}`);
+
 export function messageVictoire(n: number, c: ContexteVictoire): { objet: string; corps: string } {
   const ville = c.ville?.trim();
   const sujet = `Estimation de votre immeuble${ville ? ` de ${ville}` : ""}`;
-  const agent = [c.agentPrenom, c.agentNom].filter(Boolean).join(" ").trim() || "votre conseiller";
-  const prenom = c.agentPrenom?.trim() || agent;
+  const agent = [c.agentPrenom, c.agentNom].filter(Boolean).map((x) => nomPropre(String(x))).join(" ").trim() || "votre conseiller";
+  const prenom = c.agentPrenom?.trim() ? nomPropre(c.agentPrenom) : agent;
   const quand = jjmmaaaa(c.estimationLe);
   const lignes: string[] = [salutation(c), ""];
   if (n === 1) {
     lignes.push(
-      `Je suis Victoire Vauclair, assistante de ${agent} chez France Immeuble. ${prenom} vous a adressé${quand ? ` le ${quand}` : ""} l'estimation de votre immeuble${ville ? ` de ${ville}` : ""}, et je souhaitais m'assurer que vous l'aviez bien reçue.`,
+      `Je suis Victoire Vauclair, assistante ${de(agent)} chez France Immeuble. ${prenom} vous a adressé${quand ? ` le ${quand}` : ""} l'estimation de votre immeuble${ville ? ` de ${ville}` : ""}, et je souhaitais m'assurer que vous l'aviez bien reçue.`,
       "",
       `Votre avis nous intéresse : ${prenom} se tient à votre disposition pour en échanger et faire le point avec vous. Un simple retour à ce message suffit pour convenir d'un moment.`,
     );
@@ -122,7 +128,7 @@ export function messageVictoire(n: number, c: ContexteVictoire): { objet: string
       `Si votre projet a évolué ou s'il n'est plus d'actualité, n'hésitez pas à nous le dire. ${prenom} reste à votre disposition pour en parler, aujourd'hui comme plus tard.`,
     );
   }
-  lignes.push("", "Bien cordialement,", "", "Victoire Vauclair", `Assistante de ${agent}`, "France Immeuble", ...(c.agentTel ? [`Ligne directe de ${prenom} : ${c.agentTel}`] : []));
+  lignes.push("", "Bien cordialement,", "", "Victoire Vauclair", `Assistante ${de(agent)}`, "France Immeuble", ...(c.agentTel ? [`Ligne directe ${de(prenom)} : ${c.agentTel}`] : []));
   return { objet: n === 1 ? sujet : `Re : ${sujet}`, corps: lignes.join("\n") };
 }
 
