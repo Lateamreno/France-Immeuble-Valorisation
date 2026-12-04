@@ -10215,11 +10215,13 @@ button.rep-bloc-h { width: 100%; border: 0; background: none; cursor: pointer; t
 
 /* #641 — la couleur de chaque agent (Réglages › Équipe). */
 .eqp-photo { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-wrap: nowrap; }
-.eqp-photo .fadd { height: 26px; padding: 0 9px; font-size: 11px; flex: none; }
+.eqp-pbtn { flex: none; width: 28px; height: 28px; display: inline-grid; place-items: center; border: 1px solid var(--line); border-radius: 5px; background: #fff; color: var(--slate); cursor: pointer; padding: 0; }
+.eqp-pbtn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.eqp-pbtn:hover { border-color: var(--slate); }
+.eqp-pbtn.rouge { color: var(--red); }
+.eqp-pbtn.off { opacity: .5; pointer-events: none; }
 .eqp-photo img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line); }
 .eqp-photo-vide { width: 34px; height: 34px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--chip); color: var(--gray-lt); }
-.eqp-photo label.fadd { cursor: pointer; }
-.eqp-photo label.off { opacity: .5; pointer-events: none; }
 .eqp-coul { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .eqp-coul input[type=color], .eqp-teintes input[type=color] { width: 26px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: #fff; cursor: pointer; }
 .eqp-teintes { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }

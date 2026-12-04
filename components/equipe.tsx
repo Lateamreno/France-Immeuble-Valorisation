@@ -154,12 +154,21 @@ function PhotoAgent({ ligne, disabled, onFichier, onRetirer }: {
         // eslint-disable-next-line @next/next/no-img-element -- photo du coffre, servie par /api/photo
         ? <img src={ligne.photo} alt={`Photo de ${ligne.nom}`} />
         : <span className="eqp-photo-vide" title="Pas de photo : les dossiers n'en montrent pas">—</span>}
-      <label className={`fadd${disabled ? " off" : ""}`} title="Une photo carrée de préférence ; elle est recadrée sur le visage">
-        {ligne.photo ? "Changer" : "Ajouter"}
+      <label className={`eqp-pbtn${disabled ? " off" : ""}`}
+        title={ligne.photo ? "Changer la photo (recadrée sur le visage)" : "Ajouter une photo (recadrée sur le visage)"}
+        aria-label={ligne.photo ? "Changer la photo" : "Ajouter une photo"}>
+        <svg viewBox="0 0 24 24" aria-hidden>{ligne.photo
+          ? <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
+          : <path d="M12 5v14M5 12h14" />}</svg>
         <input type="file" accept="image/*,.heic,.heif" hidden disabled={disabled}
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onFichier(f); }} />
       </label>
-      {ligne.photo && <button type="button" className="fadd" disabled={disabled} onClick={onRetirer}>Retirer</button>}
+      {ligne.photo && (
+        <button type="button" className="eqp-pbtn rouge" disabled={disabled} onClick={onRetirer}
+          title="Retirer la photo" aria-label="Retirer la photo">
+          <svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      )}
     </div>
   );
 }
