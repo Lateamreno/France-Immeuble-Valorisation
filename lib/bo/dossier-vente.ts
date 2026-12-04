@@ -26,7 +26,7 @@ import { estFacadeRue } from "./facade";
 import { descriptifRetenu } from "./descriptif";
 import { selectionDossier } from "./photos-dossier";
 import { etagesDepuisLots } from "./etages";
-import { nomComposant, situationLot } from "@/lib/referentiels";
+import { libelleBail, nomComposant, situationLot } from "@/lib/referentiels";
 import { ventilerHai } from "@/lib/bareme";
 import { prixSecteurPrincipal } from "./prix-secteur-principal";
 
@@ -373,7 +373,7 @@ export function construireDossierVente(
          encaisse un loyer n'est pas « Vide », même si le type de bail n'a pas
          encore été choisi. Le dossier ne doit pas annoncer un lot libre à un
          acheteur alors qu'il est loué. */
-      bail: (N(l.loyer) ?? 0) > 0 && ["", "Vide"].includes(S(l.Type_bail)) ? "n.c." : S(l.Type_bail),
+      bail: (N(l.loyer) ?? 0) > 0 && ["", "Vide"].includes(S(l.Type_bail)) ? "n.c." : libelleBail(S(l.Type_bail), l.duree_ferme),
       entree: bailDebut(b, String(l._id)),
       loyer: N(l.loyer),
       /* Retour #464 — MAV : « potentiel = loyer actuel si loué, ou loyer du
