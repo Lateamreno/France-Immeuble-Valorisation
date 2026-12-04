@@ -599,6 +599,8 @@ export type LotPatch = Partial<{
   loyer_max: number | null;
   /** Charges mensuelles payées par le locataire (MAV, 04/12/26). */
   charges: number | null;
+  /** Bail ferme : sa durée ferme, en années (MAV, 04/12 : « Ferme 12 ans »). */
+  duree_ferme: number | null;
   Etat: string | null;
   Type_dpe: string | null;
   renov_year: number | null;

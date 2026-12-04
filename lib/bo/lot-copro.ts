@@ -18,6 +18,7 @@
  * Ce fichier ne lit ni n'écrit rien : il décrit les données et calcule les
  * repères qu'un investisseur regarde en premier.
  */
+import { libelleBail } from "../referentiels";
 
 const texte = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const nombre = (v: unknown) => {
@@ -156,7 +157,7 @@ export function etatLocatifDuLot(b: {
   const bail = b.baux.find(duLot) ?? (b.baux.length === 1 ? b.baux[0] : undefined);
   const locataire = b.locataires.find(duLot) ?? (b.locataires.length === 1 ? b.locataires[0] : undefined);
   return {
-    typeBail: texte(loue?.Type_bail),
+    typeBail: texte(libelleBail(loue?.Type_bail, loue?.duree_ferme)),
     loyerAnnuel: loyerMensuel > 0 ? loyerMensuel * 12 : undefined,
     surface: surface > 0 ? surface : undefined,
     annexes: annexes > 0 ? annexes : undefined,

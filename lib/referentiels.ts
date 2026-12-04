@@ -44,6 +44,16 @@ export const TYPES_LOT = [
 /** Le libellé exact du bail « rattaché », employé partout tel quel. */
 export const RATTACHE = "Rattaché à un lot";
 
+/**
+ * Le type de bail tel qu'il s'imprime : « Ferme 12 ans » quand la durée ferme
+ * est connue (MAV, 04/12), sinon le type tel quel.
+ */
+export function libelleBail(type: unknown, dureeFerme?: unknown): string {
+  const t = typeof type === "string" ? type.trim() : "";
+  const n = typeof dureeFerme === "number" ? dureeFerme : parseInt(String(dureeFerme ?? ""), 10);
+  return t === "Ferme" && Number.isFinite(n) && n > 0 ? `Ferme ${n} an${n > 1 ? "s" : ""}` : t;
+}
+
 export const TYPES_BAIL = [
   "Nu", "Meuble", "Airbnb", "3/6/9", "Précaire", "Professionnel", "Loi 48", "Loi 89", "Civil", "Ferme",
   /* #171 — un parking ou une cave loué AVEC un appartement, sous un loyer

@@ -142,10 +142,12 @@ const libelleLot = (r: { numero: string; Type_lot: string; Destination: string }
 /** La valeur de `lot_rattache` quand on ne sait pas à quel lot (retour #465). */
 const LOT_INCONNU = "inconnu";
 
-function CelluleBail({ r, lots, onBail, onLot }: {
+function CelluleBail({ r, lots, onBail, onLot, onDuree }: {
   r: Row; lots: Row[];
   onBail: (v: string) => void;
   onLot: (v: string) => void;
+  /** Bail ferme : sa durée en années (MAV, 04/12). */
+  onDuree?: (v: string) => void;
 }) {
   const [choix, setChoix] = useState(false);
   const rattache = r.Type_bail === RATTACHE;
@@ -180,6 +182,16 @@ function CelluleBail({ r, lots, onBail, onLot }: {
         <option value="" />
         {[...new Set([r.Type_bail, ...TYPES_BAIL])].filter(Boolean).map((o) => <option key={o}>{o}</option>)}
       </select>
+      )}
+      {/* MAV, 04/12 : « pour les baux fermes, la durée de fermeté […] qu'elle
+          s'affiche dans l'état locatif, genre Ferme 12 ans ». */}
+      {r.Type_bail === "Ferme" && onDuree && (
+        <span className="bail-ferme" title="Durée ferme du bail, en années">
+          <input className="lcell" inputMode="numeric" value={r.duree_ferme} placeholder="?"
+            aria-label="Durée ferme en années"
+            onChange={(e) => onDuree(e.target.value.replace(/[^\d]/g, "").slice(0, 2))} />
+          <i>ans</i>
+        </span>
       )}
       {choix && (
         <Modale titre="Rattaché à quel lot ?" onFermer={() => setChoix(false)} className="etroit">
@@ -356,6 +368,8 @@ type Row = {
   Type_bail: string; loyer: string; loyer_max: string;
   /** Charges mensuelles du lot, payées par le locataire (MAV, 04/12). */
   charges: string;
+  /** Bail ferme : sa durée ferme en années (MAV, 04/12 : « Ferme 12 ans »). */
+  duree_ferme: string;
   /** #171 — l'autre lot avec lequel celui-ci est loué, sous un loyer unique. */
   lot_rattache: string;
   Etat: string; Type_dpe: string; renov_year: string;
@@ -497,7 +511,7 @@ function toRow(
        Les lignes déjà en base s'affichent donc juste, et la valeur déduite
        part en base au prochain enregistrement de la ligne. */
     Type_bail: (N(S(l.loyer)) ?? 0) > 0 && BAIL_VIDE.has(S(l.Type_bail)) ? "n.c." : S(l.Type_bail),
-    loyer: S(l.loyer), loyer_max: S(l.loyer_max), charges: S(l.charges),
+    loyer: S(l.loyer), loyer_max: S(l.loyer_max), charges: S(l.charges), duree_ferme: S(l.duree_ferme),
     lot_rattache: S(l.lot_rattache),
     Etat: S(l.Etat), Type_dpe: S(l.Type_dpe), renov_year: S(l.renov_year),
     commentaire: S(l.commentaire),
@@ -563,6 +577,8 @@ function toPatch(r: Row, avecOrdre = false): LotPatch {
     loyer: nb(r.loyer),
     loyer_max: nb(r.loyer_max),
     charges: nb(r.charges),
+    /* La durée ferme ne survit pas au type de bail : elle n'a de sens que pour un bail ferme. */
+    duree_ferme: r.Type_bail === "Ferme" ? nb(r.duree_ferme) : null,
     Etat: txt(r.Etat),
     Type_dpe: txt(r.Type_dpe),
     renov_year: nb(r.renov_year),
@@ -1124,7 +1140,7 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
        Carrez, potentiel = actuel, et « n.c. » plutôt que « Vide » dès qu'il y
        a un loyer. */
     Destination: dest, Type_lot: type, surface_carrez: surface, surface_sol: surface,
-    Type_bail: (N(loyer) ?? 0) > 0 ? "n.c." : "Vide", loyer, loyer_max: loyer, charges: "", lot_rattache: "", Etat: "n.c.", Type_dpe: "n.c.",
+    Type_bail: (N(loyer) ?? 0) > 0 ? "n.c." : "Vide", loyer, loyer_max: loyer, charges: "", duree_ferme: "", lot_rattache: "", Etat: "n.c.", Type_dpe: "n.c.",
     renov_year: "", commentaire: "", prix_retenu: "", tantiemes: "", vente_avec: "",
     ...VIDE_BAIL_LOC,
   });
@@ -1434,7 +1450,7 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
   const nouvelleLigne = (id: string, m: Partial<Row>): Row => ({
     id, isNew: true, ordre: 0, travaux: "", travaux_objet: "", travaux_urgence: "",
     batiment: "", etage: "", numero: "", Type_lot: "", surface_carrez: "", surface_sol: "",
-    loyer: "", loyer_max: "", charges: "", lot_rattache: "", renov_year: "", commentaire: "", prix_retenu: "", tantiemes: "", vente_avec: "",
+    loyer: "", loyer_max: "", charges: "", duree_ferme: "", lot_rattache: "", renov_year: "", commentaire: "", prix_retenu: "", tantiemes: "", vente_avec: "",
     ...VIDE_BAIL_LOC,
     ...m,
     Destination: m.Destination || "Logement", Type_bail: m.Type_bail || "Vide",
@@ -1688,6 +1704,7 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
               r={r} lots={rows}
               onBail={(v) => edit(r.id, "Type_bail", v)}
               onLot={(v) => edit(r.id, "lot_rattache", v)}
+              onDuree={(v) => edit(r.id, "duree_ferme", v)}
             />
           </td>
         );

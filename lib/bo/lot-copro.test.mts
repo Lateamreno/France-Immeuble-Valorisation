@@ -104,3 +104,12 @@ test("un commerce parmi les lots ouvre l'emplacement commercial", () => {
   assert.equal(aUnCommerce([{ Destination: "Cave" }, { Destination: "Commerce" }]), true);
   assert.equal(aUnCommerce([{ Destination: "Logement" }]), false);
 });
+
+{
+  const { libelleBail } = await import("../referentiels.ts");
+  const ok2 = (c: boolean, q: string) => { console.log(`${c ? "✓" : "✗"} ${q}`); if (!c) process.exit(1); };
+  ok2(libelleBail("Ferme", 12) === "Ferme 12 ans", "Ferme 12 ans");
+  ok2(libelleBail("Ferme", "1") === "Ferme 1 an", "Ferme 1 an");
+  ok2(libelleBail("Ferme", null) === "Ferme", "durée inconnue : Ferme");
+  ok2(libelleBail("3/6/9", 12) === "3/6/9", "la durée ne vaut que pour un bail ferme");
+}
