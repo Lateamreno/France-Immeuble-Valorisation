@@ -58,8 +58,12 @@ export type OptionsSeLoger = {
   enCopropriete?: boolean;
   /** Adresses publiques des photos, dans l'ordre ; la première est déjà étiquetée. */
   photos: string[];
-  /** Nom de la rue, sans numéro : ne part que si `reglages.lieu` vaut `quartier`. */
+  /** Nom de la rue : ne part que si `reglages.lieu` vaut `quartier`. */
   rue?: string;
+  /** Numéro dans la rue et point GPS : partent avec la rue. SeLoger ne les
+   *  affiche jamais en précision partielle (leur réponse du 04/12). */
+  numero?: string;
+  coordonnees?: { lat: number; lng: number };
   codeInsee?: string;
   mandat?: MandatSeLoger;
   reglages?: Partial<ReglagesSeLoger>;
@@ -90,17 +94,19 @@ export function typeSeLoger(c: ChargeUtile, enCopropriete: boolean): TypeSeLoger
   if (!enCopropriete) {
     const hab = usage.some(estHabitation);
     const pro = usage.some(estPro);
-    const aConfirmer = "SeLoger n'a pas de type « immeuble de rapport » : rangement à leur faire confirmer.";
     if (pro && !hab && usage.every((l) => l.type_lot === "bureau"))
       return { estateType: "OFFICE", estateSubType: { office: "OFFICE_BUILDING" }, libelle: "Immeuble de bureaux" };
+    /* Réponse de SeLoger (04/12) : l'immeuble mixte se range en OFFICE /
+       LIVING_AND_COMMERCIAL_BUILDING (et non HOUSE / LIVING_AND_COMMERCIAL) ;
+       HOUSE / APARTMENT_HOUSE et OFFICE / OFFICE_BUILDING sont confirmés.
+       « Bâtiment » et « Immeuble » sont la même chose chez eux. */
     if (pro)
       return {
-        estateType: "HOUSE",
-        estateSubType: { house: "LIVING_AND_COMMERCIAL" },
+        estateType: "OFFICE",
+        estateSubType: { office: "LIVING_AND_COMMERCIAL_BUILDING" },
         libelle: "Immeuble mixte (habitation et commerce)",
-        aConfirmer,
       };
-    return { estateType: "HOUSE", estateSubType: { house: "APARTMENT_HOUSE" }, libelle: "Immeuble d'habitation", aConfirmer };
+    return { estateType: "HOUSE", estateSubType: { house: "APARTMENT_HOUSE" }, libelle: "Immeuble d'habitation" };
   }
   const premier = usage[0] ?? c.lots[0];
   const t = premier?.type_lot ?? "";
@@ -178,15 +184,19 @@ export function annonceSeLoger(
   const location: Record<string, unknown> = {
     postalcode: cp ?? "",
     city: ville ?? "",
-    /* Requis par le schéma, mais vides : le numéro ne part jamais, et la rue
-       seulement si le réglage le demande. */
+    /* Requis par le schéma. Avec le réglage `quartier`, la rue, le numéro et
+       le point GPS partent : SeLoger le demande pour une adresse complète à
+       100 %, et garantit qu'en précision PARTIELLE ni le numéro ni le point
+       exact ne s'affichent (réponse du 04/12, relayée par MAV). Avec `ville`,
+       rien de plus que la commune. */
     street: r.lieu === "quartier" ? (o.rue ?? "").replace(/^\s*\d+\s*(bis|ter|quater)?[\s,]+/i, "").trim() : "",
-    houseNumber: "",
+    houseNumber: r.lieu === "quartier" ? (o.numero ?? "").trim().slice(0, 64) : "",
     country: "FRA",
     mapdisplayprecision: "PARTIAL",
   };
   if (o.codeInsee) location.countrySpecific = { fr: { inseeCode: o.codeInsee } };
-  /* Pas de point sur la carte : SeLoger situe l'annonce d'après la rue, en précision partielle. */
+  /* GeoJSON : la longitude d'abord, puis la latitude. */
+  if (r.lieu === "quartier" && o.coordonnees) location.geometry = { type: "Point", coordinates: [o.coordonnees.lng, o.coordonnees.lat] };
 
   /* ------------------------------------------------------------------ Prix */
   const prix = ch.prix;

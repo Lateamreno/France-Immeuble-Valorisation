@@ -50,8 +50,9 @@ test("un immeuble mixte : conforme au schéma de SeLoger, rien ne manque", () =>
   assert.deepEqual(v.erreurs, []);
   assert.equal(v.conforme, true);
   const d = a.corps.data as Record<string, any>;
-  assert.equal(d.estateType, "HOUSE");
-  assert.deepEqual(d.estateSubType, { house: "LIVING_AND_COMMERCIAL" });
+  // réponse de SeLoger (04/12) : un immeuble mixte se range en OFFICE / LIVING_AND_COMMERCIAL_BUILDING
+  assert.equal(d.estateType, "OFFICE");
+  assert.deepEqual(d.estateSubType, { office: "LIVING_AND_COMMERCIAL_BUILDING" });
   assert.equal(d.distributionType, "BUY");
   assert.equal(d.prices.buy.price.amount, 1_200_000);
   assert.deepEqual(d.prices.buy.rentalIncome, { amount: 48_000, priceTimeUnit: "YEAR" });
@@ -79,6 +80,19 @@ test("l'adresse : la commune seule, ou la rue sans numéro ; jamais de point sur
   assert.equal(l.geometry, undefined);
   assert.equal(l.mapdisplayprecision, "PARTIAL");
   assert.equal(verifier(q.corps).conforme, true);
+  // SeLoger (04/12) : numéro et point GPS, longitude d'abord ; jamais affichés en précision partielle
+  const n = construire(charge(), { rue: "12 rue de la Paix", numero: "12", coordonnees: { lat: 48.95, lng: 2.25 }, codeInsee: "95018", reglages: { lieu: "quartier" } });
+  const ln = (n.corps.data as Record<string, any>).location;
+  assert.equal(ln.houseNumber, "12");
+  assert.deepEqual(ln.geometry, { type: "Point", coordinates: [2.25, 48.95] });
+  assert.deepEqual(ln.countrySpecific, { fr: { inseeCode: "95018" } });
+  assert.equal(ln.mapdisplayprecision, "PARTIAL");
+  assert.equal(verifier(n.corps).conforme, true);
+  // réglage « ville » : ni numéro ni point, même fournis
+  const v = construire(charge(), { rue: "12 rue de la Paix", numero: "12", coordonnees: { lat: 48.95, lng: 2.25 } });
+  const lv = (v.corps.data as Record<string, any>).location;
+  assert.equal(lv.houseNumber, "");
+  assert.equal(lv.geometry, undefined);
 });
 
 test("honoraires charge acquéreur : pourcentage sur le net vendeur et prix hors honoraires dans la note", () => {
@@ -140,7 +154,7 @@ test("les types : immeuble d'habitation, de bureaux, studio, parking", () => {
   const seul = (type_lot: string) => charge({ lots: [{ designation: "Lot 1", type_lot, statut: "libre", surface_m2: 20 }] });
   const hab = charge({ lots: charge().lots.filter((l) => l.type_lot !== "commerce") });
   assert.deepEqual(typeSeLoger(hab, false).estateSubType, { house: "APARTMENT_HOUSE" });
-  assert.ok(typeSeLoger(hab, false).aConfirmer);
+  assert.equal(typeSeLoger(hab, false).aConfirmer, undefined); // confirmé par SeLoger le 04/12
   const bureaux = charge({ lots: [{ designation: "A", type_lot: "bureau", statut: "libre" }, { designation: "B", type_lot: "bureau", statut: "libre" }] });
   assert.deepEqual(typeSeLoger(bureaux, false).estateSubType, { office: "OFFICE_BUILDING" });
   assert.equal(typeSeLoger(seul("habitation_t1"), true).estateSubType?.apartment, "STUDIO");

@@ -3,6 +3,7 @@ import { lireReglages } from "@/lib/bo/reglages";
 import { ReglagesAgence } from "@/components/reglages-agence";
 import { ReglagesEnvois, type EtatEnvois } from "@/components/reglages-envois";
 import { ReglagesPortails, type EtatPortails } from "@/components/reglages-portails";
+import { ReglagesReseaux } from "@/components/reglages-reseaux";
 import { Equipe, type LigneEquipe } from "@/components/equipe";
 import { compteCourant, estMav, exigerDirection, peutReviser, tousLesComptes } from "@/lib/auth/comptes";
 import { getAgents } from "@/lib/bubble/server";
@@ -92,7 +93,7 @@ export default async function PageReglages() {
   return (
     <ReglagesAgence
       initial={initial}
-      envois={<><ReglagesEnvois etat={envois} /><ReglagesPortails etat={portails} /></>}
+      envois={<><ReglagesEnvois etat={envois} /><ReglagesPortails etat={portails} /><ReglagesReseaux /></>}
       equipe={<Equipe lignes={lignes} gereMdp={await estMav()} />}
     />
   );

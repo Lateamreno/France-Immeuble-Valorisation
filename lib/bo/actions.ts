@@ -597,6 +597,8 @@ export type LotPatch = Partial<{
   lot_rattache: string | null;
   loyer: number | null;
   loyer_max: number | null;
+  /** Charges mensuelles payées par le locataire (MAV, 04/12/26). */
+  charges: number | null;
   Etat: string | null;
   Type_dpe: string | null;
   renov_year: number | null;

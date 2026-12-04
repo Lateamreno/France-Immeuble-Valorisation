@@ -50,7 +50,7 @@ const S = (v: unknown): string | undefined => (typeof v === "string" && v.trim()
 export function euros(n: number): string {
   return `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} €`;
 }
-const pourcent = (n: number) => `${n.toFixed(1).replace(".", ",").replace(/,0$/, "")} %`;
+export const pourcent = (n: number) => `${n.toFixed(1).replace(".", ",").replace(/,0$/, "")} %`;
 
 const DEPARTEMENTS: Record<string, string> = {
   "75": "Paris", "77": "Seine-et-Marne", "78": "Yvelines", "91": "Essonne",
@@ -158,7 +158,7 @@ export type AnnoncePortail = {
   manques: string[];
 };
 
-function natureDuBien(c: ChargeUtile, ch: ChiffresAnnonce, o: OptionsAnnonce): string {
+export function natureDuBien(c: ChargeUtile, ch: ChiffresAnnonce, o: OptionsAnnonce): string {
   if (!o.enCopropriete) return "Immeuble de rapport";
   const premier = c.lots.find((l) => !ANNEXES.has(l.type_lot));
   const t = premier?.type_lot ?? "";
@@ -170,7 +170,7 @@ function natureDuBien(c: ChargeUtile, ch: ChiffresAnnonce, o: OptionsAnnonce): s
   return `Local${loue}`;
 }
 
-function lieu(c: ChargeUtile): { ville: string; dep?: string; nomDep?: string } {
+export function lieu(c: ChargeUtile): { ville: string; dep?: string; nomDep?: string } {
   const ville = S(c.bien.ville) ?? "Île-de-France";
   const cp = S(c.bien.code_postal);
   const dep = cp ? cp.slice(0, 2) : undefined;
@@ -220,7 +220,7 @@ function annexes(c: ChargeUtile): string | undefined {
   return [...compte.entries()].map(([nom, n]) => `${n} ${pluriel(nom, n)}`).join(", ");
 }
 
-function telephone(t: string | undefined): string | undefined {
+export function telephone(t: string | undefined): string | undefined {
   const d = (t ?? "").replace(/\D/g, "").replace(/^33/, "0");
   return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : undefined;
 }
@@ -306,6 +306,29 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
   if (o.telephoneDansTexte !== false && !tel) manques.push("L'agent n'a pas de portable : l'annonce n'a pas de numéro à appeler.");
 
   /* 7. Les mentions obligatoires d'une annonce d'agence. */
+  const m = mentionsAnnonce(c, ch, o);
+  manques.push(...m.manques);
+  P.push(m.mentions.join("\n"));
+
+  if (ch.rendement === undefined && ch.loues > 0) manques.push("Des lots sont loués mais le rendement ne se calcule pas : vérifier les loyers et le prix.");
+
+  return {
+    titre: titreAnnonce(c, ch, portail, o),
+    texte: couper(P.join("\n\n"), PORTAILS[portail].texteMax),
+    chiffres: ch,
+    etiquette: etiquettePhoto(ch),
+    manques,
+  };
+}
+
+/**
+ * Les mentions obligatoires d'une publicité d'agence : prix et honoraires,
+ * barème, DPE (et la mention F/G), Géorisques, numéro de mandat. Les mêmes
+ * pour un portail et pour un réseau social — une publication est une
+ * publicité comme une autre.
+ */
+export function mentionsAnnonce(c: ChargeUtile, ch: ChiffresAnnonce, o: OptionsAnnonce = {}): { mentions: string[]; manques: string[] } {
+  const manques: string[] = [];
   const mentions: string[] = [];
   const honos = N(c.prix.honoraires_eur);
   if (ch.prix) {
@@ -332,15 +355,5 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
   if (o.enCopropriete) manques.push("Bien en copropriété : l'annonce doit donner le nombre de lots de la copropriété, les charges annuelles du lot et les procédures en cours.");
   mentions.push("Les informations sur les risques auxquels ce bien est exposé sont disponibles sur le site Géorisques : www.georisques.gouv.fr");
   if (S(c.prix.mandat_numero)) mentions.push(`Mandat n° ${S(c.prix.mandat_numero)}.`);
-  P.push(mentions.join("\n"));
-
-  if (ch.rendement === undefined && ch.loues > 0) manques.push("Des lots sont loués mais le rendement ne se calcule pas : vérifier les loyers et le prix.");
-
-  return {
-    titre: titreAnnonce(c, ch, portail, o),
-    texte: couper(P.join("\n\n"), PORTAILS[portail].texteMax),
-    chiffres: ch,
-    etiquette: etiquettePhoto(ch),
-    manques,
-  };
+  return { mentions, manques };
 }

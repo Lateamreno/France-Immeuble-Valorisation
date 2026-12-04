@@ -143,6 +143,10 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
   const m = memoires(b.im);
   const [cfgSl, cfgLbc] = [configSeLoger(), await configLeboncoin()];
   const rue = typeof b.im.adresse_rue === "string" ? b.im.adresse_rue.trim() || undefined : undefined;
+  /* Pour SeLoger seulement (04/12) : numéro, code INSEE et point GPS, jamais affichés chez eux. */
+  const numeroRue = [b.im.adresse_numero_rue, b.adr?.numero_rue].map((v) => (v === undefined || v === null ? "" : String(v).trim())).find(Boolean);
+  const insee = [b.adr?.VILLE_INSEE].map((v) => String(v ?? "").trim()).find((v) => /^\d[0-9AB]\d{3}$/i.test(v));
+  const coordonnees = typeof charge.bien.lat === "number" && typeof charge.bien.lng === "number" ? { lat: charge.bien.lat, lng: charge.bien.lng } : undefined;
   const numero = mandat?.numero === undefined || mandat?.numero === null || mandat?.numero === "" ? undefined : String(mandat.numero);
   const regime = regimeDe(mandat?.Type_exclu);
   const droit = droitPortail(b.im.Statut, mandatPermetLigne(mandat));
@@ -164,7 +168,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
     const contact = [charge.contact.nom, charge.contact.telephone].filter(Boolean).join(" · ") || "—";
     const lieu = [charge.bien.code_postal, charge.bien.ville].filter(Boolean).join(" ") || "—";
     if (portail === "seloger") {
-      const a = annonceSeLoger(charge, texte, { enCopropriete, photos: urls, rue, mandat: { numero, exclusif: regime === "exclusif" }, reglages: cfgSl.reglages });
+      const a = annonceSeLoger(charge, texte, { enCopropriete, photos: urls, rue, numero: numeroRue, codeInsee: insee, coordonnees, mandat: { numero, exclusif: regime === "exclusif" }, reglages: cfgSl.reglages });
       const v = verifierAnnonce(a.corps);
       const data = a.corps.data as Champs;
       return {
@@ -181,7 +185,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
             { label: "Honoraires", valeur: data.prices.brokerageFee.feeNote?.fr ?? "—" },
             ...(data.prices.buy.rentalIncome ? [{ label: "Loyers", valeur: `${euros(data.prices.buy.rentalIncome.amount)} par an` }] : []),
             ...(data.energy ? [{ label: "DPE", valeur: String(data.energy.countrySpecific.fr.energyCertificate.efficiencyClass) }] : []),
-            { label: "Lieu", valeur: `${lieu}${cfgSl.reglages.lieu === "quartier" && rue ? `, ${rue} (sans numéro, sans point sur la carte)` : " — ni rue ni numéro"}` },
+            { label: "Lieu", valeur: `${lieu}${cfgSl.reglages.lieu === "quartier" && rue ? `, ${rue}${numeroRue || coordonnees ? " — numéro et point GPS transmis à SeLoger, jamais affichés (précision partielle)" : ""}` : " — ni rue ni numéro"}` },
             { label: "Contact", valeur: contact },
             { label: "Référence", valeur: String(data.metaData.source.offererMarketingKey) },
           ],

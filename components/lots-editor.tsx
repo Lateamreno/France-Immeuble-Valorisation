@@ -354,6 +354,8 @@ type Row = {
   Destination: string; Type_lot: string;
   surface_carrez: string; surface_sol: string;
   Type_bail: string; loyer: string; loyer_max: string;
+  /** Charges mensuelles du lot, payées par le locataire (MAV, 04/12). */
+  charges: string;
   /** #171 — l'autre lot avec lequel celui-ci est loué, sous un loyer unique. */
   lot_rattache: string;
   Etat: string; Type_dpe: string; renov_year: string;
@@ -404,7 +406,7 @@ function champsMatrice(o: Record<string, string>, bail: Record<string, string>, 
     batiment: o.batiment ?? "", etage: o.etage ?? "", numero: o.numero ?? "",
     Destination: o.Destination ?? "", Type_lot: o.Type_lot ?? "",
     surface_carrez: o.surface_carrez ?? "", surface_sol: o.surface_sol ?? "",
-    Type_bail: o.Type_bail ?? "", loyer: o.loyer ?? "", loyer_max: o.loyer_max ?? "",
+    Type_bail: o.Type_bail ?? "", loyer: o.loyer ?? "", loyer_max: o.loyer_max ?? "", charges: o.charges ?? "",
     Etat: o.Etat ?? "", Type_dpe: o.Type_dpe ?? "", renov_year: o.renov_year ?? "", commentaire: o.commentaire ?? "",
     b_loyer: bail.loyer_initial ?? "", b_dg: bail.depot_garantie ?? "",
     b_entree: dateMatrice(bail.date_entree ?? ""), b_indice: bail.indice ?? "",
@@ -495,7 +497,7 @@ function toRow(
        Les lignes déjà en base s'affichent donc juste, et la valeur déduite
        part en base au prochain enregistrement de la ligne. */
     Type_bail: (N(S(l.loyer)) ?? 0) > 0 && BAIL_VIDE.has(S(l.Type_bail)) ? "n.c." : S(l.Type_bail),
-    loyer: S(l.loyer), loyer_max: S(l.loyer_max),
+    loyer: S(l.loyer), loyer_max: S(l.loyer_max), charges: S(l.charges),
     lot_rattache: S(l.lot_rattache),
     Etat: S(l.Etat), Type_dpe: S(l.Type_dpe), renov_year: S(l.renov_year),
     commentaire: S(l.commentaire),
@@ -560,6 +562,7 @@ function toPatch(r: Row, avecOrdre = false): LotPatch {
     lot_rattache: r.Type_bail === RATTACHE ? txt(r.lot_rattache) : null,
     loyer: nb(r.loyer),
     loyer_max: nb(r.loyer_max),
+    charges: nb(r.charges),
     Etat: txt(r.Etat),
     Type_dpe: txt(r.Type_dpe),
     renov_year: nb(r.renov_year),
@@ -586,7 +589,7 @@ function toPatch(r: Row, avecOrdre = false): LotPatch {
  */
 export type ColKey =
   | "bat" | "etg" | "num" | "dest" | "type" | "carrez" | "sol"
-  | "bail" | "hc" | "hcm2" | "hcmax" | "hcmaxm2"
+  | "bail" | "hc" | "hcm2" | "hcmax" | "hcmaxm2" | "ch"
   | "etat" | "travaux" | "dpe" | "renov"
   | "b_loyer" | "b_dg" | "b_entree" | "b_indice" | "b_i0" | "b_i1" | "b_revise" | "b_statut" | "b_com"
   | "l_pm" | "l_civ" | "l_prenom" | "l_nom" | "l_phone" | "l_email" | "l_com"
@@ -619,7 +622,7 @@ type Colonne = {
 /** Le champ de la ligne que montre chaque colonne (pour signaler une case changée). */
 const CHAMP_DE: Partial<Record<ColKey, keyof Row>> = {
   bat: "batiment", etg: "etage", num: "numero", dest: "Destination", type: "Type_lot",
-  carrez: "surface_carrez", sol: "surface_sol", bail: "Type_bail", hc: "loyer", hcmax: "loyer_max",
+  carrez: "surface_carrez", sol: "surface_sol", bail: "Type_bail", hc: "loyer", hcmax: "loyer_max", ch: "charges",
   etat: "Etat", dpe: "Type_dpe", renov: "renov_year", commentaire: "commentaire",
   b_loyer: "b_loyer", b_dg: "b_dg", b_entree: "b_entree", b_indice: "b_indice", b_i0: "b_i0", b_i1: "b_i1",
   prix: "prix_retenu", tant: "tantiemes", venteavec: "vente_avec",
@@ -642,6 +645,8 @@ export const COLONNES: Record<ColKey, Colonne> = {
   hcm2: { label: "€/m²", menu: "€/m² actuel", poids: 4.2, px: 58, large: true },
   hcmax: { label: "HC max", menu: "Loyer HC max", poids: 6.0, px: 82 },
   hcmaxm2: { label: "€/m²", menu: "€/m² max", poids: 4.2, px: 58, large: true },
+  /* MAV, 04/12 : « une colonne pour rentrer les charges dans l'état locatif ». */
+  ch: { label: "Charges", menu: "Charges mensuelles (payées par le locataire)", poids: 5.6, px: 78 },
   etat: { label: "Etat", menu: "État du lot", poids: 5.2, px: 80 },
   travaux: { label: "Travaux", poids: 4.6, px: 70, large: true },
   dpe: { label: "DPE", poids: 3.6, px: 44 },
@@ -685,7 +690,7 @@ export const COLONNES: Record<ColKey, Colonne> = {
 export const GROUPES: { label: string; cols: ColKey[] }[] = [
   { label: "Référence", cols: ["bat", "etg", "num"] },
   { label: "Général", cols: ["dest", "type", "carrez", "sol"] },
-  { label: "Loyer", cols: ["bail", "hc", "hcm2", "hcmax", "hcmaxm2"] },
+  { label: "Loyer", cols: ["bail", "hc", "hcm2", "hcmax", "hcmaxm2", "ch"] },
   { label: "Etat", cols: ["etat", "travaux", "dpe", "renov"] },
   { label: "Bail", cols: ["b_loyer", "b_dg", "b_entree", "b_indice", "b_i0", "b_i1", "b_revise", "b_statut", "b_com"] },
   { label: "Locataire", cols: ["l_pm", "l_civ", "l_prenom", "l_nom", "l_phone", "l_email", "l_com"] },
@@ -700,11 +705,11 @@ export const FIXES = new Set<ColKey>(["num", "dest", "type"]);
 export type Vue = "base" | "baux" | "locataires" | "valeurs" | "copro" | "perso";
 export const VUES: Record<Exclude<Vue, "perso">, ColKey[]> = {
   /* L'état locatif « de base » : ce que l'écran montrait jusqu'ici. */
-  base: ["bat", "etg", "num", "dest", "type", "carrez", "sol", "bail", "hc", "hcm2", "hcmax", "hcmaxm2",
+  base: ["bat", "etg", "num", "dest", "type", "carrez", "sol", "bail", "hc", "hcm2", "hcmax", "hcmaxm2", "ch",
     "etat", "travaux", "dpe", "renov", "commentaire", "photos"],
   /* Le bail : on garde de quoi reconnaître le lot et son loyer, on ôte
      l'état, les travaux, le DPE, la date de réno et le potentiel. */
-  baux: ["etg", "num", "dest", "type", "carrez", "bail", "hc",
+  baux: ["etg", "num", "dest", "type", "carrez", "bail", "hc", "ch",
     "b_loyer", "b_dg", "b_entree", "b_indice", "b_i0", "b_i1", "b_revise", "b_statut", "b_com"],
   /* Le locataire : qui, comment le joindre, depuis quand, et où en est
      son bail (préavis, impayés). */
@@ -1050,10 +1055,11 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
        des loyers de parkings à une surface qui ne les contient pas. */
     const loyersAn = visibles.reduce((s, r) => s + (N(r.loyer) ?? 0), 0) * 12;
     const maxAn = visibles.reduce((s, r) => s + (N(r.loyer_max) ?? N(r.loyer) ?? 0), 0) * 12;
+    const chargesMois = visibles.reduce((s, r) => s + (N(r.charges) ?? 0), 0);
     const loyersSurfaces = occ.reduce((s, r) => s + (N(r.loyer) ?? 0), 0);
     const sol = surfaces.reduce((s, r) => s + (N(r.surface_sol) ?? 0), 0);
     return {
-      lots: visibles.length, carrez, sol, loyersAn, maxAn,
+      lots: visibles.length, carrez, sol, loyersAn, maxAn, chargesMois,
       // Le « % » du bandeau du BO est l'occupation FINANCIÈRE :
       // loyers actuels / loyers potentiels (vérifié : 1 206 583 / 1 253 323 ≈ 97 %).
       occupation: maxAn > 0 ? Math.round((loyersAn / maxAn) * 100) : 0,
@@ -1118,7 +1124,7 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
        Carrez, potentiel = actuel, et « n.c. » plutôt que « Vide » dès qu'il y
        a un loyer. */
     Destination: dest, Type_lot: type, surface_carrez: surface, surface_sol: surface,
-    Type_bail: (N(loyer) ?? 0) > 0 ? "n.c." : "Vide", loyer, loyer_max: loyer, lot_rattache: "", Etat: "n.c.", Type_dpe: "n.c.",
+    Type_bail: (N(loyer) ?? 0) > 0 ? "n.c." : "Vide", loyer, loyer_max: loyer, charges: "", lot_rattache: "", Etat: "n.c.", Type_dpe: "n.c.",
     renov_year: "", commentaire: "", prix_retenu: "", tantiemes: "", vente_avec: "",
     ...VIDE_BAIL_LOC,
   });
@@ -1428,7 +1434,7 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
   const nouvelleLigne = (id: string, m: Partial<Row>): Row => ({
     id, isNew: true, ordre: 0, travaux: "", travaux_objet: "", travaux_urgence: "",
     batiment: "", etage: "", numero: "", Type_lot: "", surface_carrez: "", surface_sol: "",
-    loyer: "", loyer_max: "", lot_rattache: "", renov_year: "", commentaire: "", prix_retenu: "", tantiemes: "", vente_avec: "",
+    loyer: "", loyer_max: "", charges: "", lot_rattache: "", renov_year: "", commentaire: "", prix_retenu: "", tantiemes: "", vente_avec: "",
     ...VIDE_BAIL_LOC,
     ...m,
     Destination: m.Destination || "Logement", Type_bail: m.Type_bail || "Vide",
@@ -1580,6 +1586,8 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
           cases.push(<td key={c} className={cls(c, "na")}>{v}</td>, <td key={m2} className={cls(m2, "ltot-u")}>HC/mois</td>);
           i++;
         } else cases.push(<td key={c} className={cls(c, "na")}>{v} HC/mois</td>);
+      } else if (c === "ch") {
+        cases.push(<td key={c} className={cls(c, "na")}>{totaux.chargesMois > 0 ? `${euros(Math.round(totaux.chargesMois))}/mois` : ""}</td>);
       } else if (c === "etat" || c === "travaux") {
         const n = c === "etat" ? avec("travaux") : 1;
         cases.push(<td key={c} className={cls(c, "na")} colSpan={n}>{travaux > 0 ? `Travaux : ${montant(travaux)}` : "Pas de travaux"}</td>);
@@ -1684,6 +1692,7 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
           </td>
         );
       case "hc": return nombre(c, r, "loyer", "€");
+      case "ch": return nombre(c, r, "charges", "€");
       case "hcm2": {
         const act = m2(r.loyer, r.surface_carrez);
         return <td key={c} className={cls(c, "na", "pc")} data-info={loyerReel(r, r.loyer, "Loyer réel")}>{act ? ecart(act) ?? `${act.toFixed(1).replace(".", ",")} €` : <span className="nc">n.a.</span>}</td>;
