@@ -10,6 +10,7 @@ import { useEffect, useState, useTransition } from "react";
 import { apercuMailHorsSecteur } from "@/lib/bo/actions";
 import { Modale } from "@/components/modale";
 import { MOTIF_TEST } from "@/lib/referentiels";
+import { VICTOIRE } from "@/lib/bo/victoire";
 
 /* ---------- Validation du formulaire (mode de contact) ---------- */
 
@@ -81,8 +82,10 @@ export type ContactBref = {
 /* ---------- Transférer à un collègue ---------- */
 
 export function ModaleTransfert({
-  bien, agents, peutTransferer, onAnnuler, onTransferer,
+  bien, agents, peutTransferer, onAnnuler, onTransferer, victoire = false,
 }: {
+  /** Proposer « Victoire Vauclair — relances automatiques » (fiches à l'estimation, MAV 04/12). */
+  victoire?: boolean;
   bien: { ville: string; adresse: string; contact?: string; photoUrl?: string; initiales?: string; initialesCouleur?: string; statut?: string; note?: string };
   agents: { id: string; name: string }[];
   /** Un agent ne transfère que ses propres biens ; l'admin transfère tout. */
@@ -136,11 +139,18 @@ export function ModaleTransfert({
           </span>
           <select className={`tr-sel${dest ? "" : " vide"}`} value={dest} onChange={(e) => setDest(e.target.value)}>
             <option value="" />
+            {victoire && <option value={VICTOIRE.id}>Victoire Vauclair — relances automatiques</option>}
             {agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </div>
+        {dest === VICTOIRE.id && (
+          <p className="mhint">
+            La fiche reste la vôtre. Victoire, votre assistante, relance le propriétaire par e-mail à J+2, J+7 et J+15
+            après l&apos;estimation, depuis sa boîte, et vous rend la fiche avec une alerte dès que quelqu&apos;un répond.
+          </p>
+        )}
 
-        <div className="tr-row">
+        {dest !== VICTOIRE.id && <div className="tr-row">
           <span className="tr-lab">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4" /><path d="M5.5 20c.7-4 3.6-5.6 6.5-5.6s5.8 1.6 6.5 5.6" /></svg>
             Transférer également le propriétaire
@@ -153,7 +163,7 @@ export function ModaleTransfert({
               <i /> Non
             </button>
           </span>
-        </div>
+        </div>}
 
         {!peutTransferer && (
           <div className="warnbox">

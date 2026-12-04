@@ -5,7 +5,7 @@
 // partirait aujourd'hui » montre les vrais textes avant l'allumage ; les
 // derniers passages disent ce qui est parti et qui a été gardé.
 import { useEffect, useState, useTransition } from "react";
-import { apercuRelancesAuto, etatRelancesAuto, reglerRelancesAuto, type ApercuAuto } from "@/lib/bo/relances-auto-actions";
+import { apercuRelancesAuto, etatRelancesAuto, exemplesMessagesVictoire, reglerRelancesAuto, reglerVictoire, type ApercuAuto } from "@/lib/bo/relances-auto-actions";
 import { useQuestion } from "@/components/modale";
 
 type Etat = Awaited<ReturnType<typeof etatRelancesAuto>>;
@@ -136,6 +136,78 @@ export function ReglagesRelancesAuto() {
           </ul>
         </details>
       )}
+      {etat.mav && <BlocVictoire actif={r.victoire === true} par={r.victoirePar} le={r.victoireLe} relire={relire} />}
+      {question}
+    </>
+  );
+}
+
+/**
+ * Victoire Vauclair (MAV, 04/12) : les vendeurs des fiches qu'un agent lui
+ * confie par « Transférer à un collègue ». Son interrupteur, ses trois
+ * messages sur une vraie fiche, l'état de sa boîte.
+ */
+function BlocVictoire({ actif, par, le, relire }: { actif: boolean; par?: string; le?: string; relire: () => Promise<void> }) {
+  const [ex, setEx] = useState<{ n: number; objet: string; corps: string }[] | null>(null);
+  const [boite, setBoite] = useState<string | undefined>(undefined);
+  const [lu, setLu] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; texte: string } | null>(null);
+  const [pending, start] = useTransition();
+  const { confirmer, question } = useQuestion();
+
+  const voir = () => start(async () => {
+    const x = await exemplesMessagesVictoire();
+    if (!x.ok) { setMsg({ ok: false, texte: x.message }); return; }
+    setEx(x.exemples); setBoite(x.boite); setLu(true);
+  });
+  const basculer = async () => {
+    if (!actif) {
+      const oui = await confirmer(
+        "Allumer Victoire ? Les fiches que les agents lui confient (Transférer à un collègue › Victoire Vauclair) recevront ses trois relances au propriétaire, J+2, J+7 et J+15, depuis sa boîte ; la fiche revient à l'agent dès que quelqu'un répond.",
+        { titre: "Victoire Vauclair", oui: "Allumer" },
+      );
+      if (!oui) return;
+    }
+    start(async () => {
+      const x = await reglerVictoire(!actif);
+      setMsg(x.ok ? { ok: true, texte: !actif ? "Victoire est allumée." : "Victoire est éteinte : plus rien ne part, les fiches confiées attendent." } : { ok: false, texte: x.message });
+      await relire();
+    });
+  };
+
+  return (
+    <>
+      <h3 className="fsub" id="victoire" style={{ marginTop: 18 }}>Victoire Vauclair — les vendeurs</h3>
+      <p className="rgl-aide">
+        Un agent confie une fiche à l&apos;estimation par « Transférer à un collègue › Victoire Vauclair ». La fiche reste la
+        sienne ; Victoire, « assistante de » cet agent, relance le propriétaire par e-mail à J+2, J+7 et J+15 depuis sa boîte, et
+        rend la fiche avec une alerte (son message recopié) dès qu&apos;un vendeur, un acquéreur ou quiconque répond sur le
+        dossier, ou que le dossier avance. Trois relances sans réponse : elle s&apos;arrête, rien n&apos;est classé.
+      </p>
+      <ul className="rgl-env">
+        <li className={`rgl-env-l ${actif ? "ok" : "info"}`}>
+          <span className="rgl-env-p" aria-hidden>{actif ? "✓" : "·"}</span>
+          <span><b>{actif ? "Allumée" : "Éteinte"}</b>{le ? ` — le ${jj(le)}${par ? ` par ${par}` : ""}` : " — rien ne part."}</span>
+        </li>
+        {lu && (
+          <li className={`rgl-env-l ${boite ? "ok" : "ko"}`}>
+            <span className="rgl-env-p" aria-hidden>{boite ? "✓" : "!"}</span>
+            <span><b>Sa boîte</b> — {boite ?? "pas encore branchée : Mails › Réglages, ligne « Victoire Vauclair ». Sans elle, rien ne part."}</span>
+          </li>
+        )}
+      </ul>
+      <div className="ptl-gestes">
+        <button type="button" className="fadd" disabled={pending} onClick={voir}>{pending ? "Calcul…" : "Lire ses trois messages"}</button>
+        <button type="button" className="savebar-go" disabled={pending} onClick={basculer}>{actif ? "Éteindre Victoire" : "Allumer Victoire"}</button>
+      </div>
+      {msg && <div className={`dif-bloc ${msg.ok ? "ok" : "att"}`}>{msg.texte}</div>}
+      {ex && ex.map((x) => (
+        <div key={x.n} style={{ marginTop: 12 }}>
+          <div className="ptl-l">{x.n === 1 ? "J+2" : x.n === 2 ? "J+7" : "J+15"} — {x.n}{x.n === 1 ? "re" : "e"} relance, sur une vraie fiche à l&apos;estimation</div>
+          <div style={{ margin: "4px 0", fontSize: 13 }}><b>Objet :</b> {x.objet}</div>
+          <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", fontSize: 13, background: "var(--chip)", padding: 10, borderRadius: 6, margin: 0 }}>{x.corps}</pre>
+        </div>
+      ))}
       {question}
     </>
   );

@@ -137,6 +137,8 @@ export type KCard = {
   };
   /** Objet de l'échange affiché dans la modale Suivi. */
   objet?: string;
+  /** Victoire Vauclair (MAV, 04/12) : la fiche lui est confiée, ou elle vient de la rendre. */
+  victoire?: { texte: string; ton: "victoire" | "alerte" | "fin"; enCours: boolean };
   /** Bouton historique visible. */
   history?: boolean;
   /* ---- La carte de la capture de MAV (26/10) ----------------------------

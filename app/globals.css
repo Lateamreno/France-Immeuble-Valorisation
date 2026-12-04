@@ -371,6 +371,10 @@ button { font-family: inherit; cursor: pointer; }
 .kperf.ksur { background: #fbeceb; color: #a8362c; }
 
 /* ligne "en attente" : date → motif → date */
+.kvic { margin-top: 7px; font-size: 11.5px; font-weight: 600; border-radius: 4px; padding: 3px 8px; display: inline-block; }
+.kvic.victoire { background: #efe9fb; color: #5b3fa0; }
+.kvic.alerte { background: #fff3d6; color: #8a5300; }
+.kvic.fin { background: #eef0f3; color: #4a5361; }
 .kwait { display: flex; align-items: center; gap: 0; margin-top: 7px; }
 .kwait .d {
   flex: none;

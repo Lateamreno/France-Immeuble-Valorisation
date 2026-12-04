@@ -17,6 +17,7 @@ import { tournerOrdreRecits } from "@/lib/bo/ordre-recits";
 import { tournerRcsProgrammes } from "@/lib/bo/rcs-programmes";
 import { envoyerRecapitulatifs } from "@/lib/bo/reponses";
 import { passageDuJour } from "@/lib/bo/relances-auto-serveur";
+import { passageVictoire } from "@/lib/bo/victoire-serveur";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,6 +39,8 @@ export async function GET(req: NextRequest) {
     const rcs = await tournerRcsProgrammes().catch((e) => ({ erreur: String(e) }));
     // Les relances automatiques des dossiers envoyés (MAV, 04/12) : un passage par jour ouvré, après 9 h 30, interrupteur allumé.
     const auto = await passageDuJour().catch((e) => ({ rien: `erreur : ${String(e)}` }));
+    // Victoire Vauclair (MAV, 04/12) : rend les fiches dont quelqu'un a répondu, relance les autres. Toutes les cinq minutes.
+    const victoire = await passageVictoire().catch((e) => ({ rien: `erreur : ${String(e)}` }));
     const etat = await tournerLaFile(Math.max(10_000, 30_000 - (Date.now() - debut)));
     const campagne = await tournerCampagnes(50_000 - (Date.now() - debut)).catch((e) => ({ erreur: String(e) }));
     // Un ordre de publication des récits relus donné par MAV (lib/bo/ordre-recits.ts) : sinon rien.
@@ -51,6 +54,7 @@ export async function GET(req: NextRequest) {
       rcs,
       reponses,
       auto,
+      victoire,
     });
   } catch (e) {
     return Response.json({ erreur: e instanceof Error ? e.message : String(e) }, { status: 500 });
