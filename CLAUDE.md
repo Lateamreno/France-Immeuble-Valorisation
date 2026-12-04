@@ -570,7 +570,7 @@ Pas intéressé), réponse depuis le compte du site — devient une ligne de
   « Paris 18 » vaut « Paris 18e ». Reprise faite le 16/11 : 30 rattachées,
   remises à traiter seulement si la proposition était encore « Envoyée ».
 
-### 7.7 Relances clients — position de MAV (10/11), à cadrer avant de coder
+### 7.7 Relances clients — cadrées le 04/12/26
 
 « Certaines catégories mériteraient qu'on fasse en automatique […] peut-être
 tout en automatique si on valide les messages et qu'on ne fait pas d'actions
@@ -579,8 +579,41 @@ qu'on a envoyé et quand. […] voir si le client répond à nos e-mails (comme 
 l'onglet suivi de vente) et ce qu'il répond. » C'est une **exception à
 cadrer** à la règle « validation humaine avant tout envoi » (§7.1) : messages
 validés une fois par catégorie, cadence plafonnée, chaque envoi et chaque
-réponse visibles dans le suivi du contact. Rien n'est codé tant que MAV n'a
-pas validé le cadrage.
+réponse visibles dans le suivi du contact.
+
+**Cadrage validé par MAV le 04/12** (artifact « Relances et décisions », ses
+réponses relues dans sa base) :
+- **Fenêtre « Relancer »** en tête du tableau de bord, une colonne par message
+  type, biens rangés d'office selon le statut et la dernière action, étape 2
+  pour relire chaque message. Mêmes gestes, bien par bien, dans les trois
+  petits points (estimation : « Lui envoyer un message » — faire le point,
+  avis sur l'estimation, documents pour le mandat, documents à réunir après un
+  appel ; commercialisation : « Envoyer le dossier à un acquéreur »,
+  « Relancer les acquéreurs de ce bien », « Faire le point avec le
+  propriétaire »).
+- **Dossiers envoyés : automatique** (exception assumée au §7.1, messages
+  validés une fois), J+2, +2, +3, +4 jours ouvrés depuis l'envoi précédent ;
+  la 4e change d'objet et demande, très court, si l'on peut classer. **Jamais
+  de relance à quelqu'un qui a répondu** (e-mail, SMS, RCS), même la nuit
+  précédente : la vérification se fait juste avant l'envoi, et ces personnes
+  vont dans la fenêtre, préparées, envoi ou abandon en un clic.
+- **Classer reste à la main.** La carte dit « n relances sans réponse ». Une
+  note en **étoiles** mesurera qui répond et qui ne répond pas, à côté des
+  lettres A–D (qui restent).
+- **Estimations envoyées** : J+2 « bonne réception, votre avis, un échange
+  pour faire le point », la même à J+7 puis J+15 sans réponse. On ne classe
+  jamais sans un non ferme ; ensuite, une estimation offerte chaque année.
+  MAV ne veut rater aucune opportunité.
+- **E-mails types** : trois modèles à cases (après un appel, après
+  l'estimation, après le mandat) ; ce qui est au coffre arrive décoché ; le
+  texte se retouche avant l'envoi. **Seul MAV modifie les modèles.**
+  - Mandat : acte ou attestation de propriété ; pièce d'identité de chaque
+    propriétaire, ou K-bis et pièce d'identité du gérant.
+  - Dossier : état locatif à jour (surface, typologie, loyer hors charges) ;
+    baux idéalement ; dernière taxe foncière ; plans et diagnostics
+    idéalement ; photos intérieures, extérieures, parties communes ;
+    dernières quittances s'ils en ont ; en copropriété, règlement, dernier PV
+    d'AG, dernier appel de fonds, idéalement dernière régularisation.
 
 ### 7.8 Étude de découpe — DVF autour de l'immeuble (15/11/26)
 
@@ -855,6 +888,66 @@ renseignements arrivent au fil de l'eau : une ligne vide ne s'imprime pas.
   des lots de copropriété » et reçoit alors les lots, libres ou occupés, qui
   lui correspondent.
 - Portails : Leboncoin signé ; SeLoger écarté (trop cher).
+
+**Réponses de MAV du 04/12 au plan de découpe** (artifact « Relances et
+décisions ») :
+- Noms « Estimation de découpe » (proposition) et « Grille de prix » (après
+  l'avis des agences, au mandat) ; **dix étapes** à la place des sept phases.
+- Nanterre : Claude reporte sur les lots les prix et rattachements du mandat
+  **n° 2106**, qui reste ; le 2080 était la vente en bloc, à un autre prix.
+- Agences et prestataires : **pas d'API Google payante** — des liens de
+  recherche préremplis (« diagnostiqueur <ville> »), gratuits, MAV choisit.
+  Comparables Leboncoin / SeLoger : comptés à la main, avec des liens de
+  recherche préremplis (comme pour le prix des caves).
+- Honoraires de départ : **2 000 € par lot occupé, 1 500 € par lot libre,
+  et 5 %**. Pas d'autre formule.
+- Offre au locataire : **recommandé d'abord**, commissaire de justice si le
+  pli n'est pas retiré. Le locataire se voit proposer le **net vendeur**
+  (le vendeur paie les honoraires, §8.2), éventuellement un prix plus
+  avantageux pour encourager la vente. Si le lot se vend ensuite à un tiers à
+  des conditions plus avantageuses que l'offre, le locataire doit en être
+  re-notifié (loi de 1975).
+- Compte à rebours : il part de la **réception** du recommandé, ou de la
+  **remise par le commissaire de justice** (MAV, 04/12 : « de mémoire »).
+- Pas de commission d'apporteur aux locataires tant qu'un avocat ne l'a pas
+  validée. Bloc « sous offre », offre sur plusieurs lots, lot proposé d'abord
+  au locataire : validés.
+
+### 7.12 Constructibilité lue par l'IA (21/11/26, en preview)
+
+Demande de MAV (20/11) : « remplir la constructibilité par IA quand on fait les
+dossiers immeubles […] avec un détail quelque part pour qu'on puisse vérifier
+que le taff a été bien fait ». Onglet Emplacement › Parcelles et PLU, sous les
+quatre cases (`components/plu-ia.tsx`).
+
+- **Deux sources, jamais confondues à l'écran.** La **zone** et son **type**
+  viennent du Géoportail de l'urbanisme (API ouverte de l'IGN,
+  `apicarto.ign.fr/api/gpu`), au point de l'adresse : donnée officielle, sans
+  IA, en trois secondes. L'**emprise** et la **hauteur** sont lues par l'IA dans
+  le PDF du règlement, que le même Géoportail désigne.
+- **Le détail qui permet de vérifier** : chaque chiffre arrive avec la règle en
+  une phrase, l'**extrait du règlement** que l'IA cite (citations de l'API :
+  le texte vient du PDF, pas du modèle) et un lien vers **la page** du PDF. Un
+  contrôle sans IA dit si le chiffre retenu figure bien dans l'extrait
+  (« chiffre cité », « extrait sans le chiffre : à relire », « aucun extrait »).
+- **Rien n'est écrit d'office.** La lecture est gardée à part sur la fiche
+  (`plu_ia`) ; « Reprendre ces valeurs » remplit les cases, que l'agent
+  enregistre comme une saisie. Un type de zone déjà saisi (« Centre ancien »,
+  « Zone d'activités »), plus fin que le code U / AU / A / N, n'est pas écrasé.
+  Un bien en copropriété n'a pas de constructibilité : la route refuse.
+- **Comment** (`lib/bo/plu.ts` pur et testé, `plu-serveur.ts`, route
+  `/api/plu-ia`, cinq minutes au plus) : le règlement est téléchargé, son texte
+  tiré page par page (`unpdf`) ; un règlement fait 300 à 600 pages, donc l'IA
+  reçoit d'abord son **plan** (une ligne par page) et désigne les pages à lire,
+  45 au plus ; ces pages lui sont envoyées **en PDF** (`pdf-lib`) — en PDF et
+  pas en texte, parce qu'un système d'indices s'explique souvent par un schéma
+  (Argenteuil : « UAi7c5 » = destination, forme urbaine, densité c → 70 %,
+  hauteur 5 → 19 m). Une relance au plus si l'IA dit qu'il lui manque des pages.
+- Sans zonage numérisé, sans PDF, ou devant un règlement scanné trop long, la
+  lecture le dit et s'arrête à ce qu'elle sait.
+- **État au 21/11** : en preview seulement. Toute la chaîne a tourné en local
+  sur Argenteuil **contre un faux serveur d'API** (aucune clé dans la session de
+  travail) ; la première vraie lecture par l'IA reste à faire sur la preview.
 
 ### 7.13 Portails d'annonces — Leboncoin et SeLoger (30/11/26, en ligne le 01/12)
 
