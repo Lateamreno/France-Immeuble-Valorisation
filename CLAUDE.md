@@ -620,6 +620,40 @@ réponses relues dans sa base) :
     dernières quittances s'ils en ont ; en copropriété, règlement, dernier PV
     d'AG, dernier appel de fonds, idéalement dernière régularisation.
 
+**Lot 1 codé le 04/12 : la cadence des dossiers envoyés** —
+`lib/bo/relances-auto.ts` (pur, testé), `relances-auto-serveur.ts`,
+`relances-auto-actions.ts`, bloc Réglages › Envois « Relances automatiques »
+(`components/reglages-relances-auto.tsx`).
+- **Interrupteur éteint au départ, MAV seul** (`fi_reglages`, clé
+  `relances_auto` : `active`, `depuis`). Seuls les dossiers envoyés depuis la
+  date choisie à l'allumage sont relancés : la machine ne reprend pas
+  l'historique. « Voir ce qui partirait aujourd'hui » montre les vrais
+  textes, les comptes par étape et qui est gardé, sans rien écrire. **Ne pas
+  allumer sans MAV** (pas de clic d'essai : le réglage est celui de la prod).
+- Un **passage par jour ouvré** (lun.–ven. hors fériés), à partir de 9 h 30
+  de Paris, rattrapé jusqu'à 18 h, par le cron de chaque minute ; la ligne du
+  jour dans `fi_relance_auto_jour` est le verrou et garde le bilan. Une salve
+  par agent signataire (`AGENTs` de la proposition) dans la file des relances
+  (`fi_relance_salve`, `charge.auto` = le jour), par le relais SendGrid, sous
+  le plafond du jour, PDF du dossier joint, **lien transfer.it exigé** (règle
+  de la relance groupée) ; récapitulatif à l'agent en fin de salve.
+- **Un e-mail par personne et par jour** : ses dossiers dus réunis ; une 4e
+  qui tombe avec une relance ordinaire attend le jour ouvré suivant.
+  Relances 1 à 3 = le texte de relance validé le 28/09 (`messageRelance`) ;
+  4e = « … : puis-je classer le dossier ? », deux lignes (`messageClasser`),
+  **texte à faire valider par MAV**.
+- **Gardés sans envoi** (ils iront dans la fenêtre « Relancer ») : réponse
+  depuis l'envoi du dossier — `fi_reponse`, tout e-mail reçu du contact ou de
+  son adresse, SMS, bouton RCS, tous biens confondus —, pas de lien
+  valable, pas d'agent. **Revérifié juste avant chaque e-mail**
+  (`envoyerRelances`, option `auto`, `raisonDeSeTaire`) : retenu, pas compté
+  en échec.
+- Toute relance (à la main ou automatique) tient sur la proposition
+  `relances_n` et `relances` (les dix dernières : date, rang, objet,
+  automatique). Avant le 04/12, une `date_last_relance` vaut une relance. La
+  carte dit « Relancé le … · n relances sans réponse », l'historique au
+  survol.
+
 ### 7.8 Étude de découpe — DVF autour de l'immeuble (15/11/26)
 
 Onglet « Étude découpe » de l'état locatif (option A « par typologie », choisie
