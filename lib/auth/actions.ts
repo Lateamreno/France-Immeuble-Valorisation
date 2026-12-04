@@ -334,6 +334,56 @@ export async function changerCouleurAgent(agentId: string, couleur: string): Pro
   return { ok: true, message: "Couleur enregistrée." };
 }
 
+/**
+ * La photo d'un agent, celle des dossiers d'estimation et de vente (retour
+ * #656 : « ajouter, modifier ou supprimer la photo de l'agent qui apparaît
+ * dans les mandats ou estimations »). Recadrée en carré, rangée au coffre ;
+ * l'ancienne y reste (un dossier déjà fabriqué pointe peut-être dessus).
+ */
+export async function changerPhotoAgent(agentId: string, fd: FormData): Promise<Retour> {
+  if (!(await estDirection())) return REFUS;
+  if (!/^[\w-]{3,80}$/.test(agentId)) return { ok: false, message: "Agent inconnu." };
+  const file = fd.get("file");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, message: "Aucun fichier." };
+  if (file.size > 15 * 1024 * 1024) return { ok: false, message: "Photo trop lourde (15 Mo au plus)." };
+  let jpeg: Buffer;
+  try {
+    const { portraitCarre } = await import("@/lib/bo/images");
+    jpeg = await portraitCarre(file);
+  } catch (e) {
+    return { ok: false, message: `Photo illisible : ${e instanceof Error ? e.message : String(e)}` };
+  }
+  const SB_URL = process.env.SUPABASE_URL ?? "https://sojtmhdrzmdbtqborxsi.supabase.co";
+  const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!SB_KEY) return { ok: false, message: "SUPABASE_SERVICE_ROLE_KEY absente." };
+  const chemin = `agents/${agentId}/${Date.now()}.jpg`;
+  const r = await fetch(`${SB_URL}/storage/v1/object/bo-files/${chemin}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${SB_KEY}`, "Content-Type": "image/jpeg", "x-upsert": "true" },
+    body: new Uint8Array(jpeg),
+  });
+  if (!r.ok) return { ok: false, message: `Dépôt refusé (${r.status}).` };
+  await sbComptes("rpc/bo_patch_doc", {
+    method: "POST",
+    body: JSON.stringify({ p_table: "bo_agentfi", p_id: agentId, p_patch: { photo: `storage:${chemin}`, "Modified Date": new Date().toISOString() } }),
+  });
+  revalidateTag("bo_agentfi", { expire: 0 });
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Photo enregistrée : elle sera sur les prochains dossiers." };
+}
+
+export async function supprimerPhotoAgent(agentId: string): Promise<Retour> {
+  if (!(await estDirection())) return REFUS;
+  if (!/^[\w-]{3,80}$/.test(agentId)) return { ok: false, message: "Agent inconnu." };
+  await sbComptes("rpc/bo_patch_doc", {
+    method: "POST",
+    body: JSON.stringify({ p_table: "bo_agentfi", p_id: agentId, p_patch: { photo: null, "Modified Date": new Date().toISOString() } }),
+  });
+  revalidateTag("bo_agentfi", { expire: 0 });
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Photo retirée : les prochains dossiers n'en auront pas." };
+}
+
 export async function creerAgent(input: {
   prenom: string; nom: string; email: string; portable?: string; poste?: string; role: Role; couleur?: string;
 }): Promise<Retour> {

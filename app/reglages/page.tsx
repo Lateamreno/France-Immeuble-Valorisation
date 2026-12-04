@@ -5,6 +5,7 @@ import { ReglagesEnvois, type EtatEnvois } from "@/components/reglages-envois";
 import { ReglagesPortails, type EtatPortails } from "@/components/reglages-portails";
 import { ReglagesReseaux } from "@/components/reglages-reseaux";
 import { ReglagesRelancesAuto } from "@/components/reglages-relances-auto";
+import { photoUrl } from "@/lib/bo/dossier";
 import { Equipe, type LigneEquipe } from "@/components/equipe";
 import { compteCourant, estMav, exigerDirection, peutReviser, tousLesComptes } from "@/lib/auth/comptes";
 import { getAgents } from "@/lib/bubble/server";
@@ -79,6 +80,7 @@ async function equipe(): Promise<LigneEquipe[]> {
     const c = comptes.find((x) => x.agent_id === a.id);
     return {
       agentId: a.id, nom: a.name, actifBo: a.actif, couleur: a.color, initiales: a.initials,
+      photo: a.photo ? photoUrl(a.photo) : undefined,
       compte: c ? {
         id: c.id, email: c.email, role: c.role, actif: c.actif,
         invite: !!c.user_id, active: !!c.derniere_connexion, derniere: c.derniere_connexion, moi: c.id === moi?.id,

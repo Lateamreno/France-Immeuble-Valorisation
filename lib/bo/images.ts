@@ -98,3 +98,18 @@ function erreurLisible(nom: string, e: unknown) {
   const m = e instanceof Error ? e.message : String(e);
   return `Image « ${nom} » illisible (${m.slice(0, 120)})`;
 }
+
+/**
+ * Le portrait d'un agent (retour #656) : carré de 600 px, recadré sur le
+ * sujet (`attention` repère visage et contraste), JPEG léger — il s'imprime
+ * dans chaque dossier.
+ */
+export async function portraitCarre(fichier: File): Promise<Buffer> {
+  const brut = Buffer.from(await fichier.arrayBuffer());
+  const source = estHeic(fichier.name, fichier.type) ? Buffer.from(await decoderHeic(brut)) : brut;
+  return sharp(source, { failOn: "none" })
+    .rotate()
+    .resize({ width: 600, height: 600, fit: "cover", position: sharp.strategy.attention })
+    .jpeg({ quality: 84, optimiseCoding: true })
+    .toBuffer();
+}

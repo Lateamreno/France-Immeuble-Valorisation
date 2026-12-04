@@ -2130,13 +2130,16 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
         </button>
         {/* Annuler toujours juste à gauche d'Enregistrer, barre repliée ou non
             (MAV, 27/10) : « Plus » passe avant lui. */}
-        <button className="ltb annul" type="button" onClick={annuler} disabled={dirty.size === 0 || pending}>
-          Annuler
-        </button>
-        <button className="kgo" type="button" onClick={save} disabled={dirty.size === 0 || pending}
-          style={pending || dirty.size === 0 ? { opacity: 0.5 } : undefined}>
-          <span className="ch">›</span> Enregistrer{dirty.size > 0 ? ` (${dirty.size})` : ""}
-        </button>
+        {/* Retour #655 : les deux boutons n'apparaissent qu'avec une modification. */}
+        {(dirty.size > 0 || pending) && <>
+          <button className="ltb annul" type="button" onClick={annuler} disabled={pending}>
+            Annuler
+          </button>
+          <button className="kgo" type="button" onClick={save} disabled={pending}
+            style={pending ? { opacity: 0.5 } : undefined}>
+            <span className="ch">›</span> Enregistrer{dirty.size > 0 ? ` (${dirty.size})` : ""}
+          </button>
+        </>}
       </div>
       {reprise && dirty.size > 0 && <div className={`brouillon-reprise${reprise.conflit ? " conflit" : ""}`}>{phraseReprise(reprise)}</div>}
       {plus && (
