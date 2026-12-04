@@ -41,6 +41,42 @@ function aParis(d: Date) {
   };
 }
 
+/** « 2026-12-05 » : la date de Paris d'un instant. */
+export function dateParis(d: Date): string {
+  const p = aParis(d);
+  return `${p.annee}-${p.moisJour}`;
+}
+
+/** L'heure de Paris d'un instant, en minutes depuis minuit. */
+export const minutesParis = (d: Date) => aParis(d).minutes;
+
+/**
+ * Un jour ouvré (du lundi au vendredi, hors jours fériés), lu à Paris. Sert
+ * à la cadence des relances automatiques (CLAUDE.md §7.7).
+ */
+export function jourOuvre(d: Date): boolean {
+  const p = aParis(d);
+  return p.semaine !== "Sat" && p.semaine !== "Sun" && !feries(p.annee).has(p.moisJour);
+}
+
+/**
+ * Les jours ouvrés passés depuis `depuis`, sans compter son propre jour, en
+ * comptant aujourd'hui : envoyé un lundi, on est à 2 le mercredi.
+ */
+export function joursOuvresDepuis(depuis: Date, maintenant: Date): number {
+  const debut = dateParis(depuis);
+  const fin = dateParis(maintenant);
+  if (fin <= debut) return 0;
+  let n = 0;
+  /* Midi UTC : jamais de bascule de date par l'heure d'été. */
+  let t = Date.parse(`${debut}T12:00:00Z`) + 86_400_000;
+  const stop = Date.parse(`${fin}T12:00:00Z`);
+  for (let garde = 0; t <= stop && garde < 400; t += 86_400_000, garde++) {
+    if (jourOuvre(new Date(t))) n++;
+  }
+  return n;
+}
+
 /**
  * Le créneau légal de la prospection par SMS (CLAUDE.md §7.5) : du lundi au
  * samedi, de 8 h à 22 h, hors jours fériés. Rend la raison du refus, ou null.

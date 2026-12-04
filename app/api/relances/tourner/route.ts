@@ -5,7 +5,8 @@
 // Il vide aussi la file des campagnes du module Mailing (lib/bo/campagnes.ts),
 // sur le temps que les relances lui laissent, et envoie les RCS programmés
 // des commercialisations arrivés à leur heure (lib/bo/rcs-programmes.ts), et
-// le récapitulatif des réponses d'acquéreurs à 8 h et 14 h (lib/bo/reponses.ts).
+// le récapitulatif des réponses d'acquéreurs à 8 h et 14 h (lib/bo/reponses.ts),
+// et fait le passage quotidien des relances automatiques (lib/bo/relances-auto-serveur.ts).
 //
 // Protégé par le secret du cron : sans lui, n'importe qui pourrait faire
 // tourner l'automate en boucle. Même règle que la relève des mails.
@@ -15,6 +16,7 @@ import { tournerCampagnes } from "@/lib/bo/campagnes";
 import { tournerOrdreRecits } from "@/lib/bo/ordre-recits";
 import { tournerRcsProgrammes } from "@/lib/bo/rcs-programmes";
 import { envoyerRecapitulatifs } from "@/lib/bo/reponses";
+import { passageDuJour } from "@/lib/bo/relances-auto-serveur";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,7 +36,9 @@ export async function GET(req: NextRequest) {
     const debut = Date.now();
     // Les RCS programmés d'une commercialisation, arrivés à leur heure (MAV, 09/11) : d'abord, c'est l'heure dite qui compte.
     const rcs = await tournerRcsProgrammes().catch((e) => ({ erreur: String(e) }));
-    const etat = await tournerLaFile(30_000);
+    // Les relances automatiques des dossiers envoyés (MAV, 04/12) : un passage par jour ouvré, après 9 h 30, interrupteur allumé.
+    const auto = await passageDuJour().catch((e) => ({ rien: `erreur : ${String(e)}` }));
+    const etat = await tournerLaFile(Math.max(10_000, 30_000 - (Date.now() - debut)));
     const campagne = await tournerCampagnes(50_000 - (Date.now() - debut)).catch((e) => ({ erreur: String(e) }));
     // Un ordre de publication des récits relus donné par MAV (lib/bo/ordre-recits.ts) : sinon rien.
     const recits = await tournerOrdreRecits().catch((e) => ({ erreur: String(e) }));
@@ -46,6 +50,7 @@ export async function GET(req: NextRequest) {
       recits,
       rcs,
       reponses,
+      auto,
     });
   } catch (e) {
     return Response.json({ erreur: e instanceof Error ? e.message : String(e) }, { status: 500 });

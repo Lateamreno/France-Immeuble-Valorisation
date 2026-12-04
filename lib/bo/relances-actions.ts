@@ -304,7 +304,7 @@ export async function marquerRelances(propositionIds: string[], chemins: string[
  * disparaîtrait de la liste sans avoir rien reçu.
  */
 export async function envoyerRelances(
-  envois: { contactId: string; email: string; objet: string; corps: string; propositionIds: string[]; immeubleIds?: string[] }[],
+  envois: import("./relances-file").EnvoiMail[],
   agentId?: string,
   repondreA?: string,
   /** Pages à rafraîchir en plus (la fiche contact d'où part la relance). */
@@ -317,7 +317,13 @@ export async function envoyerRelances(
    * elle que le plafond du jour la voit. La relance d'UNE personne reste sur
    * la boîte de l'agent : c'est une conversation.
    */
-  options: { voie?: "boite" | "masse"; salveId?: string; avant?: { envoyes: number; echecs: number } } = {},
+  options: {
+    voie?: "boite" | "masse"; salveId?: string; avant?: { envoyes: number; echecs: number };
+    /** Une salve des relances automatiques (CLAUDE.md §7.7) : chaque personne
+     *  est revérifiée juste avant son e-mail, et la règle du lien est celle de
+     *  la relance groupée. */
+    auto?: boolean;
+  } = {},
 ) {
   const mail = await import("@/lib/bo/mail");
   const { envoyerPourAgent } = mail;
@@ -359,10 +365,13 @@ export async function envoyerRelances(
   /* Un envoi qui n'annonce pas ses immeubles (relance directe depuis une
      carte) les retrouve par ses propositions : sans ça, il partait sans PDF
      et sans contrôle du lien (vu le 28/09 sur Sens). */
+  /* Les propositions du lot, lues une fois : leurs immeubles, leur compteur
+     de relances (« n relances sans réponse », MAV 04/12) et, pour une relance
+     automatique, leur état juste avant l'envoi. */
+  const props = await parPaquets("bo_proposition", [...new Set(lot.flatMap((e) => e.propositionIds))])
+    .catch(() => new Map<string, Record<string, unknown>>());
   const sansImmeubles = lot.filter((e) => !e.immeubleIds?.length);
   if (sansImmeubles.length) {
-    const ids = [...new Set(sansImmeubles.flatMap((e) => e.propositionIds))];
-    const props = await parPaquets("bo_proposition", ids).catch(() => new Map<string, Record<string, unknown>>());
     for (const e of sansImmeubles) {
       e.immeubleIds = [...new Set(e.propositionIds.map((id) => S(props.get(id)?.IMMEUBLE) ?? "").filter(Boolean))];
     }
@@ -389,13 +398,23 @@ export async function envoyerRelances(
   /* Un envoi : le message, puis le marquage de ses propositions (en
      parallèle, une écriture par ligne). Rend la ligne de journal s'il a
      échoué — rien n'est marqué relancé dans ce cas. */
-  const unEnvoi = async (e: (typeof lot)[number]): Promise<string | null> => {
+  const unEnvoi = async (e: (typeof lot)[number]): Promise<string | null | { retenu: string }> => {
     /* Revirement de MAV (retour #642, 26/11) : « c'est pas obligé de mettre
        le lien si on envoie le dossier. Donc m'empêche pas de relancer pour
        cela. » La relance d'UNE personne part donc dès que le PDF du dossier
        est joint ; elle n'est retenue que s'il n'y a ni lien valable ni PDF.
        La relance groupée garde la règle du 28/09 : toujours un lien. */
-    const individuelle = envois.length === 1;
+    const individuelle = envois.length === 1 && !options.auto;
+    /* Relance automatique : jamais à quelqu'un qui a répondu, même la nuit
+       d'avant (MAV, 04/12). Elle est retenue, pas comptée en échec : la
+       personne attend dans la fenêtre « Relancer ». */
+    if (options.auto) {
+      const { raisonDeSeTaire } = await import("./relances-auto-serveur");
+      const docs = e.propositionIds.map((id) => props.get(id)).filter((p): p is Record<string, unknown> => !!p);
+      const contact = (await parPaquets("bo_contact", [e.contactId]).catch(() => new Map<string, Record<string, unknown>>())).get(e.contactId);
+      const raison = contact?.archived === true ? "contact supprimé" : await raisonDeSeTaire(e, docs).catch(() => "vérification des réponses impossible");
+      if (raison) return { retenu: `${e.email} : ${raison} — pas de relance automatique.` };
+    }
     const bloques = (e.immeubleIds ?? []).filter((id) => sansLien.has(id) && !(individuelle && pieces.has(id)));
     if (bloques.length) {
       return individuelle
@@ -433,16 +452,28 @@ export async function envoyerRelances(
           boiteObligatoire: envois.length === 1,
         });
       }
-      await Promise.all(e.propositionIds.map((id) => rpc("bo_patch_doc", {
-        p_table: "bo_proposition",
-        p_id: id,
-        p_patch: {
-          date_last_relance: now, mail_relance_le: now, date_modif: now, "Modified Date": now,
-          /* Ce que la relève cherchera dans la réponse : le jeton, et l'objet
-             à défaut (une messagerie qui perd l'In-Reply-To). */
-          relance_jeton: jeton, relance_objet: e.objet,
-        },
-      }).catch(() => {})));
+      const { relancesFaites } = await import("./relances-auto");
+      await Promise.all(e.propositionIds.map((id) => {
+        const avant = props.get(id) ?? {};
+        const n = relancesFaites(avant) + 1;
+        /* Ce qui est parti et quand, sur la proposition (MAV, 04/12 : « il
+           faut qu'il y ait tout dans le suivi pour que je sache ce qu'on a
+           envoyé et quand »). Dix dernières au plus. */
+        const historique = Array.isArray(avant.relances) ? (avant.relances as unknown[]) : [];
+        return rpc("bo_patch_doc", {
+          p_table: "bo_proposition",
+          p_id: id,
+          p_patch: {
+            date_last_relance: now, mail_relance_le: now, date_modif: now, "Modified Date": now,
+            /* Ce que la relève cherchera dans la réponse : le jeton, et l'objet
+               à défaut (une messagerie qui perd l'In-Reply-To). */
+            relance_jeton: jeton, relance_objet: e.objet,
+            relances_n: n,
+            relances: [...historique, { le: now, n, objet: e.objet, auto: !!e.auto, ...(e.auto ? { genre: e.auto.genre } : {}) }].slice(-10),
+            ...(e.auto ? { relance_auto_le: now } : {}),
+          },
+        }).catch(() => {});
+      }));
       return null;
     } catch (err) {
       return `E-mail ${e.email} : ${err instanceof Error ? err.message : "échec d'envoi"}`;
@@ -456,12 +487,14 @@ export async function envoyerRelances(
   const resultats = parRelais
     ? await parGroupes(lot, 4, unEnvoi)
     : await (async () => {
-      const out: (string | null)[] = [];
+      const out: (string | null | { retenu: string })[] = [];
       for (const e of lot) { out.push(await unEnvoi(e)); await new Promise((r) => setTimeout(r, 400)); }
       return out;
     })();
+  let retenus = 0;
   for (const r of resultats) {
     if (r === null) envoyes++;
+    else if (typeof r === "object") { retenus++; journal.push(r.retenu); }
     else { echecs++; journal.push(r); }
   }
 
@@ -478,7 +511,7 @@ export async function envoyerRelances(
   revalidatePath("/relances");
   revalidatePath("/propositions");
   for (const c of chemins) revalidatePath(c);
-  return { envoyes, echecs, journal, restants: Math.max(0, envois.length - lot.length) };
+  return { envoyes, echecs, retenus, journal, restants: Math.max(0, envois.length - lot.length) };
 }
 
 /** L'agent tel qu'il signe une salve : nom affiché et adresse (le Reply-To). */

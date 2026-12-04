@@ -30,6 +30,9 @@ const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 export type EnvoiMail = {
   contactId: string; email: string; objet: string; corps: string; propositionIds: string[]; immeubleIds?: string[];
+  /** Une relance automatique (CLAUDE.md §7.7) : l'étape de chaque proposition
+   *  et le genre du message. La file revérifie les réponses juste avant. */
+  auto?: { etapes: Record<string, number>; genre: "relance" | "classer" };
 };
 export type EnvoiSms = {
   contactId?: string; tel?: string; immeubleId: string; libelle: string; propositionIds: string[]; texte?: string;
@@ -50,7 +53,7 @@ export type SalveLigne = {
   created_at: string;
   updated_at: string;
   genre: "relances" | "commercialisation";
-  charge: Partial<ChargeCommercialisation>;
+  charge: Partial<ChargeCommercialisation> & { auto?: string };
   titre: string;
   /** L'agent qui signe : celui du bien. */
   agent_id: string | null;
@@ -168,6 +171,8 @@ export async function inscrire(s: {
   mails: EnvoiMail[]; sms: EnvoiSms[]; chemins?: string[];
   /** L'agent qui clique (identifiant), pour que la salve soit la sienne. */
   lancePar?: string;
+  /** Une salve des relances automatiques : `{ auto: "2026-12-07" }`. */
+  charge?: { auto?: string };
 }): Promise<EtatSalve> {
   const mail = await import("./mail");
   const voie: "boite" | "masse" = s.mails.length && mail.masseConfiguree() ? "masse" : "boite";
@@ -187,6 +192,7 @@ export async function inscrire(s: {
     immeuble_id: s.immeubleId ?? null,
     voie, expediteur, objet: s.mails[0]?.objet ?? null, corps: s.mails[0]?.corps ?? null, sms_texte: s.sms[0]?.texte ?? null,
     mails: s.mails, sms: s.sms, chemins: s.chemins ?? [], salve_id: salveId, statut: "en_cours",
+    ...(s.charge ? { charge: s.charge } : {}),
   });
   return versEtat(l);
 }
@@ -335,6 +341,7 @@ export async function tourner(id: string, budgetMs = BUDGET_MS): Promise<EtatSal
       const top = Date.now();
       const r = await envoyerRelances(paquet, l.agent_id ?? undefined, undefined, l.chemins ?? [], {
         voie: relais ? "masse" : "boite", salveId: l.salve_id ?? undefined, avant: { envoyes: fait, echecs },
+        auto: !!(l.charge as { auto?: string } | null)?.auto,
       });
       curseur += paquet.length;
       fait += r.envoyes;

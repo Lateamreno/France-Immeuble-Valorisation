@@ -238,8 +238,13 @@ export function CarteProposition({
             </span>
           )}
           {p.motif && !p.refusee && <span className="cfc-motif">✕ {p.motif}</span>}
+          {/* MAV, 04/12 : « n relances sans réponse », et ce qui est parti, quand (au survol). */}
           {p.relanceLe
-            ? <span className="cfc-num">Relancé le {p.relanceLe}</span>
+            ? <span className="cfc-num" title={p.relances?.length
+              ? p.relances.map((r) => `${new Date(r.le).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" })} — ${r.n}${r.n === 1 ? "re" : "e"} relance${r.auto ? " automatique" : ""}${r.objet ? ` : ${r.objet}` : ""}`).join("\n")
+              : undefined}>
+              Relancé le {p.relanceLe}{ouverte && p.relancesSansReponse ? ` · ${p.relancesSansReponse}` : ""}
+            </span>
             : ouverte && !p.sousOffre && !p.offre && <span className="cfc-num off">Jamais relancé</span>}
           {aRelancer && jours !== undefined && jours >= 7 && (
             <span className="cfc-past">À relancer · {jours} j</span>

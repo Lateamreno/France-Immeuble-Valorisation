@@ -410,6 +410,7 @@ function ilYa(iso: unknown): { texte: string; heures: number } | undefined {
 
 import type { KBloc, KCard, KCol } from "@/lib/data/dashboard";
 import { repartir, type Repartition } from "@/lib/repartition";
+import { phraseRelances } from "@/lib/bo/relances-auto";
 
 /**
  * L'étape du bien dans le pipeline, de 1 (formulaire reçu) à 11 (vendu).
@@ -2259,6 +2260,9 @@ export type PropositionLigne = {
   /** Dernier geste connu (relance, envoi), ISO : la carte en tire les jours. */
   depuis?: string;
   relanceLe?: string;
+  /** « 3 relances sans réponse » (MAV, 04/12) et ce qui est parti, quand. */
+  relancesSansReponse?: string;
+  relances?: { le: string; n: number; objet?: string; auto?: boolean; genre?: string }[];
   /** Les recherches avec lesquelles le bien a été matché. */
   recherches: { id: string; libelle: string }[];
   /** Le dossier envoyé, avec sa version et son PDF quand il en a un ; `perime`
@@ -2359,6 +2363,8 @@ export async function propositionsDuBien(immeubleId: string): Promise<Propositio
         email: S2(p.mail_adresse),
         depuis: S2(p.date_last_relance) ?? S2(p.date_envoi) ?? S2(p["Created Date"]),
         relanceLe: dmy(p.date_last_relance),
+        relancesSansReponse: phraseRelances(p),
+        relances: Array.isArray(p.relances) ? (p.relances as { le: string; n: number; objet?: string; auto?: boolean; genre?: string }[]) : undefined,
         recherches: (Array.isArray(p.RECHERCHEs) ? (p.RECHERCHEs as unknown[]).map(String) : [])
           .map((rid) => {
             const r = rMap.get(rid);
@@ -2629,6 +2635,8 @@ export async function getContact(id: string): Promise<ContactData | null> {
         email: S2(p.mail_adresse),
         depuis: S2(p.date_last_relance) ?? S2(p.date_envoi) ?? S2(p["Created Date"]),
         relanceLe: jjmmaa(p.date_last_relance),
+        relancesSansReponse: phraseRelances(p),
+        relances: Array.isArray(p.relances) ? (p.relances as { le: string; n: number; objet?: string; auto?: boolean; genre?: string }[]) : undefined,
         recherches: (Array.isArray(p.RECHERCHEs) ? (p.RECHERCHEs as unknown[]).map(String) : [])
           .map((rid) => ({ id: rid, libelle: recherchesDuContact.find((r) => r.id === rid)?.cible ?? "Recherche" })),
         dossier: dos
