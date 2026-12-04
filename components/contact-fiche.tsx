@@ -779,10 +779,13 @@ export function ContactFiche({ d, echanges = [] }: {
           <span className="savebar-t">{modifie && reprise ? phraseReprise(reprise) : "Fiche contact"}</span>
           <span className="sp" />
           <Link className="fadd" href="/contacts">✕ Retour aux contacts</Link>
-          <button className="savebar-x" type="button" disabled={pending || !modifie} onClick={() => { annuler(); oublier(); }}>Annuler</button>
-          <button className="savebar-go" type="button" disabled={pending || !modifie} onClick={save}>
-            <span className="ch">›</span> Enregistrer
-          </button>
+          {/* Retour #655 : Annuler et Enregistrer n'apparaissent qu'avec une modification. */}
+          {(modifie || pending) && <>
+            <button className="savebar-x" type="button" disabled={pending} onClick={() => { annuler(); oublier(); }}>Annuler</button>
+            <button className="savebar-go" type="button" disabled={pending} onClick={save}>
+              <span className="ch">›</span> {pending ? "Enregistrement…" : "Enregistrer"}
+            </button>
+          </>}
         </div>
       )}
 

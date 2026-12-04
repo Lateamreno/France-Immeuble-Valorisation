@@ -14,7 +14,7 @@ import { useState, useTransition } from "react";
 import { Modale } from "@/components/modale";
 import { Pastille } from "@/components/pastille";
 import { Copier } from "@/components/copier";
-import { changerActif, changerCouleurAgent, changerRole, creerAgent, inviterAgent, lienAgent, poserMotDePasse } from "@/lib/auth/actions";
+import { changerActif, changerCouleurAgent, changerPhotoAgent, changerRole, creerAgent, inviterAgent, lienAgent, poserMotDePasse, supprimerPhotoAgent } from "@/lib/auth/actions";
 import { Avatar } from "@/components/avatar";
 
 /* Retour #641 : une couleur par agent, celle de ses initiales en haut du
@@ -26,6 +26,8 @@ import type { Role } from "@/lib/auth/jeton";
 export type LigneEquipe = {
   agentId: string;
   nom: string;
+  /** Sa photo, celle des dossiers (retour #656). */
+  photo?: string;
   /** La couleur de l'agent (`color_main`) et ses initiales. */
   couleur?: string;
   initiales?: string;
@@ -75,7 +77,7 @@ export function Equipe({ lignes, gereMdp }: { lignes: LigneEquipe[]; gereMdp: bo
       <div className="eqp-table">
         <table>
           <thead>
-            <tr><th>Agent</th><th>Couleur</th><th>Accès</th><th>Rôle</th><th>Dernière connexion</th><th /></tr>
+            <tr><th>Agent</th><th>Photo</th><th>Couleur</th><th>Accès</th><th>Rôle</th><th>Dernière connexion</th><th /></tr>
           </thead>
           <tbody>
             {visibles.map((l) => {
@@ -83,6 +85,11 @@ export function Equipe({ lignes, gereMdp }: { lignes: LigneEquipe[]; gereMdp: bo
               return (
                 <tr key={l.agentId} className={!l.actifBo && !c ? "eqp-ancien" : undefined}>
                   <td><b>{l.nom}</b>{c && <span className="eqp-mail">{c.email}</span>}</td>
+                  <td>
+                    <PhotoAgent ligne={l} disabled={pending}
+                      onFichier={(f) => { const fd = new FormData(); fd.set("file", f); agir(() => changerPhotoAgent(l.agentId, fd)); }}
+                      onRetirer={() => agir(() => supprimerPhotoAgent(l.agentId))} />
+                  </td>
                   <td>
                     <CouleurAgent ligne={l} disabled={pending}
                       onChoix={(c) => agir(() => changerCouleurAgent(l.agentId, c))} />
@@ -133,6 +140,27 @@ export function Equipe({ lignes, gereMdp }: { lignes: LigneEquipe[]; gereMdp: bo
       {acces && <Acces ligne={acces} onFermer={() => setAcces(null)} onFait={(t) => { setAcces(null); setMsg({ ok: true, t }); }} />}
       {nouveau && <NouvelAgent onFermer={() => setNouveau(false)} onFait={(t) => { setNouveau(false); setMsg({ ok: true, t }); }} />}
     </section>
+  );
+}
+
+/* Retour #656 : la photo de l'agent qui s'imprime dans les dossiers
+   d'estimation et de vente — l'ajouter, la changer, la retirer. */
+function PhotoAgent({ ligne, disabled, onFichier, onRetirer }: {
+  ligne: LigneEquipe; disabled: boolean; onFichier: (f: File) => void; onRetirer: () => void;
+}) {
+  return (
+    <div className="eqp-photo">
+      {ligne.photo
+        // eslint-disable-next-line @next/next/no-img-element -- photo du coffre, servie par /api/photo
+        ? <img src={ligne.photo} alt={`Photo de ${ligne.nom}`} />
+        : <span className="eqp-photo-vide" title="Pas de photo : les dossiers n'en montrent pas">—</span>}
+      <label className={`fadd${disabled ? " off" : ""}`} title="Une photo carrée de préférence ; elle est recadrée sur le visage">
+        {ligne.photo ? "Changer" : "Ajouter"}
+        <input type="file" accept="image/*,.heic,.heif" hidden disabled={disabled}
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onFichier(f); }} />
+      </label>
+      {ligne.photo && <button type="button" className="fadd" disabled={disabled} onClick={onRetirer}>Retirer</button>}
+    </div>
   );
 }
 

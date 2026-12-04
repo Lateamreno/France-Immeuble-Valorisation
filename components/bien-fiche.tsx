@@ -2484,15 +2484,18 @@ function NotesSection({ b }: { b: BienData }) {
             title="Remettre les blocs dans l'ordre des dates">Trier par date</button>
         )}
         <span style={{ flex: 1 }} />
-        <button
-          className="kgo"
-          type="button"
-          disabled={!dirty || pending}
-          style={!dirty || pending ? { opacity: 0.5 } : undefined}
-          onClick={() => start(() => updateBien(String(b.im._id), { notes }))}
-        >
-          <span className="ch">›</span> Enregistrer
-        </button>
+        {/* Retour #655 : le bouton n'apparaît qu'avec une modification. */}
+        {(dirty || pending) && (
+          <button
+            className="kgo"
+            type="button"
+            disabled={pending}
+            style={pending ? { opacity: 0.5 } : undefined}
+            onClick={() => start(() => updateBien(String(b.im._id), { notes }))}
+          >
+            <span className="ch">›</span> Enregistrer
+          </button>
+        )}
       </div>
     </>
   );

@@ -127,14 +127,19 @@ export function BarreEnregistrer<T = unknown>({
           : "Aucune modification en attente")}
       </span>
       <span className="sp" />
-      {(onAnnuler || !modifie) && (
+      {/* Retour #655 (MAV, 03/12) : « que le bouton Enregistrer et celui
+          Annuler disparaissent tant que je n'ai pas fait de nouvelle
+          modification […] ils réapparaissent à la moindre modification ». */}
+      {(modifie || pending) && onAnnuler && (
         <button type="button" className="savebar-x" disabled={pending} onClick={annuler}>
           Annuler
         </button>
       )}
-      <button type="button" className="savebar-go" disabled={pending} onClick={enregistrer}>
-        {pending ? "Enregistrement…" : libelle}
-      </button>
+      {(modifie || pending) && (
+        <button type="button" className="savebar-go" disabled={pending} onClick={enregistrer}>
+          {pending ? "Enregistrement…" : libelle}
+        </button>
+      )}
     </div>
   );
 }

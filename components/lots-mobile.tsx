@@ -359,12 +359,14 @@ export function LotPleinEcran({
         <span style={{ flex: 1 }} />
         {/* Même bouton vert que la barre d'enregistrement du reste du site
             (règle générale, pas un habillage d'écran). */}
-        <button
-          type="button" className="savebar-go" disabled={enregistrement || dirty.size === 0}
-          onClick={onEnregistrer}
-        >
-          {enregistrement ? "Enregistrement…" : `Enregistrer${dirty.size > 1 ? ` (${dirty.size})` : ""}`}
-        </button>
+        {(dirty.size > 0 || enregistrement) && (
+          <button
+            type="button" className="savebar-go" disabled={enregistrement}
+            onClick={onEnregistrer}
+          >
+            {enregistrement ? "Enregistrement…" : `Enregistrer${dirty.size > 1 ? ` (${dirty.size})` : ""}`}
+          </button>
+        )}
       </div>
     </div>
   );

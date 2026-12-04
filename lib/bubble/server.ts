@@ -48,6 +48,9 @@ export type Agent = {
    *  suivies lui appartiennent toujours. Il ne doit simplement plus être
    *  proposé quand on choisit à qui attribuer quelque chose. */
   actif: boolean;
+  /** Sa photo (`photo` de la fiche agent : « storage:… » ou adresse Bubble),
+   *  celle des dossiers d'estimation et de vente (retour #656). */
+  photo?: string;
 };
 
 /** Agents chargés depuis la table réelle `agentfi` du BO (initiales, couleur). */
@@ -70,6 +73,7 @@ export async function getAgents(): Promise<Agent[]> {
         : typeof a.portable === "string" ? (a.portable as string) : undefined,
       color: typeof a.color_main === "string" ? (a.color_main as string) : undefined,
       actif: a.activ !== false,
+      photo: typeof a.photo === "string" && a.photo.trim() ? (a.photo as string) : undefined,
     }))
     .sort((x, y) => Number(y.actif) - Number(x.actif) || x.name.localeCompare(y.name));
 }
