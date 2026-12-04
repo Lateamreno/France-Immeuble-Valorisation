@@ -950,7 +950,7 @@ décisions ») :
   validée. Bloc « sous offre », offre sur plusieurs lots, lot proposé d'abord
   au locataire : validés.
 
-### 7.12 Constructibilité lue par l'IA (21/11/26, en preview)
+### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
 Demande de MAV (20/11) : « remplir la constructibilité par IA quand on fait les
 dossiers immeubles […] avec un détail quelque part pour qu'on puisse vérifier
@@ -982,9 +982,10 @@ quatre cases (`components/plu-ia.tsx`).
   hauteur 5 → 19 m). Une relance au plus si l'IA dit qu'il lui manque des pages.
 - Sans zonage numérisé, sans PDF, ou devant un règlement scanné trop long, la
   lecture le dit et s'arrête à ce qu'elle sait.
-- **État au 21/11** : en preview seulement. Toute la chaîne a tourné en local
-  sur Argenteuil **contre un faux serveur d'API** (aucune clé dans la session de
-  travail) ; la première vraie lecture par l'IA reste à faire sur la preview.
+- **En ligne depuis le 03/12** (MAV : « tu peux passer en ligne »). Coût
+  d'une lecture affiché en euros avant de lancer (0,50 à 1,50 €) et exact
+  après (`phraseConso`, `EUROS_PAR_DOLLAR` = 0,86, un ordre de grandeur : la
+  facture en dollars fait foi). La première vraie lecture reste à faire.
 
 ### 7.13 Portails d'annonces — Leboncoin et SeLoger (30/11/26, en ligne le 01/12)
 
@@ -1042,14 +1043,23 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   jamais y déposer autre chose que les photos d'une annonce publiée.
 - **Lieu** (MAV, 01/12 : « ok pour la rue ») : la rue part, **sans numéro ni
   point sur la carte** ; `SELOGER_LIEU=ville` / `LBC_LIEU=ville` reviennent à
-  la commune seule. Jamais le numéro.
+  la commune seule. **Exception SeLoger (leur réponse du 04/12, relayée par
+  MAV)** : avec la rue partent aussi le numéro, le code INSEE et le point GPS
+  (longitude d'abord), que SeLoger n'affiche jamais en précision PARTIAL — il
+  les demande pour une adresse complète. Leboncoin : jamais le numéro.
 - **DPE** (MAV, 01/12) : les portails n'ont qu'une case ; elle porte la
   **meilleure** lettre des lots, le texte détaille le DPE de chaque lot et
   garde la mention des logements F et G.
 - **SeLoger** : bac à sable tant que `SELOGER_ENV` ne vaut pas `production` —
   c'est MAV qui bascule. Le jeton dure 24 h et doit être réutilisé : gardé
-  chiffré dans `fi_portail_etat`. Pas de type « immeuble de rapport » chez eux
-  (`APARTMENT_HOUSE` / `LIVING_AND_COMMERCIAL`, à leur faire confirmer).
+  chiffré dans `fi_portail_etat`. **Types confirmés par SeLoger le 04/12** :
+  habitation `HOUSE / APARTMENT_HOUSE`, mixte `OFFICE /
+  LIVING_AND_COMMERCIAL_BUILDING`, bureaux `OFFICE / OFFICE_BUILDING` ;
+  « Bâtiment » = « Immeuble » chez eux. Les leads se relèvent par GET ; le
+  POST ne sert qu'à s'abonner au webhook.
+- **Occupation dans les annonces (04/12)** : un lot au bail « n.c. » dont le
+  loyer est saisi part **loué, avec son loyer** (`chargeUtile`, règle #634).
+  Corbeil-Essonnes partait « libre de toute occupation ».
 - **Contacts des portails** : une réponse à une annonce (message, ou appel au
   numéro de l'annonce chez SeLoger) devient une demande ouverte sur le bien, à
   traiter par l'agent, source « Portail - … ». Pas de recherche créée d'office.
@@ -1074,6 +1084,43 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   à donner, essais dans les environnements de test, relève à la demande.
 - Les identifiants des portails sont posés dans Vercel par MAV ; ne pas
   ouvrir un lien à usage unique qui porte une clé d'API.
+
+
+### 7.14 Réseaux sociaux — Facebook, Instagram, LinkedIn (04/12/26)
+
+Accord de MAV (01/12, redit le 04/12). Fiche › Diffusion, bloc « Réseaux
+sociaux » sous les portails (`components/reseaux.tsx`) ; connexion dans
+Réglages › Réseaux sociaux (`components/reglages-reseaux.tsx`), **MAV seul**.
+- Mêmes règles que les portails : statut 6 ou 7, mandat qui autorise la
+  publication en ligne, réseau coché (décoché au départ), publication
+  complète, mentions obligatoires d'agence (`mentionsAnnonce`). **Pas de
+  retrait d'office** : une publication est un message daté ; l'écran signale
+  un bien qui n'est plus en vente et propose de la retirer.
+- Texte pur et testé (`lib/bo/reseaux.ts`) : accroche, quatre chiffres,
+  l'agent à appeler, lien vers la page du site (pas sur Instagram, où il ne
+  serait pas cliquable), mentions, mots-dièse. Photos : celles des portails
+  (seau `annonces`, première étiquetée), 10 au plus.
+- **Meta** (`reseaux-meta.ts`) : application de type Business ; en mode
+  Développement elle publie pour les personnes qui ont un rôle sur
+  l'application, sans examen de Meta (doc lue le 04/12). On garde le jeton de
+  **page**. Variables `META_APP_ID`, `META_APP_SECRET`, facultatives
+  `META_PAGE_ID`, `META_GRAPH_VERSION` (v27.0). Instagram : JPEG public,
+  carrousel ; **l'API ne supprime pas** une publication Instagram : le BO la
+  note retirée, l'agent la supprime dans l'application.
+- **LinkedIn** (`reseaux-linkedin.ts`) : produit « Community Management API »
+  (accordé sur demande), `w_organization_social` ; palier Development (500
+  appels par jour) suffisant ; jeton de **60 jours** sans renouvellement :
+  reconnecter, l'écran prévient une semaine avant. Variables
+  `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`, `LINKEDIN_ORGANIZATION_ID`,
+  facultative `LINKEDIN_VERSION` (202611).
+- Jetons chiffrés (`MAIL_CRYPTO_KEY`) dans `fi_reseau` (serveur seul) ;
+  routes `/api/reseaux/{meta,linkedin}/{connexion,retour}` ; publications
+  notées sur la fiche (`reseaux`) et au journal de diffusion.
+
+**État locatif : colonne « Charges » (MAV, 04/12)** — charges mensuelles du
+lot payées par le locataire (`charges` sur `bo_lot`), totalisées, dans les
+vues État locatif et Baux. Pas encore reprises dans le dossier ni les
+annonces.
 
 ---
 
