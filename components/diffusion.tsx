@@ -21,6 +21,7 @@ import {
 } from "@/lib/bo/site-fi";
 import { agentCourantSlug } from "@/lib/bo/agent-courant";
 import { PanneauPortails } from "@/components/portails";
+import { PanneauReseaux } from "@/components/reseaux";
 import { remettreDansLeParc, retirerDuParc } from "@/lib/bo/parc-diffusion";
 import { remettreVente, retirerVente, type LigneVente } from "@/lib/bo/ventes-site";
 
@@ -235,6 +236,9 @@ export function SectionDiffusion({
 
       {/* --- Leboncoin et SeLoger : leur texte et leur photo (MAV, 30/11) --- */}
       <PanneauPortails immeubleId={immeubleId} />
+
+      {/* --- Facebook, Instagram, LinkedIn (MAV, 04/12) --- */}
+      <PanneauReseaux immeubleId={immeubleId} />
 
       <div className="dif-tete">
         <div className="t">

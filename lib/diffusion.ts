@@ -830,7 +830,11 @@ export function chargeUtile(
 
   const lots: LotAnnonce[] = b.lots.map((l) => {
     const bail = String(l.Type_bail ?? "");
-    const loue = !LIBRE.has(bail);
+    /* Règle du 01/12 (#634), la même que l'occupation : un lot au bail
+       « n.c. » (ou vide) dont le loyer est saisi est loué. Sans elle,
+       Corbeil-Essonnes, dix logements loués, partait « libre de toute
+       occupation » et sans loyer sur les portails et Plein Bail. */
+    const loue = !LIBRE.has(bail) || (["", "n.c."].includes(bail.trim()) && (N(l.loyer) ?? 0) > 0);
     const dest = String(l.Destination ?? "Annexe");
     return {
       designation: `Lot ${T(l.numero) ?? "?"}${S(l.Type_lot) ? ` — ${S(l.Type_lot)}` : ""}`,
