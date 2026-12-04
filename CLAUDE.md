@@ -1211,6 +1211,13 @@ lot payées par le locataire (`charges` sur `bo_lot`), totalisées, dans les
 vues État locatif et Baux. Ni dans le dossier ni dans les annonces pour
 l'instant (MAV, 04/12 : « on verra à l'usage »).
 
+**Bail ferme : sa durée (MAV, 04/12)** — « Ferme 12 ans ». Un lot au bail
+« Ferme » porte `duree_ferme` (années, `bo_lot`) ; la case du type de bail
+affiche « Ferme 12 ans » (« Ferme — durée ? » en orange tant qu'elle manque)
+et s'ouvre sur une petite fenêtre pour la régler ou changer de type. Le
+dossier et la page Copropriété impriment le même libellé (`libelleBail`,
+`lib/referentiels.ts`). Changer de type de bail efface la durée.
+
 ---
 
 ## 8. Garde-fous (invariants — ne jamais contourner)

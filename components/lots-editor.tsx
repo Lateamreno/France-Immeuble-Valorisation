@@ -28,7 +28,7 @@ import { BadgeDpe } from "@/components/pictos";
 import { PICTOS_DEST, PICTOS_DEST_PLEIN } from "@/components/pictos-destination";
 import { LotPleinEcran, LotsCartes } from "@/components/lots-mobile";
 import {
-  compteAuLot, DESTINATIONS, ETATS_LOT as ETATS, INDICES_BAIL, RATTACHE, TYPES_BAIL, TYPES_DPE as DPES,
+  compteAuLot, DESTINATIONS, ETATS_LOT as ETATS, INDICES_BAIL, RATTACHE, TYPES_BAIL, TYPES_DPE as DPES, libelleBail,
 } from "@/lib/referentiels";
 import { typesFor } from "@/lib/typologies";
 import { ModaleDpe } from "@/components/dpe-modale";
@@ -150,6 +150,7 @@ function CelluleBail({ r, lots, onBail, onLot, onDuree }: {
   onDuree?: (v: string) => void;
 }) {
   const [choix, setChoix] = useState(false);
+  const [ferme, setFerme] = useState(false);
   const rattache = r.Type_bail === RATTACHE;
   const cible = lots.find((x) => x.id === r.lot_rattache);
   /* Retour #465 : « ajouter une option rattaché à un lot inconnu » — la cave
@@ -163,7 +164,15 @@ function CelluleBail({ r, lots, onBail, onLot, onDuree }: {
           reste […] On peut noter par exemple : Avec lot 1. » Le lot tenait sur
           une seconde ligne, sous le type de bail. Une seule case désormais,
           qui dit le lot ; la fenêtre change le lot ou détache. */}
-      {rattache ? (
+      {/* MAV, 04/12 : « pour les baux fermes, la durée de fermeté […] qu'elle
+          s'affiche dans l'état locatif, genre Ferme 12 ans ». La case dit la
+          durée ; un clic la règle, ou change de type de bail. */}
+      {r.Type_bail === "Ferme" && onDuree ? (
+        <button type="button" className={`lcell lot-avec ferme${r.duree_ferme ? "" : " a-dire"}`} onClick={() => setFerme(true)}
+          title="Durée ferme du bail — cliquer pour la régler ou changer de type de bail">
+          {libelleBail("Ferme", r.duree_ferme) === "Ferme" ? "Ferme — durée ?" : libelleBail("Ferme", r.duree_ferme)}
+        </button>
+      ) : rattache ? (
         <button type="button" className="lcell lot-avec" onClick={() => setChoix(true)}
           title={inconnu ? "Rattaché à un lot inconnu — changer" : cible ? `Rattaché à ${libelleLot(cible)} — changer` : "Dire à quel lot ce lot est rattaché"}>
           {inconnu ? "Avec lot inconnu" : cible ? `Avec lot ${cible.numero || "?"}` : "Avec quel lot ?"}
@@ -177,21 +186,26 @@ function CelluleBail({ r, lots, onBail, onLot, onDuree }: {
           /* Changer de bail détache ; choisir « rattaché » demande à quel lot. */
           if (e.target.value === RATTACHE) setChoix(true);
           else onLot("");
+          if (e.target.value === "Ferme" && onDuree) setFerme(true);
         }}
       >
         <option value="" />
         {[...new Set([r.Type_bail, ...TYPES_BAIL])].filter(Boolean).map((o) => <option key={o}>{o}</option>)}
       </select>
       )}
-      {/* MAV, 04/12 : « pour les baux fermes, la durée de fermeté […] qu'elle
-          s'affiche dans l'état locatif, genre Ferme 12 ans ». */}
-      {r.Type_bail === "Ferme" && onDuree && (
-        <span className="bail-ferme" title="Durée ferme du bail, en années">
-          <input className="lcell" inputMode="numeric" value={r.duree_ferme} placeholder="?"
-            aria-label="Durée ferme en années"
-            onChange={(e) => onDuree(e.target.value.replace(/[^\d]/g, "").slice(0, 2))} />
-          <i>ans</i>
-        </span>
+      {ferme && onDuree && (
+        <Modale titre="Bail ferme" onFermer={() => setFerme(false)} className="etroit"
+          pied={<button type="button" className="kgo" onClick={() => setFerme(false)}><span className="ch">›</span> OK</button>}>
+          <span className="mlab">Durée ferme, en années</span>
+          <input className="min" inputMode="numeric" autoFocus value={r.duree_ferme} placeholder="12"
+            onChange={(e) => onDuree(e.target.value.replace(/[^\d]/g, "").slice(0, 2))}
+            onKeyDown={(e) => { if (e.key === "Enter") setFerme(false); }} />
+          <p className="mhint">L&apos;état locatif et le dossier afficheront « {libelleBail("Ferme", r.duree_ferme || "12")} ». Pensez à enregistrer.</p>
+          <span className="mlab">Ou changer de type de bail</span>
+          <select className="min" value={r.Type_bail} onChange={(e) => { onBail(e.target.value); onDuree(""); setFerme(false); if (e.target.value === RATTACHE) setChoix(true); }}>
+            {TYPES_BAIL.map((o) => <option key={o}>{o}</option>)}
+          </select>
+        </Modale>
       )}
       {choix && (
         <Modale titre="Rattaché à quel lot ?" onFermer={() => setChoix(false)} className="etroit">
@@ -656,7 +670,7 @@ export const COLONNES: Record<ColKey, Colonne> = {
   type: { label: "Type", poids: 6.8, px: 100 },
   carrez: { label: "Carrez", menu: "Surface Carrez", poids: 5.6, px: 80 },
   sol: { label: "Au sol", menu: "Surface au sol", poids: 5.6, px: 80, large: true },
-  bail: { label: "Type bail", menu: "Type de bail", poids: 7.9, px: 78 },
+  bail: { label: "Type bail", menu: "Type de bail", poids: 7.9, px: 100 },
   hc: { label: "HC actuel", menu: "Loyer HC actuel", poids: 6.0, px: 82 },
   hcm2: { label: "€/m²", menu: "€/m² actuel", poids: 4.2, px: 58, large: true },
   hcmax: { label: "HC max", menu: "Loyer HC max", poids: 6.0, px: 82 },
