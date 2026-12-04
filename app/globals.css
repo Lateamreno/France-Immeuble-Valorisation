@@ -10222,3 +10222,12 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
   .plu-tete, .plu-pied { flex-direction: column; align-items: stretch; }
   .plu-plus ul.court { columns: 1; }
 }
+
+/* Retours #649 et #650 : couleurs des boutons de proposition et du matching. */
+.acx-add.ardoise { background: var(--slate); border-color: var(--slate); color: #fff; }
+.acx-add.ardoise:hover { background: #3a3f47; border-color: #3a3f47; color: #fff; }
+.acx-add.jaune, .fadd.jaune { background: #f5c518; border-color: #e0b20f; color: #3d3100; }
+.acx-add.jaune:hover, .fadd.jaune:hover { background: #e9b90c; border-color: #d3a50a; color: #3d3100; }
+.kgo.plein-vert { background: var(--green); border-color: var(--green); color: #fff; }
+.kgo.plein-vert:hover { filter: brightness(.95); }
+.cm-bas { display: flex; justify-content: flex-end; gap: 8px; }

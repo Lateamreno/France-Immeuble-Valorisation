@@ -6,6 +6,7 @@
  * cherchés à l'ouverture de la section, dans la boîte de l'agent du bien.
  */
 
+import { VignetteContact } from "@/components/vignette-contact";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Pagination } from "@/components/propositions";
 import { ContactPicker } from "@/components/contact-picker";
@@ -140,11 +141,24 @@ function Jalons({ d, immeubleId, onFait }: { d: DonneesVente; immeubleId: string
 
 /* ------------------------------------------------------------ Les parties */
 
+/* Retour #654 : « que le nom de chaque personne soit cliquable comme sur le
+   tableau de bord et ouvre la petite fiche de la personne pour qu'on puisse
+   copier les numéros ». */
+function NomPartie({ p }: { p: Partie }) {
+  if (!p.contactId) return <>{p.nom}</>;
+  return (
+    <VignetteContact v={{
+      id: p.contactId, nom: p.nom, prenom: p.prenom, nomFamille: p.nomFamille,
+      tel: p.tel, email: p.email, immeubles: 0, recherches: 0, sansCompteurs: true,
+    }} />
+  );
+}
+
 function CartePartie({ p, pending, onEntite }: { p: Partie; pending?: boolean; onEntite?: (cle: string) => void }) {
   return (
     <div className="sv2-p">
       <span className="sv2-role">{LIBELLE[p.role]}</span>
-      <b>{p.contactId ? <a href={`/contact/${p.contactId}`}>{p.nom}</a> : p.nom}</b>
+      <b><NomPartie p={p} /></b>
       {/* Retour #571 : l'entité de facturation — la société qu'il engage
           (propriétaire pour le vendeur, acquéreuse pour l'acquéreur), ou
           lui-même. C'est elle que nomment les e-mails aux notaires. */}
@@ -207,7 +221,7 @@ function Intervenant({ poste, p, pending, peutSuivre, onChoisir, onRetirer, onSu
             <option value="Monsieur">Monsieur</option>
           </select>
         )}
-        <b>{p.contactId ? <a href={`/contact/${p.contactId}`}>{p.nom}</a> : p.nom}</b>
+        <b><NomPartie p={p} /></b>
       </span>
       {p.societe && p.societe !== p.nom && <span>{p.societe}</span>}
       {p.email ? <a href={`mailto:${p.email}`}>{p.email}</a> : <span className="mhint">Pas d&apos;e-mail sur sa fiche : il ne recevra rien.</span>}

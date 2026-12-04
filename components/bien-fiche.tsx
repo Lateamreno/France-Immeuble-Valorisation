@@ -54,6 +54,7 @@ import { blocsNote, daterNouveauBloc, enTeteNote, triPossible, trierBlocsNote } 
 import { Facade } from "@/components/facade";
 import { BarreEnregistrer, useCleStable } from "@/components/barre-enregistrer";
 import { SuiviVente } from "@/components/suivi-vente";
+import { VignetteContact, type VignetteData } from "@/components/vignette-contact";
 import { AddOffreButton, AddVisiteButton, OffreActions, VisiteActions } from "@/components/commercialisation";
 import { Avion, Corbeille, Picto } from "@/components/pictos";
 import { CIBLES_EST } from "@/lib/cibles-bien";
@@ -2664,14 +2665,15 @@ function EcranPropositions({ b }: { b: BienData }) {
         titre={(badges) => <TitreAcheteurs cle="propositions" badges={badges} />}
         actions={(
           <div className="acx-add-zone" style={{ gap: 8 }}>
-            <button className="acx-add" type="button" onClick={() => setAjout(true)}>
+            {/* Retour #650 : gris-bleu comme les boutons Relancer, et jaune pour la relance de tous. */}
+            <button className="acx-add ardoise" type="button" onClick={() => setAjout(true)}>
               + Créer une nouvelle proposition
             </button>
             {/* « Tu feras attention qu'on puisse faire régulièrement les relances
                 avec le bouton adapté » : ici, c'est le geste par IMMEUBLE — on
                 rouvre une affaire et on relance tous ceux qui n'ont pas répondu,
                 d'un coup. La relance hebdomadaire par client, elle, a son écran. */}
-            <button className="acx-add" type="button" onClick={() => setSalve(true)}>
+            <button className="acx-add jaune" type="button" onClick={() => setSalve(true)}>
               ↻ Relancer tous ceux en attente
             </button>
           </div>
@@ -2977,7 +2979,9 @@ function EcranOffres({ b }: { b: BienData }) {
       {b.offres.map((o) => (
         <Row key={o._id as string}>
           <div className="grow">
-            <div className="t">Offre du {dmy(o.date)}{o.acheteur_nom ? ` — ${String(o.acheteur_nom)}` : ""}</div>
+            <div className="t">Offre du {dmy(o.date)}{o._acheteur
+              ? <> — <VignetteContact v={o._acheteur as VignetteData} /></>
+              : o.acheteur_nom ? ` — ${String(o.acheteur_nom)}` : ""}</div>
             <div className="s">{euros(o.prix_nv)} + {keur(o.honos_ttc)} honos = {euros(o.prix_hai)} HAI{o.motif_refus ? ` · refusée : ${String(o.motif_refus)}` : ""}</div>
           </div>
           <OffreActions b={b} o={o} />
@@ -3259,7 +3263,9 @@ function Pipeline({ b }: { b: BienData }) {
       {b.offres.map((o) => (
         <Row key={o._id as string}>
           <div className="grow">
-            <div className="t">Offre du {dmy(o.date)}{o.acheteur_nom ? ` — ${String(o.acheteur_nom)}` : ""}</div>
+            <div className="t">Offre du {dmy(o.date)}{o._acheteur
+              ? <> — <VignetteContact v={o._acheteur as VignetteData} /></>
+              : o.acheteur_nom ? ` — ${String(o.acheteur_nom)}` : ""}</div>
             <div className="s">{euros(o.prix_nv)} + {keur(o.honos_ttc)} honos = {euros(o.prix_hai)} HAI{o.motif_refus ? ` · refusée : ${String(o.motif_refus)}` : ""}</div>
           </div>
           <OffreActions b={b} o={o} />

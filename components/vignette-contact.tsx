@@ -57,6 +57,9 @@ export type VignetteData = {
   /** L'agent France Immeuble qui suit la fiche : ses initiales, dans sa
    *  couleur, sous le picto de la carte. */
   agent?: { initiales: string; couleur?: string };
+  /** Compteurs inconnus (fiche construite sans eux, retour #654) : on ne les
+   *  montre pas plutôt que d'afficher « 0 immeuble ». */
+  sansCompteurs?: boolean;
 };
 
 const IC_PERS = (
@@ -182,7 +185,7 @@ function CorpsCarte({ v, fiche, copier, insigne }: { v: VignetteData; fiche: str
           </span>
         )}
         {/* Les compteurs ouvrent l'onglet qui va avec (#370). */}
-        <span className="cpt">
+        {!v.sansCompteurs && <span className="cpt">
           <Link href={`${fiche}?onglet=immeubles`} title="Ses immeubles">
             <svg viewBox="0 0 24 24" aria-hidden><path d="M5 2h11v19h3v2H4v-2h1z" /></svg>
             {v.immeubles} immeuble{v.immeubles > 1 ? "s" : ""}
@@ -191,7 +194,7 @@ function CorpsCarte({ v, fiche, copier, insigne }: { v: VignetteData; fiche: str
             <svg viewBox="0 0 24 24" aria-hidden><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
             {v.recherches} recherche{v.recherches > 1 ? "s" : ""}
           </Link>
-        </span>
+        </span>}
       </span>
     </span>
   );
