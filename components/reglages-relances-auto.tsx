@@ -56,7 +56,7 @@ export function ReglagesRelancesAuto() {
       <h2 className="fsub" id="relances-auto">Relances automatiques des dossiers envoyés</h2>
       <p className="rgl-aide">
         Un dossier envoyé et resté sans réponse est relancé tout seul à J+2, puis +2, +3 et +4 jours ouvrés depuis la relance
-        précédente ; la 4<sup>e</sup> change d&apos;objet et demande seulement si l&apos;on peut classer. Jamais de relance à
+        précédente ; la 4<sup>e</sup>{" "}change d&apos;objet et demande seulement si l&apos;on peut classer. Jamais de relance à
         quelqu&apos;un qui a répondu (e-mail, SMS, carte RCS) : c&apos;est revérifié juste avant chaque envoi. Une personne reçoit
         un seul e-mail par jour, qui liste ses dossiers. Classer reste à la main.
       </p>
@@ -113,7 +113,7 @@ export function ReglagesRelancesAuto() {
                 {x.genre === "classer" ? "4e relance : « puis-je classer ? »" : `Relance ordinaire (${x.etapes.map((k) => `${k}${k === 1 ? "re" : "e"}`).join(", ")})`}
                 {" "}— exemple réel, à {x.a}
               </div>
-              <div className="rgl-aide" style={{ margin: "4px 0" }}><b>Objet :</b> {x.objet}</div>
+              <div style={{ margin: "4px 0", fontSize: 13 }}><b>Objet :</b> {x.objet}</div>
               <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", fontSize: 13, background: "var(--chip)", padding: 10, borderRadius: 6, margin: 0 }}>{x.corps}</pre>
             </div>
           ))}
