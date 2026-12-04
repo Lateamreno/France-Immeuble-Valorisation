@@ -37,8 +37,8 @@ test("les chiffres : loyers en place, potentiel, rendement sur le prix honoraire
   assert.deepEqual(ch.dpe, { meilleur: "D", pire: "F" });
 });
 
-test("l'étiquette de la photo : le rendement en place, sinon le potentiel nommé comme tel, sinon rien", () => {
-  assert.deepEqual(etiquettePhoto(chiffresAnnonce(charge())), { libelle: "Rendement brut", valeur: "4 %" });
+test("l'étiquette de la photo : toujours le rendement potentiel, nommé comme tel (MAV, 04/12), sinon rien", () => {
+  assert.deepEqual(etiquettePhoto(chiffresAnnonce(charge())), { libelle: "Rendement potentiel", valeur: "4,7 %" });
   const vide = charge({ lots: [{ designation: "A", type_lot: "habitation_t2", statut: "libre", loyer_marche_estime: 6000 }] });
   assert.deepEqual(etiquettePhoto(chiffresAnnonce(vide)), { libelle: "Rendement potentiel", valeur: "6 %" });
   const rien = charge({ lots: [{ designation: "A", type_lot: "habitation_t2", statut: "libre" }] });
@@ -50,12 +50,12 @@ test("l'étiquette de la photo : le rendement en place, sinon le potentiel nomm�
 
 test("le titre porte la nature, les lots, la surface, la ville et le rendement", () => {
   const c = charge();
-  assert.equal(titreAnnonce(c, chiffresAnnonce(c), "lbc"), "Immeuble de rapport - 4 lots - 192 m² - Argenteuil (95) - rendement 4 %");
+  assert.equal(titreAnnonce(c, chiffresAnnonce(c), "lbc"), "Immeuble de rapport - 4 lots - 192 m² - Argenteuil (95) - rendement potentiel 4,7 %");
 });
 
 test("le texte : état locatif ligne à ligne, taxe foncière, appel, mentions", () => {
   const a = annoncePortail(charge(), "lbc");
-  assert.match(a.texte, /^À vendre à Argenteuil \(95100\) : immeuble de rapport de 4 lots, 192 m², 3 lots loués sur 4\. Rendement brut de 4 %, soit 48 000 € de loyers par an\./);
+  assert.match(a.texte, /^À vendre à Argenteuil \(95100\) : immeuble de rapport de 4 lots, 192 m², 3 lots loués sur 4\. Rendement potentiel de 4,7 %, soit 55 800 € de loyers par an au loyer de marché\./);
   assert.match(a.texte, /- Taxe foncière : 4 200 € par an/);
   assert.match(a.texte, /- Lot 1, T2, 1er étage, 34 m² : loué 850 €\/mois hors charges, bail d'habitation depuis 2019 - DPE D/);
   assert.match(a.texte, /- Lot 3, Local commercial, rez-de-chaussée, 80 m² : loué 2 000 €\/mois hors charges, bail commercial 3\/6\/9/);
@@ -91,7 +91,7 @@ test("un bien en copropriété vendu seul n'est ni un immeuble ni « hors coprop
   const a = annoncePortail(charge({
     lots: [{ designation: "A", type_lot: "commerce", etage: 0, surface_m2: 60, statut: "occupe", type_bail: "commercial_369", loyer_mensuel_hc: 5000 }],
   }), "lbc", { enCopropriete: true });
-  assert.match(a.titre, /^Murs de local commercial loués - 60 m² - Argenteuil \(95\) - rendement 5 %$/);
+  assert.match(a.titre, /^Murs de local commercial loués - 60 m² - Argenteuil \(95\) - rendement potentiel 5 %$/);
   assert.equal(a.texte.includes("hors copropriété"), false);
   assert.match(a.texte, /SITUATION LOCATIVE/);
   assert.equal(a.manques.some((m) => m.includes("copropriété")), true);

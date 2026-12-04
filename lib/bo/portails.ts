@@ -132,12 +132,13 @@ export function chiffresAnnonce(c: ChargeUtile): ChiffresAnnonce {
 }
 
 /**
- * Ce qui s'écrit sur la première photo. Le rendement en place d'abord ; un
+ * Ce qui s'écrit sur la première photo : le rendement potentiel (MAV, 04/12). Avant, le rendement en place d'abord ; un
  * immeuble vide n'en a pas, on affiche alors le potentiel, NOMMÉ comme tel —
  * un chiffre sur une photo est une publicité, il doit dire ce qu'il mesure.
  */
 export function etiquettePhoto(ch: ChiffresAnnonce): { libelle: string; valeur: string } | undefined {
-  if (ch.rendement !== undefined) return { libelle: "Rendement brut", valeur: pourcent(ch.rendement) };
+  /* MAV, 04/12 : « toujours mettre le rendement potentiel sur les annonces,
+     pas le rendement actuel ». Il est nommé comme tel. */
   if (ch.rendementPotentiel !== undefined) return { libelle: "Rendement potentiel", valeur: pourcent(ch.rendementPotentiel) };
   return undefined;
 }
@@ -186,7 +187,7 @@ export function titreAnnonce(c: ChargeUtile, ch: ChiffresAnnonce, portail: Porta
     !o.enCopropriete && ch.lots > 1 ? `${ch.lots} lots` : undefined,
     ch.surface ? `${ch.surface} m²` : undefined,
     `${ville}${dep ? ` (${dep})` : ""}`,
-    ch.rendement !== undefined ? `rendement ${pourcent(ch.rendement)}` : undefined,
+    ch.rendementPotentiel !== undefined ? `rendement potentiel ${pourcent(ch.rendementPotentiel)}` : undefined,
   ].filter(Boolean);
   return couper(bouts.join(" - "), PORTAILS[portail].titreMax);
 }
@@ -253,15 +254,14 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
     ch.surface ? `, ${ch.surface} m²` : "",
     occupation ? `, ${occupation}` : "",
     ".",
-    ch.rendement !== undefined ? ` Rendement brut de ${pourcent(ch.rendement)}, soit ${euros(ch.loyersAn)} de loyers par an.` : "",
+    ch.rendementPotentiel !== undefined ? ` Rendement potentiel de ${pourcent(ch.rendementPotentiel)}, soit ${euros(ch.loyersPotentielsAn)} de loyers par an au loyer de marché.` : "",
   ].join(""));
 
   /* 2. Les chiffres, d'un coup d'œil. */
   const cles = [
     ch.prix ? `Prix : ${euros(ch.prix)}` : undefined,
     ch.loyersAn > 0 ? `Loyers en place : ${euros(ch.loyersAn)} par an, hors charges` : undefined,
-    ch.rendement !== undefined ? `Rendement brut : ${pourcent(ch.rendement)}` : undefined,
-    ch.rendementPotentiel !== undefined && ch.rendementPotentiel !== ch.rendement
+    ch.rendementPotentiel !== undefined
       ? `Rendement potentiel : ${pourcent(ch.rendementPotentiel)} (${euros(ch.loyersPotentielsAn)} par an au loyer de marché${ch.travaux ? ", travaux compris" : ""})`
       : undefined,
     ch.taxeFonciere ? `Taxe foncière : ${euros(ch.taxeFonciere)} par an` : undefined,
@@ -310,7 +310,7 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
   manques.push(...m.manques);
   P.push(m.mentions.join("\n"));
 
-  if (ch.rendement === undefined && ch.loues > 0) manques.push("Des lots sont loués mais le rendement ne se calcule pas : vérifier les loyers et le prix.");
+  if (ch.rendementPotentiel === undefined && ch.loues > 0) manques.push("Des lots sont loués mais le rendement ne se calcule pas : vérifier les loyers et le prix.");
 
   return {
     titre: titreAnnonce(c, ch, portail, o),

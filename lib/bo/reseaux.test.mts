@@ -28,7 +28,9 @@ test("Facebook : accroche, quatre chiffres, appel à l'agent, lien, mentions, mo
   const p = publicationReseau(charge(), "facebook", { lien: "https://www.france-immeuble.fr/biens/123" });
   assert.match(p.texte, /^À vendre à Argenteuil \(95\) : immeuble de rapport de 4 lots, 192 m²\./);
   assert.match(p.texte, /• Prix : 1 200 000 € honoraires inclus/);
-  assert.match(p.texte, /• Rendement brut : 4 % \(48 000 € de loyers par an\)/);
+  assert.match(p.texte, /• Rendement potentiel : 4,7 % au loyer de marché/);
+  assert.match(p.texte, /• Loyers en place : 48 000 € par an/);
+  assert.doesNotMatch(p.texte, /Rendement brut/);
   assert.match(p.texte, /• 3 lots loués sur 4/);
   assert.match(p.texte, /• Taxe foncière : 4 200 € par an/);
   assert.match(p.texte, /Dossier complet sur demande auprès de Camille Martin, France Immeuble : 06 12 34 56 78\./);

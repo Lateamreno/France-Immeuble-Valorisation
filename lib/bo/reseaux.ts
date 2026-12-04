@@ -54,7 +54,7 @@ function dieses(c: ChargeUtile, ch: ChiffresAnnonce, enCopropriete: boolean, max
     ville !== "Île-de-France" ? motDiese(ville) : undefined,
     nomDep && nomDep !== ville ? motDiese(nomDep) : undefined,
     "immobilier",
-    ch.rendement !== undefined ? "rendementlocatif" : undefined,
+    ch.rendementPotentiel !== undefined ? "rendementlocatif" : undefined,
     !enCopropriete ? "marchanddebiens" : undefined,
     "franceimmeuble",
     "iledefrance",
@@ -107,9 +107,9 @@ export function publicationReseau(c: ChargeUtile, reseau: Reseau, o: OptionsPubl
     : undefined;
   const lignes = [
     ch.prix ? `Prix : ${euros(ch.prix)} honoraires inclus` : undefined,
-    ch.rendement !== undefined
-      ? `Rendement brut : ${pourcent(ch.rendement)} (${euros(ch.loyersAn)} de loyers par an)`
-      : ch.rendementPotentiel !== undefined ? `Rendement potentiel : ${pourcent(ch.rendementPotentiel)} au loyer de marché` : undefined,
+    /* MAV, 04/12 : le rendement potentiel, jamais le rendement actuel. */
+    ch.rendementPotentiel !== undefined ? `Rendement potentiel : ${pourcent(ch.rendementPotentiel)} au loyer de marché` : undefined,
+    ch.loyersAn > 0 ? `Loyers en place : ${euros(ch.loyersAn)} par an` : undefined,
     occupation,
     ch.taxeFonciere ? `Taxe foncière : ${euros(ch.taxeFonciere)} par an` : undefined,
   ].filter(Boolean).map((l) => `• ${l}`);
