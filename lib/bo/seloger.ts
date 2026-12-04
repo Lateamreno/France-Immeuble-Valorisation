@@ -99,7 +99,17 @@ export function typeSeLoger(c: ChargeUtile, enCopropriete: boolean): TypeSeLoger
     /* Réponse de SeLoger (04/12) : l'immeuble mixte se range en OFFICE /
        LIVING_AND_COMMERCIAL_BUILDING (et non HOUSE / LIVING_AND_COMMERCIAL) ;
        HOUSE / APARTMENT_HOUSE et OFFICE / OFFICE_BUILDING sont confirmés.
-       « Bâtiment » et « Immeuble » sont la même chose chez eux. */
+       « Bâtiment » et « Immeuble » sont la même chose chez eux.
+       MAV, 04/12 : un acheteur d'immeuble d'habitation accepte un commerce en
+       rez-de-chaussée. Un immeuble surtout d'habitation (la moitié de la
+       surface au moins, à défaut des lots) reste donc un immeuble
+       d'habitation ; le texte dit le commerce. */
+    const surfaceDe = (ls: LotAnnonce[]) => ls.reduce((s, l) => s + (l.surface_carrez ?? l.surface_m2 ?? 0), 0);
+    const sHab = surfaceDe(usage.filter(estHabitation));
+    const sTout = surfaceDe(usage);
+    const surtoutHabitation = hab && (sTout > 0 ? sHab * 2 >= sTout : usage.filter(estHabitation).length * 2 >= usage.length);
+    if (pro && surtoutHabitation)
+      return { estateType: "HOUSE", estateSubType: { house: "APARTMENT_HOUSE" }, libelle: "Immeuble d'habitation (avec local commercial)" };
     if (pro)
       return {
         estateType: "OFFICE",
@@ -229,8 +239,9 @@ export function annonceSeLoger(
   const buy: Record<string, unknown> = { price: { amount: prix ?? 0 } };
   if (ch.loyersAn > 0) {
     buy.rentalIncome = { amount: ch.loyersAn, priceTimeUnit: "YEAR" };
-    /* « purchase price divided by annual rental income » : un multiple, pas un pourcentage. */
-    if (prix) buy.yieldFactor = arrondi2(prix / ch.loyersAn);
+    /* Pas de `yieldFactor` (prix ÷ loyers EN PLACE) : il ferait afficher le
+       rendement actuel, et MAV veut le potentiel sur les annonces (04/12).
+       Les loyers en place restent, comme les loyers au prix de marché. */
   }
   if (ch.loyersPotentielsAn > ch.loyersAn) buy.rentalIncomeExpect = { amount: ch.loyersPotentielsAn, priceTimeUnit: "YEAR" };
 

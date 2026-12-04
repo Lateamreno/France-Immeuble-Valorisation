@@ -50,13 +50,16 @@ test("un immeuble mixte : conforme au schéma de SeLoger, rien ne manque", () =>
   assert.deepEqual(v.erreurs, []);
   assert.equal(v.conforme, true);
   const d = a.corps.data as Record<string, any>;
-  // réponse de SeLoger (04/12) : un immeuble mixte se range en OFFICE / LIVING_AND_COMMERCIAL_BUILDING
-  assert.equal(d.estateType, "OFFICE");
-  assert.deepEqual(d.estateSubType, { office: "LIVING_AND_COMMERCIAL_BUILDING" });
+  // surtout d'habitation (112 m² sur 192), avec une boutique : immeuble d'habitation (MAV, 04/12)
+  assert.equal(d.estateType, "HOUSE");
+  assert.deepEqual(d.estateSubType, { house: "APARTMENT_HOUSE" });
+  // surtout commercial : OFFICE / LIVING_AND_COMMERCIAL_BUILDING, la valeur donnée par SeLoger le 04/12
+  const pro = charge({ lots: [...charge().lots, { designation: "Lot 7 — Local", type_lot: "commerce", etage: 0, surface_m2: 120, statut: "libre" }] });
+  assert.deepEqual(typeSeLoger(pro, false).estateSubType, { office: "LIVING_AND_COMMERCIAL_BUILDING" });
   assert.equal(d.distributionType, "BUY");
   assert.equal(d.prices.buy.price.amount, 1_200_000);
   assert.deepEqual(d.prices.buy.rentalIncome, { amount: 48_000, priceTimeUnit: "YEAR" });
-  assert.equal(d.prices.buy.yieldFactor, 25);
+  assert.equal(d.prices.buy.yieldFactor, undefined); // MAV, 04/12 : pas de rendement actuel sur une annonce
   assert.deepEqual(d.prices.buy.rentalIncomeExpect, { amount: 55_800, priceTimeUnit: "YEAR" });
   assert.equal(d.management.useFor, "MIXED");
   assert.equal(d.management.isRented, true);

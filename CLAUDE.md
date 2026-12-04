@@ -600,6 +600,11 @@ réponses relues dans sa base) :
 - **Classer reste à la main.** La carte dit « n relances sans réponse ». Une
   note en **étoiles** mesurera qui répond et qui ne répond pas, à côté des
   lettres A–D (qui restent).
+- **Victoire, l'assistante (MAV, 04/12)** : les estimations non urgentes
+  qu'un agent ne veut pas relancer lui-même passent à Victoire Vauclair, en
+  relances **100 % automatiques** ; elle se présente comme **l'assistante de
+  l'agent à qui la fiche appartient**. Dès qu'un client répond, la fiche
+  revient à l'agent avec une alerte et les relances s'arrêtent.
 - **Estimations envoyées** : J+2 « bonne réception, votre avis, un échange
   pour faire le point », la même à J+7 puis J+15 sans réponse. On ne classe
   jamais sans un non ferme ; ensuite, une estimation offerte chaque année.
@@ -899,8 +904,9 @@ décisions ») :
   recherche préremplis (« diagnostiqueur <ville> »), gratuits, MAV choisit.
   Comparables Leboncoin / SeLoger : comptés à la main, avec des liens de
   recherche préremplis (comme pour le prix des caves).
-- Honoraires de départ : **2 000 € par lot occupé, 1 500 € par lot libre,
-  et 5 %**. Pas d'autre formule.
+- Honoraires de départ : **montage 2 000 € par lot occupé, 1 500 € par lot
+  libre, plus 5 % sur la vente des lots** (confirmé le 04/12). Pas d'autre
+  formule.
 - Offre au locataire : **recommandé d'abord**, commissaire de justice si le
   pli n'est pas retiré. Le locataire se voit proposer le **net vendeur**
   (le vendeur paie les honoraires, §8.2), éventuellement un prix plus
@@ -1017,9 +1023,19 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   c'est MAV qui bascule. Le jeton dure 24 h et doit être réutilisé : gardé
   chiffré dans `fi_portail_etat`. **Types confirmés par SeLoger le 04/12** :
   habitation `HOUSE / APARTMENT_HOUSE`, mixte `OFFICE /
-  LIVING_AND_COMMERCIAL_BUILDING`, bureaux `OFFICE / OFFICE_BUILDING` ;
+  LIVING_AND_COMMERCIAL_BUILDING`, bureaux `OFFICE / OFFICE_BUILDING`. MAV,
+  04/12 : un immeuble **surtout d'habitation** (la moitié de la surface au
+  moins) avec un commerce reste `APARTMENT_HOUSE` — son acheteur accepte un
+  local en rez-de-chaussée ; seul un immeuble surtout commercial part en
+  `LIVING_AND_COMMERCIAL_BUILDING` ;
   « Bâtiment » = « Immeuble » chez eux. Les leads se relèvent par GET ; le
   POST ne sert qu'à s'abonner au webhook.
+- **Toujours le rendement POTENTIEL sur une annonce** (MAV, 04/12 :
+  « attention à toujours mettre le rendement potentiel sur les annonces, pas
+  le rendement actuel ») : titre, accroche, liste des chiffres, étiquette de la
+  première photo, réseaux sociaux, nommé « rendement potentiel ». Les loyers
+  en place restent écrits (un fait) ; SeLoger ne reçoit plus `yieldFactor`
+  (calculé sur les loyers en place). Revirement de la règle du 30/11.
 - **Occupation dans les annonces (04/12)** : un lot au bail « n.c. » dont le
   loyer est saisi part **loué, avec son loyer** (`chargeUtile`, règle #634).
   Corbeil-Essonnes partait « libre de toute occupation ».
@@ -1032,7 +1048,13 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
 - L'état technique des portails vit dans `fi_portail_etat` (serveur seul) :
   `fi_reglages` a une liste fermée de clés et refuse les autres.
 - **Leboncoin** : aucun champ de loyer ni de rendement, le texte et la photo
-  les portent. Un immeuble entier est de type **« Autre » (22)** (MAV, 01/12).
+  les portent. Un immeuble entier est de type **« Immeuble » (21)** —
+  revirement du 04/12 (le 01/12 : « Autre », 22) : côté acquéreur, MAV ne
+  peut filtrer que sur « Immeuble ». `LBC_TYPE_IMMEUBLE=22` revient à
+  « Autre ». Le schéma de Leboncoin n'a **aucun réglage de précision** de la
+  carte (latitude, longitude, numéro existent, rien pour les masquer) : le
+  numéro et le point ne partent pas tant que Leboncoin n'a pas dit comment
+  il les affiche.
   Environnement de **test** tant que `LBC_ENV` ne vaut pas `production`. Le
   nom de partenaire et la clé d'API suffisent : le BO demande lui-même le
   jeton de renouvellement à Leboncoin et le garde chiffré. Leur envoi est
@@ -1082,8 +1104,8 @@ Réglages › Réseaux sociaux (`components/reglages-reseaux.tsx`), **MAV seul**
 
 **État locatif : colonne « Charges » (MAV, 04/12)** — charges mensuelles du
 lot payées par le locataire (`charges` sur `bo_lot`), totalisées, dans les
-vues État locatif et Baux. Pas encore reprises dans le dossier ni les
-annonces.
+vues État locatif et Baux. Ni dans le dossier ni dans les annonces pour
+l'instant (MAV, 04/12 : « on verra à l'usage »).
 
 ---
 

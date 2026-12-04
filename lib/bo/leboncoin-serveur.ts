@@ -159,7 +159,7 @@ export async function configLeboncoin(): Promise<ConfigLeboncoin> {
       },
       /* MAV, 01/12 : la rue part, sans numéro. `LBC_LIEU=ville` revient au code postal et à la commune seuls. */
       lieu: env("LBC_LIEU")?.toLowerCase() === "ville" ? "ville" : "quartier",
-      typeImmeuble: env("LBC_TYPE_IMMEUBLE") === "21" ? "21" : "22",
+      typeImmeuble: env("LBC_TYPE_IMMEUBLE") === "22" ? "22" : "21",
     },
   };
 }

@@ -29,7 +29,7 @@ export type ReglagesLeboncoin = {
   agence: AgenceLeboncoin;
   /** `quartier` : la rue, sans numéro ni point sur la carte (MAV, 01/12 : « ok pour la rue »). `ville` : code postal et commune seulement. */
   lieu: "ville" | "quartier";
-  /** Le type d'un immeuble entier : « 22 » Autre (MAV, 01/12), ou « 21 » Building, que leur liste propose aussi. */
+  /** Le type d'un immeuble entier : « 21 » Immeuble (MAV, 04/12), ou « 22 » Autre (`LBC_TYPE_IMMEUBLE=22`). */
   typeImmeuble?: "21" | "22";
 };
 
@@ -54,10 +54,12 @@ export type TypeLeboncoin = {
 
 /**
  * Le type du bien dans le vocabulaire de Leboncoin. Pour un immeuble entier :
- * « Autre » (22), décision de MAV du 01/12 — c'est sous ce type que les
- * immeubles se rangent sur leur site. Leur liste propose aussi « 21 Building ».
+ * « Immeuble » (21). Revirement du 04/12 : le 01/12 c'était « Autre » (22),
+ * mais MAV, côté acquéreur, ne peut filtrer que sur « Immeuble » — une
+ * annonce rangée en « Autre » échappait à ce filtre.
+ * `LBC_TYPE_IMMEUBLE=22` revient à « Autre ».
  */
-export function typeLeboncoin(c: ChargeUtile, enCopropriete: boolean, typeImmeuble: "21" | "22" = "22"): TypeLeboncoin {
+export function typeLeboncoin(c: ChargeUtile, enCopropriete: boolean, typeImmeuble: "21" | "22" = "21"): TypeLeboncoin {
   if (!enCopropriete) return typeImmeuble === "21" ? { categorie: 1, type: "21", libelle: "Immeuble" } : { categorie: 1, type: "22", libelle: "Autre (immeuble)" };
   const usage = c.lots.filter((l) => !ANNEXES.has(l.type_lot));
   const t = (usage[0] ?? c.lots[0])?.type_lot ?? "";
