@@ -33,6 +33,10 @@ export type ReglageAuto = {
   depuis?: string;
   par?: string;
   le?: string;
+  /** Victoire Vauclair, les relances aux vendeurs des fiches qu'on lui confie (MAV, 04/12). */
+  victoire?: boolean;
+  victoirePar?: string;
+  victoireLe?: string;
 };
 
 export async function lireReglageAuto(): Promise<ReglageAuto> {
@@ -40,7 +44,10 @@ export async function lireReglageAuto(): Promise<ReglageAuto> {
   const r = await fetch(`${SB_URL}/rest/v1/fi_reglages?cle=eq.relances_auto&select=valeurs&limit=1`, { headers: H(), cache: "no-store" }).catch(() => null);
   if (!r?.ok) return { active: false };
   const v = ((await r.json().catch(() => [])) as { valeurs?: ReglageAuto }[])[0]?.valeurs;
-  return { active: v?.active === true, depuis: S(v?.depuis), par: S(v?.par), le: S(v?.le) };
+  return {
+    active: v?.active === true, depuis: S(v?.depuis), par: S(v?.par), le: S(v?.le),
+    victoire: v?.victoire === true, victoirePar: S(v?.victoirePar), victoireLe: S(v?.victoireLe),
+  };
 }
 
 export async function ecrireReglageAuto(v: ReglageAuto): Promise<void> {

@@ -654,6 +654,38 @@ réponses relues dans sa base) :
   carte dit « Relancé le … · n relances sans réponse », l'historique au
   survol.
 
+**Lot 2 codé le 04/12 : Victoire Vauclair, les vendeurs** (MAV, 04/12 :
+« automatique pour les vendeurs avec Victoire, et avec les acquéreurs
+automatique direct » ; « une vraie boîte »). `lib/bo/victoire.ts` (pur,
+testé), `victoire-serveur.ts`, `victoire-actions.ts`.
+- **On lui confie une fiche par « Transférer à un collègue › Victoire
+  Vauclair — relances automatiques »** (carte du tableau de bord, fiches au
+  statut 3 au plus ; mêmes droits qu'un transfert). `AGENT` ne bouge pas : la
+  fiche reste à l'agent, Victoire se présente comme **son assistante**. La
+  fiche porte `victoire` (`en_cours` / `rendue` / `terminee`, départ,
+  relances). Pastille violette « Victoire · n/3 » sur la carte ; menu
+  « Reprendre la main ».
+- **Trois e-mails au propriétaire, J+2, J+7, J+15** (jours calendaires) depuis
+  l'envoi de l'estimation, ou depuis le transfert s'il est plus récent ;
+  envoyés un jour ouvré entre 9 h 30 et 18 h, **depuis SA boîte**
+  (v.vauclair@…, à créer par MAV chez OVH et brancher dans Mails › Réglages,
+  ligne « Victoire Vauclair », MAV seul ; rangée dans `fi_boite_agent` sous
+  `VICTOIRE.id` = `fi_victoire`, relevée comme les autres). Sans boîte, rien
+  ne part. Textes (`messageVictoire`) **à faire valider par MAV**.
+- **Elle rend la fiche** (`rendue`, alerte e-mail à l'agent avec le message du
+  propriétaire recopié, pastille orange jusqu'à « C'est noté ») au premier
+  signe de vie depuis le départ : e-mail du propriétaire reçu dans n'importe
+  quelle boîte, réponse rattachée, SMS, réponse d'un acquéreur ou e-mail
+  rattaché au bien, statut passé à 4 ou plus, archivage. Trois relances sans
+  réponse, sept jours après la dernière : `terminee`, rien n'est classé.
+- Passage toutes les cinq minutes dans le cron de chaque minute
+  (`passageVictoire`). **Interrupteur « Victoire » éteint au départ, MAV seul**
+  (`fi_reglages` › `relances_auto.victoire`, Réglages › Envois › Relances
+  automatiques, avec « Lire ses trois messages »).
+- Pas encore fait : l'estimation offerte chaque année après un silence, et
+  les relances automatiques aux vendeurs sans Victoire (MAV : « on verra plus
+  tard à l'usage »).
+
 ### 7.8 Étude de découpe — DVF autour de l'immeuble (15/11/26)
 
 Onglet « Étude découpe » de l'état locatif (option A « par typologie », choisie

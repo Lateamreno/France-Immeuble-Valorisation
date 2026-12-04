@@ -4,6 +4,7 @@ import { toutesLesBoites } from "@/lib/mails/boites";
 import { chiffrementDisponible } from "@/lib/mails/coffre";
 import { EcranReglages, type BoiteAffichee } from "@/components/mails/reglages";
 import { compteCourant, estMav } from "@/lib/auth/comptes";
+import { VICTOIRE } from "@/lib/bo/victoire";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,17 @@ export default async function ReglagesMails() {
       origine: b?.origine,
     };
   });
+
+  /* La boîte de Victoire Vauclair (relances aux vendeurs, MAV 04/12) : à
+     Marc-Antoine seul, rangée comme celle d'un agent sous VICTOIRE.id. */
+  if (mav) {
+    const b = boites.find((x) => x.agentId === VICTOIRE.id);
+    lignes.push({
+      agentId: VICTOIRE.id, agentNom: `${VICTOIRE.nomComplet} (assistante, relances automatiques)`,
+      adresse: b?.adresse, nomAffiche: b?.nomAffiche, imapHost: b?.imap.host, imapPort: b?.imap.port,
+      smtpHost: b?.smtp.host, smtpPort: b?.smtp.port, origine: b?.origine,
+    });
+  }
 
   return <EcranReglages boites={lignes} chiffrementOk={chiffrementDisponible()} reglable={mav} />;
 }

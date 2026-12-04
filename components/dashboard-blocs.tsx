@@ -17,6 +17,8 @@ import {
   ModaleArchivage, ModaleAttente, ModaleMoyenContact, ModaleTransfert,
 } from "@/components/dashboard-modales";
 import { MOTIFS_ARCHIVAGE } from "@/lib/referentiels";
+import { VICTOIRE } from "@/lib/bo/victoire";
+import { confierAVictoire, reprendreDeVictoire } from "@/lib/bo/victoire-actions";
 
 const COL_IC: Record<KCol["icon"], React.ReactNode> = {
   form: <path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1.6 3v2.4h5V7h-5zm7 .4v1.6h5.8V7.4h-5.8zM5.6 11.6v1.6h12.2v-1.6H5.6zm0 3.6V17h12.2v-1.8H5.6z" />,
@@ -280,6 +282,8 @@ export function Card({
           )}
 
           {note && c.noteComplete && <div className="knote-full">{c.noteComplete}</div>}
+          {/* Victoire Vauclair (MAV, 04/12) : confiée, ou rendue avec l'alerte. */}
+          {c.victoire && <div className={`kvic ${c.victoire.ton}`}>{c.victoire.texte}</div>}
         </div>
     </>
   );
@@ -319,6 +323,15 @@ export function Card({
                 <svg viewBox="0 0 24 24"><path d="M4 12h14M13 7l5 5-5 5" /></svg>
                 Transférer à un collègue
               </button>
+              {c.victoire && (
+                <button type="button" onClick={() => {
+                  setMenu(false);
+                  startTransition(async () => { await reprendreDeVictoire(c.id); });
+                }}>
+                  <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-2" /></svg>
+                  {c.victoire.enCours ? "Reprendre la main (Victoire s'arrête)" : "C'est noté"}
+                </button>
+              )}
               {/* Repousser n'est pas archiver : le dossier sort du « en cours »
                   mais garde une date de retour (retour #139). */}
               <button type="button" onClick={() => { setMenu(false); setAttente(true); }}>
@@ -449,10 +462,16 @@ export function Card({
           onTransferer={(agentId, avecProprio) => {
             setTransfert(false);
             startTransition(async () => {
-              const r = await transfererImmeuble(c.id, agentId, avecProprio ? c.contactId ?? null : null);
+              /* Victoire n'est pas une collègue comme les autres : la fiche
+                 reste à l'agent, elle relance le propriétaire et la rend dès
+                 qu'il répond (MAV, 04/12). */
+              const r = agentId === VICTOIRE.id
+                ? await confierAVictoire(c.id)
+                : await transfererImmeuble(c.id, agentId, avecProprio ? c.contactId ?? null : null);
               if (!r.ok) setRefus(r.message);
             });
           }}
+          victoire={(c.statutNum ?? 0) <= 3 && !c.victoire?.enCours}
         />
       )}
       {/* Un agent ne transfère que ses propres dossiers (MAV, 27/10). */}

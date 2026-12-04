@@ -410,6 +410,7 @@ function ilYa(iso: unknown): { texte: string; heures: number } | undefined {
 import type { KBloc, KCard, KCol } from "@/lib/data/dashboard";
 import { repartir, type Repartition } from "@/lib/repartition";
 import { phraseRelances } from "@/lib/bo/relances-auto";
+import { pastilleVictoire, type Victoire } from "@/lib/bo/victoire";
 
 /**
  * L'étape du bien dans le pipeline, de 1 (formulaire reçu) à 11 (vendu).
@@ -839,6 +840,11 @@ export async function getDashboardLive(
       rvText: parId.get(String(im.AGENT ?? ""))?.initials,
       rvCouleur: parId.get(String(im.AGENT ?? ""))?.color,
       history: !!suivi,
+      victoire: (() => {
+        const v = im.victoire as Victoire | undefined;
+        const pv = pastilleVictoire(v);
+        return pv ? { ...pv, enCours: v?.etat === "en_cours" } : undefined;
+      })(),
       statutNum: statutOf(im),
       contactId: typeof im.PROPRIETAIRE === "string" ? (im.PROPRIETAIRE as string) : undefined,
       contactInfo: (() => {

@@ -58,8 +58,30 @@ export async function reglerRelancesAuto(active: boolean, depuis?: string) {
   const avant = await lireReglageAuto();
   const d = depuis && /^\d{4}-\d{2}-\d{2}$/.test(depuis) ? `${depuis}T00:00:00+01:00` : avant.depuis ?? new Date().toISOString();
   const c = await compteCourant().catch(() => null);
-  await ecrireReglageAuto({ active, depuis: d, par: c?.email ?? undefined, le: new Date().toISOString() });
+  await ecrireReglageAuto({ ...avant, active, depuis: d, par: c?.email ?? undefined, le: new Date().toISOString() });
   console.log(`[relances auto] ${active ? "allumées" : "éteintes"} par ${c?.email ?? "?"}, dossiers depuis ${d}`);
   revalidatePath("/reglages");
   return { ok: true as const };
+}
+
+/** Allumer ou éteindre Victoire (relances aux vendeurs des fiches confiées). */
+export async function reglerVictoire(active: boolean) {
+  if (!(await estMav())) return { ok: false as const, message: "Seul Marc-Antoine allume ou éteint Victoire." };
+  const { lireReglageAuto, ecrireReglageAuto } = await import("./relances-auto-serveur");
+  const avant = await lireReglageAuto();
+  const c = await compteCourant().catch(() => null);
+  await ecrireReglageAuto({ ...avant, victoire: active, victoirePar: c?.email ?? undefined, victoireLe: new Date().toISOString() });
+  console.log(`[victoire] ${active ? "allumée" : "éteinte"} par ${c?.email ?? "?"}`);
+  revalidatePath("/reglages");
+  return { ok: true as const };
+}
+
+/** Les trois messages de Victoire, sur une vraie fiche à l'estimation. */
+export async function exemplesMessagesVictoire() {
+  if (!(await estMav())) return { ok: false as const, message: "Réservé à Marc-Antoine." };
+  const { exemplesVictoire } = await import("./victoire-serveur");
+  const { boiteDe } = await import("@/lib/mails/boites");
+  const { VICTOIRE } = await import("./victoire");
+  const boite = await boiteDe(VICTOIRE.id).catch(() => undefined);
+  return { ok: true as const, exemples: await exemplesVictoire(), boite: boite?.adresse };
 }
