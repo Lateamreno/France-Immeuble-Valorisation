@@ -1,0 +1,359 @@
+/**
+ * Annonces pour les portails grand public — Leboncoin et SeLoger.
+ *
+ * MAV, 30/11/26 : « un texte spécifique pour SeLoger et Leboncoin (comme il
+ * n'y a pas d'état locatif sur ces sites il faut qu'on indique l'état locatif,
+ * le rendement, la TF, etc.) », « que le texte optimise notre SEO à chaque
+ * fois et qu'il soit fait pour faire appeler le client », et « que la première
+ * photo affiche le rendement directement sur la photo, en clair, sans être
+ * trop grosse ».
+ *
+ * Ce module ne fait que CALCULER (pur, testé). Il part de la charge utile de
+ * la diffusion (`lib/diffusion.ts`), qui est déjà nettoyée : ni nom de
+ * locataire (§8.3), ni adresse au numéro. Rien de ce qui est écrit ici ne
+ * peut donc en remettre.
+ */
+import type { ChargeUtile, LotAnnonce } from "../diffusion";
+
+export type Portail = "lbc" | "seloger";
+
+export const PORTAILS: Record<Portail, { nom: string; sous: string; titreMax: number; texteMax: number }> = {
+  /* Leboncoin : 200 et 10 000 caractères, ce sont les limites de son schéma.
+     SeLoger n'en publie aucune : celles-ci sont une prudence, pas une règle. */
+  lbc: { nom: "Leboncoin", sous: "Le premier portail d'annonces en France", titreMax: 200, texteMax: 10000 },
+  seloger: { nom: "SeLoger", sous: "Le portail immobilier", titreMax: 100, texteMax: 4000 },
+};
+
+/**
+ * Ce bien a-t-il le droit d'être sur un portail grand public ? Mêmes règles
+ * que le site et Plein Bail : un mandat de vente en cours qui autorise la
+ * publication en ligne, et un bien commercialisé EN LIGNE (statut 6) ou sous
+ * offre non acceptée (7). Le statut 5 — fichier clients — n'est jamais en
+ * ligne ; dès l'offre acceptée (8 à 10), la vente (11) ou le retrait (0),
+ * l'annonce sort.
+ */
+export function droitPortail(statutBien: unknown, mandatPermet: boolean): { ok: boolean; motif?: string } {
+  if (!mandatPermet) return { ok: false, motif: "Pas de mandat de vente en cours qui autorise la publication en ligne." };
+  const rang = parseInt(String(statutBien ?? ""), 10);
+  if (rang === 6 || rang === 7) return { ok: true };
+  if (rang === 5) return { ok: false, motif: "Commercialisé auprès du fichier clients (statut 5) : pas de publication en ligne avant le statut 6." };
+  if (rang >= 8 && rang <= 10) return { ok: false, motif: "Offre acceptée : l'annonce sort des portails." };
+  if (rang === 11) return { ok: false, motif: "Bien vendu." };
+  if (rang === 0) return { ok: false, motif: "Bien retiré de la vente." };
+  return { ok: false, motif: "Le bien n'est pas encore commercialisé." };
+}
+
+const N = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+const S = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+
+/** « 1 250 000 € » — espaces ordinaires : un portail peut mal rendre une espace insécable. */
+export function euros(n: number): string {
+  return `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} €`;
+}
+export const pourcent = (n: number) => `${n.toFixed(1).replace(".", ",").replace(/,0$/, "")} %`;
+
+const DEPARTEMENTS: Record<string, string> = {
+  "75": "Paris", "77": "Seine-et-Marne", "78": "Yvelines", "91": "Essonne",
+  "92": "Hauts-de-Seine", "93": "Seine-Saint-Denis", "94": "Val-de-Marne", "95": "Val-d'Oise",
+};
+
+const ANNEXES = new Set(["cave", "parking", "parking_ext", "parking_ss", "box", "box_ss"]);
+
+const TYPE_LOT: Record<string, string> = {
+  habitation_t1: "Studio", habitation_t2: "T2", habitation_t3: "T3", habitation_t4: "T4",
+  habitation_t5plus: "T5 et plus", habitation_maison: "Maison", commerce: "Local commercial",
+  bureau: "Bureaux", hotel: "Hôtel", cave: "Cave", parking: "Parking", parking_ext: "Parking extérieur",
+  parking_ss: "Parking en sous-sol", box: "Box", box_ss: "Box en sous-sol", autre: "Local",
+};
+
+const BAIL: Record<string, string> = {
+  nu_89: "bail d'habitation", nu_48: "bail loi de 1948", meuble: "bail meublé", mobilite: "bail mobilité",
+  commercial_369: "bail commercial 3/6/9", professionnel: "bail professionnel", derogatoire: "bail dérogatoire",
+  civil: "bail civil", precaire: "convention précaire",
+};
+
+function etage(n: number | undefined): string | undefined {
+  if (n === undefined) return undefined;
+  if (n < 0) return "sous-sol";
+  if (n === 0) return "rez-de-chaussée";
+  return n === 1 ? "1er étage" : `${n}e étage`;
+}
+
+export type ChiffresAnnonce = {
+  prix?: number;
+  /** Lots d'usage (logements, commerces, bureaux) : les caves et parkings à part. */
+  lots: number;
+  loues: number;
+  annexes: number;
+  surface?: number;
+  /** Loyers en place, hors charges, par an. */
+  loyersAn: number;
+  /** Tout reloué au loyer de marché : loyer estimé du lot, à défaut le loyer en place. */
+  loyersPotentielsAn: number;
+  /** Loyers en place ÷ prix honoraires inclus, en %. */
+  rendement?: number;
+  /** Loyers potentiels ÷ (prix + travaux), en %. */
+  rendementPotentiel?: number;
+  taxeFonciere?: number;
+  charges?: number;
+  travaux?: number;
+  /** La meilleure et la pire lettre des lots renseignés. */
+  dpe?: { meilleur: string; pire: string };
+};
+
+const arrondi1 = (v: number) => Math.round(v * 10) / 10;
+
+export function chiffresAnnonce(c: ChargeUtile): ChiffresAnnonce {
+  const usage = c.lots.filter((l) => !ANNEXES.has(l.type_lot));
+  const loyersAn = c.lots.reduce((s, l) => s + (l.statut === "occupe" ? l.loyer_mensuel_hc ?? 0 : 0), 0) * 12;
+  const loyersPot = c.lots.reduce((s, l) => s + (l.loyer_marche_estime ?? l.loyer_mensuel_hc ?? 0), 0) * 12;
+  const prix = N(c.prix.prix_eur);
+  const travaux = N(c.travaux.travaux_estimation_eur);
+  const surface = usage.reduce((s, l) => s + (l.surface_carrez ?? l.surface_m2 ?? 0), 0);
+  const lettres = [...new Set(c.lots.map((l) => l.dpe_lot).filter((d): d is string => !!d))].sort();
+  /* Hors de 1 à 40 %, c'est une saisie fausse (loyer annuel dans la case du
+     mois, prix oublié) : mieux vaut ne rien afficher qu'un chiffre absurde. */
+  const plausible = (r: number | undefined) => (r !== undefined && r >= 1 && r <= 40 ? r : undefined);
+  return {
+    prix,
+    lots: usage.length,
+    loues: usage.filter((l) => l.statut === "occupe").length,
+    annexes: c.lots.length - usage.length,
+    surface: surface > 0 ? Math.round(surface) : undefined,
+    loyersAn: Math.round(loyersAn),
+    loyersPotentielsAn: Math.round(loyersPot),
+    rendement: plausible(prix && loyersAn > 0 ? arrondi1((loyersAn / prix) * 100) : undefined),
+    rendementPotentiel: plausible(prix && loyersPot > 0 ? arrondi1((loyersPot / (prix + (travaux ?? 0))) * 100) : undefined),
+    taxeFonciere: N(c.charges.taxe_fonciere_eur),
+    charges: N(c.charges.charges_expl_eur),
+    travaux,
+    dpe: lettres.length ? { meilleur: lettres[0], pire: lettres[lettres.length - 1] } : undefined,
+  };
+}
+
+/**
+ * Ce qui s'écrit sur la première photo : le rendement potentiel (MAV, 04/12). Avant, le rendement en place d'abord ; un
+ * immeuble vide n'en a pas, on affiche alors le potentiel, NOMMÉ comme tel —
+ * un chiffre sur une photo est une publicité, il doit dire ce qu'il mesure.
+ */
+export function etiquettePhoto(ch: ChiffresAnnonce): { libelle: string; valeur: string } | undefined {
+  /* MAV, 04/12 : « toujours mettre le rendement potentiel sur les annonces,
+     pas le rendement actuel ». Il est nommé comme tel. */
+  if (ch.rendementPotentiel !== undefined) return { libelle: "Rendement potentiel", valeur: pourcent(ch.rendementPotentiel) };
+  return undefined;
+}
+
+export type OptionsAnnonce = {
+  /** Bien en copropriété vendu seul (local, logement) : ni « immeuble », ni « hors copropriété ». */
+  enCopropriete?: boolean;
+  /** Le numéro de l'agent dans le corps du texte. Certains portails le refusent : à couper alors ici. */
+  telephoneDansTexte?: boolean;
+};
+
+export type AnnoncePortail = {
+  titre: string;
+  texte: string;
+  chiffres: ChiffresAnnonce;
+  etiquette?: { libelle: string; valeur: string };
+  /** Ce qu'il manque pour une annonce complète et conforme : à régler avant de publier. */
+  manques: string[];
+};
+
+export function natureDuBien(c: ChargeUtile, ch: ChiffresAnnonce, o: OptionsAnnonce): string {
+  if (!o.enCopropriete) return "Immeuble de rapport";
+  const premier = c.lots.find((l) => !ANNEXES.has(l.type_lot));
+  const t = premier?.type_lot ?? "";
+  const loue = ch.loues > 0 ? " loué" : "";
+  if (t === "commerce") return `Murs de local commercial${ch.loues > 0 ? " loués" : ""}`;
+  if (t === "bureau") return `Bureaux${ch.loues > 0 ? " loués" : ""}`;
+  if (t === "habitation_maison") return `Maison${ch.loues > 0 ? " louée" : ""}`;
+  if (t.startsWith("habitation_")) return `Appartement ${TYPE_LOT[t]}${loue}`;
+  return `Local${loue}`;
+}
+
+export function lieu(c: ChargeUtile): { ville: string; dep?: string; nomDep?: string } {
+  const ville = S(c.bien.ville) ?? "Île-de-France";
+  const cp = S(c.bien.code_postal);
+  const dep = cp ? cp.slice(0, 2) : undefined;
+  return { ville, dep, nomDep: dep ? DEPARTEMENTS[dep] : undefined };
+}
+
+const couper = (t: string, max: number) => (t.length <= max ? t : `${t.slice(0, max - 1).replace(/\s+\S*$/, "")}…`);
+
+export function titreAnnonce(c: ChargeUtile, ch: ChiffresAnnonce, portail: Portail, o: OptionsAnnonce = {}): string {
+  const { ville, dep } = lieu(c);
+  const bouts = [
+    natureDuBien(c, ch, o),
+    !o.enCopropriete && ch.lots > 1 ? `${ch.lots} lots` : undefined,
+    ch.surface ? `${ch.surface} m²` : undefined,
+    `${ville}${dep ? ` (${dep})` : ""}`,
+    ch.rendementPotentiel !== undefined ? `rendement potentiel ${pourcent(ch.rendementPotentiel)}` : undefined,
+  ].filter(Boolean);
+  return couper(bouts.join(" - "), PORTAILS[portail].titreMax);
+}
+
+function ligneLot(l: LotAnnonce, rang: number): string {
+  const bouts = [
+    `Lot ${rang}`,
+    TYPE_LOT[l.type_lot] ?? "Local",
+    etage(l.etage),
+    l.surface_carrez ?? l.surface_m2 ? `${String(Math.round((l.surface_carrez ?? l.surface_m2 ?? 0) * 10) / 10).replace(".", ",")} m²` : undefined,
+  ].filter(Boolean).join(", ");
+  const annee = l.date_signature_bail ? l.date_signature_bail.slice(0, 4) : undefined;
+  const situation = l.statut === "occupe"
+    ? [
+        l.loyer_mensuel_hc ? `loué ${euros(l.loyer_mensuel_hc)}/mois hors charges` : "loué",
+        l.type_bail && BAIL[l.type_bail] ? `${BAIL[l.type_bail]}${annee ? ` depuis ${annee}` : ""}` : undefined,
+      ].filter(Boolean).join(", ")
+    : l.loyer_marche_estime ? `libre, loyer de marché estimé ${euros(l.loyer_marche_estime)}/mois` : "libre";
+  return `- ${bouts} : ${situation}${l.dpe_lot ? ` - DPE ${l.dpe_lot}` : ""}`;
+}
+
+function annexes(c: ChargeUtile): string | undefined {
+  const compte = new Map<string, number>();
+  for (const l of c.lots) {
+    if (!ANNEXES.has(l.type_lot)) continue;
+    const nom = l.type_lot.startsWith("box") ? "box" : l.type_lot.startsWith("parking") ? "parking" : "cave";
+    compte.set(nom, (compte.get(nom) ?? 0) + 1);
+  }
+  if (!compte.size) return undefined;
+  const pluriel = (nom: string, n: number) => (n > 1 && nom !== "box" ? `${nom}s` : nom);
+  return [...compte.entries()].map(([nom, n]) => `${n} ${pluriel(nom, n)}`).join(", ");
+}
+
+export function telephone(t: string | undefined): string | undefined {
+  const d = (t ?? "").replace(/\D/g, "").replace(/^33/, "0");
+  return d.length === 10 ? d.replace(/(\d{2})(?=\d)/g, "$1 ") : undefined;
+}
+
+/**
+ * Le texte de l'annonce.
+ *
+ * Construit pour trois lecteurs à la fois : le moteur de recherche du portail
+ * (la nature du bien, la ville et le département reviennent dans le titre, la
+ * première phrase et le dernier paragraphe), l'investisseur pressé (les
+ * chiffres en tête, l'état locatif ligne à ligne), et l'agent — tout le texte
+ * mène à un seul geste : appeler.
+ */
+export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnonce = {}): AnnoncePortail {
+  const ch = chiffresAnnonce(c);
+  const { ville, dep, nomDep } = lieu(c);
+  const cp = S(c.bien.code_postal);
+  const nature = natureDuBien(c, ch, o);
+  const usage = c.lots.filter((l) => !ANNEXES.has(l.type_lot));
+  const manques: string[] = [];
+  const P: string[] = [];
+
+  /* 1. L'accroche : quoi, où, combien ça rapporte. */
+  const occupation = ch.lots > 0
+    ? ch.loues === ch.lots ? "entièrement loué" : ch.loues === 0 ? "libre de toute occupation" : `${ch.loues} lot${ch.loues > 1 ? "s" : ""} loué${ch.loues > 1 ? "s" : ""} sur ${ch.lots}`
+    : undefined;
+  P.push([
+    `À vendre à ${ville}${cp ? ` (${cp})` : ""} : ${nature.toLowerCase()}`,
+    !o.enCopropriete && ch.lots > 1 ? ` de ${ch.lots} lots` : "",
+    ch.surface ? `, ${ch.surface} m²` : "",
+    occupation ? `, ${occupation}` : "",
+    ".",
+    ch.rendementPotentiel !== undefined ? ` Rendement potentiel de ${pourcent(ch.rendementPotentiel)}, soit ${euros(ch.loyersPotentielsAn)} de loyers par an au loyer de marché.` : "",
+  ].join(""));
+
+  /* 2. Les chiffres, d'un coup d'œil. */
+  const cles = [
+    ch.prix ? `Prix : ${euros(ch.prix)}` : undefined,
+    ch.loyersAn > 0 ? `Loyers en place : ${euros(ch.loyersAn)} par an, hors charges` : undefined,
+    ch.rendementPotentiel !== undefined
+      ? `Rendement potentiel : ${pourcent(ch.rendementPotentiel)} (${euros(ch.loyersPotentielsAn)} par an au loyer de marché${ch.travaux ? ", travaux compris" : ""})`
+      : undefined,
+    ch.taxeFonciere ? `Taxe foncière : ${euros(ch.taxeFonciere)} par an` : undefined,
+    ch.charges ? `Charges non récupérables : ${euros(ch.charges)} par an` : undefined,
+    N(c.bien.annee_construction) ? `Construction : ${N(c.bien.annee_construction)}` : undefined,
+    !o.enCopropriete ? "Immeuble entier, hors copropriété : ni syndic, ni charges de copropriété" : undefined,
+  ].filter(Boolean) as string[];
+  if (cles.length) P.push(["L'ESSENTIEL", ...cles.map((x) => `- ${x}`)].join("\n"));
+
+  /* 3. L'état locatif, que ces portails n'ont pas : ligne à ligne, sans aucun nom. */
+  if (usage.length) {
+    const lignes = usage.map((l, i) => ligneLot(l, i + 1));
+    const ann = annexes(c);
+    P.push([o.enCopropriete && usage.length === 1 ? "SITUATION LOCATIVE" : "ÉTAT LOCATIF", ...lignes, ann ? `- Annexes : ${ann}` : undefined].filter(Boolean).join("\n"));
+  }
+
+  /* 4. Les travaux, s'il y en a : les taire ferait perdre l'appel suivant. */
+  /* Le budget seul : le détail poste par poste est une raison d'appeler, et
+     sept lignes de devis noient l'état locatif. */
+  const tr = S(c.travaux.travaux_a_prevoir);
+  if (ch.travaux) P.push(`TRAVAUX À PRÉVOIR\nBudget estimé : ${euros(ch.travaux)}. Le détail poste par poste est dans le dossier.`);
+  else if (tr) P.push(`TRAVAUX À PRÉVOIR\n${tr}`);
+
+  /* 5. Pour qui, et les mots que tapent les acheteurs. */
+  P.push(
+    o.enCopropriete
+      ? `Un investissement locatif à ${ville}${nomDep && nomDep !== ville ? `, ${nomDep}` : ""} : murs à vendre, rendement lisible dès l'achat.`
+      : `Un immeuble de rapport à vendre à ${ville}${nomDep && nomDep !== ville ? `, dans ${/^[AEIOUYH]/i.test(nomDep) ? "l'" : "le "}${nomDep}` : ""}${dep ? ` (${dep})` : ""} : investissement locatif en bloc pour investisseur, SCI ou marchand de biens.`,
+  );
+
+  /* 6. L'appel : un nom, un numéro, et ce qu'il obtient en appelant. */
+  const nom = S(c.contact.nom);
+  const tel = o.telephoneDansTexte === false ? undefined : telephone(S(c.contact.telephone));
+  P.push([
+    "Le dossier complet (état locatif détaillé, baux, diagnostics, taxe foncière) vous est envoyé sur simple appel.",
+    nom
+      ? ` Contactez ${nom}, France Immeuble${tel ? `, au ${tel}` : ""} : réponse directe sur l'immeuble et visite sur rendez-vous.`
+      : " Contactez France Immeuble pour le recevoir et organiser une visite.",
+    " France Immeuble est l'agence spécialiste de la vente d'immeubles en Île-de-France.",
+  ].join(""));
+  if (!nom) manques.push("Aucun agent sur la fiche : l'annonce n'a pas de nom à appeler.");
+  if (o.telephoneDansTexte !== false && !tel) manques.push("L'agent n'a pas de portable : l'annonce n'a pas de numéro à appeler.");
+
+  /* 7. Les mentions obligatoires d'une annonce d'agence. */
+  const m = mentionsAnnonce(c, ch, o);
+  manques.push(...m.manques);
+  P.push(m.mentions.join("\n"));
+
+  if (ch.rendementPotentiel === undefined && ch.loues > 0) manques.push("Des lots sont loués mais le rendement ne se calcule pas : vérifier les loyers et le prix.");
+
+  return {
+    titre: titreAnnonce(c, ch, portail, o),
+    texte: couper(P.join("\n\n"), PORTAILS[portail].texteMax),
+    chiffres: ch,
+    etiquette: etiquettePhoto(ch),
+    manques,
+  };
+}
+
+/**
+ * Les mentions obligatoires d'une publicité d'agence : prix et honoraires,
+ * barème, DPE (et la mention F/G), Géorisques, numéro de mandat. Les mêmes
+ * pour un portail et pour un réseau social — une publication est une
+ * publicité comme une autre.
+ */
+export function mentionsAnnonce(c: ChargeUtile, ch: ChiffresAnnonce, o: OptionsAnnonce = {}): { mentions: string[]; manques: string[] } {
+  const manques: string[] = [];
+  const mentions: string[] = [];
+  const honos = N(c.prix.honoraires_eur);
+  if (ch.prix) {
+    if (S(c.prix.honoraires_charge) === "vendeur") {
+      mentions.push(`Prix : ${euros(ch.prix)}. Honoraires à la charge du vendeur.`);
+    } else if (honos && honos > 0 && honos < ch.prix) {
+      const hors = ch.prix - honos;
+      mentions.push(
+        `Prix : ${euros(ch.prix)} honoraires inclus, à la charge de l'acquéreur : ${pourcent(arrondi1((honos / hors) * 100))} TTC, soit ${euros(honos)}. Prix hors honoraires : ${euros(hors)}.`,
+      );
+    } else {
+      mentions.push(`Prix : ${euros(ch.prix)} honoraires inclus.`);
+      manques.push("Honoraires à la charge de l'acquéreur sans montant saisi : l'annonce doit donner le prix hors honoraires et le pourcentage.");
+    }
+  } else {
+    manques.push("Aucun prix sur la fiche.");
+  }
+  if (S(c.prix.honoraires_bareme_url)) mentions.push(`Barème d'honoraires : ${S(c.prix.honoraires_bareme_url)}`);
+  if (ch.dpe) mentions.push(ch.dpe.meilleur === ch.dpe.pire ? `DPE : ${ch.dpe.pire}.` : `DPE : de ${ch.dpe.meilleur} à ${ch.dpe.pire} selon les lots.`);
+  else manques.push("Aucun DPE sur les lots : une annonce de vente doit afficher la classe énergie.");
+  /* Mention imposée aux annonces de logements classés F ou G. */
+  const excessifs = [...new Set(c.lots.filter((l) => l.type_lot.startsWith("habitation_") && (l.dpe_lot === "F" || l.dpe_lot === "G")).map((l) => l.dpe_lot as string))].sort();
+  if (excessifs.length) mentions.push(`Logement à consommation énergétique excessive : classe ${excessifs.join(" et ")}.`);
+  if (o.enCopropriete) manques.push("Bien en copropriété : l'annonce doit donner le nombre de lots de la copropriété, les charges annuelles du lot et les procédures en cours.");
+  mentions.push("Les informations sur les risques auxquels ce bien est exposé sont disponibles sur le site Géorisques : www.georisques.gouv.fr");
+  if (S(c.prix.mandat_numero)) mentions.push(`Mandat n° ${S(c.prix.mandat_numero)}.`);
+  return { mentions, manques };
+}

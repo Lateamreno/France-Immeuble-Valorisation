@@ -1,0 +1,118 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { annoncePortail, chiffresAnnonce, droitPortail, etiquettePhoto, euros, titreAnnonce } from "./portails.ts";
+import type { ChargeUtile } from "../diffusion.ts";
+
+const charge = (plus: Partial<ChargeUtile> = {}): ChargeUtile => ({
+  reference: "FI:1",
+  statut_cible: "online" as ChargeUtile["statut_cible"],
+  bien: { ville: "Argenteuil", code_postal: "95100", annee_construction: 1930, copropriete: false },
+  prix: { prix_eur: 1_200_000, honoraires_charge: "acquereur", honoraires_eur: 57_143, honoraires_bareme_url: "https://exemple.fr/bareme.pdf", mandat_numero: "2110" },
+  charges: { taxe_fonciere_eur: 4200, charges_expl_eur: 1800 },
+  travaux: {},
+  contact: { nom: "Camille Martin", telephone: "+33612345678" },
+  lots: [
+    { designation: "A", type_lot: "habitation_t2", etage: 1, surface_m2: 34, statut: "occupe", type_bail: "nu_89", date_signature_bail: "2019-03-01", loyer_mensuel_hc: 850, dpe_lot: "D" },
+    { designation: "B", type_lot: "habitation_t3", etage: 2, surface_m2: 58.4, statut: "occupe", type_bail: "meuble", loyer_mensuel_hc: 1150, dpe_lot: "E" },
+    { designation: "C", type_lot: "commerce", etage: 0, surface_m2: 80, statut: "occupe", type_bail: "commercial_369", loyer_mensuel_hc: 2000 },
+    { designation: "D", type_lot: "habitation_t1", etage: 3, surface_m2: 20, statut: "libre", loyer_marche_estime: 650, dpe_lot: "F" },
+    { designation: "E", type_lot: "cave", statut: "libre" },
+    { designation: "F", type_lot: "cave", statut: "libre" },
+    { designation: "G", type_lot: "parking", statut: "libre" },
+  ],
+  photos: [],
+  ...plus,
+});
+
+test("les chiffres : loyers en place, potentiel, rendement sur le prix honoraires inclus", () => {
+  const ch = chiffresAnnonce(charge());
+  assert.equal(ch.lots, 4);
+  assert.equal(ch.loues, 3);
+  assert.equal(ch.annexes, 3);
+  assert.equal(ch.surface, 192);
+  assert.equal(ch.loyersAn, 48_000);
+  assert.equal(ch.loyersPotentielsAn, 55_800);
+  assert.equal(ch.rendement, 4);
+  assert.equal(ch.rendementPotentiel, 4.7);
+  assert.deepEqual(ch.dpe, { meilleur: "D", pire: "F" });
+});
+
+test("l'étiquette de la photo : toujours le rendement potentiel, nommé comme tel (MAV, 04/12), sinon rien", () => {
+  assert.deepEqual(etiquettePhoto(chiffresAnnonce(charge())), { libelle: "Rendement potentiel", valeur: "4,7 %" });
+  const vide = charge({ lots: [{ designation: "A", type_lot: "habitation_t2", statut: "libre", loyer_marche_estime: 6000 }] });
+  assert.deepEqual(etiquettePhoto(chiffresAnnonce(vide)), { libelle: "Rendement potentiel", valeur: "6 %" });
+  const rien = charge({ lots: [{ designation: "A", type_lot: "habitation_t2", statut: "libre" }] });
+  assert.equal(etiquettePhoto(chiffresAnnonce(rien)), undefined);
+  // un loyer annuel saisi dans la case du mois : 60 % de rendement ne s'affiche pas
+  const faux = charge({ lots: [{ designation: "A", type_lot: "habitation_t2", statut: "occupe", loyer_mensuel_hc: 60_000 }] });
+  assert.equal(etiquettePhoto(chiffresAnnonce(faux)), undefined);
+});
+
+test("le titre porte la nature, les lots, la surface, la ville et le rendement", () => {
+  const c = charge();
+  assert.equal(titreAnnonce(c, chiffresAnnonce(c), "lbc"), "Immeuble de rapport - 4 lots - 192 m² - Argenteuil (95) - rendement potentiel 4,7 %");
+});
+
+test("le texte : état locatif ligne à ligne, taxe foncière, appel, mentions", () => {
+  const a = annoncePortail(charge(), "lbc");
+  assert.match(a.texte, /^À vendre à Argenteuil \(95100\) : immeuble de rapport de 4 lots, 192 m², 3 lots loués sur 4\. Rendement potentiel de 4,7 %, soit 55 800 € de loyers par an au loyer de marché\./);
+  assert.match(a.texte, /- Taxe foncière : 4 200 € par an/);
+  assert.match(a.texte, /- Lot 1, T2, 1er étage, 34 m² : loué 850 €\/mois hors charges, bail d'habitation depuis 2019 - DPE D/);
+  assert.match(a.texte, /- Lot 3, Local commercial, rez-de-chaussée, 80 m² : loué 2 000 €\/mois hors charges, bail commercial 3\/6\/9/);
+  assert.match(a.texte, /- Lot 4, Studio, 3e étage, 20 m² : libre, loyer de marché estimé 650 €\/mois - DPE F/);
+  assert.match(a.texte, /- Annexes : 2 caves, 1 parking/);
+  assert.match(a.texte, /Contactez Camille Martin, France Immeuble, au 06 12 34 56 78/);
+  assert.match(a.texte, /dans le Val-d'Oise \(95\)/);
+  assert.match(a.texte, /Prix : 1 200 000 € honoraires inclus, à la charge de l'acquéreur : 5 % TTC, soit 57 143 €\. Prix hors honoraires : 1 142 857 €\./);
+  assert.match(a.texte, /DPE : de D à F selon les lots\./);
+  assert.match(a.texte, /Logement à consommation énergétique excessive : classe F\./);
+  assert.match(a.texte, /georisques\.gouv\.fr/);
+  assert.match(a.texte, /Mandat n° 2110\./);
+  assert.deepEqual(a.manques, []);
+  // aucune espace insécable : un portail peut mal la rendre
+  assert.equal(/[  ]/.test(a.texte + a.titre), false);
+});
+
+test("honoraires à la charge du vendeur, téléphone retiré du texte, manques signalés", () => {
+  const a = annoncePortail(charge({
+    prix: { prix_eur: 900_000, honoraires_charge: "vendeur" },
+    contact: {},
+    lots: [{ designation: "A", type_lot: "habitation_t2", statut: "libre" }],
+  }), "seloger", { telephoneDansTexte: false });
+  assert.match(a.texte, /Prix : 900 000 €\. Honoraires à la charge du vendeur\./);
+  assert.match(a.texte, /libre de toute occupation/);
+  assert.equal(/ au 0\d /.test(a.texte), false);
+  assert.equal(a.manques.some((m) => m.includes("Aucun agent")), true);
+  assert.equal(a.manques.some((m) => m.includes("Aucun DPE")), true);
+  assert.equal(a.etiquette, undefined);
+});
+
+test("un bien en copropriété vendu seul n'est ni un immeuble ni « hors copropriété »", () => {
+  const a = annoncePortail(charge({
+    lots: [{ designation: "A", type_lot: "commerce", etage: 0, surface_m2: 60, statut: "occupe", type_bail: "commercial_369", loyer_mensuel_hc: 5000 }],
+  }), "lbc", { enCopropriete: true });
+  assert.match(a.titre, /^Murs de local commercial loués - 60 m² - Argenteuil \(95\) - rendement potentiel 5 %$/);
+  assert.equal(a.texte.includes("hors copropriété"), false);
+  assert.match(a.texte, /SITUATION LOCATIVE/);
+  assert.equal(a.manques.some((m) => m.includes("copropriété")), true);
+});
+
+test("euros : espaces ordinaires par milliers", () => {
+  assert.equal(euros(1250000), "1 250 000 €");
+  assert.equal(euros(850), "850 €");
+});
+
+test("travaux : le budget seul, le détail reste une raison d'appeler", () => {
+  const a = annoncePortail(charge({ travaux: { travaux_a_prevoir: "Toiture — 25000 € · Ravalement — 30000 €", travaux_estimation_eur: 55_000 } }), "lbc");
+  assert.match(a.texte, /TRAVAUX À PRÉVOIR\nBudget estimé : 55 000 €\. Le détail poste par poste est dans le dossier\./);
+  assert.equal(a.texte.includes("Ravalement"), false);
+  assert.equal(a.chiffres.rendementPotentiel, 4.4);
+});
+
+test("le droit d'être sur un portail : mandat qui l'autorise, statut 6 ou 7 seulement", () => {
+  assert.equal(droitPortail("6 - Commercialisé", true).ok, true);
+  assert.equal(droitPortail("7 - Offre reçue", true).ok, true);
+  assert.equal(droitPortail("6 - Commercialisé", false).ok, false);
+  assert.match(droitPortail("5 - Commercialisation A/B", true).motif ?? "", /statut 5/);
+  for (const s of ["0 - Retiré", "4 - OK pour vendre", "8 - Offre acceptée", "10 - Acte programmé", "11 - Vendu", ""]) assert.equal(droitPortail(s, true).ok, false, s);
+});
