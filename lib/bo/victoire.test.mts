@@ -37,8 +37,10 @@ ok(salutation({ nom: "Dupont" }) === "Bonjour,", "sans civilité : Bonjour,");
 const ctx = { civilite: "Madame", nom: "MARTIN", ville: "Sens", agentPrenom: "Romain", agentNom: "VOCI", agentTel: "06 00 00 00 00", estimationLe: "2026-12-01T10:00:00Z" };
 const m1 = messageVictoire(1, ctx);
 ok(m1.objet === "Estimation de votre immeuble de Sens", "objet de la 1re");
-ok(m1.corps.includes("assistante de Romain VOCI") && m1.corps.includes("le 1 décembre 2026"), "elle se présente et date l'envoi");
+ok(m1.corps.includes("assistante de Romain Voci") && m1.corps.includes("le 1er décembre 2026"), "elle se présente et date l'envoi");
 ok(messageVictoire(2, ctx).objet.startsWith("Re : "), "les suivantes en « Re : »");
+const m4 = messageVictoire(1, { ...ctx, agentPrenom: "Antoine", agentNom: "BRUNET" });
+ok(m4.corps.includes("assistante d'Antoine Brunet") && m4.corps.includes("Ligne directe d'Antoine"), "« d'Antoine Brunet », sans capitales");
 ok(!/class|archiv/i.test(messageVictoire(3, ctx).corps), "la 3e ne ferme pas la porte");
 
 console.log("\n— La pastille —");

@@ -37,8 +37,9 @@ export default async function ReglagesMails() {
   if (mav) {
     const b = boites.find((x) => x.agentId === VICTOIRE.id);
     lignes.push({
-      agentId: VICTOIRE.id, agentNom: `${VICTOIRE.nomComplet} (assistante, relances automatiques)`,
-      adresse: b?.adresse, nomAffiche: b?.nomAffiche, imapHost: b?.imap.host, imapPort: b?.imap.port,
+      /* Le nom affiché est l'expéditeur que voit le vendeur : pas de « relances automatiques » dedans. */
+      agentId: VICTOIRE.id, agentNom: VICTOIRE.nomComplet,
+      adresse: b?.adresse, nomAffiche: b?.nomAffiche ?? `${VICTOIRE.nomComplet} — France Immeuble`, imapHost: b?.imap.host, imapPort: b?.imap.port,
       smtpHost: b?.smtp.host, smtpPort: b?.smtp.port, origine: b?.origine,
     });
   }
