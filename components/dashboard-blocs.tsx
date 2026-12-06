@@ -20,6 +20,8 @@ import { MOTIFS_ARCHIVAGE } from "@/lib/referentiels";
 import { VICTOIRE } from "@/lib/bo/victoire";
 import { ModaleProposition } from "@/components/actions-rapides";
 import { confierAVictoire, reprendreDeVictoire } from "@/lib/bo/victoire-actions";
+import { FenetreRelancer } from "@/components/fenetre-relancer";
+import type { TypeRelance } from "@/lib/bo/fenetre-relancer";
 
 const COL_IC: Record<KCol["icon"], React.ReactNode> = {
   form: <path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1.6 3v2.4h5V7h-5zm7 .4v1.6h5.8V7.4h-5.8zM5.6 11.6v1.6h12.2v-1.6H5.6zm0 3.6V17h12.2v-1.8H5.6z" />,
@@ -59,6 +61,8 @@ export function Card({
   const [hist, setHist] = useState(false);
   const [moyen, setMoyen] = useState(false);
   const [proposer, setProposer] = useState(false);
+  /* Cadrage du 04/12 : les messages types, bien par bien, depuis la carte. */
+  const [message, setMessage] = useState<TypeRelance | null>(null);
   const [transfert, setTransfert] = useState(false);
   const [refus, setRefus] = useState<string | null>(null);
   const [archivage, setArchivage] = useState(false);
@@ -325,10 +329,36 @@ export function Card({
                   proposition à un acquéreur » — sur un bien en vente (cadrage
                   du 04/12 : « Envoyer le dossier à un acquéreur »). */}
               {(c.statutNum ?? 0) >= 5 && (c.statutNum ?? 0) <= 7 && (
-                <button type="button" onClick={() => { setMenu(false); setProposer(true); }}>
-                  <svg viewBox="0 0 24 24"><path d="m3 11 18-8-8 18-2-8z" /></svg>
-                  Envoyer le dossier à un acquéreur
-                </button>
+                <>
+                  <button type="button" onClick={() => { setMenu(false); setProposer(true); }}>
+                    <svg viewBox="0 0 24 24"><path d="m3 11 18-8-8 18-2-8z" /></svg>
+                    Envoyer le dossier à un acquéreur
+                  </button>
+                  {/* La relance groupée du bien, celle de sa fiche (lien
+                      transfer.it, SMS, relancés du jour) : un seul écran. */}
+                  <button type="button" onClick={() => { setMenu(false); router.push(`/bien/${c.id}?ecran=propositions&relancer=1`); }}>
+                    <svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 1 1-1 5" /><path d="M4 4v5h5" /></svg>
+                    Relancer les acquéreurs de ce bien
+                  </button>
+                  <button type="button" onClick={() => { setMenu(false); setMessage("point"); }}>
+                    <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 8 9 5 9-5" /></svg>
+                    Faire le point avec le propriétaire
+                  </button>
+                </>
+              )}
+              {(c.statutNum ?? 0) >= 2 && (c.statutNum ?? 0) <= 4 && (
+                <>
+                  <div className="kmenu-titre">Lui envoyer un message…</div>
+                  {([
+                    ["point", "Faire le point"],
+                    ...((c.statutNum ?? 0) >= 3 ? [["avis", "Son avis sur l'estimation"]] : []),
+                    ["docs-mandat", "Documents pour le mandat"],
+                    ...((c.statutNum ?? 0) === 4 ? [["docs-dossier", "Documents pour le dossier"]] : []),
+                    ["docs-appel", "Documents à réunir (après un appel)"],
+                  ] as [TypeRelance, string][]).map(([k, lib]) => (
+                    <button key={k} type="button" className="sous" onClick={() => { setMenu(false); setMessage(k); }}>{lib}</button>
+                  ))}
+                </>
               )}
               <button type="button" onClick={() => { setMenu(false); setTransfert(true); }}>
                 <svg viewBox="0 0 24 24"><path d="M4 12h14M13 7l5 5-5 5" /></svg>
@@ -464,6 +494,9 @@ export function Card({
         />
       )}
 
+      {message && (
+        <FenetreRelancer agentSlug={null} seul={{ immeubleId: c.id, type: message }} onFermer={() => setMessage(null)} />
+      )}
       {proposer && (
         <ModaleProposition bien={{ id: c.id, libelle: [c.ville, c.adresse].filter(Boolean).join(" - ") || "Immeuble" }} onFermer={() => setProposer(false)} />
       )}

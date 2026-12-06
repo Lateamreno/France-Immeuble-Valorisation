@@ -8,6 +8,7 @@ import { demandesDossierOuvertes } from "@/lib/bo/leads-site";
 import { compteCourant } from "@/lib/auth/comptes";
 import { compterReponses, reponsesDe } from "@/lib/bo/reponses";
 import { BlocReponses } from "@/components/cloche";
+import { BoutonRelancer } from "@/components/fenetre-relancer";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,7 @@ export default async function DashboardPage({
     <>
       <TopBar title="Dashboard" enCours={enCours} enAttente={enAttente} vue={onglet}
         agent={agentName} agentSlug={slug} recherche={q}
+        actions={<BoutonRelancer agentSlug={slug === TOUS_AGENTS ? null : slug} />}
         agents={[
           ...agentList.filter((a) => a.actif).map((a) => ({ slug: a.slug, name: a.name.split(' ')[0], couleur: a.color, initiales: a.initials })),
           /* Retour #509 : la vue de tous les portefeuilles, la seule où les
