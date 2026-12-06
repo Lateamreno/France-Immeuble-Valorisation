@@ -2645,6 +2645,15 @@ function AcheteursSection({ b }: { b: BienData }) {
 function EcranPropositions({ b }: { b: BienData }) {
   const [ajout, setAjout] = useState(false);
   const [salve, setSalve] = useState(false);
+  /* « Relancer les acquéreurs de ce bien », depuis la carte du tableau de bord
+     ou la fenêtre « Relancer » (04/12) : la fiche s'ouvre sur cette fenêtre-ci. */
+  useEffect(() => {
+    const u = new URL(window.location.href);
+    if (u.searchParams.get("relancer") !== "1") return;
+    setSalve(true);
+    u.searchParams.delete("relancer");
+    window.history.replaceState(null, "", u.toString());
+  }, []);
   const bien = { id: String(b.im._id), libelle: b.adresse || b.ville || "Immeuble" };
   /* Retour #373 : l'écran est l'objet partagé de components/propositions.tsx —
      toutes les propositions, en cours / terminées, recherche, tri par classe,

@@ -1,0 +1,300 @@
+// La fenêtre « Relancer » du tableau de bord — les règles, sans réseau
+// (CLAUDE.md §7.7, cadrage validé par MAV le 04/12, artifact « Relances et
+// décisions »).
+//
+// Une colonne par message type ; chaque bien de l'agent est rangé d'office
+// dans celle que le BO suggère, coché ou non ; l'agent coche, décoche, change
+// de colonne, puis relit chaque message (étape 2) avant d'envoyer. Rien ne
+// part sans son clic.
+//
+// Côté propriétaire, aucune colonne « Peut-on classer ? » : MAV, 04/12, « on
+// ne classe jamais sans un non ferme ». La demande de classement ne vaut que
+// pour les acquéreurs, à la 4e relance d'un dossier (colonne « Dossier envoyé »).
+import { nomPropre, salutation } from "./victoire";
+
+export type TypeRelance = "dossier" | "point" | "avis" | "docs-appel" | "docs-mandat" | "docs-dossier";
+
+export const TYPES_RELANCE: { k: TypeRelance; titre: string; desc: string; pour: "acquereurs" | "proprietaire" }[] = [
+  { k: "dossier", titre: "Dossier envoyé, sans réponse", desc: "Acquéreurs relancés à J+2, +2, +3, +4 ouvrés ; la 4e demande si l'on peut classer.", pour: "acquereurs" },
+  { k: "avis", titre: "Avis sur l'estimation", desc: "Estimation envoyée, pas de retour : J+2, J+7, J+15.", pour: "proprietaire" },
+  { k: "point", titre: "Faire le point", desc: "Propriétaire sans nouvelles depuis un moment.", pour: "proprietaire" },
+  { k: "docs-appel", titre: "Documents à réunir (après un appel)", desc: "Ce qu'il faut pour étudier l'immeuble.", pour: "proprietaire" },
+  { k: "docs-mandat", titre: "Documents pour le mandat", desc: "OK pour vendre, mandat à préparer.", pour: "proprietaire" },
+  { k: "docs-dossier", titre: "Documents pour le dossier", desc: "Mandat signé, dossier de vente à monter.", pour: "proprietaire" },
+];
+
+export const titreType = (k: TypeRelance) => TYPES_RELANCE.find((t) => t.k === k)?.titre ?? k;
+
+/** Estimations envoyées : J+2, J+7, J+15 (jours calendaires), comme Victoire. */
+export const DELAIS_AVIS = [2, 7, 15] as const;
+/** Un propriétaire à qui l'on a écrit depuis moins de cinq jours n'est pas coché d'office. */
+export const REPOS_PROPRIO = 5;
+/** L'avis se demande dans le mois qui suit l'envoi ; au-delà, on fait le point. */
+export const AVIS_JUSQU = 30;
+/* « Faire le point » coché d'office entre trois semaines et deux mois sans
+   nouvelles. Au-delà, le bien est rangé mais décoché : sur les vraies fiches
+   (06/12), une quarantaine d'estimations anciennes partaient sinon d'un clic
+   — et MAV prévoit pour elles l'estimation offerte chaque année. */
+export const POINT_DES = 21;
+export const POINT_JUSQU = 60;
+
+export type Phase = "estimation" | "mandat" | "vente";
+export const phaseDe = (statut: number): Phase => (statut >= 5 ? "vente" : statut === 4 ? "mandat" : "estimation");
+
+/** Un message déjà parti au propriétaire depuis la fenêtre (fiche : `relances_proprio`). */
+export type MessageProprio = { le: string; type: TypeRelance; objet?: string; par?: string };
+
+export type FaitsBien = {
+  statut: number;
+  /** Mis en attente (date de relance pas atteinte) : l'agent a choisi d'attendre. */
+  enAttente?: boolean;
+  /** Confié à Victoire : c'est elle qui relance le propriétaire. */
+  victoireEnCours?: boolean;
+  proprioEmail?: boolean;
+  /** Date d'envoi de la dernière estimation. */
+  estimationLe?: string;
+  /** Dernier e-mail reçu du propriétaire. */
+  reponseProprioLe?: string;
+  /** Dernier échange noté (suivi), formulaires exclus. */
+  dernierEchangeLe?: string;
+  messages: MessageProprio[];
+  mandatSigne?: boolean;
+  avecDossier?: boolean;
+  /** Acquéreurs à relancer sur ce bien : dus aujourd'hui, et gardés (réponse, lien…). */
+  acquereurs?: { dus: number; finales: number; gardes: number; auto: boolean };
+};
+
+export type Rangement = { type: TypeRelance; coche: boolean; situation: string; n?: number };
+
+const t = (s?: string) => { const x = s ? Date.parse(s) : NaN; return Number.isFinite(x) ? x : undefined; };
+const jours = (depuis: number, maintenant: number) => Math.floor((maintenant - depuis) / 86_400_000);
+const jjmm = (ms: number) => new Date(ms).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "Europe/Paris" });
+const pl = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+
+/** Les messages d'un type partis depuis une date. */
+export const messagesDepuis = (m: MessageProprio[], type: TypeRelance, depuis?: number) =>
+  m.filter((x) => x.type === type && (depuis === undefined || (t(x.le) ?? 0) >= depuis));
+
+/**
+ * La colonne que le BO suggère pour un bien, cochée ou non, et la ligne qui
+ * dit pourquoi. `null` : rien à relancer (bien en attente, confié à Victoire,
+ * sous offre, ou au tout début du parcours — un formulaire s'appelle, il ne se
+ * relance pas).
+ */
+export function ranger(f: FaitsBien, maintenant: number): Rangement | null {
+  const st = f.statut;
+  if (st >= 7 || st <= 2) return null;
+  if (st >= 5) {
+    const a = f.acquereurs;
+    if (!a || a.dus + a.gardes === 0) return null;
+    const bouts = [
+      a.dus ? `${pl(a.dus, "acquéreur")} à relancer${a.finales ? ` (dont ${a.finales} à la 4e, « puis-je classer ? »)` : ""}` : "",
+      a.gardes ? `${a.gardes} gardé${a.gardes > 1 ? "s" : ""} par la machine (réponse, lien…)` : "",
+    ].filter(Boolean);
+    return { type: "dossier", coche: a.dus > 0, situation: bouts.join(" · ") };
+  }
+  if (f.enAttente || f.victoireEnCours) return null;
+
+  const dernierMessage = Math.max(0, ...f.messages.map((m) => t(m.le) ?? 0));
+  const auRepos = dernierMessage > 0 && jours(dernierMessage, maintenant) < REPOS_PROPRIO;
+  const repos = auRepos ? ` — écrit le ${jjmm(dernierMessage)}` : "";
+  const sansMail = f.proprioEmail ? "" : " — pas d'adresse e-mail du propriétaire";
+  const peut = !auRepos && !!f.proprioEmail;
+
+  if (st === 4) {
+    if (f.mandatSigne) {
+      if (f.avecDossier) return null;
+      const deja = messagesDepuis(f.messages, "docs-dossier").length;
+      return { type: "docs-dossier", coche: peut && !deja, situation: `Mandat signé, dossier à monter${deja ? ", documents déjà demandés" : ""}${repos}${sansMail}` };
+    }
+    const deja = messagesDepuis(f.messages, "docs-mandat").length;
+    return { type: "docs-mandat", coche: peut && !deja, situation: `OK pour vendre, mandat à préparer${deja ? ", documents déjà demandés" : ""}${repos}${sansMail}` };
+  }
+
+  /* Statut 3 : estimé. */
+  const envoi = t(f.estimationLe);
+  if (envoi !== undefined) {
+    const rep = t(f.reponseProprioLe);
+    if (rep !== undefined && rep >= envoi) {
+      return { type: "point", coche: false, situation: `A répondu le ${jjmm(rep)} à l'estimation : à vous de voir${repos}${sansMail}` };
+    }
+    const faites = messagesDepuis(f.messages, "avis", envoi).length;
+    const j = jours(envoi, maintenant);
+    if (j > AVIS_JUSQU && faites < DELAIS_AVIS.length) return point(Math.max(envoi, t(f.dernierEchangeLe) ?? 0, dernierMessage), "Estimation envoyée");
+    if (faites >= DELAIS_AVIS.length) {
+      return { type: "point", coche: false, situation: `Estimation envoyée il y a ${j} j, ${faites} relances sans réponse${repos}${sansMail}` };
+    }
+    const due = j >= DELAIS_AVIS[faites];
+    const rang = faites === 0 ? "1re" : `${faites + 1}e`;
+    return {
+      type: "avis", coche: peut && due, n: faites + 1,
+      situation: `Estimation envoyée il y a ${pl(j, "jour")}${faites ? `, ${pl(faites, "relance")}` : ""}`
+        + `${due ? "" : ` — trop tôt, la ${rang} à J+${DELAIS_AVIS[faites]}`}${repos}${sansMail}`,
+    };
+  }
+  return point(Math.max(t(f.dernierEchangeLe) ?? 0, dernierMessage), "Estimé");
+
+  function point(echange: number, debut: string): Rangement {
+    if (!echange) return { type: "point", coche: false, situation: `${debut}, aucun échange noté${sansMail}` };
+    const j = jours(echange, maintenant);
+    return {
+      type: "point", coche: peut && j >= POINT_DES && j <= POINT_JUSQU,
+      situation: `${debut}, dernier échange il y a ${duree(j)}${j > POINT_JUSQU ? " — à vous de voir" : ""}${repos}${sansMail}`,
+    };
+  }
+}
+
+/** « 12 jours », « 3 mois », « 2 ans » : lisible d'un coup d'œil. */
+const duree = (j: number) => (j < 60 ? pl(j, "jour") : j < 730 ? `${Math.round(j / 30)} mois` : pl(Math.round(j / 365), "an"));
+
+/* ------------------------------------------------------ Les pièces */
+
+export type Piece = { cle: string; libelle: string; auCoffre: boolean };
+
+type Modele = { cle: string; libelle: string; motif?: RegExp; seulement?: "copro" | "societe" | "personne" };
+
+/* MAV, 04/12 : « Mandat : acte ou attestation de propriété ; pièce d'identité
+   de chaque propriétaire, ou K-bis et pièce d'identité du gérant. » */
+const MANDAT: Modele[] = [
+  { cle: "titre", libelle: "Acte de propriété ou attestation de propriété", motif: /acte\s+(de\s+)?(propri|vente|notari|authentique)|attestation\s+de\s+propri|titre\s+de\s+propri/i },
+  { cle: "identite", libelle: "Pièce d'identité de chaque propriétaire", motif: /identit|\bcni\b|passeport/i, seulement: "personne" },
+  { cle: "kbis", libelle: "K-bis de la société", motif: /k-?\s?bis/i, seulement: "societe" },
+  { cle: "gerant", libelle: "Pièce d'identité du gérant", motif: /identit|\bcni\b|passeport/i, seulement: "societe" },
+];
+
+/* MAV, 04/12 : « Dossier : état locatif à jour (surface, typologie, loyer hors
+   charges) ; baux idéalement ; dernière taxe foncière ; plans et diagnostics
+   idéalement ; photos intérieures, extérieures, parties communes ; dernières
+   quittances s'ils en ont ; en copropriété, règlement, dernier PV d'AG,
+   dernier appel de fonds, idéalement dernière régularisation. » */
+const DOSSIER: Modele[] = [
+  { cle: "etat-locatif", libelle: "L'état locatif à jour : surface, typologie et loyer hors charges de chaque lot", motif: /[ée]tat\s+locatif/i },
+  { cle: "baux", libelle: "Les baux, idéalement", motif: /\bbaux\b|\bbail\b/i },
+  { cle: "taxe-fonciere", libelle: "La dernière taxe foncière", motif: /taxe\s+fonci|\btf\s?20\d\d/i },
+  { cle: "plans", libelle: "Les plans et les diagnostics, idéalement", motif: /\bplans?\b|diagnostic|\bdpe\b|amiante|plomb/i },
+  { cle: "photos", libelle: "Des photos intérieures, extérieures et des parties communes" },
+  { cle: "quittances", libelle: "Les dernières quittances, si vous en avez", motif: /quittance/i },
+  { cle: "reglement", libelle: "Le règlement de copropriété", motif: /r[èe]glement\s+de\s+copro|état\s+descriptif|\bEDD\b/i, seulement: "copro" },
+  { cle: "pv-ag", libelle: "Le dernier procès-verbal d'assemblée générale", motif: /\bpv\b|proc[èe]s[\s-]verbal|assembl[ée]e\s+g[ée]n[ée]rale|\bAGO?\b/i, seulement: "copro" },
+  { cle: "appel-fonds", libelle: "Le dernier appel de fonds", motif: /appel\s+de\s+fonds/i, seulement: "copro" },
+  { cle: "regularisation", libelle: "La dernière régularisation des charges, idéalement", motif: /r[ée]gularisation/i, seulement: "copro" },
+];
+
+/**
+ * Les pièces à demander, dans l'ordre de MAV. Ce qui est déjà au coffre (reconnu
+ * au nom du fichier) arrive décoché — MAV, 04/12. « Après un appel » demande
+ * ce qu'il faut pour étudier l'immeuble : la liste du dossier.
+ */
+export function piecesDemandees(
+  type: TypeRelance,
+  bien: { copro?: boolean; societe?: boolean },
+  documents: string[],
+): Piece[] {
+  const liste = type === "docs-mandat" ? MANDAT : type === "docs-dossier" || type === "docs-appel" ? DOSSIER : [];
+  return liste
+    .filter((m) => !m.seulement
+      || (m.seulement === "copro" && bien.copro)
+      || (m.seulement === "societe" && bien.societe)
+      || (m.seulement === "personne" && !bien.societe))
+    .map((m) => ({ cle: m.cle, libelle: m.libelle, auCoffre: !!m.motif && documents.some((d) => m.motif!.test(d)) }));
+}
+
+/* ------------------------------------------------------ Les messages */
+
+export type ContexteProprio = {
+  civilite?: string;
+  nom?: string;
+  ville?: string;
+  statut: number;
+  agentPrenom?: string;
+  agentNom?: string;
+  agentTel?: string;
+  estimationLe?: string;
+  /** Rang de la relance « avis » (1 à 3). */
+  n?: number;
+};
+
+const leJour = (s?: string) => {
+  const x = t(s);
+  return x === undefined ? undefined
+    : new Date(x).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" }).replace(/^1 /, "1er ");
+};
+
+/**
+ * Le message type, tel qu'il arrive à l'étape 2 — l'agent le retouche avant
+ * l'envoi, sans changer le modèle (seul MAV modifie les modèles, 04/12).
+ * `pieces` : les libellés cochés, pour les trois demandes de documents.
+ */
+export function messageProprio(type: TypeRelance, c: ContexteProprio, pieces: string[] = []): { objet: string; corps: string } {
+  const ville = c.ville?.trim();
+  const imm = `votre immeuble${ville ? ` de ${ville}` : ""}`;
+  const agent = [c.agentPrenom, c.agentNom].filter(Boolean).map((x) => nomPropre(String(x))).join(" ").trim();
+  const lignes: string[] = [salutation(c), ""];
+  let objet = `${imm.charAt(0).toUpperCase()}${imm.slice(1)}`;
+  const liste = () => {
+    lignes.push(...(pieces.length ? pieces.map((p) => `- ${p}`) : ["- (aucune pièce cochée)"]), "");
+    lignes.push("Vous pouvez me les adresser en réponse à ce message, en pièces jointes ou par un lien de téléchargement.");
+  };
+  switch (type) {
+    case "avis": {
+      const n = c.n ?? 1;
+      const quand = leJour(c.estimationLe);
+      objet = `${n > 1 ? "Re : " : ""}L'estimation de ${imm}`;
+      if (n <= 1) {
+        lignes.push(
+          `Je reviens vers vous au sujet de l'estimation de ${imm}, que je vous ai adressée${quand ? ` le ${quand}` : ""}. L'avez-vous bien reçue ?`,
+          "",
+          "Votre avis m'intéresse : je me tiens à votre disposition pour en échanger et faire le point avec vous, au moment qui vous convient.",
+        );
+      } else if (n === 2) {
+        lignes.push(
+          `Avez-vous pu prendre connaissance de l'estimation de ${imm} ?`,
+          "",
+          "Je serais heureux d'avoir votre avis et d'en discuter avec vous. Un simple retour à ce message suffit pour convenir d'un moment.",
+        );
+      } else {
+        lignes.push(
+          `Je me permets de revenir vers vous au sujet de l'estimation de ${imm}.`,
+          "",
+          "Si votre projet a évolué, n'hésitez pas à me le dire. Je reste à votre disposition pour en parler, aujourd'hui comme plus tard.",
+        );
+      }
+      break;
+    }
+    case "point":
+      if (c.statut >= 5) {
+        objet = `La commercialisation de ${imm}`;
+        lignes.push(
+          `Je souhaitais faire le point avec vous sur la commercialisation de ${imm} : les retours des acquéreurs, les visites et la suite à donner.`,
+          "",
+          "Seriez-vous disponible cette semaine pour un échange, par téléphone ou de vive voix ?",
+        );
+      } else {
+        lignes.push(
+          `Je me permets de revenir vers vous au sujet de ${imm}. Où en est votre réflexion ?`,
+          "",
+          "Je serais heureux de faire le point avec vous, par téléphone ou de vive voix, au moment qui vous convient. Un simple retour à ce message suffit pour convenir d'un créneau.",
+        );
+      }
+      break;
+    case "docs-appel":
+      objet = `Les documents de ${imm}`;
+      lignes.push(`Suite à notre échange téléphonique, voici les documents qui me permettront d'étudier ${imm} :`, "");
+      liste();
+      break;
+    case "docs-mandat":
+      objet = `Documents pour le mandat — ${imm}`;
+      lignes.push(`Pour préparer le mandat de vente de ${imm}, pourriez-vous me transmettre les documents suivants :`, "");
+      liste();
+      break;
+    case "docs-dossier":
+      objet = `Documents pour le dossier de vente — ${imm}`;
+      lignes.push(`Pour monter le dossier de présentation de ${imm}, qui sera remis aux acquéreurs, pourriez-vous me transmettre les documents suivants :`, "");
+      liste();
+      break;
+    case "dossier":
+      break;
+  }
+  lignes.push("", "Bien cordialement,", "", ...(agent ? [agent] : []), "France Immeuble", ...(c.agentTel ? [c.agentTel] : []));
+  return { objet, corps: lignes.join("\n") };
+}

@@ -686,6 +686,46 @@ testé), `victoire-serveur.ts`, `victoire-actions.ts`.
   les relances automatiques aux vendeurs sans Victoire (MAV : « on verra plus
   tard à l'usage »).
 
+**Lot 3 codé le 06/12 : la fenêtre « Relancer » et les trois petits points**
+— `lib/bo/fenetre-relancer.ts` (pur, testé), `fenetre-relancer-serveur.ts`,
+`fenetre-relancer-actions.ts`, `components/fenetre-relancer.tsx`.
+- Bouton « Relancer » dans la barre du tableau de bord (grisé sur la vue
+  « tous les agents »). Colonnes : Dossier envoyé sans réponse, Avis sur
+  l'estimation, Faire le point, Documents à réunir (après un appel), pour le
+  mandat, pour le dossier. **Pas de colonne « Peut-on classer ? » côté
+  propriétaire** (« on ne classe jamais sans un non ferme ») : la demande de
+  classement est la 4e relance d'un acquéreur, dans la colonne Dossier.
+- Rangement (`ranger`) : statut 3 avec estimation envoyée depuis moins de
+  30 jours → avis à J+2, J+7, J+15 ; propriétaire qui a répondu, trois avis
+  sans réponse, estimation plus ancienne ou sans envoi → Faire le point,
+  **coché seulement entre 21 et 60 jours sans nouvelles** (sur les vraies
+  fiches, une quarantaine d'estimations de 2019–2023 partaient sinon d'un
+  clic) ; statut 4 → documents pour le mandat, puis pour le dossier une fois
+  le mandat signé ; statuts 5–6 → les acquéreurs à la cadence des relances
+  automatiques (`analyserRelances`, la même lecture que la machine), dus
+  cochés, gardés décochés avec leur motif et « Ne plus le relancer ». Rien
+  pour un bien en attente, confié à Victoire, sous offre, ou en 1–2. Un
+  propriétaire à qui l'on a écrit depuis moins de 5 jours n'est pas coché.
+  Relances automatiques allumées : la fenêtre ne montre pas ce qu'elles
+  envoient (dossiers partis depuis l'allumage), pour ne pas doubler.
+- Pièces des trois e-mails de documents (`piecesDemandees`, listes de MAV du
+  04/12) ; « après un appel » demande la liste du dossier. Ce qui est au
+  coffre (reconnu au nom du fichier) arrive décoché. Le texte suit les cases
+  tant qu'il n'est pas retouché. Les modèles sont dans le code : **seul MAV
+  les change** (par une demande, pas d'éditeur de modèles pour l'instant).
+- Envoi : au propriétaire, de la boîte de la **personne connectée**
+  (boîte obligatoire), noté au suivi du bien (« E-mail « … » envoyé à … ») et
+  sur la fiche (`relances_proprio`, 20 derniers) ; aux acquéreurs, par la file
+  des relances (`lancerSalveRelances`), signé de l'agent de la fiche, une salve
+  pour tous les biens cochés. Une personne due sur deux biens le même jour
+  reçoit deux e-mails (pas de fusion entre biens dans la fenêtre).
+- Menu d'une carte : statuts 2–4, « Lui envoyer un message… » (faire le
+  point, avis à partir de 3, documents pour le mandat, pour le dossier en 4,
+  documents après un appel) ouvre la fenêtre sur ce seul bien, étape 2 ;
+  statuts 5–7, « Relancer les acquéreurs de ce bien » ouvre la relance groupée
+  de la fiche (`/bien/<id>?ecran=propositions&relancer=1`) et « Faire le point
+  avec le propriétaire » la fenêtre.
+
 ### 7.8 Étude de découpe — DVF autour de l'immeuble (15/11/26)
 
 Onglet « Étude découpe » de l'état locatif (option A « par typologie », choisie

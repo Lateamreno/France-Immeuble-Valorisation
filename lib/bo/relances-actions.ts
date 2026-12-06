@@ -117,6 +117,9 @@ function versRelance(p: Record<string, unknown>, nom: string, horsVente?: string
 export async function relancesDues(
   jours = JOURS_RELANCE,
   fenetre = FENETRE_DEFAUT,
+  /** Ces biens seulement (la fenêtre « Relancer » d'un agent) : la lecture
+   *  passe de quatorze secondes à une ou deux, et l'arriéré n'est pas compté. */
+  seulement?: string[],
 ): Promise<BilanRelances> {
   const maintenant = Date.now();
   const borne = new Date(maintenant - fenetre * 86400000).toISOString();
@@ -130,9 +133,10 @@ export async function relancesDues(
     "data->>stop_relances_yn=not.eq.true",
     "data->>ACHETEUR=not.is.null",
     `or=(data->>date_last_relance.gte.${borne},data->>date_envoi.gte.${borne})`,
+    ...(seulement ? [`data->>IMMEUBLE=in.${encodeURIComponent(`(${seulement.map((x) => `"${x.replace(/"/g, "")}"`).join(",")})`)}`] : []),
     "order=id",
   ].join("&");
-  const brutes = await pg(q, 6000);
+  const brutes = seulement && !seulement.length ? [] : await pg(q, 6000);
 
   /* Les contacts et les immeubles, en une passe chacun. */
   const contactIds = [...new Set(brutes.map((p) => String(p.ACHETEUR ?? "")).filter(Boolean))];
@@ -196,7 +200,7 @@ export async function relancesDues(
 
   /* Ce que la fenêtre laisse dehors. On le compte plutôt que de le taire :
      l'agent doit savoir qu'il existe un arriéré, et de quelle taille. */
-  const horsFenetre = await compterHorsFenetre(borne);
+  const horsFenetre = seulement ? { propositions: 0, clients: 0 } : await compterHorsFenetre(borne);
 
   return { clients, horsFenetre, jours, fenetre };
 }

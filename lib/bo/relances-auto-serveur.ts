@@ -119,7 +119,73 @@ export async function reponsesDes(
 
 /* ----------------------------------------------------- Le plan du jour */
 
-export type Garde = { contactId: string; nom: string; immeubleId: string; libelle: string; motif: string; propositionIds: string[] };
+export type Garde = {
+  contactId: string; nom: string; immeubleId: string; libelle: string; motif: string; propositionIds: string[];
+  /** Pour la fenêtre « Relancer » : de quoi lui écrire quand même, d'un clic. */
+  email?: string; etape?: number; finale?: boolean;
+  /** Le motif dit une réponse (la fenêtre la propose décochée) ou un manque (lien). */
+  genre?: "reponse" | "lien" | "agent";
+};
+
+/** Une relance due : la personne, le bien, l'étape de la cadence. */
+export type Due = { c: ClientRelance; i: ImmeubleRelance; etape: number; finale: boolean; agentId?: string; envoi?: string };
+
+/**
+ * Qui est dû aujourd'hui et qui est gardé, à la cadence J+2, +2, +3, +4
+ * ouvrés. La machine (`planDuJour`) et la fenêtre « Relancer » du tableau de
+ * bord lisent la même chose : ce que l'une gardera, l'autre le montre.
+ * `agentRequis` : la machine ne relance pas sans agent qui signe ; dans la
+ * fenêtre, c'est l'agent de la fiche qui signe.
+ */
+export async function analyserRelances(
+  maintenant: Date,
+  depuis: string | undefined,
+  opts: { agentRequis: boolean; immeubles?: Set<string> } = { agentRequis: true },
+): Promise<{ dues: Due[]; gardes: Garde[]; parEtape: Record<number, number>; immeubles: Map<string, ImmeubleRelance> }> {
+  const { relancesDues } = await import("./relances-actions");
+  /* Tout ce qui est « Envoyée » dans la fenêtre, déjà débarrassé des biens
+     hors vente ou engagés, des offres déposées et des contacts supprimés. */
+  const bilan = await relancesDues(0, FENETRE_AUTO, opts.immeubles ? [...opts.immeubles] : undefined);
+  const lignesDues = bilan.clients.flatMap((c) => c.immeubles.map((i) => ({ c, i })))
+    .filter(({ i }) => !opts.immeubles || opts.immeubles.has(i.immeubleId));
+  const props = await docsParIds("bo_proposition", lignesDues.flatMap(({ i }) => [i.propositionId, ...i.autresIds]));
+  const borne = new Date(maintenant.getTime() - FENETRE_AUTO * 86_400_000).toISOString();
+  const clients = [...new Map(lignesDues.map(({ c }) => [c.contactId, c])).values()];
+  const reponses = await reponsesDes(clients.map((c) => ({ contactId: c.contactId, email: c.email })), borne);
+  const { getAgents } = await import("@/lib/bubble/server");
+  const agents = new Set((await getAgents().catch(() => [])).map((a) => a.id));
+
+  const gardes: Garde[] = [];
+  const parEtape: Record<number, number> = {};
+  const dues: Due[] = [];
+  for (const { c, i } of lignesDues) {
+    const ids = [i.propositionId, ...i.autresIds];
+    const docs = ids.map((id) => props.get(id)).filter((p): p is Record<string, unknown> => !!p);
+    if (!docs.length) continue;
+    /* Le pivot : la proposition au geste le plus récent (un dossier renvoyé
+       après mise à jour repart de son dernier envoi). */
+    const geste = (p: Record<string, unknown>) => S(p.date_last_relance) ?? S(p.date_envoi) ?? "";
+    const pivot = [...docs].sort((a, b) => geste(b).localeCompare(geste(a)))[0];
+    const e = etapeDue(pivot, maintenant, depuis);
+    if ("raison" in e) continue;
+    const garder = (motif: string, genre: Garde["genre"]) => gardes.push({
+      contactId: c.contactId, nom: c.nom, immeubleId: i.immeubleId, libelle: i.court || i.libelle, motif, propositionIds: ids,
+      email: c.email, etape: e.etape, finale: e.finale, genre,
+    });
+    const repondu = docs.map((p) => aRepondu(p, reponses.get(c.contactId) ?? [])).find(Boolean);
+    if (repondu) { garder(`a répondu (${repondu})`, "reponse"); continue; }
+    /* La relance groupée exige un lien transfer.it valable (MAV, 28/09 et
+       01/12) : un dossier sans lien n'est pas relancé d'office. */
+    if (lienManquant(i)) { garder("pas de lien transfer.it valable sur le dernier dossier", "lien"); continue; }
+    const agentId = S(Array.isArray(pivot.AGENTs) ? pivot.AGENTs[0] : pivot.AGENTs);
+    if (opts.agentRequis && (!agentId || !agents.has(agentId))) { garder("aucun agent pour signer", "agent"); continue; }
+    parEtape[e.etape] = (parEtape[e.etape] ?? 0) + 1;
+    dues.push({ c, i, etape: e.etape, finale: e.finale, agentId, envoi: S(pivot.date_envoi) });
+  }
+  const immeubles = new Map<string, ImmeubleRelance>();
+  for (const { i } of lignesDues) if (!immeubles.has(i.immeubleId)) immeubles.set(i.immeubleId, i);
+  return { dues, gardes, parEtape, immeubles };
+}
 
 export type PlanAuto = {
   jour: string;
@@ -140,42 +206,9 @@ export type PlanAuto = {
  */
 export async function planDuJour(maintenant = new Date(), reglage?: ReglageAuto): Promise<PlanAuto> {
   const r = reglage ?? (await lireReglageAuto());
-  const { relancesDues } = await import("./relances-actions");
-  /* Tout ce qui est « Envoyée » dans la fenêtre, déjà débarrassé des biens
-     hors vente ou engagés, des offres déposées et des contacts supprimés. */
-  const bilan = await relancesDues(0, FENETRE_AUTO);
-  const lignesDues = bilan.clients.flatMap((c) => c.immeubles.map((i) => ({ c, i })));
-  const props = await docsParIds("bo_proposition", lignesDues.flatMap(({ i }) => [i.propositionId, ...i.autresIds]));
-  const borne = new Date(maintenant.getTime() - FENETRE_AUTO * 86_400_000).toISOString();
-  const reponses = await reponsesDes(bilan.clients.map((c) => ({ contactId: c.contactId, email: c.email })), borne);
+  const { dues, gardes, parEtape } = await analyserRelances(maintenant, r.depuis);
   const { getAgents } = await import("@/lib/bubble/server");
   const agents = new Map((await getAgents().catch(() => [])).map((a) => [a.id, a]));
-
-  const gardes: Garde[] = [];
-  const parEtape: Record<number, number> = {};
-  type Due = { c: ClientRelance; i: ImmeubleRelance; etape: number; finale: boolean; agentId?: string };
-  const dues: Due[] = [];
-  for (const { c, i } of lignesDues) {
-    const ids = [i.propositionId, ...i.autresIds];
-    const docs = ids.map((id) => props.get(id)).filter((p): p is Record<string, unknown> => !!p);
-    if (!docs.length) continue;
-    /* Le pivot : la proposition au geste le plus récent (un dossier renvoyé
-       après mise à jour repart de son dernier envoi). */
-    const geste = (p: Record<string, unknown>) => S(p.date_last_relance) ?? S(p.date_envoi) ?? "";
-    const pivot = [...docs].sort((a, b) => geste(b).localeCompare(geste(a)))[0];
-    const e = etapeDue(pivot, maintenant, r.depuis);
-    if ("raison" in e) continue;
-    const garder = (motif: string) => gardes.push({ contactId: c.contactId, nom: c.nom, immeubleId: i.immeubleId, libelle: i.court || i.libelle, motif, propositionIds: ids });
-    const repondu = docs.map((p) => aRepondu(p, reponses.get(c.contactId) ?? [])).find(Boolean);
-    if (repondu) { garder(`a répondu (${repondu})`); continue; }
-    /* La relance groupée exige un lien transfer.it valable (MAV, 28/09 et
-       01/12) : un dossier sans lien n'est pas relancé d'office. */
-    if (lienManquant(i)) { garder("pas de lien transfer.it valable sur le dernier dossier"); continue; }
-    const agentId = S(Array.isArray(pivot.AGENTs) ? pivot.AGENTs[0] : pivot.AGENTs);
-    if (!agentId || !agents.has(agentId)) { garder("aucun agent pour signer"); continue; }
-    parEtape[e.etape] = (parEtape[e.etape] ?? 0) + 1;
-    dues.push({ c, i, etape: e.etape, finale: e.finale, agentId });
-  }
 
   /* Par agent, puis par personne : un e-mail par personne et par jour. */
   const salves = new Map<string, { agentId?: string; agentNom?: string; mails: EnvoiMail[] }>();

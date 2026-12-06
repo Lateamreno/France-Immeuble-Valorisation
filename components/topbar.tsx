@@ -16,6 +16,7 @@ export function TopBar({
   agentSlug = "",
   agents = [],
   recherche = "",
+  actions,
 }: {
   title?: string;
   enCours?: number;
@@ -28,6 +29,8 @@ export function TopBar({
   agents?: { slug: string; name: string; couleur?: string; initiales?: string }[];
   /** Ce qui filtre déjà le dashboard, pour que la case le montre (#306). */
   recherche?: string;
+  /** Un geste du tableau de bord, après les deux vues (la fenêtre « Relancer », 04/12). */
+  actions?: React.ReactNode;
 }) {
   const router = useRouter();
   const [q, setQ] = useState(recherche);
@@ -85,6 +88,7 @@ export function TopBar({
           En attente{enAttente > 0 && <span className="cnt">{enAttente}</span>}
         </button>
       </div>
+      {actions}
       {/* Retour #344 — « les couleurs du fond de bouton du "suivi par" ce sont
           les couleurs enregistrées dans la base en HEX ». Le sélecteur était
           d'un orange fixe : on ne voyait pas de qui on lisait le portefeuille.
