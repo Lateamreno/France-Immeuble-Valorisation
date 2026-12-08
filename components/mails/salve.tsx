@@ -347,11 +347,11 @@ export function FenetreSalve({ agent, modeles, onClose, campagne, onProgramme }:
                 valeursApercu={apercuValeurs} nomApercu={destinataires[0]?.nom} />
 
               <PiecesJointes valeur={ajouts} onChange={setAjouts} desactive={pending}
-                aide={`Envoi de masse : 5 Mo au plus, 2 Mo conseillés ; pas plus de ${PJ_MASSE_JOUR_CONSEILLE} envois par jour avec une pièce jointe.`} />
+                limites={`Envoi de masse : 5 Mo en tout au plus, 2 Mo conseillés ; pas plus de ${PJ_MASSE_JOUR_CONSEILLE} envois par jour avec une pièce jointe.`} />
               {pj && (pj.bloque || pj.attention.length > 0) && (
-                <div className={pj.bloque ? "dif-avis" : "sv-route"} style={{ marginTop: 6 }}>
+                <div className="dif-avis pjx-masse" style={{ marginTop: 6 }}>
                   {pj.bloque && <b>{pj.bloque}</b>}
-                  {pj.attention.map((x) => <span key={x} className="sv-alerte">{x}</span>)}
+                  {pj.attention.map((x) => <span key={x} className="pjx-att">{x}</span>)}
                   {campagne && !pj.bloque && destinataires.length > PJ_MASSE_JOUR_CONSEILLE && (
                     <label className="sv-case" style={{ marginTop: 6 }}>
                       <input type="checkbox" checked={etaler} onChange={() => setEtaler(!etaler)} />
