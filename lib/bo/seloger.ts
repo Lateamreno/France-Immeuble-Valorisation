@@ -253,16 +253,18 @@ export function annonceSeLoger(
   if (!ch.surface) manques.push("La surface des lots.");
 
   /* ------------------------------------------------------------------- DPE */
-  /* SeLoger n'a qu'une case pour tout le bien, un immeuble a un diagnostic
-     par logement : on y met la lettre la PLUS DÉFAVORABLE, et le texte donne
-     le détail lot par lot. Ne jamais faire l'inverse. */
-  let energy: Record<string, unknown> | undefined;
+  /* SeLoger, 08/12 (Céline Raynaud) : le DPE et le GES partent « lettre +
+     valeur, soit rien » ; pour un immeuble à plusieurs DPE, rien. Le BO n'a
+     que la lettre de chaque lot (pas la consommation) : la case reste donc
+     vide, l'annonce est acceptée, et le texte détaille le DPE lot par lot.
+     (Avant le 08/12 : la meilleure lettre, seule — ce qu'ils ne veulent pas.) */
+  const energy: Record<string, unknown> | undefined = undefined;
   if (ch.dpe) {
-    energy = { countrySpecific: { fr: { energyCertificate: { certificateType: "DPE_V07_2021", efficiencyClass: ch.dpe.meilleur } } } };
-    if (ch.dpe.meilleur !== ch.dpe.pire)
-      remarques.push(
-        `Les lots vont de ${ch.dpe.meilleur} à ${ch.dpe.pire} : la case DPE de SeLoger porte ${ch.dpe.meilleur}, la meilleure ; le texte détaille chaque lot.`,
-      );
+    remarques.push(
+      ch.dpe.meilleur !== ch.dpe.pire
+        ? `Les lots vont de ${ch.dpe.meilleur} à ${ch.dpe.pire} : la case DPE de SeLoger reste vide (lettre + valeur, ou rien) ; le texte détaille chaque lot.`
+        : `DPE ${ch.dpe.meilleur} : la case DPE de SeLoger reste vide (elle veut la lettre et la consommation) ; le texte le donne.`,
+    );
   } else if (hab.length) {
     manques.push("La classe énergie (DPE) des logements.");
   }

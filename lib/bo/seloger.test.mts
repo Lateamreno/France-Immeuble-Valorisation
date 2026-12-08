@@ -118,11 +118,10 @@ test("honoraires charge vendeur : pas de pourcentage, la mention seule", () => {
   assert.equal(verifier(a.corps).conforme, true);
 });
 
-test("le DPE : une seule case chez SeLoger, la meilleure lettre, et on le dit", () => {
+test("le DPE : rien dans la case de SeLoger (lettre + valeur, ou rien — 08/12), le texte détaille", () => {
   const a = construire(charge());
-  const e = (a.corps.data as Record<string, any>).energy.countrySpecific.fr.energyCertificate;
-  assert.equal(e.efficiencyClass, "D");
-  assert.ok(a.remarques.some((r) => /de D à F/.test(r)));
+  assert.equal((a.corps.data as Record<string, any>).energy, undefined);
+  assert.ok(a.remarques.some((r) => /de D à F/.test(r) && /reste vide/.test(r)));
 });
 
 test("aucun nom dans l'état locatif structuré, et pas d'état locatif pour un bien seul", () => {
