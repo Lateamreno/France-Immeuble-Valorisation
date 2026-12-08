@@ -10298,3 +10298,5 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 .pjx-x:hover { color: var(--red); }
 .pjx-aide { flex-basis: 100%; margin: 0; }
 .pjx-err { flex-basis: 100%; font-size: 12px; color: #8d2020; }
+.pjx-masse .pjx-att { display: block; font-size: 12.5px; line-height: 1.45; color: #8a5300; font-weight: 600; }
+.pjx-masse .pjx-att + .pjx-att { margin-top: 4px; }

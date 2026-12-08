@@ -171,8 +171,9 @@ le message de Leboncoin, l'agent corrige et renvoie — l'annonce est alors recr
 
 ## 6 ter. Décisions de MAV du 01/12
 
-- **Type d'un immeuble entier : « Autre » (22)**. Leur liste propose aussi « 21 Building » :
-  `LBC_TYPE_IMMEUBLE=21` y revient.
+- **Type d'un immeuble entier : « Immeuble » (21)** — revirement de MAV le 04/12 (le 01/12 :
+  « Autre », 22) : côté acquéreur, on ne filtre que sur « Immeuble ». `LBC_TYPE_IMMEUBLE=22`
+  revient à « Autre ». Une annonce envoyée avant le 04/12 garde « Autre » jusqu'à sa mise à jour.
 - **La rue part, sans numéro ni point sur la carte** (`LBC_LIEU=ville` pour s'en tenir à la
   commune).
 - **DPE** : la case unique porte la **meilleure** lettre des lots ; le texte détaille le DPE
@@ -210,5 +211,5 @@ avec `FAUX_TRAITEMENT=n`.
 | `LBC_WEBHOOK_SECRET` | Clé de signature de la notification de contrat |
 | `LBC_LEADS_TOKEN` | Jeton des contacts poussés |
 | `LBC_LIEU` | `ville` pour ne donner que la commune ; sinon la rue sans numéro |
-| `LBC_TYPE_IMMEUBLE` | `21` pour « Building » ; sinon « Autre » (22) |
+| `LBC_TYPE_IMMEUBLE` | absent : « Immeuble » (21, défaut depuis le 04/12) ; `22` : « Autre » |
 | `LBC_API_URL`, `LBC_AUTH_URL` | Autres adresses (faux serveur d'essai : `scripts/faux-leboncoin.mts`) |

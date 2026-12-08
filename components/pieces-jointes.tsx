@@ -10,7 +10,9 @@ import { deposerPieceJointe } from "@/lib/bo/actions";
 
 export type PieceDeposee = { nom: string; path: string; octets?: number };
 
-export function PiecesJointes({ immeubleId, valeur, onChange, titre = "Pièces jointes", aide, desactive }: {
+export function PiecesJointes({ immeubleId, valeur, onChange, titre = "Pièces jointes", aide, desactive, limites }: {
+  /** Le rappel des limites ; par défaut celles d'un e-mail ordinaire. */
+  limites?: string;
   /** Le bien dont parle l'e-mail : ses pièces restent à son coffre. */
   immeubleId?: string | null;
   valeur: PieceDeposee[];
@@ -56,7 +58,7 @@ export function PiecesJointes({ immeubleId, valeur, onChange, titre = "Pièces j
         {depot ? "Dépôt…" : "+ Joindre un fichier"}
       </button>
       <span className="mhint pjx-aide">
-        {aide ? <>{aide} </> : null}20 Mo par fichier, 25 Mo en tout{immeubleId ? ", gardés au coffre du bien" : ""}.
+        {aide ? <>{aide} </> : null}{limites ?? `20 Mo par fichier, 25 Mo en tout${immeubleId ? ", gardés au coffre du bien" : ""}.`}
       </span>
       {erreur && <span className="pjx-err">{erreur}</span>}
     </div>
