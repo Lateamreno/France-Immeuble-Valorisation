@@ -34,8 +34,17 @@ export async function programmerCampagne(c: {
   destinataires: Candidat[];
   refPrenoms: RefPrenoms;
   expediteur: Expediteur;
+  /** Les fichiers ajoutés à la main (MAV, 08/12). */
+  pieces?: { nom: string; path: string }[];
+  /** Avec une pièce jointe : partir à ce rythme par jour au plus (lib/bo/pieces-masse.ts). */
+  parJour?: number;
 }): Promise<Retour & { id?: string; aujourdhui?: number }> {
   if (!(await estDirection())) return REFUS;
+  if (c.pieces?.length) {
+    const [{ lirePiecesJointes }, { PJ_MASSE_OCTETS_MAX }] = await Promise.all([import("./pieces-jointes"), import("./pieces-masse")]);
+    const r = await lirePiecesJointes(c.pieces, [], PJ_MASSE_OCTETS_MAX);
+    if (!r.ok) return { ok: false, message: r.message };
+  }
   if (!masseConfiguree()) {
     return { ok: false, message: "La route d'envoi en masse (SendGrid) n'est pas configurée : une campagne ne part pas d'une boîte personnelle." };
   }
@@ -61,7 +70,11 @@ export async function programmerCampagne(c: {
       lance_par: moi?.email ?? null,
       libelle: c.libelle.trim() || c.objet.trim(),
       cible: c.cibles.join(","),
-      filtres: { ...c.filtres, resume: resumerCiblage(c.cibles, c.filtres) },
+      filtres: {
+        ...c.filtres, resume: resumerCiblage(c.cibles, c.filtres),
+        ...(c.pieces?.length && c.parJour && c.parJour > 0 ? { pj_par_jour: Math.round(c.parJour) } : {}),
+      },
+      pieces: c.pieces?.length ? c.pieces.map((p) => ({ nom: p.nom, path: p.path })) : null,
       objet: c.objet, corps: c.corps,
       destinataires: [],
       expediteur: c.expediteur,
@@ -85,12 +98,13 @@ export async function programmerCampagne(c: {
   }
   revalidatePath("/mailing");
   const reste = await resteDuJour();
-  const aujourdhui = Math.min(reste, liste.length);
+  const rythme = c.pieces?.length && c.parJour && c.parJour > 0 ? Math.round(c.parJour) : Infinity;
+  const aujourdhui = Math.min(reste, rythme, liste.length);
   return {
     ok: true, id, aujourdhui,
     message: aujourdhui >= liste.length
       ? `Campagne programmée : ${liste.length} message${liste.length > 1 ? "s" : ""} partent dans les minutes qui viennent.`
-      : `Campagne programmée : ${aujourdhui} message${aujourdhui > 1 ? "s" : ""} aujourd'hui, la suite dès demain (plafond du jour).`,
+      : `Campagne programmée : ${aujourdhui} message${aujourdhui > 1 ? "s" : ""} aujourd'hui, la suite dès demain (${rythme < Infinity ? `${rythme} par jour avec la pièce jointe` : "plafond du jour"}).`,
   };
 }
 

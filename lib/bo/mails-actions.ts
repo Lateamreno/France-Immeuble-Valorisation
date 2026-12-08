@@ -328,8 +328,11 @@ export async function preparerSalve(s: {
   destinataires: { contactId: string; email: string; nom: string }[];
   messageTypeId?: string | null;
   agentId?: string;
+  /** Les fichiers ajoutés à la main (MAV, 08/12) : relus à l'envoi. */
+  pieces?: { nom: string; path: string }[];
 }) {
   const [cree] = await ecrire("fi_salve", "POST", {
+    pieces: s.pieces?.length ? s.pieces.map((p) => ({ nom: p.nom, path: p.path })) : null,
     agent_id: s.agentId ?? null,
     libelle: s.libelle || s.objet || "Salve",
     /* La colonne reste du texte : plusieurs cibles s'y écrivent séparées par
@@ -405,6 +408,16 @@ export async function lancerSalve(
   const objet = String(salve?.objet ?? "");
   const corps = String(salve?.corps ?? "");
   if (!objet.trim() || !corps.trim()) throw new Error("Salve sans objet ou sans texte.");
+  /* Les pièces jointes (MAV, 08/12), lues une fois pour toute la salve, sous
+     le plafond de poids d'un envoi de masse (lib/bo/pieces-masse.ts). */
+  const piecesSalve = Array.isArray(salve?.pieces) ? (salve!.pieces as { nom: string; path: string }[]) : [];
+  let jointes: { filename: string; content: Buffer; contentType: string }[] = [];
+  if (piecesSalve.length) {
+    const [{ lirePiecesJointes }, { PJ_MASSE_OCTETS_MAX }] = await Promise.all([import("./pieces-jointes"), import("./pieces-masse")]);
+    const r = await lirePiecesJointes(piecesSalve, [], PJ_MASSE_OCTETS_MAX);
+    if (!r.ok) throw new Error(`Rien n'est parti : ${r.message}`);
+    jointes = r.attachments;
+  }
 
   const journal: string[] = [];
   let envoyes = 0;
@@ -419,10 +432,12 @@ export async function lancerSalve(
         await envoyerEnMasse({
           to: c.email, subject: o.texte, text: b.texte,
           replyTo: agent.email, agent,
+          pieces: jointes.length ? jointes.map((a) => ({ nom: a.filename, contenu: a.content, type: a.contentType })) : undefined,
         });
       } else {
         await envoyerPourAgent(agentId, {
           to: c.email, subject: o.texte, text: b.texte, replyTo: agent.email,
+          attachments: jointes.length ? jointes : undefined,
           /* Retour #479 : une salve, même de dépannage, ne se copie pas. */
           copieEnvoyes: false,
         });

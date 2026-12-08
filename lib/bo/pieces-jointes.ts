@@ -44,6 +44,8 @@ export function cheminPermis(path: string, immeubles: string[] = []): boolean {
 export async function lirePiecesJointes(
   pieces: PieceJointe[] | undefined,
   immeubles: string[] = [],
+  /** Un envoi de masse a son propre plafond (lib/bo/pieces-masse.ts). */
+  maxOctets = PIECES_OCTETS_MAX,
 ): Promise<{ ok: true; attachments: Attachement[] } | { ok: false; message: string }> {
   if (!pieces?.length) return { ok: true, attachments: [] };
   if (pieces.length > PIECES_MAX) return { ok: false, message: `${PIECES_MAX} pièces jointes au plus.` };
@@ -55,7 +57,7 @@ export async function lirePiecesJointes(
     const r = await lirePiece({ nom: p.nom, path: p.path });
     if (!r.ok) return { ok: false, message: r.message };
     total += r.piece.contenu.length;
-    if (total > PIECES_OCTETS_MAX) return { ok: false, message: "Les pièces jointes dépassent 25 Mo à elles toutes." };
+    if (total > maxOctets) return { ok: false, message: `Les pièces jointes dépassent ${Math.round(maxOctets / 1_048_576)} Mo à elles toutes.` };
     attachments.push({ filename: p.nom, content: r.piece.contenu, contentType: typeDe(p.nom) });
   }
   return { ok: true, attachments };

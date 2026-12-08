@@ -23,6 +23,8 @@ import type { MessageType } from "@/lib/mails/serveur";
 import { ZoneRedaction } from "@/components/mails/editeur";
 import { chargerVivier, lancerSalve, preparerSalve, routeDeSalve } from "@/lib/bo/mails-actions";
 import { programmerCampagne } from "@/lib/bo/campagnes-actions";
+import { PiecesJointes, type PieceDeposee } from "@/components/pieces-jointes";
+import { avertissementPjMasse, PJ_MASSE_JOUR_CONSEILLE } from "@/lib/bo/pieces-masse";
 import { A_COMPLETER, MODELES_CAMPAGNE } from "@/lib/mails/modeles-campagne";
 
 type Vivier = {
@@ -52,6 +54,10 @@ export function FenetreSalve({ agent, modeles, onClose, campagne, onProgramme }:
   const [f, setF] = useState<Filtres>(FILTRES_VIDES);
   const [objet, setObjet] = useState("");
   const [corps, setCorps] = useState("");
+  /* MAV, 08/12 : « dans les salves il faut que je puisse mettre des PJ quand
+     même, quitte à ce que tu me dises attention pas plus de X envois par jour ». */
+  const [ajouts, setAjouts] = useState<PieceDeposee[]>([]);
+  const [etaler, setEtaler] = useState(true);
   const [libelle, setLibelle] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   const [resultat, setResultat] = useState<{ envoyes: number; echecs: number } | null>(null);
@@ -133,6 +139,14 @@ export function FenetreSalve({ agent, modeles, onClose, campagne, onProgramme }:
   const basculeCible = (k: Cible) =>
     setCibles(cibles.includes(k) ? cibles.filter((x) => x !== k) : [...cibles, k]);
 
+  const pj = ajouts.length
+    ? avertissementPjMasse({
+      destinataires: destinataires.length,
+      octets: ajouts.reduce((n, a) => n + (a.octets ?? 0), 0),
+      dejaAujourdhui: route?.quota.envoyes,
+    })
+    : null;
+
   const envoyer = () =>
     start(async () => {
       setErreur(null);
@@ -143,6 +157,8 @@ export function FenetreSalve({ agent, modeles, onClose, campagne, onProgramme }:
             libelle: libelle || objet, cibles, filtres: f, objet, corps,
             destinataires, refPrenoms: vivier.refPrenoms,
             expediteur: { nom: agent.nom, email: agent.email, telephone: agent.telephone },
+            pieces: ajouts.length ? ajouts : undefined,
+            parJour: ajouts.length && etaler ? PJ_MASSE_JOUR_CONSEILLE : undefined,
           });
           if (!r.ok) throw new Error(r.message);
           setProgramme(r.message);
@@ -153,6 +169,7 @@ export function FenetreSalve({ agent, modeles, onClose, campagne, onProgramme }:
           libelle: libelle || objet, cibles, filtres: f, objet, corps,
           destinataires: destinataires.map((c) => ({ contactId: c.contactId, email: c.email, nom: c.nom })),
           agentId: agent.id,
+          pieces: ajouts.length ? ajouts : undefined,
         });
         const r = await lancerSalve(id, destinataires, vivier.refPrenoms, {
           nom: agent.nom, email: agent.email, telephone: agent.telephone,
@@ -329,6 +346,21 @@ export function FenetreSalve({ agent, modeles, onClose, campagne, onProgramme }:
               <ZoneRedaction objet={objet} corps={corps} setObjet={setObjet} setCorps={setCorps}
                 valeursApercu={apercuValeurs} nomApercu={destinataires[0]?.nom} />
 
+              <PiecesJointes valeur={ajouts} onChange={setAjouts} desactive={pending}
+                aide={`Envoi de masse : 5 Mo au plus, 2 Mo conseillés ; pas plus de ${PJ_MASSE_JOUR_CONSEILLE} envois par jour avec une pièce jointe.`} />
+              {pj && (pj.bloque || pj.attention.length > 0) && (
+                <div className={pj.bloque ? "dif-avis" : "sv-route"} style={{ marginTop: 6 }}>
+                  {pj.bloque && <b>{pj.bloque}</b>}
+                  {pj.attention.map((x) => <span key={x} className="sv-alerte">{x}</span>)}
+                  {campagne && !pj.bloque && destinataires.length > PJ_MASSE_JOUR_CONSEILLE && (
+                    <label className="sv-case" style={{ marginTop: 6 }}>
+                      <input type="checkbox" checked={etaler} onChange={() => setEtaler(!etaler)} />
+                      Étaler : {PJ_MASSE_JOUR_CONSEILLE} par jour, la suite les jours suivants
+                    </label>
+                  )}
+                </div>
+              )}
+
               {campagne && (
                 <div className="sv-route">
                   <b>Ajouté au bas de chaque message</b>
@@ -442,7 +474,7 @@ export function FenetreSalve({ agent, modeles, onClose, campagne, onProgramme }:
           ) : campagne ? (
             <button type="button" className="savebar-go"
               disabled={pending || !!programme || destinataires.length === 0 || !objet.trim() || !corps.trim()
-                || A_COMPLETER.test(objet) || A_COMPLETER.test(corps) || (route ? !route.relais : true)}
+                || A_COMPLETER.test(objet) || A_COMPLETER.test(corps) || (route ? !route.relais : true) || !!pj?.bloque}
               onClick={envoyer}>
               <span className="ch">›</span>
               {pending ? "Programmation…" : `Programmer pour ${destinataires.length} contact${destinataires.length > 1 ? "s" : ""}`}
@@ -453,7 +485,7 @@ export function FenetreSalve({ agent, modeles, onClose, campagne, onProgramme }:
                 /* Sans relais, il faut avoir dit oui, et rester sous le plafond. */
                 || (route ? !route.relais && (!assume || destinataires.length > route.plafondBoitePerso) : false)
                 /* Et dans tous les cas, rester sous le plafond du jour. */
-                || (route ? route.quota.reste < destinataires.length : false)}
+                || (route ? route.quota.reste < destinataires.length : false) || !!pj?.bloque}
               onClick={envoyer}>
               <span className="ch">›</span>
               {pending ? "Envoi en cours…" : `Envoyer à ${destinataires.length} contact${destinataires.length > 1 ? "s" : ""}`}
