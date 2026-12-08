@@ -31,14 +31,16 @@
 import { estFacadeRue } from "./facade";
 import {
   compteAuLot, ETATS_BATI, MOTIFS_VENTE, PROFILS_CONTACT, TENSIONS_LOCATIVES,
-} from "@/lib/referentiels";
-import { MOYENS, POINTS, itineraireGoogle, libelleItineraire } from "@/lib/bo/itineraire";
+} from "../referentiels";
+import { MOYENS, POINTS, itineraireGoogle, libelleItineraire } from "./itineraire";
 
 const S = (v: unknown) => (v === undefined || v === null ? "" : String(v));
 const N = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 
 /** Le nombre de photos en dessous duquel le dossier fait pauvre. */
 export const PHOTOS_ATTENDUES = 8;
+/** En dessous, pas de dossier : la photo de l'immeuble et une autre (#663). */
+export const PHOTOS_MINIMUM = 2;
 
 /** Le libellé de la ligne de charge qui porte la taxe foncière. */
 export const LIGNE_TAXE_FONCIERE = "Taxe Foncière";
@@ -493,11 +495,26 @@ export function manquesDossier(b: SourceCompletude): Manque[] {
   }
   const utiles = b.photos
     .filter((p) => !["Cadastre", "Carte", "Vue de rue"].includes(S(p.type))).length;
-  if (utiles < PHOTOS_ATTENDUES) {
+  /* Retour #663 (MAV, 08/12) : « je veux pouvoir générer un dossier même si
+     je n'ai pas 8 photos, du moment que j'ai au moins la photo de l'immeuble
+     et une photo (mais mets toujours l'avertissement) ». Le minimum bloque ;
+     les huit restent un conseil. La photo de l'immeuble compte dans le total
+     même quand elle n'est pas rangée parmi les photos de la fiche. */
+  const principale = !!S(im.photo_main_compressed) && !estFacadeRue(im.photo_main_compressed);
+  const total = utiles + (principale && !b.photos.some((p) => S(p.type) === "Principale") ? 1 : 0);
+  if (!principale || total < PHOTOS_MINIMUM) {
+    out.push({
+      cle: "photos-minimum", titre: "Il faut la photo de l'immeuble et au moins une autre photo", bloquant: true,
+      section: "photos", champs: [],
+      detail: !principale
+        ? "Déposez la photo de l'immeuble (photo principale), puis au moins une autre photo."
+        : "Déposez au moins une autre photo que celle de l'immeuble.",
+    });
+  } else if (total < PHOTOS_ATTENDUES) {
     out.push({
       cle: "photos", titre: "Les photos semblent insuffisantes", bloquant: false,
       section: "photos", champs: [],
-      detail: `${utiles} photo${utiles > 1 ? "s" : ""} sur les ${PHOTOS_ATTENDUES} qui font un beau dossier.`,
+      detail: `${total} photo${total > 1 ? "s" : ""} sur les ${PHOTOS_ATTENDUES} qui font un beau dossier — le dossier peut quand même être généré.`,
     });
   }
 

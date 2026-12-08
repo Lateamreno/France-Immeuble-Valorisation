@@ -2270,7 +2270,13 @@ function DossiersSection({ b, onAller }: { b: BienData; onAller: (s: string) => 
             </div>
             <div className="s">
               {dmy(d["Created Date"])} · {euros(d.prix_hai)} HAI
-              {typeof d.surface === "number" && <> · {Math.round(d.surface as number)} m² · {String(d.occupation ?? "?")} % · {String(d.renta_actuelle ?? "?")} %</>}
+              {/* MAV (08/12, Paris 4) : la ligne du dossier dit le rendement
+                  POTENTIEL, celui que le dossier imprime (règle du 04/12), et
+                  plus le rendement actuel. */}
+              {typeof d.surface === "number" && <> · {Math.round(d.surface as number)} m² · {String(d.occupation ?? "?")} % occupé · {
+                d.renta_max != null && d.renta_max !== ""
+                  ? <>{String(d.renta_max)} % potentiel</>
+                  : <>{String(d.renta_actuelle ?? "?")} %</>}</>}
               {String(d._id).startsWith("app_") && (
                 <> · <Link href={`/bien/${String(b.im._id)}/dossier/${String(d._id)}/imprimer`} target="_blank">version imprimable</Link></>
               )}
