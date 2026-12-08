@@ -1261,9 +1261,15 @@ acquéreurs), la relance d'une personne, la relance groupée du bien, l'écran
 Relances, l'e-mail « hors secteur » de l'archivage, le rapport de
 commercialisation, l'assistant de commercialisation (« Autres pièces »).
 Déjà là avant : estimation, proposition faite à la main, offre, suivi de la
-vente. **Pas dans les salves ni les campagnes du module Mailing** (envois de
-masse : une pièce jointe sur un envoi à froid fait grimper le score de
-spam du sous-domaine) — à faire seulement si MAV le redemande en le sachant.
+vente. **Salves et campagnes aussi** (revirement de MAV le 08/12 : « dans les
+salves il faut que je puisse mettre des PJ quand même, quitte à ce que tu me
+dises attention pas plus de X envois par jour ») : `fi_salve.pieces`
+(migration `salves_pieces_jointes`), lues une fois par salve ou par tour de
+campagne. `lib/bo/pieces-masse.ts` (pur, testé) : **5 Mo au plus** (refusé
+au-delà), 2 Mo conseillés, et **300 envois par jour conseillés** avec une pièce
+jointe — l'écran le dit, sans bloquer ; une campagne propose « Étaler : 300 par
+jour » (coché, `filtres.pj_par_jour`), la file s'arrête alors à 300 par jour
+pour cette campagne.
 Défaut corrigé en chemin : « Déposer un fichier » de l'assistant de
 commercialisation ne téléversait rien ; le fichier ne partait pas.
 

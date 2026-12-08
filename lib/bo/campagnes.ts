@@ -103,7 +103,12 @@ export function piedCampagne(lien: string): string {
 }
 
 type LigneEnvoi = { id: string; salve_id: string; email: string; jeton: string; objet: string; corps: string };
-type Campagne = { id: string; expediteur: { nom?: string; email?: string; telephone?: string } | null; agent_id: string | null };
+type Campagne = {
+  id: string; expediteur: { nom?: string; email?: string; telephone?: string } | null; agent_id: string | null;
+  /** Les pièces jointes ajoutées à la main (MAV, 08/12) et le rythme choisi avec elles. */
+  pieces?: { nom: string; path: string }[] | null;
+  filtres?: { pj_par_jour?: number } | null;
+};
 
 /**
  * Un tour de file, appelé par le cron. Prend la plus ancienne campagne en
@@ -114,7 +119,7 @@ export async function tournerCampagnes(budgetMs: number): Promise<{ campagne?: s
   if (budgetMs < 5_000 || !masseConfiguree()) return null;
   const debut = Date.now();
   const { lignes: enCours } = await sb<Campagne>(
-    "fi_salve?select=id,expediteur,agent_id&nature=eq.campagne&statut=eq.en_cours&order=created_at.asc&limit=5",
+    "fi_salve?select=id,expediteur,agent_id,pieces,filtres&nature=eq.campagne&statut=eq.en_cours&order=created_at.asc&limit=5",
   );
   for (const c of enCours) {
     /* Le verrou : deux tours qui se chevauchent n'enverraient pas deux fois le
@@ -129,8 +134,24 @@ export async function tournerCampagnes(budgetMs: number): Promise<{ campagne?: s
 
     let envoyes = 0, echecs = 0;
     try {
-      const reste = await resteDuJour();
+      let reste = await resteDuJour();
       if (reste <= 0) return { campagne: c.id, envoyes: 0, echecs: 0, reste: 0 };
+      /* Une campagne avec pièce jointe part à son rythme (MAV, 08/12) : ce qui
+         dépasse le nombre du jour attend le lendemain. */
+      let jointes: { nom: string; contenu: Buffer; type: string }[] | undefined;
+      if (c.pieces?.length) {
+        const parJour = Number(c.filtres?.pj_par_jour ?? 0);
+        if (parJour > 0) {
+          const debut = new Date(); debut.setHours(0, 0, 0, 0);
+          const r = await sb(`fi_salve_envoi?select=id&salve_id=eq.${c.id}&statut=eq.envoye&envoye_le=gte.${debut.toISOString()}&limit=1`, { prefer: "count=exact" });
+          reste = Math.min(reste, Math.max(0, parJour - (r.total ?? 0)));
+          if (reste <= 0) continue;
+        }
+        const [{ lirePiecesJointes }, { PJ_MASSE_OCTETS_MAX }] = await Promise.all([import("./pieces-jointes"), import("./pieces-masse")]);
+        const lu = await lirePiecesJointes(c.pieces, [], PJ_MASSE_OCTETS_MAX);
+        if (!lu.ok) { console.error(`[campagnes] ${c.id} : ${lu.message}`); continue; }
+        jointes = lu.attachments.map((a) => ({ nom: a.filename, contenu: a.content, type: a.contentType }));
+      }
       const { lignes } = await sb<LigneEnvoi>(
         `fi_salve_envoi?select=id,salve_id,email,jeton,objet,corps&salve_id=eq.${c.id}&statut=eq.a_envoyer&order=cree_le.asc&limit=${Math.min(reste, 200)}`,
       );
@@ -147,6 +168,7 @@ export async function tournerCampagnes(budgetMs: number): Promise<{ campagne?: s
             /* L'en-tête vise la route qui accepte le désabonnement « en un
                clic » (POST) ; le lien du pied ouvre une page à confirmer. */
             desabonnementUrl: lien.replace("/desabonnement?", "/api/desabonnement?"),
+            pieces: jointes,
           });
           await sb(`fi_salve_envoi?id=eq.${l.id}`, {
             method: "PATCH", body: JSON.stringify({ statut: "envoye", envoye_le: new Date().toISOString(), erreur: null }),
