@@ -54,15 +54,20 @@ async function preparer() {
     const biens = await biensPourProposition(g.props.map((p) => s(p.data.IMMEUBLE)));
     const signataire = agent ? { nom: agent.name, tel: agent.tel } : undefined;
     const politesse = await politesseDe(g.acheteur);
+    /* Un texte écrit par l'agent lui-même (posé sur la proposition après
+       relecture) l'emporte sur le message type. */
+    const retenu = g.props.find((p) => s(p.data.mail_renvoi_texte))?.data;
     out.push({
       ...g,
       agentNom: agent?.name,
-      objet: mc.objetCommercialisationPlusieurs(biens.map((b) => b.mail)),
-      message: mc.avecPolitesse(
+      objet: s(retenu?.mail_renvoi_objet) || mc.objetCommercialisationPlusieurs(biens.map((b) => b.mail)),
+      message: s(retenu?.mail_renvoi_texte) || mc.avecPolitesse(
         mc.messageCommercialisationPlusieurs(biens.map((b) => ({ mail: b.mail, lien: b.lien })), signataire),
         politesse,
       ),
-      pieces: biens.flatMap((b) => (b.piece ? [b.piece] : [])),
+      /* Les dossiers sans lien d'abord : eux n'ont que la pièce jointe. */
+      pieces: [...biens.filter((b) => !b.lien), ...biens.filter((b) => !!b.lien)]
+        .flatMap((b) => (b.piece ? [{ ...b.piece, aLien: !!b.lien, bien: b.libelle }] : [])),
       sansLien: biens.filter((b) => !b.lien).map((b) => b.libelle),
       sansPiece: biens.filter((b) => !b.piece).map((b) => b.libelle),
     });
@@ -74,6 +79,17 @@ export async function GET(req: NextRequest) {
   if (!process.env.BO_CLAUDE_TOKEN) return Response.json({ ok: false, message: "BO_CLAUDE_TOKEN n'est pas posé côté BO." }, { status: 503 });
   if (!jetonClaudeValide(req.headers.get("authorization"))) return Response.json({ ok: false, message: "Jeton refusé." }, { status: 401 });
   const groupes = await preparer();
+  if (req.nextUrl.searchParams.get("poids") === "1") {
+    const { lirePiece } = await import("@/lib/bo/piece-dossier");
+    const poids = [];
+    for (const g of groupes) {
+      for (const p of g.pieces) {
+        const r = await lirePiece(p);
+        poids.push({ a: g.email, piece: p.nom, bien: p.bien, octets: r.ok ? r.piece.contenu.length : null, erreur: r.ok ? undefined : r.message });
+      }
+    }
+    return Response.json({ ok: true, poids });
+  }
   return Response.json({
     ok: true,
     envois: groupes.map((g) => ({
@@ -95,10 +111,21 @@ export async function POST(req: NextRequest) {
   for (const g of groupes) {
     if (!g.email) { bilan.push({ a: "(sans adresse)", ok: false, message: "Pas d'adresse e-mail." }); continue; }
     try {
+      /* 20 Mo de pièces au plus par e-mail : au-delà, les dossiers qui ont
+         un lien transfer.it (cité dans le message) restent en lien seul. */
+      const PLAFOND = 20 * 1024 * 1024;
       const attachments = [];
+      const enLienSeul: string[] = [];
+      let total = 0;
       for (const p of g.pieces) {
         const r = await lirePiece(p);
         if (!r.ok) throw new Error(r.message);
+        if (total + r.piece.contenu.length > PLAFOND) {
+          if (!p.aLien) throw new Error(`${p.bien} : pas de lien et plus de place pour son PDF.`);
+          enLienSeul.push(p.bien);
+          continue;
+        }
+        total += r.piece.contenu.length;
         attachments.push({ filename: r.piece.nom, content: r.piece.contenu, contentType: r.piece.type });
       }
       await envoyerPourAgent(g.agentId || undefined, {
@@ -120,12 +147,13 @@ export async function POST(req: NextRequest) {
               date_envoi: maintenant,
               mail_envoye_le: maintenant,
               mail_renvoi_motif: s(corps.motif),
+              mail_renvoi_objet: null, mail_renvoi_texte: null,
               "Modified Date": maintenant,
             },
           }),
         });
       }
-      bilan.push({ a: g.email, ok: true });
+      bilan.push({ a: g.email, ok: true, message: `${attachments.length} PDF joints (${(total / 1048576).toFixed(1)} Mo)${enLienSeul.length ? ` ; en lien seul : ${enLienSeul.join(", ")}` : ""}` });
     } catch (e) {
       bilan.push({ a: g.email, ok: false, message: e instanceof Error ? e.message : "échec d'envoi" });
     }
