@@ -6444,6 +6444,29 @@ export async function biensPourProposition(immeubleIds: string[]): Promise<BienP
 }
 
 /**
+ * La formule d'appel d'un contact (#661) : « Bonjour Monsieur LANSKI ». La
+ * civilité de la fiche d'abord, sinon celle que son prénom porte dans le
+ * fichier (même table que les salves), sinon « Bonjour ».
+ */
+export async function politesseDe(contactId: string): Promise<string> {
+  if (!contactId) return "Bonjour";
+  const [{ civiliteDe, formuleAppel, tablePrenoms }, { fetchAll }] = await Promise.all([
+    import("@/lib/mails/fusion"), import("@/lib/bubble/server"),
+  ]);
+  const c = await bqOne("bo_contact", contactId).catch(() => null);
+  if (!c) return "Bonjour";
+  const s = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+  const fiche = { prenom: s(c["prénom"]), civilite: s(c["Civilité"]) };
+  let ref = {};
+  if (fiche.civilite !== "Monsieur" && fiche.civilite !== "Madame" && fiche.prenom) {
+    const tous = await fetchAll("contact", undefined, 9000, undefined, ["prénom", "Civilité"]).catch(() => []);
+    ref = tablePrenoms(tous.map((x) => ({ prenom: s(x["prénom"]), civilite: s(x["Civilité"]) })));
+  }
+  const nom = s(c.nom)?.split(/\s+/).slice(-1)[0];
+  return formuleAppel(civiliteDe(fiche, ref), nom);
+}
+
+/**
  * Crée la proposition de chaque acquéreur et lui envoie l'e-mail, pièces
  * jointes comprises — depuis la boîte de l'agent, c'est du un-à-un (§7.1).
  * L'agent a relu l'objet, le message et les pièces à l'écran : c'est son clic

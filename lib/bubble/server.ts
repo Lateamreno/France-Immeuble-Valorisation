@@ -3710,7 +3710,20 @@ const CHAMPS_IMMEUBLE_CRITERES = [
   "Statut", "prix_hai_estim", "date_last_est", "ESTIMATIONs", "Cibles", "Destination_principale", "Destinations",
   "adresse_dpt", "adresse_ville", "adresse_zipcode", "adresse_numero_rue", "adresse_rue", "fin_renta_ba",
   "occupation_lots", "prix_hai", "surface_carrez", "fin_renta_bm", "fin_loyers_an_max", "fin_travaux",
+  "standby_Statut",
 ];
+
+/** Les biens qu'on peut proposer (retour #660) : commercialisés (5 ou 6), pas
+ *  en attente, sous mandat de vente en cours et non échu. Une seule règle pour
+ *  la pastille d'une recherche et pour la fenêtre « Biens à proposer ». */
+async function filtreProposables() {
+  const { CHAMPS_MANDAT_PROPOSABLE, mandatsParImmeuble, proposable } = await import("@/lib/bo/a-proposer");
+  const mandats = await fetchAll("mandat", undefined, 4000, undefined, CHAMPS_MANDAT_PROPOSABLE)
+    .catch(() => [] as Record<string, unknown>[]);
+  const parIm = mandatsParImmeuble(mandats);
+  const maintenant = new Date();
+  return (im: Record<string, unknown>) => proposable(im, parIm.get(String(im._id)) ?? [], maintenant);
+}
 
 export async function listRecherchesBO(
   /** Perf n° 2 (24/09) : la fiche contact ne lit que SES recherches. */
@@ -3728,10 +3741,8 @@ export async function listRecherchesBO(
       CHAMPS_IMMEUBLE_CRITERES).catch(() => []),
   ]);
 
-  const dispo = ims.filter((im) => {
-    const rang = statutOf(im);
-    return rang >= 5 && rang <= 7;
-  });
+  const estProposable = await filtreProposables();
+  const dispo = ims.filter(estProposable);
 
   const contacts = new Map<string, Record<string, unknown>>();
   /* Perf n° 1 : mille neuf cents fiches contact, mais quinze clés chacune. */
@@ -4012,10 +4023,8 @@ export async function getAProposer(rechercheId: string): Promise<APropositions |
     for (const id of (Array.isArray(x.IMMEUBLES_hidden) ? x.IMMEUBLES_hidden : []) as unknown[]) vus.add(String(id));
   }
 
-  const candidats = ims.filter((im) => {
-    const rang = statutOf(im);
-    return rang >= 5 && rang <= 7 && !vus.has(String(im._id));
-  });
+  const estProposable = await filtreProposables();
+  const candidats = ims.filter((im) => estProposable(im) && !vus.has(String(im._id)));
   const reps = await repartitionDes(candidats.map((im) => String(im._id)));
   const retenus = candidats.filter((im) =>
     correspond(r, { ...critereBien(im), ...(reps.get(String(im._id))?.occupation !== undefined ? { occupation: reps.get(String(im._id))!.occupation } : {}), repartition: reps.get(String(im._id)) }, exclusions.get(rechercheId)));

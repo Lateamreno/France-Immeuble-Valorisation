@@ -1257,6 +1257,20 @@ visite effectuée la passe « Visite effectuée ». Le statut ne recule jamais
 proposition : « Visite effectuée le 12/12/26 à 10 h 00 — <retour> ». Hors
 « Envoyée », la proposition n'est plus relancée.
 
+**« Biens à proposer » d'une recherche envoie vraiment (08/12, retours #660
+à #662).** Jusqu'au 08/12, « Envoyer par e-mail » de cette fenêtre créait la
+proposition « Envoyée » et rangeait le texte, **sans rien envoyer** : MAV et
+ses clients l'ont découvert. Désormais c'est l'e-mail de la fenêtre
+« Proposition » (`creerEtEnvoyerProposition`) : lien transfer.it, PDF joints,
+« Autres pièces », depuis la boîte de la personne connectée, copie dans ses
+« Envoyés ». À une seule personne, « Bonjour Monsieur NOM » (`politesseDe`,
+`avecPolitesse`), dans les deux fenêtres. Ne sont proposables (pastille et
+fenêtre, `lib/bo/a-proposer.ts`, pur, testé) que les biens au statut 5 ou 6,
+pas en attente, sous mandat de vente ou délégation « En cours » non échu.
+Les dossiers jamais partis ont été envoyés le 08/12 par
+`/api/claude/propositions-restees` (marque `mail_a_renvoyer`, puis
+`date_envoi_initiale`, `mail_envoye_le`).
+
 **État locatif : colonne « Charges » (MAV, 04/12)** — charges mensuelles du
 lot payées par le locataire (`charges` sur `bo_lot`), totalisées, dans les
 vues État locatif et Baux. Ni dans le dossier ni dans les annonces pour
