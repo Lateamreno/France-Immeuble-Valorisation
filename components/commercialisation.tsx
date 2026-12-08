@@ -4,13 +4,12 @@
 // (saisie, acceptation/refus, compromis → vendu), réplique du BO.
 import { useState, useTransition } from "react";
 import type { BienData } from "@/lib/bubble/server";
-import { dmy, euros, S } from "@/lib/format";
-import { addOffre, addVisite, noterRetourVendeur, setOffreStatut, setVisiteStatut } from "@/lib/bo/actions";
+import { dmy, S } from "@/lib/format";
+import { noterRetourVendeur, setOffreStatut, setVisiteStatut } from "@/lib/bo/actions";
 import { transmettreOffre } from "@/lib/bo/compte-site-actions";
 import { Modale, useQuestion } from "@/components/modale";
-import { ModaleVisite } from "@/components/actions-rapides";
+import { ModaleOffre, ModaleVisite } from "@/components/actions-rapides";
 
-const parse = (s: string) => (s === "" ? undefined : parseFloat(s.replace(",", ".")));
 
 /* ---------- Visites ---------- */
 
@@ -112,58 +111,16 @@ function RetourVendeur({ b, v }: { b: BienData; v: Record<string, unknown> }) {
 /* ---------- Offres ---------- */
 
 export function AddOffreButton({ b }: { b: BienData }) {
+  /* Retour #658 (MAV, 07/12) : « il faut pouvoir rentrer un acquéreur en base,
+     pas juste noter le prénom ». La fiche ouvre la fenêtre « Offre » de la
+     barre du bas — acquéreurs du fichier (ou créés), prix liés, forme de
+     l'offre, PDF de l'offre écrite —, le bien déjà choisi. */
   const [open, setOpen] = useState(false);
-  const [pending, start] = useTransition();
-  const [acheteur, setAcheteur] = useState("");
-  const [nv, setNv] = useState("");
-  const [honos, setHonos] = useState("");
-  const [expiration, setExpiration] = useState("");
-  const [comment, setComment] = useState("");
-  const vNv = parse(nv) ?? 0;
-  const vHonos = parse(honos);
+  const libelle = [b.ville, b.adresse].filter(Boolean).join(" — ") || "Immeuble";
   return (
     <>
       <button className="fadd" type="button" onClick={() => setOpen(true)}>+ Ajouter une offre</button>
-      {open && (
-        <Modale
-          titre="Nouvelle offre" onFermer={() => setOpen(false)} fermeDehors={false}
-          pied={
-            <button
-              className="kgo" type="button" disabled={pending || vNv <= 0}
-              style={pending || vNv <= 0 ? { opacity: 0.5 } : undefined}
-              onClick={() =>
-                start(async () => {
-                  await addOffre(String(b.im._id), {
-                    acheteur: acheteur || undefined,
-                    prix_nv: vNv,
-                    honos_ht: vHonos,
-                    date_expiration: expiration || undefined,
-                    commentaire: comment || undefined,
-                    source: "BO",
-                  });
-                  setOpen(false);
-                })
-              }
-            ><span className="ch">›</span> Ajouter l&apos;offre</button>
-          }
-        >
-          <span className="mlab">Acheteur</span>
-          <input className="min" placeholder="Nom de l'acquéreur" value={acheteur} onChange={(e) => setAcheteur(e.target.value)} />
-          <span className="mlab">Montant</span>
-          <div className="mrow" style={{ alignItems: "center" }}>
-            <label style={{ fontSize: 12 }}>Net vendeur € <input className="min" style={{ width: 110 }} value={nv} onChange={(e) => setNv(e.target.value)} /></label>
-            <label style={{ fontSize: 12 }}>Honoraires HT € <input className="min" style={{ width: 100 }} value={honos} onChange={(e) => setHonos(e.target.value)} /></label>
-            {vNv > 0 && vHonos !== undefined && (
-              <span style={{ fontSize: 12.5 }}>= <b>{euros(vNv + Math.round(vHonos * 1.2))} HAI</b> (TTC)</span>
-            )}
-          </div>
-          <div className="mrow" style={{ marginTop: 8, alignItems: "center" }}>
-            <label style={{ fontSize: 12 }}>Expire le <input className="min" type="date" value={expiration} onChange={(e) => setExpiration(e.target.value)} /></label>
-          </div>
-          <span className="mlab">Commentaire</span>
-          <textarea className="min" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
-        </Modale>
-      )}
+      {open && <ModaleOffre bien={{ id: String(b.im._id), libelle }} onFermer={() => setOpen(false)} />}
     </>
   );
 }

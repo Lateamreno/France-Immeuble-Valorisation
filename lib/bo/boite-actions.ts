@@ -276,11 +276,20 @@ export async function repondre(agentId: string, m: {
   /** Pour poser le chevron « répondu » sur l'original. */
   role?: RoleDossier;
   uid?: number;
+  /** Les fichiers ajoutés à la main (MAV, 08/12). */
+  ajouts?: { nom: string; path: string }[];
 }) {
   const b = await boite(agentId);
+  let pieces: { filename: string; content: Buffer; contentType?: string }[] | undefined;
+  if (m.ajouts?.length) {
+    const { lirePiecesJointes } = await import("./pieces-jointes");
+    const r = await lirePiecesJointes(m.ajouts);
+    if (!r.ok) throw new Error(r.message);
+    pieces = r.attachments;
+  }
   const envoi = await envoyerDepuis(b, {
     to: m.to, cc: m.cc, objet: m.objet, texte: m.texte,
-    inReplyTo: m.inReplyTo, references: m.references,
+    inReplyTo: m.inReplyTo, references: m.references, pieces,
   });
   if (m.role && m.uid) await marquerRepondu(b, m.role, m.uid);
   revalidatePath("/mails");

@@ -33,6 +33,8 @@ export type EnvoiMail = {
   /** Une relance automatique (CLAUDE.md §7.7) : l'étape de chaque proposition
    *  et le genre du message. La file revérifie les réponses juste avant. */
   auto?: { etapes: Record<string, number>; genre: "relance" | "classer" };
+  /** Des fichiers ajoutés à la main (MAV, 08/12), en plus du PDF du dossier. */
+  ajouts?: { nom: string; path: string }[];
 };
 export type EnvoiSms = {
   contactId?: string; tel?: string; immeubleId: string; libelle: string; propositionIds: string[]; texte?: string;

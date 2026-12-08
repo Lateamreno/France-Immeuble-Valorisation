@@ -672,6 +672,8 @@ export function ModaleOffre({
   const [expiration, setExpiration] = useState("");
   const [commentaire, setCommentaire] = useState("");
   const [pdf, setPdf] = useState<{ nom: string; url: string } | null>(null);
+  /* Retour #658 : la forme de l'offre ; le PDF va avec l'offre écrite. */
+  const [forme, setForme] = useState<"" | "orale" | "email" | "ecrite">("");
   const [envoiErr, setEnvoiErr] = useState<string | null>(null);
   /* Retour #335 — « propose-moi si je veux écrire un e-mail pour l'envoyer aux
      propriétaires ». On propose, on ne présume pas : la case est décochée. */
@@ -745,7 +747,8 @@ export function ModaleOffre({
         validite_jours: validite ? parseInt(validite, 10) : undefined,
         date_expiration: expiration || undefined,
         commentaire: commentaire || undefined,
-        pdfUrl: pdf?.url,
+        pdfUrl: forme === "ecrite" || !forme ? pdf?.url : undefined,
+        forme: forme || undefined,
       });
       // Retour #521 : on reste sur la page d'où l'on vient.
       if (!prevenir) { onFermer(); router.refresh(); return; }
@@ -760,6 +763,7 @@ export function ModaleOffre({
         `Nous avons reçu une offre d'achat pour votre immeuble ${libelle}.`,
         "",
         gens.length ? `Acquéreur : ${gens.map((g) => g.nom).join(", ")}` : "",
+        forme ? `Forme : ${({ orale: "offre orale", email: "offre par e-mail", ecrite: "offre écrite" } as const)[forme]}` : "",
         `Prix net vendeur : ${group(p.nv)} €`,
         p.honos !== undefined ? `Honoraires d'agence : ${group(p.honos)} € TTC${p.hai ? `, soit ${group(p.hai)} € honoraires inclus` : ""}` : "",
         `Date de l'offre : ${dateFr(dateOffre)}${validite ? `, valable ${validite} jour${Number(validite) > 1 ? "s" : ""}${expiration ? ` (jusqu'au ${dateFr(expiration)})` : ""}` : expiration ? `, valable jusqu'au ${dateFr(expiration)}` : ""}`,
@@ -781,7 +785,7 @@ export function ModaleOffre({
         corps: lignes,
         titre: `Propriétaires — ${libelle}`,
         destinataire: proprios.destinataires[0] ?? null,
-        pieces: pdf ? [{ nom: pdf.nom, path: pdf.url.replace(/^storage:/, "") }] : [],
+        pieces: pdf && forme !== "orale" && forme !== "email" ? [{ nom: pdf.nom, path: pdf.url.replace(/^storage:/, "") }] : [],
         immeuble: libelle,
       });
     } catch (e) {
@@ -868,9 +872,23 @@ export function ModaleOffre({
         </div>
       </Ligne>
 
+      {/* Retour #658 (MAV, 07/12) : « indiquer par un choix multiple, offre
+          orale, offre par e-mail ou offre écrite. Si on choisit offre écrite on
+          peut mettre la PJ ». */}
+      <Ligne icone={ICA.info} titre="Forme de l'offre"
+        resume={forme ? <Resume>{({ orale: "Orale", email: "Par e-mail", ecrite: "Écrite" } as const)[forme]}</Resume> : <Resume vide>Non précisée</Resume>}>
+        <div className="mrow" role="radiogroup" aria-label="Forme de l'offre" style={{ gap: 6 }}>
+          {([["orale", "Offre orale"], ["email", "Offre par e-mail"], ["ecrite", "Offre écrite"]] as const).map(([k, l]) => (
+            <button key={k} type="button" role="radio" aria-checked={forme === k}
+              className={`fadd${forme === k ? " on" : ""}`} onClick={() => setForme(forme === k ? "" : k)}>{l}</button>
+          ))}
+        </div>
+      </Ligne>
+
       {/* Retour #335 : le PDF de l'offre se dépose ici, dans le coffre du
           bien. L'offre signée est la pièce qui compte. */}
-      <Ligne icone={ICA.pdf} titre="Offre en PDF" resume={pdf ? undefined : <Resume vide>Aucun PDF</Resume>}>
+      {(forme === "ecrite" || (!forme && pdf)) && (
+      <Ligne icone={ICA.pdf} titre="Offre écrite en PDF" resume={pdf ? undefined : <Resume vide>Aucun PDF</Resume>}>
         <div className="mrow" style={{ alignItems: "center" }}>
           <input ref={fichier} type="file" accept="application/pdf,image/*" hidden
             onChange={(e) => deposer(e.target.files?.[0])} />
@@ -881,8 +899,9 @@ export function ModaleOffre({
           </button>
           {pdf && <ChipPiece p={{ nom: pdf.nom, path: pdf.url.replace(/^storage:/, "") }} />}
         </div>
-        {envoiErr && <p className="rm-avert">{envoiErr}</p>}
       </Ligne>
+      )}
+      {envoiErr && <p className="rm-avert">{envoiErr}</p>}
 
       <Ligne icone={ICA.info} titre="Informations et remarques" repliable ouverte={!!commentaire}
         resume={commentaire.trim() ? <Resume>Rempli</Resume> : undefined}>

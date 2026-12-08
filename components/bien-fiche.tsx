@@ -1,5 +1,6 @@
 "use client";
 
+import { type PieceDeposee } from "@/components/pieces-jointes";
 import React from "react";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
@@ -2769,6 +2770,8 @@ function ModaleRelanceImmeuble({ b, onFermer }: { b: BienData; onFermer: () => v
   const corps = corpsTexte ?? messageRelance(modele, agent);
   const [mail, setMail] = useState(true);
   const [sms, setSms] = useState(false);
+  /* MAV, 08/12 : des pièces jointes dans tous les e-mails. */
+  const [ajouts, setAjouts] = useState<PieceDeposee[]>([]);
   const [possible, setPossible] = useState<boolean | null>(null);
   const [apercuSms, setApercuSms] = useState<{ texte: string; configure: boolean } | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -2833,7 +2836,7 @@ function ModaleRelanceImmeuble({ b, onFermer }: { b: BienData; onFermer: () => v
                       agent: { id: agentId, nom: b.agentNom }, immeubleId,
                       mails: mail ? avecMail.map((p) => ({
                         contactId: p.contactId ?? p.id, email: p.email ?? "", objet, corps,
-                        propositionIds: [p.id], immeubleIds: [immeubleId],
+                        propositionIds: [p.id], immeubleIds: [immeubleId], ajouts: ajouts.length ? ajouts : undefined,
                       })) : [],
                       sms: sms ? avecTel.map((p) => ({ contactId: p.contactId, tel: p.tel, immeubleId, libelle: p.nom, propositionIds: [p.id], texte: smsCorps })) : [],
                       apres: recharger,
@@ -2922,7 +2925,7 @@ function ModaleRelanceImmeuble({ b, onFermer }: { b: BienData; onFermer: () => v
             })}
           </div>
           <RedactionRelance
-            pieces={[immeubleRelance]}
+            pieces={[immeubleRelance]} ajouts={ajouts} onAjouts={setAjouts}
             mail={mail} onMail={() => setMail((v) => !v)} mailDispo={avecMail.length > 0}
             mailLibelle={(avecMail.length ? ` à ${pluriel(avecMail.length, "personne")}` : " — personne à qui l'envoyer") + (dejaMail ? ` (${dejaMail} l'${dejaMail > 1 ? "ont" : "a"} déjà eu depuis moins de 24 h, pas de doublon)` : "")}
             objet={objet} onObjet={setObjetTexte}

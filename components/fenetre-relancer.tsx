@@ -20,6 +20,7 @@ import { envoyerRelancesProprio, ouvrirRelancer } from "@/lib/bo/fenetre-relance
 import { messageRelance, objetRelance, type ClientRelance } from "@/lib/bo/relances";
 import { messageClasser, objetClasser } from "@/lib/bo/relances-auto";
 import { couperRelancesLot } from "@/lib/bo/relances-actions";
+import { PiecesJointes, type PieceDeposee } from "@/components/pieces-jointes";
 
 const FILTRES: [Phase | "tous", string][] = [["tous", "Tous mes biens"], ["estimation", "Estimations"], ["mandat", "Sous mandat"], ["vente", "En vente"]];
 
@@ -42,6 +43,8 @@ export function FenetreRelancer({ agentSlug, seul, onFermer }: {
   const [personnes, setPersonnes] = useState<Record<string, Set<string>>>({});
   const [textesAcq, setTextesAcq] = useState<Record<string, { relance?: Texte; classer?: Texte }>>({});
   const [coupes, setCoupes] = useState<Set<string>>(new Set());
+  /* MAV, 08/12 : des pièces jointes dans tous les e-mails — par bien. */
+  const [ajouts, setAjouts] = useState<Record<string, PieceDeposee[]>>({});
   const [rapport, setRapport] = useState<{ ok: string[]; ko: string[] } | null>(null);
   const [pending, start] = useTransition();
   const { salve, lancer } = useSalveRelances();
@@ -113,7 +116,7 @@ export function FenetreRelancer({ agentSlug, seul, onFermer }: {
     const ko: string[] = [];
     if (plan.proprio.length) {
       const r = await envoyerRelancesProprio(
-        plan.proprio.map(({ l, t }) => ({ immeubleId: l.id, type: choix[l.id].type, objet: t.objet, corps: t.corps })),
+        plan.proprio.map(({ l, t }) => ({ immeubleId: l.id, type: choix[l.id].type, objet: t.objet, corps: t.corps, ajouts: ajouts[l.id] })),
         agentSlug,
       );
       if (!r.ok) ko.push(r.message);
@@ -128,6 +131,7 @@ export function FenetreRelancer({ agentSlug, seul, onFermer }: {
         const de = (ids: string[], t: Texte) => personnesDe(ids).map((p) => ({
           contactId: p.contactId, email: p.email!, objet: t.objet, corps: t.corps,
           propositionIds: p.propositionIds, immeubleIds: [l.id],
+          ajouts: ajouts[l.id]?.length ? ajouts[l.id] : undefined,
         }));
         return [...de(relance, texteAcq(l, "relance")), ...de(classer, texteAcq(l, "classer"))];
       });
@@ -268,6 +272,7 @@ export function FenetreRelancer({ agentSlug, seul, onFermer }: {
                 )}
                 <input className="rlc-objet" value={t.objet} onChange={(e) => regle({ objet: e.target.value })} aria-label="Objet" />
                 <textarea value={t.corps} rows={Math.min(18, t.corps.split("\n").length + 1)} onChange={(e) => regle({ corps: e.target.value })} aria-label={`Message pour ${l.libelle}`} />
+                <PiecesJointes immeubleId={l.id} valeur={ajouts[l.id] ?? []} onChange={(v) => setAjouts((x) => ({ ...x, [l.id]: v }))} desactive={pending} />
                 {t.edite && (
                   <button type="button" className="rlc-lien" onClick={() => setTextes((x) => { const y = { ...x }; delete y[cle(l)]; return y; })}>
                     Revenir au texte du modèle{ps.length ? " (selon les cases)" : ""}
@@ -336,6 +341,10 @@ export function FenetreRelancer({ agentSlug, seul, onFermer }: {
             </div>
           );
         })}
+        {!a.lienManque && genres.length > 0 && (
+          <PiecesJointes immeubleId={l.id} valeur={ajouts[l.id] ?? []} onChange={(v) => setAjouts((x) => ({ ...x, [l.id]: v }))}
+            titre="Autres pièces" aide="Jointes à chaque acquéreur, en plus du PDF du dossier." desactive={pending} />
+        )}
       </div>
     );
   }

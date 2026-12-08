@@ -241,10 +241,15 @@ export async function archiverImmeuble(
   precision?: string,
   /** Retour #443 — l'e-mail « hors secteur » au propriétaire, relu et validé
    *  à l'écran ; absent, rien ne part. */
-  mail?: { to: string; objet: string; corps: string },
+  mail?: { to: string; objet: string; corps: string; ajouts?: { nom: string; path: string }[] },
 ) {
   let envoi: { ok: boolean; message: string } | undefined;
   if (mail && mail.to.trim()) {
+    const { lirePiecesJointes } = await import("./pieces-jointes");
+    const pj = await lirePiecesJointes(mail.ajouts, [immeubleId]);
+    /* Une pièce illisible retient l'e-mail ET l'archivage : on ne range pas
+       la fiche sur un message qui n'est pas parti tel qu'il a été relu. */
+    if (!pj.ok) return { ok: false, message: `E-mail non envoyé, fiche non archivée : ${pj.message}` };
     const [im, { envoyerPourAgent, adresseCopieCachee }] = await Promise.all([
       bqOne("bo_immeuble", immeubleId).catch(() => null),
       import("@/lib/bo/mail"),
@@ -254,7 +259,10 @@ export async function archiverImmeuble(
       /* MAV en copie cachée : « pour savoir si c'est bien parti et voir si les
          liens fonctionnent toujours ». */
       const bcc = await adresseCopieCachee(agentId);
-      await envoyerPourAgent(agentId, { to: mail.to.trim(), subject: mail.objet, text: mail.corps, bcc, boiteObligatoire: true });
+      await envoyerPourAgent(agentId, {
+        to: mail.to.trim(), subject: mail.objet, text: mail.corps, bcc, boiteObligatoire: true,
+        attachments: pj.attachments.length ? pj.attachments : undefined,
+      });
       envoi = { ok: true, message: `E-mail envoyé à ${mail.to.trim()}${bcc ? `, copie cachée à ${bcc}` : ""}.` };
     } catch (e) {
       envoi = { ok: false, message: `E-mail non envoyé : ${e instanceof Error ? e.message : "échec"}.` };
@@ -3252,6 +3260,55 @@ async function passerEnB(contactIds: string[] | undefined, motif: "visite" | "of
   }
 }
 
+/**
+ * Retour #657 : la visite se reporte sur la proposition du couple acquéreur +
+ * bien — créée si elle manque —, statut et commentaire (lib/bo/visite-proposition.ts).
+ */
+async function visiteSurPropositions(
+  immeubleId: string, contactIds: string[] | undefined, agentId: string | undefined,
+  e: import("./visite-proposition").EvenementVisite,
+) {
+  if (!SB_KEY || !contactIds?.length) return;
+  const { commentaireApres, propositionASuivre, statutApres } = await import("./visite-proposition");
+  const now = new Date().toISOString();
+  for (const c of contactIds) {
+    const res = await fetch(
+      `${SB_URL}/rest/v1/bo_proposition?select=data&data->>IMMEUBLE=eq.${encodeURIComponent(immeubleId)}&data->>ACHETEUR=eq.${encodeURIComponent(c)}&limit=50`,
+      { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` }, cache: "no-store" },
+    ).catch(() => null);
+    const props = res?.ok ? ((await res.json()) as { data: Record<string, unknown> }[]).map((r) => r.data) : [];
+    const p = propositionASuivre(props);
+    if (!p) {
+      if (e.type === "annulee") continue;
+      const dossiers = await fetch(
+        `${SB_URL}/rest/v1/bo_dossier?select=id&data->>IMMEUBLE=eq.${encodeURIComponent(immeubleId)}&order=id.desc&limit=1`,
+        { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` }, cache: "no-store" },
+      ).then((r) => (r.ok ? (r.json() as Promise<{ id: string }[]>) : [])).catch(() => []);
+      await rpc("bo_insert_doc", {
+        p_table: "bo_proposition", p_id: newId(),
+        p_doc: cleanPatch({
+          IMMEUBLE: immeubleId, ACHETEUR: c, DOSSIER: dossiers[0]?.id ?? null,
+          AGENTs: agentId ? [agentId] : [], Source_proposition: "Visite",
+          Statut: statutApres(undefined, e), commentaire: commentaireApres("", e),
+          date_envoi: now, date_modif: now, stop_relances_yn: false,
+          "Created By": agentId || null, "Created Date": now, "Modified Date": now,
+        }),
+      }).catch((err) => console.error("[visite] proposition non créée", err));
+      continue;
+    }
+    const statut = statutApres(String(p.Statut ?? ""), e);
+    await rpc("bo_patch_doc", {
+      p_table: "bo_proposition", p_id: String(p._id),
+      p_patch: cleanPatch({
+        ...(statut ? { Statut: statut } : {}),
+        commentaire: commentaireApres(typeof p.commentaire === "string" ? p.commentaire : "", e),
+        date_modif: now, "Modified Date": now,
+      }),
+    }).catch((err) => console.error("[visite] proposition non mise à jour", err));
+  }
+  revalidatePath("/propositions");
+}
+
 export async function addVisite(
   immeubleId: string,
   agentId: string,
@@ -3283,6 +3340,8 @@ export async function addVisite(
     }),
   });
   await passerEnB(input.visiteurIds, "visite");
+  await visiteSurPropositions(immeubleId, input.visiteurIds, agentId || undefined,
+    { type: "programmee", date: new Date(input.date).toISOString(), texte: input.commentaire_interne });
   for (const c of input.visiteurIds ?? []) revalidatePath(`/contact/${c}`);
   revalidatePath("/visites");
   refresh(immeubleId);
@@ -3301,6 +3360,15 @@ export async function setVisiteStatut(
     p_id: visiteId,
     p_patch: cleanPatch({ Statut: statut, ...extra }),
   });
+  if (statut === "Effectuée" || statut === "Annulée") {
+    const v = await bqOne("bo_visite", visiteId).catch(() => null);
+    const ids = Array.isArray(v?.VISITEURs) ? (v!.VISITEURs as unknown[]).map(String) : [];
+    await visiteSurPropositions(immeubleId, ids, typeof v?.AGENT === "string" ? v.AGENT : undefined, {
+      type: statut === "Effectuée" ? "effectuee" : "annulee",
+      date: typeof v?.date === "string" ? v.date : new Date().toISOString(),
+      texte: statut === "Effectuée" ? extra?.rex_fi : extra?.motif_annulation,
+    });
+  }
   refresh(immeubleId);
 }
 
@@ -3326,6 +3394,8 @@ export async function addOffre(
     source?: string;
     /* Le PDF de l'offre, déjà déposé dans le coffre (#335). */
     pdfUrl?: string;
+    /** Retour #658 (MAV, 07/12) : orale, par e-mail ou écrite. */
+    forme?: "orale" | "email" | "ecrite";
   },
 ) {
   const id = newId();
@@ -3354,6 +3424,7 @@ export async function addOffre(
       date_expiration: input.date_expiration ? new Date(input.date_expiration).toISOString() : undefined,
       commentaire: input.commentaire,
       source: input.source,
+      forme: input.forme && ["orale", "email", "ecrite"].includes(input.forme) ? input.forme : undefined,
       "Created Date": now,
       "Modified Date": now,
     }),
@@ -6274,11 +6345,20 @@ export async function deposerOffrePdf(immeubleId: string, fd: FormData): Promise
  * d'en mettre une autre ») : déposée dans le coffre du bien, rendue sous la
  * forme que les envois attendent.
  */
-export async function deposerPieceJointe(immeubleId: string, fd: FormData): Promise<{ nom: string; path: string }> {
+export async function deposerPieceJointe(immeubleId: string | null, fd: FormData): Promise<{ nom: string; path: string }> {
   const file = fd.get("file");
   if (!(file instanceof File) || file.size === 0) throw new Error("Aucun fichier");
   if (file.size > 20 * 1024 * 1024) throw new Error("Fichier trop lourd (20 Mo max)");
-  const path = `documents/${immeubleId}/pj-${Date.now()}-${safeName(file.name)}`;
+  /* Un e-mail qui ne parle d'aucun bien (boîte e-mail, fiche contact) range
+     ses pièces sous le dossier de la personne connectée (lib/bo/pieces-jointes.ts). */
+  let dossier: string;
+  if (immeubleId && /^[A-Za-z0-9_-]+$/.test(immeubleId)) dossier = `documents/${immeubleId}`;
+  else {
+    const { compteCourant } = await import("@/lib/auth/comptes");
+    const moi = await compteCourant().catch(() => null);
+    dossier = `pj-mails/${(moi?.agent_id ?? "bo").replace(/[^A-Za-z0-9_-]/g, "") || "bo"}`;
+  }
+  const path = `${dossier}/pj-${Date.now()}-${safeName(file.name)}`;
   await uploadToBucket(path, file);
   return { nom: file.name, path };
 }

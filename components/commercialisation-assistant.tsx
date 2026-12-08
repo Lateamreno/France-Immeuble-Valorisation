@@ -31,8 +31,9 @@ import { controlerEnvoi, domaineSuspect, peserPiecesJointes } from "@/lib/bo/con
 import { horsCreneauLegal } from "@/lib/bo/creneau-legal";
 import { introVersCarte, longueurRepli, refusRepli, titreVersCarte, TITRE_MAX } from "@/lib/bo/rcs-texte";
 import { oublier, useMemoire } from "@/lib/memoire";
-import { annulerRcsProgrammeCommercialisation, apercuRcsCommercialisation, createCommercialisation, programmerRcsCommercialisation, envoyerRcsCommercialisation, envoyerRcsEssaiCommercialisation, etatEnvoiSms, majLienDossier, etatMailsCommercialisation, genererEtatLocatifCsv, markCommercialisationSent } from "@/lib/bo/actions";
+import { annulerRcsProgrammeCommercialisation, apercuRcsCommercialisation, createCommercialisation, programmerRcsCommercialisation, envoyerRcsCommercialisation, envoyerRcsEssaiCommercialisation, etatEnvoiSms, majLienDossier, etatMailsCommercialisation, genererEtatLocatifCsv, markCommercialisationSent, deposerPieceJointe } from "@/lib/bo/actions";
 import { useQuestion } from "@/components/modale";
+import { PiecesJointes, type PieceDeposee } from "@/components/pieces-jointes";
 import { useBudgetSalveLong, useSalveRelances } from "@/components/salve-relances";
 
 const ETAPES = ["Dossier", "Mandat", "Acheteurs", "E-mails", "SMS"] as const;
@@ -165,6 +166,9 @@ export function AssistantCommercialisation({
   /* Retour #359, option C : l'état locatif est GÉNÉRÉ depuis la fiche, et un
      fichier déposé à la main reste possible à côté. Les deux vivent dans la
      même case — on ne joint qu'un second document, c'est l'un ou l'autre. */
+  /* MAV, 08/12 : des pièces jointes dans tous les e-mails — en plus du
+     dossier et de l'état locatif. */
+  const [ajouts, setAjouts] = useMemoire<PieceDeposee[]>(`${memo}:ajouts`, []);
   const [pj2, setPj2] = useMemoire<{ nom: string; octets?: number; path?: string; source: "genere" | "depose" } | null>(
     `${memo}:pj2`, null,
   );
@@ -260,8 +264,9 @@ export function AssistantCommercialisation({
       else out.push({ nom, url: u });
     }
     if (pj2?.path) out.push({ nom: pj2.nom, path: pj2.path });
+    for (const a of ajouts) out.push({ nom: a.nom, path: a.path });
     return out;
-  }, [doc, pj2, b.ville]);
+  }, [doc, pj2, b.ville, ajouts]);
 
   /* MAV (03/11) : « le PDF je veux vraiment qu'il se mette en PJ et qu'il n'y
      ait pas de doute », et « il faut que je puisse voir le lien transfer.it ».
@@ -328,6 +333,7 @@ export function AssistantCommercialisation({
   const pesee = peserPiecesJointes([
     ...(doc ? [poidsDossier ?? undefined] : []),
     ...(pj2 ? [pj2.octets] : []),
+    ...ajouts.map((a) => a.octets),
   ]);
   const man = mandats.find((x) => S(x._id) === mandat);
   const prixMandat = typeof man?.prix_hai === "number" ? (man.prix_hai as number) : undefined;
@@ -650,14 +656,29 @@ export function AssistantCommercialisation({
                   accept=".pdf,.xls,.xlsx,.csv,.doc,.docx,.odt,.txt"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
+                    e.target.value = "";
                     if (!f) return;
                     setPj2Erreur(null);
-                    setPj2({ nom: f.name, octets: f.size, source: "depose" });
+                    /* Le fichier n'était jamais téléversé : il s'affichait,
+                       mais ne partait pas avec l'e-mail (sans chemin, la pièce
+                       était écartée). Il part maintenant au coffre du bien. */
+                    start(async () => {
+                      try {
+                        const fd = new FormData();
+                        fd.set("file", f);
+                        const r = await deposerPieceJointe(String(b.im._id), fd);
+                        setPj2({ nom: r.nom, octets: f.size, path: r.path, source: "depose" });
+                      } catch (err) {
+                        setPj2Erreur(err instanceof Error ? err.message : "Dépôt impossible.");
+                      }
+                    });
                   }} />
               </label>
             </div>
           )}
-          {pj2Erreur && <div className="dif-simu"><b>L&apos;état locatif n&apos;a pas pu être généré</b> — {pj2Erreur}</div>}
+          {pj2Erreur && <div className="dif-simu"><b>L&apos;état locatif n&apos;a pas pu être joint</b> — {pj2Erreur}</div>}
+          <PiecesJointes immeubleId={String(b.im._id)} valeur={ajouts} onChange={setAjouts} titre="Autres pièces"
+            aide="Jointes à chaque e-mail, avec le dossier." desactive={pending} />
 
           {/* Le plafond porte sur le TOTAL, dossier compris (demande MAV). */}
           <div className={pesee.depasse ? "dif-simu" : "asst-note"}>

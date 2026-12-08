@@ -37,6 +37,7 @@ import { agentCourantSlug } from "@/lib/bo/agent-courant";
 
 export type EnvoiRelance = {
   contactId: string; email: string; objet: string; corps: string; propositionIds: string[]; immeubleIds?: string[];
+  ajouts?: { nom: string; path: string }[];
 };
 export type EnvoiSmsRelance = {
   contactId?: string; tel?: string; immeubleId: string; libelle: string; propositionIds: string[]; texte?: string;

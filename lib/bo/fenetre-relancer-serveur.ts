@@ -236,7 +236,11 @@ export async function donneesRelancer(agentId: string | undefined, seul?: string
 
 /* ------------------------------------------------ L'envoi au propriétaire */
 
-export type EnvoiProprio = { immeubleId: string; type: TypeRelance; objet: string; corps: string };
+export type EnvoiProprio = {
+  immeubleId: string; type: TypeRelance; objet: string; corps: string;
+  /** Les fichiers ajoutés à la main (MAV, 08/12). */
+  ajouts?: { nom: string; path: string }[];
+};
 
 /**
  * Un e-mail par bien, au propriétaire, depuis la boîte de `expediteurId`.
@@ -269,8 +273,14 @@ export async function envoyerAuxProprietaires(
     if (!im || im.archived === true) { out.push({ immeubleId: e.immeubleId, ok: false, message: "fiche archivée ou introuvable" }); continue; }
     if (!owner || owner.archived === true || !to) { out.push({ immeubleId: e.immeubleId, ok: false, message: "pas d'adresse e-mail du propriétaire" }); continue; }
     if (!e.objet.trim() || !e.corps.trim()) { out.push({ immeubleId: e.immeubleId, ok: false, message: "message vide" }); continue; }
+    const { lirePiecesJointes } = await import("./pieces-jointes");
+    const pj = await lirePiecesJointes(e.ajouts, [e.immeubleId]);
+    if (!pj.ok) { out.push({ immeubleId: e.immeubleId, ok: false, message: pj.message }); continue; }
     try {
-      await envoyerPourAgent(expediteurId, { to, subject: e.objet.trim(), text: e.corps, boiteObligatoire: true });
+      await envoyerPourAgent(expediteurId, {
+        to, subject: e.objet.trim(), text: e.corps, boiteObligatoire: true,
+        attachments: pj.attachments.length ? pj.attachments : undefined,
+      });
     } catch (err) {
       out.push({ immeubleId: e.immeubleId, ok: false, message: err instanceof Error ? err.message : String(err) });
       continue;
@@ -283,7 +293,8 @@ export async function envoyerAuxProprietaires(
       p_id: `app_${Date.now()}x${Math.floor(Math.random() * 1e12).toString().padStart(12, "0")}`,
       p_doc: {
         Type: "Manuel", AGENT: expediteurId, CONTACT: String(owner._id), IMMEUBLEs: [e.immeubleId], Canals: ["Email"],
-        notes: `E-mail « ${titreType(e.type)} » envoyé à ${to} — objet : ${e.objet.trim()}`,
+        notes: `E-mail « ${titreType(e.type)} » envoyé à ${to} — objet : ${e.objet.trim()}`
+          + (pj.attachments.length ? ` — pièces jointes : ${pj.attachments.map((a) => a.filename).join(", ")}` : ""),
         date_start: now, "Created Date": now, "Modified Date": now, Statut: "Traité",
       },
     }).catch((err) => console.error("[relancer] suivi non écrit", err));
