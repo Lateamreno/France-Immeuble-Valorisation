@@ -18,8 +18,12 @@
  * sans proposition remonterait dans la pastille le lendemain et l'agent
  * referait le même arbitrage — c'est exactement ce qu'on veut arrêter.
  *
- * Rien ne part d'ici : l'e-mail est rédigé et rangé sur la proposition,
- * l'agent l'envoie. Doctrine maison, validation humaine avant tout envoi.
+ * « Envoyer par e-mail » ENVOIE (MAV, 08/12 : « les clients n'ont pas reçu »).
+ * Jusqu'au 08/12 l'e-mail était rédigé et rangé sur la proposition, et rien ne
+ * partait. Désormais c'est l'e-mail de la fenêtre « Proposition » — même objet,
+ * même texte, lien transfer.it et PDF du dossier — et il part de la boîte de
+ * la personne connectée, copié dans ses « Envoyés » (#662). C'est le clic
+ * « Créer et envoyer » qui envoie : la validation humaine tient.
  *
  * Le panneau ne se ferme pas entre deux décisions (#332) : « chaque fois qu'on
  * fait un choix ça ferme pas la modale car il reste d'autres dossiers, ça
@@ -29,53 +33,27 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import type { APropositions, BienAProposer } from "@/lib/bubble/server";
-import { chargerAProposer, traiterAProposer } from "@/lib/bo/actions";
+import {
+  biensPourProposition, chargerAProposer, creerEtEnvoyerProposition, politesseDe, traiterAProposer,
+  type BienProposition,
+} from "@/lib/bo/actions";
+import {
+  avecPolitesse, messageCommercialisationPlusieurs, objetCommercialisationPlusieurs,
+} from "@/lib/bo/mail-commercialisation";
 import { Modale } from "@/components/modale";
+import { useSession } from "@/components/session";
+import { PiecesJointes, type PieceDeposee } from "@/components/pieces-jointes";
 
 type Mode = "envoyer" | "ne_correspond_pas" | "deja_envoye";
 
 const MODES: { cle: Mode; titre: string; aide: string }[] = [
   { cle: "envoyer", titre: "Envoyer par e-mail",
-    aide: "Le dernier dossier en pièce jointe, le message rédigé — vous relisez et vous envoyez." },
+    aide: "Le dernier dossier en pièce jointe et son lien, le message rédigé — vous relisez, et l'e-mail part de votre boîte." },
   { cle: "ne_correspond_pas", titre: "Ne correspond pas",
     aide: "Une ligne par bien pour dire pourquoi. La proposition est créée puis refusée avec ce motif." },
   { cle: "deja_envoye", titre: "Déjà envoyé",
     aide: "La proposition est créée telle qu'elle aurait dû l'être, et on note s'il y a eu un retour." },
 ];
-
-/** L'objet et le corps de l'e-mail, selon qu'on envoie un dossier ou plusieurs. */
-function redaction(biens: BienAProposer[], nom?: string) {
-  const civil = nom ? `Bonjour ${nom},` : "Bonjour,";
-  if (biens.length === 1) {
-    const b = biens[0];
-    return {
-      objet: `Immeuble à vendre — ${b.libelle}`,
-      message:
-        `${civil}\n\n` +
-        `Je vous adresse un immeuble qui correspond à votre recherche : ${b.libelle}` +
-        `${b.prix ? `, ${b.prix} HAI` : ""}${b.renta ? `, ${b.renta} de rendement` : ""}` +
-        `${b.surface ? `, ${b.surface}` : ""}.\n\n` +
-        `Le dossier complet est en pièce jointe. Je reste à votre disposition pour organiser une visite.\n\n` +
-        `Bien à vous,`,
-    };
-  }
-  /* Retour #331 — « quand y a plusieurs dossiers à envoyer dans un e-mail, ça
-     change le titre de l'objet et le texte devient plus court et récapitule en
-     une ligne chaque dossier. » Un message long répété n fois ne se lit pas ;
-     une liste, si. */
-  const lignes = biens.map((b) =>
-    `· ${b.libelle}${b.prix ? ` — ${b.prix} HAI` : ""}${b.renta ? ` — ${b.renta}` : ""}${b.surface ? ` — ${b.surface}` : ""}`,
-  );
-  return {
-    objet: `${biens.length} immeubles à vendre correspondant à votre recherche`,
-    message:
-      `${civil}\n\n` +
-      `Voici ${biens.length} immeubles qui correspondent à votre recherche :\n\n` +
-      `${lignes.join("\n")}\n\n` +
-      `Les dossiers complets sont en pièce jointe. Dites-moi ceux qui vous intéressent.\n\n` +
-      `Bien à vous,`,
-  };
-}
 
 export function PanneauAProposer({
   rechercheId, agentId, onFermer,
@@ -103,6 +81,15 @@ export function PanneauAProposer({
   const [motifs, setMotifs] = useState<Record<string, string>>({});
   const [retour, setRetour] = useState<"aucun" | "interesse" | "refus">("aucun");
   const [retourTexte, setRetourTexte] = useState("");
+  /* L'e-mail de commercialisation : les biens lus pour l'e-mail (lien,
+     chiffres du dossier, PDF), la formule d'appel du contact (#661), les
+     dossiers qu'on décoche et les pièces en plus. */
+  const [lus, setLus] = useState<Record<string, BienProposition>>({});
+  const [lecture, setLecture] = useState(false);
+  const [politesse, setPolitesse] = useState<string>();
+  const [retires, setRetires] = useState<string[]>([]);
+  const [ajouts, setAjouts] = useState<PieceDeposee[]>([]);
+  const [bilan, setBilan] = useState<string | null>(null);
 
   useEffect(() => {
     let vivant = true;
@@ -121,10 +108,48 @@ export function PanneauAProposer({
     [restants, choisis],
   );
 
-  const servi = useMemo(
-    () => redaction(selection, data?.contact?.nom),
-    [selection, data?.contact?.nom],
+  /* Les biens cochés se lisent pour l'e-mail dès qu'on choisit de l'envoyer. */
+  const manquants = useMemo(
+    () => (mode === "envoyer" ? selection.map((b) => b.id).filter((id) => !lus[id]) : []),
+    [mode, selection, lus],
   );
+  useEffect(() => {
+    if (manquants.length === 0) return;
+    let vivant = true;
+    setLecture(true);
+    biensPourProposition(manquants)
+      .then((l) => { if (vivant) setLus((m) => ({ ...m, ...Object.fromEntries(l.map((b) => [b.id, b])) })); })
+      .catch(() => { if (vivant) setErreur("Les biens n'ont pas pu être lus pour l'e-mail."); })
+      .finally(() => { if (vivant) setLecture(false); });
+    return () => { vivant = false; };
+  }, [manquants]);
+  const contactId = data?.contact?.id;
+  useEffect(() => {
+    if (!contactId) return;
+    let vivant = true;
+    politesseDe(contactId).then((p) => { if (vivant) setPolitesse(p); }).catch(() => undefined);
+    return () => { vivant = false; };
+  }, [contactId]);
+
+  const pourMail = useMemo(
+    () => selection.map((b) => lus[b.id]).filter((b): b is BienProposition => !!b),
+    [selection, lus],
+  );
+  /* Qui signe : la personne connectée, celle dont la boîte envoie (16/11). */
+  const session = useSession();
+  const servi = useMemo(() => {
+    if (pourMail.length === 0) return { objet: "", message: "" };
+    const signataire = session.nom ? { nom: session.nom, tel: session.tel } : undefined;
+    return {
+      objet: objetCommercialisationPlusieurs(pourMail.map((b) => b.mail)),
+      message: avecPolitesse(
+        messageCommercialisationPlusieurs(pourMail.map((b) => ({ mail: b.mail, lien: b.lien })), signataire),
+        politesse,
+      ),
+    };
+  }, [pourMail, session.nom, session.tel, politesse]);
+  const dossiers = pourMail.filter((b) => b.piece && !retires.includes(b.id));
+  const sansLien = pourMail.filter((b) => !b.lien);
   const objet = objetSaisi ?? servi.objet;
   const message = messageSaisi ?? servi.message;
 
@@ -136,8 +161,24 @@ export function PanneauAProposer({
     start(async () => {
       const ids = selection.map((b) => b.id);
       if (mode === "envoyer") {
-        await traiterAProposer(rechercheId, ids,
-          { mode: "envoyer", objet, message, email: data?.contact?.email }, agentId);
+        if (!data?.contact) return;
+        setErreur(null);
+        try {
+          const r = await creerEtEnvoyerProposition({
+            immeubleIds: ids,
+            personnes: [{ id: data.contact.id, email: data.contact.email, rechercheId }],
+            objet, message,
+            pieces: [...dossiers.map((b) => b.piece!), ...ajouts],
+          });
+          setBilan(r.echecs.length
+            ? `${r.crees} proposition${r.crees > 1 ? "s" : ""} créée${r.crees > 1 ? "s" : ""}, mais l'e-mail n'est pas parti : ${r.echecs.join(" ")}`
+            : `E-mail envoyé à ${data.contact.email} depuis votre boîte (${ids.length} dossier${ids.length > 1 ? "s" : ""}).`);
+        } catch (e) {
+          /* Rien n'est créé quand une pièce ne se lit pas : on reste sur place. */
+          setErreur(e instanceof Error ? e.message : "L'envoi a échoué.");
+          return;
+        }
+        window.dispatchEvent(new Event("bo:propositions"));
       } else if (mode === "ne_correspond_pas") {
         await traiterAProposer(rechercheId, ids, { mode: "ne_correspond_pas", motifs }, agentId);
       } else {
@@ -160,8 +201,14 @@ export function PanneauAProposer({
       setMotifs({});
       setRetour("aucun");
       setRetourTexte("");
+      setRetires([]);
+      setAjouts([]);
     });
   };
+
+  const envoiImpossible = mode === "envoyer" && (
+    !data?.contact?.email || lecture || pourMail.length < selection.length || !objet.trim() || !message.trim()
+  );
 
   return (
     <Modale
@@ -178,12 +225,12 @@ export function PanneauAProposer({
           <span style={{ flex: 1 }} />
           <button className="fadd" type="button" onClick={onFermer}>Fermer</button>
           <button className="kgo" type="button"
-            disabled={pending || !mode || selection.length === 0}
-            style={pending || !mode || selection.length === 0 ? { opacity: 0.5 } : undefined}
+            disabled={pending || !mode || selection.length === 0 || envoiImpossible}
+            style={pending || !mode || selection.length === 0 || envoiImpossible ? { opacity: 0.5 } : undefined}
             onClick={valider}>
             <span className="ch">›</span>{" "}
-            {pending ? "Enregistrement…"
-              : mode === "envoyer" ? `Créer ${selection.length} proposition${selection.length > 1 ? "s" : ""}`
+            {pending ? (mode === "envoyer" ? "Envoi…" : "Enregistrement…")
+              : mode === "envoyer" ? `Créer et envoyer (${selection.length} dossier${selection.length > 1 ? "s" : ""})`
               : mode === "ne_correspond_pas" ? "Enregistrer les motifs"
               : mode === "deja_envoye" ? "Enregistrer"
               : "Choisissez une action"}
@@ -192,6 +239,7 @@ export function PanneauAProposer({
       }
     >
       {erreur && <div className="warnbox" style={{ color: "var(--red)", borderColor: "var(--red)" }}>{erreur}</div>}
+      {bilan && <div className="warnbox"><b>{bilan}</b></div>}
       {!data && !erreur && <div className="fempty">Recherche des immeubles qui correspondent…</div>}
 
       {data && restants.length === 0 && (
@@ -252,21 +300,52 @@ export function PanneauAProposer({
             <>
               {!data?.contact?.email && (
                 <p className="rm-avert">
-                  Cet acquéreur n&apos;a pas d&apos;adresse e-mail sur sa fiche : la proposition
-                  sera créée, mais il n&apos;y aura personne à qui envoyer.
+                  Cet acquéreur n&apos;a pas d&apos;adresse e-mail sur sa fiche : rien ne peut partir.
+                  Ajoutez-la sur sa fiche, ou choisissez « Déjà envoyé » si le dossier est parti autrement.
                 </p>
               )}
-              {selection.some((b) => !b.dossier) && (
-                <p className="rm-avert">
-                  {selection.filter((b) => !b.dossier).length} bien(s) sélectionné(s) n&apos;ont
-                  pas de dossier : l&apos;e-mail partira sans pièce jointe pour ceux-là.
-                </p>
+              {lecture && <div className="fempty">Préparation de l&apos;e-mail…</div>}
+              {!lecture && pourMail.length > 0 && (
+                <>
+                  <span className="mlab">Objet</span>
+                  <input className="min" value={objet} onChange={(e) => setObjetSaisi(e.target.value)} />
+                  <span className="mlab">Message</span>
+                  <textarea className="min" rows={12} value={message}
+                    onChange={(e) => setMessageSaisi(e.target.value)} />
+                  {(objetSaisi !== null || messageSaisi !== null) && (
+                    <div className="mrow" style={{ marginTop: 6 }}>
+                      <button className="fadd" type="button" onClick={() => { setObjetSaisi(null); setMessageSaisi(null); }}>
+                        Régénérer l&apos;objet et le message
+                      </button>
+                    </div>
+                  )}
+                  <span className="mlab">Dossiers joints</span>
+                  <div className="mrow" style={{ alignItems: "center", flexWrap: "wrap" }}>
+                    {pourMail.filter((b) => b.piece).map((b) => (
+                      <label key={b.id} className="fchip" style={{ cursor: "pointer" }}>
+                        <input type="checkbox" checked={!retires.includes(b.id)}
+                          onChange={() => setRetires((l) => (l.includes(b.id) ? l.filter((x) => x !== b.id) : [...l, b.id]))} />
+                        {" "}{b.piece!.nom}
+                      </label>
+                    ))}
+                  </div>
+                  {pourMail.some((b) => !b.piece) && (
+                    <p className="rm-avert">
+                      Pas de dossier PDF sur {pourMail.filter((b) => !b.piece).map((b) => b.libelle).join(", ")} : rien de joint pour ce bien.
+                    </p>
+                  )}
+                  {sansLien.length > 0 && (
+                    <p className="rm-avert">
+                      Pas de lien transfer.it valable sur {sansLien.map((b) => b.libelle).join(", ")} : l&apos;e-mail part avec le PDF joint, sans lien. Pour le citer, posez-le sur la fiche (Dossiers).
+                    </p>
+                  )}
+                  <PiecesJointes immeubleId={selection[0]?.id} valeur={ajouts} onChange={setAjouts}
+                    titre="Autres pièces" desactive={pending} />
+                  <p className="rm-aide">
+                    L&apos;e-mail part de votre boîte, avec copie dans vos « Envoyés ». C&apos;est votre clic qui l&apos;envoie.
+                  </p>
+                </>
               )}
-              <span className="mlab">Objet</span>
-              <input className="min" value={objet} onChange={(e) => setObjetSaisi(e.target.value)} />
-              <span className="mlab">Message</span>
-              <textarea className="min" rows={9} value={message}
-                onChange={(e) => setMessageSaisi(e.target.value)} />
             </>
           )}
 

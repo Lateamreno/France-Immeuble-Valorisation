@@ -305,3 +305,15 @@ export function messageCommercialisation(b: BienMail, lien: string): string {
     .join("\n")
     .trimEnd();
 }
+
+/**
+ * Retour #661 (MAV, 08/12) : « c'est pas Bonjour Nom Prénom, c'est Bonjour
+ * Monsieur/Madame NOM ». Quand l'e-mail part à UNE personne, la première ligne
+ * « Bonjour, » prend sa formule d'appel (« Bonjour Monsieur LANSKI », calculée
+ * par `formuleAppel`) ; sans civilité connue, elle reste « Bonjour, ».
+ */
+export function avecPolitesse(message: string, politesse?: string): string {
+  const p = politesse?.trim();
+  if (!p || p === "Bonjour") return message;
+  return message.replace(/^Bonjour,/, `${p},`);
+}

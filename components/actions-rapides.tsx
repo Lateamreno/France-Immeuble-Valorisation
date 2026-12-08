@@ -42,11 +42,11 @@ import { ancrePrix, resoudrePrix, type ChampPrix, type Prix } from "@/lib/mandat
 import { group } from "@/lib/format";
 import { SOURCES_VISITE_BASE, memeSource } from "@/lib/bo/sources";
 import {
-  messageCommercialisationPlusieurs, objetCommercialisationPlusieurs,
+  avecPolitesse, messageCommercialisationPlusieurs, objetCommercialisationPlusieurs,
 } from "@/lib/bo/mail-commercialisation";
 import {
   addOffre, addVisite, ajouterSourceVisite, biensPourProposition, chercherImmeubles, creerEtEnvoyerProposition,
-  deposerOffrePdf, deposerPieceJointe, proprietairesPourOffre, sourcesVisite, traiterAProposer,
+  deposerOffrePdf, deposerPieceJointe, politesseDe, proprietairesPourOffre, sourcesVisite, traiterAProposer,
   type BienProposition, type ContactTrouve, type ImmeubleTrouve,
 } from "@/lib/bo/actions";
 
@@ -269,10 +269,24 @@ export function ModaleProposition({
     () => (session.nom ? { nom: session.nom, tel: session.tel } : undefined),
     [session.nom, session.tel],
   );
+  /* #661 : à une seule personne, « Bonjour Monsieur NOM ». */
+  const seul = gens.length === 1 ? gens[0].id : undefined;
+  const [politesse, setPolitesse] = useState<{ id: string; texte: string }>();
+  useEffect(() => {
+    if (!seul) return;
+    let vivant = true;
+    politesseDe(seul).then((t) => { if (vivant) setPolitesse({ id: seul, texte: t }); }).catch(() => undefined);
+    return () => { vivant = false; };
+  }, [seul]);
   const servi = useMemo(() => ({
     objet: biens.length ? objetCommercialisationPlusieurs(biens.map((b) => b.mail)) : "",
-    message: biens.length ? messageCommercialisationPlusieurs(biens.map((b) => ({ mail: b.mail, lien: b.lien })), signataire) : "",
-  }), [biens, signataire]);
+    message: biens.length
+      ? avecPolitesse(
+        messageCommercialisationPlusieurs(biens.map((b) => ({ mail: b.mail, lien: b.lien })), signataire),
+        politesse && politesse.id === seul ? politesse.texte : undefined,
+      )
+      : "",
+  }), [biens, signataire, politesse, seul]);
   const objet = objetSaisi ?? servi.objet;
   const message = messageSaisi ?? servi.message;
 
