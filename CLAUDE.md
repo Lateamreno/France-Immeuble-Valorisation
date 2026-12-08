@@ -1160,6 +1160,9 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   (longitude d'abord), que SeLoger n'affiche jamais en précision PARTIAL — il
   les demande pour une adresse complète. Leboncoin : pas de numéro (voir
   plus bas).
+- **DPE chez SeLoger (leur réponse du 08/12)** : « lettre + valeur, soit
+  rien », et rien pour un immeuble à plusieurs DPE : la case reste vide, le
+  texte détaille chaque lot. Leboncoin garde la règle ci-dessous.
 - **DPE** (MAV, 01/12) : les portails n'ont qu'une case ; elle porte la
   **meilleure** lettre des lots, le texte détaille le DPE de chaque lot et
   garde la mention des logements F et G.

@@ -349,6 +349,15 @@ publier : non trouvé.**
 
 DPE / GES — `data.energy.countrySpecific.fr.energyCertificate` :
 
+> **Réponse de SeLoger du 08/12 (Céline Raynaud)** : DPE et GES partent
+> « lettre + valeur, soit rien » ; pour un immeuble à plusieurs DPE, **rien**.
+> Une annonce sans DPE est acceptée et n'affiche pas de DPE ; l'effet sur la
+> note de qualité d'un immeuble commercial leur est demandé. Le BO n'a que la
+> lettre de chaque lot : il n'envoie donc plus `energy`, le texte détaille
+> chaque lot. Types : un immeuble d'habitation sort dans « Résidentiel », un
+> immeuble commercial dans « Commercial », bureaux et locaux professionnels
+> dans « Bureau ». L'abonnement au webhook des contacts fonctionne.
+
 | Champ | Valeurs |
 |---|---|
 | `certificateType` | `DPE_V01_2011`, `DPE_V07_2021`, `NOT_APPLICABLE`, `EMPTY` (DPE vierge, v01 seulement) |
