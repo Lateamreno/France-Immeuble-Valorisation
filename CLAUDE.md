@@ -1308,6 +1308,13 @@ Les dossiers jamais partis ont été envoyés le 08/12 par
 `/api/claude/propositions-restees` (marque `mail_a_renvoyer`, puis
 `date_envoi_initiale`, `mail_envoye_le`).
 
+**Dossier : deux photos suffisent (#663, MAV, 08/12).** Le dossier se génère
+dès qu'il y a la photo de l'immeuble et une autre photo (`PHOTOS_MINIMUM`,
+bloquant en dessous) ; sous huit, l'avertissement reste et dit que le dossier
+peut quand même sortir. La ligne d'un dossier sur la fiche affiche le
+rendement **potentiel** (`renta_max`), plus l'actuel. La reprise #659 avait
+mis Paris 4 à 6,51 sur les loyers actuels : remise à 6,98 le 08/12.
+
 **État locatif : colonne « Charges » (MAV, 04/12)** — charges mensuelles du
 lot payées par le locataire (`charges` sur `bo_lot`), totalisées, dans les
 vues État locatif et Baux. Ni dans le dossier ni dans les annonces pour
