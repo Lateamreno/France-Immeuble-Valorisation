@@ -1,5 +1,6 @@
 "use client";
 
+import { PiecesJointes, type PieceDeposee } from "@/components/pieces-jointes";
 import Link from "next/link";
 import { dateLien } from "@/lib/bo/lien-dossier";
 
@@ -215,9 +216,10 @@ export function EcranRelances({ agent }: { agent?: { id?: string; nom?: string; 
         <ModaleSalve
           envois={envois} agent={agent} pending={pending}
           onFermer={() => setSalve(false)}
-          onEnvoyer={() => start(async () => {
+          onEnvoyer={(ajouts) => start(async () => {
             setSalve(false);
-            const r = await lancer({ titre: "Relances hebdomadaires", mails: envois, sms: [], agent, apres: () => recharger() });
+            const mails = ajouts.length ? envois.map((e) => ({ ...e, ajouts })) : envois;
+            const r = await lancer({ titre: "Relances hebdomadaires", mails, sms: [], agent, apres: () => recharger() });
             if (!r.ok) setErreur(r.message ?? "La relance n'a pas pu être lancée.");
           })}
         />
@@ -232,8 +234,10 @@ function ModaleSalve({ envois, agent, pending, onFermer, onEnvoyer }: {
   agent?: { nom?: string };
   pending: boolean;
   onFermer: () => void;
-  onEnvoyer: () => void;
+  /** Avec les fichiers ajoutés ici, joints à chaque relance (MAV, 08/12). */
+  onEnvoyer: (ajouts: PieceDeposee[]) => void;
 }) {
+  const [ajouts, setAjouts] = useState<PieceDeposee[]>([]);
   const lot = envois;
   const dossiers = lot.reduce((s, e) => s + e.dossiers, 0);
   return (
@@ -245,7 +249,7 @@ function ModaleSalve({ envois, agent, pending, onFermer, onEnvoyer }: {
         <>
           <button className="fadd" type="button" onClick={onFermer}>Annuler</button>
           <span className="sp" style={{ flex: 1 }} />
-          <button className="kgo" type="button" disabled={pending} onClick={onEnvoyer}>
+          <button className="kgo" type="button" disabled={pending} onClick={() => onEnvoyer(ajouts)}>
             <span className="ch">›</span> Envoyer maintenant
           </button>
         </>
@@ -266,6 +270,8 @@ function ModaleSalve({ envois, agent, pending, onFermer, onEnvoyer }: {
         ))}
         {lot.length > 12 && <span className="pl">et {lot.length - 12} autres…</span>}
       </div>
+      <PiecesJointes valeur={ajouts} onChange={setAjouts} titre="Autres pièces"
+        aide="Jointes à chaque relance, en plus du PDF de chaque dossier." desactive={pending} />
     </Modale>
   );
 }

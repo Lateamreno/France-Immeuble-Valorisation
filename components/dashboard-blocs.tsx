@@ -493,7 +493,10 @@ export function Card({
           onAnnuler={() => setArchivage(false)}
           onArchiver={(motif, precision, mail) => {
             setArchivage(false);
-            startTransition(async () => { await archiverImmeuble(c.id, motif, precision || undefined, mail); });
+            startTransition(async () => {
+              const r = await archiverImmeuble(c.id, motif, precision || undefined, mail);
+              if (r && !r.ok) setRefus(r.message);
+            });
           }}
         />
       )}

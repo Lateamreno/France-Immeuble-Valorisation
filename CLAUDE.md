@@ -1246,6 +1246,48 @@ Réglages › Réseaux sociaux (`components/reglages-reseaux.tsx`), **MAV seul**
   routes `/api/reseaux/{meta,linkedin}/{connexion,retour}` ; publications
   notées sur la fiche (`reseaux`) et au journal de diffusion.
 
+### 7.15 Pièces jointes dans les e-mails, offres et visites (08/12/26)
+
+**Des pièces jointes dans tous les e-mails** (MAV, 08/12 : « tous types
+d'e-mails »). Un seul bouton, `components/pieces-jointes.tsx`
+(« + Joindre un fichier », 10 fichiers, 20 Mo chacun, 25 Mo en tout) ; le
+fichier part au seau dès qu'on le choisit (`deposerPieceJointe`) : sous
+`documents/<bien>/` quand l'e-mail parle d'un bien, sinon sous
+`pj-mails/<agent>/`. À l'envoi, `lib/bo/pieces-jointes.ts`
+(`lirePiecesJointes`) ne relit que ces deux formes de chemin, et une pièce
+illisible retient l'envoi. Branché dans : la fenêtre d'écriture des Mails
+(nouveau message et réponse), la fenêtre « Relancer » (propriétaires et
+acquéreurs), la relance d'une personne, la relance groupée du bien, l'écran
+Relances, l'e-mail « hors secteur » de l'archivage, le rapport de
+commercialisation, l'assistant de commercialisation (« Autres pièces »).
+Déjà là avant : estimation, proposition faite à la main, offre, suivi de la
+vente. **Pas dans les salves ni les campagnes du module Mailing** (envois de
+masse : une pièce jointe sur un envoi à froid fait grimper le score de
+spam du sous-domaine) — à faire seulement si MAV le redemande en le sachant.
+Défaut corrigé en chemin : « Déposer un fichier » de l'assistant de
+commercialisation ne téléversait rien ; le fichier ne partait pas.
+
+**Le rendement potentiel se calcule à l'affichage** (#659) :
+`rentaPotentielle` (lib/bubble/server.ts) = loyers potentiels ÷ (prix HAI +
+travaux), la formule même qui écrit `fin_renta_bm` aux changements de prix ;
+le champ enregistré ne sert plus qu'à défaut. Trois fiches avaient un
+`fin_renta_bm` en retard (Paris 7 → 6,51) : reprises le 08/12
+(`renta_bm_avant`, `renta_bm_reprise_le`).
+
+**L'offre** (#658) : la fiche du bien ouvre la fenêtre « Offre » de la barre
+du bas (acquéreurs du fichier, prix liés), le bien choisi. Nouvelle ligne
+« Forme de l'offre » : orale, par e-mail, écrite (`forme` sur `bo_offre`) ;
+le PDF va avec l'offre écrite.
+
+**La visite crée ou fait avancer la proposition** (#657,
+`lib/bo/visite-proposition.ts`, pur, testé) : à la programmation, la
+proposition du couple acquéreur + bien (la plus récente) passe « Visite
+programmée », ou est créée ainsi (`Source_proposition` « Visite ») ; une
+visite effectuée la passe « Visite effectuée ». Le statut ne recule jamais
+(offre, vente). Chaque étape ajoute une ligne au commentaire de la
+proposition : « Visite effectuée le 12/12/26 à 10 h 00 — <retour> ». Hors
+« Envoyée », la proposition n'est plus relancée.
+
 **État locatif : colonne « Charges » (MAV, 04/12)** — charges mensuelles du
 lot payées par le locataire (`charges` sur `bo_lot`), totalisées, dans les
 vues État locatif et Baux. Ni dans le dossier ni dans les annonces pour

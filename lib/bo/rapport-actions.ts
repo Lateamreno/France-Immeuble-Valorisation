@@ -226,10 +226,17 @@ export async function pdfRapportEnvoye(id: string): Promise<
  * n'écrit qu'aux vendeurs de CE bien ; le message part de la boîte de celui
  * qui l'envoie, avec sa copie dans ses envoyés, ou ne part pas.
  */
-export async function envoyerRapport(immeubleId: string, contenu: ContenuRapport, destinataires: string[]): Promise<
+export async function envoyerRapport(
+  immeubleId: string, contenu: ContenuRapport, destinataires: string[],
+  /** Des fichiers en plus du PDF du rapport (MAV, 08/12). */
+  ajouts?: { nom: string; path: string }[],
+): Promise<
   { ok: boolean; message: string }
 > {
   if (!ID.test(immeubleId)) return { ok: false, message: "Bien introuvable." };
+  const { lirePiecesJointes } = await import("./pieces-jointes");
+  const pj = await lirePiecesJointes(ajouts, [immeubleId]);
+  if (!pj.ok) return { ok: false, message: `Rien n'est parti : ${pj.message}` };
   const { moi, refuse } = await session();
   if (refuse) return { ok: false, message: "Session expirée : reconnectez-vous." };
   const c = borner(contenu);
@@ -253,7 +260,7 @@ export async function envoyerRapport(immeubleId: string, contenu: ContenuRapport
     r = await envoyerPourAgent(moi?.agent_id, {
       to: a.join(", "), subject: c.objet.trim(),
       text: texteMail(c), html: htmlMail(c),
-      attachments: [{ filename: nomFichier(c), content: pdf, contentType: "application/pdf" }],
+      attachments: [{ filename: nomFichier(c), content: pdf, contentType: "application/pdf" }, ...pj.attachments],
       replyTo: moi?.email,
       boiteObligatoire: true,
     });

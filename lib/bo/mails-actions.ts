@@ -260,6 +260,8 @@ export async function envoyerUnMessage(m: {
   /** Pièces du coffre (`path`) ou déjà en ligne (`url`) — l'offre en PDF
    *  qu'on transmet au propriétaire (retour #448). */
   pieces?: { nom: string; path?: string; url?: string }[];
+  /** Les fichiers ajoutés à la main (MAV, 08/12), contrôlés par lib/bo/pieces-jointes.ts. */
+  ajouts?: { nom: string; path: string }[];
 }) {
   if (!m.to.trim()) throw new Error("Aucun destinataire.");
   /* Cette fenêtre sert la correspondance du quotidien — une réponse, quelques
@@ -280,6 +282,12 @@ export async function envoyerUnMessage(m: {
       if (!r.ok) throw new Error(r.message);
       attachments.push({ filename: r.piece.nom, content: r.piece.contenu, contentType: r.piece.type });
     }
+  }
+  if (m.ajouts?.length) {
+    const { lirePiecesJointes } = await import("./pieces-jointes");
+    const r = await lirePiecesJointes(m.ajouts);
+    if (!r.ok) throw new Error(r.message);
+    attachments.push(...r.attachments);
   }
   const r = await envoyerPourAgent(m.agentId, {
     to: m.to.trim(), subject: m.objet, text: m.corps, replyTo: m.repondreA,

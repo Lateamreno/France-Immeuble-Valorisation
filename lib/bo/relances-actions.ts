@@ -402,6 +402,10 @@ export async function envoyerRelances(
   /* Un envoi : le message, puis le marquage de ses propositions (en
      parallèle, une écriture par ligne). Rend la ligne de journal s'il a
      échoué — rien n'est marqué relancé dans ce cas. */
+  /* Les fichiers ajoutés à la main (MAV, 08/12) : lus une fois par lot de
+     pièces, quel que soit le nombre de destinataires. */
+  const { lirePiecesJointes } = await import("./pieces-jointes");
+  const ajoutsLus = new Map<string, ReturnType<typeof lirePiecesJointes>>();
   const unEnvoi = async (e: (typeof lot)[number]): Promise<string | null | { retenu: string }> => {
     /* Revirement de MAV (retour #642, 26/11) : « c'est pas obligé de mettre
        le lien si on envoie le dossier. Donc m'empêche pas de relancer pour
@@ -436,6 +440,13 @@ export async function envoyerRelances(
         .map((id) => pieces.get(id))
         .filter((p): p is { nom: string; contenu: Buffer; type: string } => !!p)
         .map((p) => ({ filename: p.nom, content: p.contenu, contentType: p.type }));
+      if (e.ajouts?.length) {
+        const cle = e.ajouts.map((p) => p.path).join("|");
+        if (!ajoutsLus.has(cle)) ajoutsLus.set(cle, lirePiecesJointes(e.ajouts, e.immeubleIds ?? []));
+        const r = await ajoutsLus.get(cle)!;
+        if (!r.ok) return `E-mail ${e.email} : ${r.message}`;
+        attachments.push(...r.attachments);
+      }
       if (parRelais) {
         await mail.envoyerEnMasse({
           to: e.email, subject: e.objet, text: e.corps,
@@ -923,7 +934,7 @@ export async function propositionsARelancer(immeubleId: string, jours = JOURS_RE
 
 export async function lancerSalveRelances(s: {
   titre: string; agentId?: string; agentNom?: string; immeubleId?: string;
-  mails: { contactId: string; email: string; objet: string; corps: string; propositionIds: string[]; immeubleIds?: string[] }[];
+  mails: { contactId: string; email: string; objet: string; corps: string; propositionIds: string[]; immeubleIds?: string[]; ajouts?: { nom: string; path: string }[] }[];
   sms: { contactId?: string; tel?: string; immeubleId: string; libelle: string; propositionIds: string[]; texte?: string }[];
   chemins?: string[];
   /** Le slug de l'agent aux commandes sur ce poste : la salve est la sienne. */

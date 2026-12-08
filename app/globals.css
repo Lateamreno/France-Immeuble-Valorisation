@@ -10326,3 +10326,12 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 @media (max-width: 900px) { .rlc-cols { grid-template-columns: minmax(0, 1fr); } }
 .kmenu-titre { padding: 9px 14px 4px; font-size: 12px; font-weight: 700; color: var(--gray-txt); text-transform: none; border-top: 1px solid var(--line-lt); }
 .kmenu button.sous { padding: 7px 14px 7px 30px; font-size: 13px; }
+
+/* Pièces jointes d'un e-mail, le même bloc partout (MAV, 08/12). */
+.pjx { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.pjx-lbl { font-size: 12px; font-weight: 700; color: var(--gray-txt); }
+.pjx-c { display: inline-flex; align-items: center; gap: 6px; }
+.pjx-x { margin-left: 4px; border: 0; background: none; color: var(--gray-txt); cursor: pointer; font-size: 12px; }
+.pjx-x:hover { color: var(--red); }
+.pjx-aide { flex-basis: 100%; margin: 0; }
+.pjx-err { flex-basis: 100%; font-size: 12px; color: #8d2020; }

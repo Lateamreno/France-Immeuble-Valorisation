@@ -15,6 +15,7 @@ import {
 } from "@/lib/bo/mails-actions";
 import { repondre } from "@/lib/bo/boite-actions";
 import { ChampDestinataires } from "@/components/mails/destinataires";
+import { PiecesJointes, type PieceDeposee } from "@/components/pieces-jointes";
 import { contactParEmail, type ContactTrouve } from "@/lib/bo/actions";
 import { champParCle, fusionner, type Valeurs } from "@/lib/mails/fusion";
 
@@ -67,6 +68,8 @@ export function FenetreRedaction({
   onEnvoye?: () => void;
 }) {
   const [reduit, setReduit] = useState(false);
+  /* MAV, 08/12 : des pièces jointes dans tous les e-mails. */
+  const [ajouts, setAjouts] = useState<PieceDeposee[]>([]);
   const [a, setA] = useState(
     amorce?.to ?? brouillon?.destinataires.map((d) => d.email).join(", ") ?? "",
   );
@@ -158,6 +161,7 @@ export function FenetreRedaction({
             inReplyTo: reponse.messageId,
             references: [...reponse.references, reponse.messageId].filter(Boolean) as string[],
             role: reponse.role, uid: reponse.uid,
+            ajouts: ajouts.length ? ajouts : undefined,
           });
           copie = r.copieDansEnvoyes;
           copieErreur = r.copieErreur;
@@ -166,6 +170,7 @@ export function FenetreRedaction({
             to: a, objet: o.texte, corps: c.texte, repondreA: agent.email, agentId: agent.id,
             brouillonId: brouillon?.id || undefined,
             pieces: pieces?.length ? pieces : undefined,
+            ajouts: ajouts.length ? ajouts : undefined,
           });
           copie = r?.copieDansEnvoyes;
           copieErreur = r?.copieErreur;
@@ -237,6 +242,8 @@ export function FenetreRedaction({
               ))}
             </div>
           )}
+
+          <PiecesJointes valeur={ajouts} onChange={setAjouts} titre={pieces?.length ? "Autres pièces" : "Pièces jointes"} desactive={pending} />
 
           {/* Le moment où on sait que le texte est bon, c'est maintenant. */}
           <label className="mred-garder">

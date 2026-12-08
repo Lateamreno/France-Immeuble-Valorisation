@@ -533,7 +533,7 @@ export async function getDashboardLive(
   const clesIm = [
     "AGENT", "PROPRIETAIRE", "Modified Date", "Created Date", "Statut", "prix_hai_estim", "date_last_est",
     "ESTIMATIONs", "standby_Statut", "adresse_dpt", "adresse_numero_rue", "adresse_rue", "adresse_ville",
-    "adresse_zipcode", "fin_renta_ba", "fin_renta_bm", "fin_loyers_an", "fin_loyers_an_max", "occupation_lots",
+    "adresse_zipcode", "fin_renta_ba", "fin_renta_bm", "fin_loyers_an", "fin_loyers_an_max", "fin_travaux", "occupation_lots",
     "photo_main_compressed", "prix_hai", "prix_hai_m", "surface_carrez",
     "date_contact_form", "fin_charges_total", "CHARGEs", "lot_de", "lot_libelle",
   ];
@@ -903,7 +903,7 @@ export async function getDashboardLive(
        potentiels. Un bien entièrement loué au prix du marché a les deux égales. */
     const loyersAn = nb(im.fin_loyers_an);
     const loyersAnMax = nb(im.fin_loyers_an_max);
-    const rentaPot = nb(im.fin_renta_bm)
+    const rentaPot = rentaPotentielle(im)
       ?? (renta !== undefined && loyersAn && loyersAnMax ? Math.round((renta * loyersAnMax / loyersAn) * 10) / 10 : undefined);
     /* L'occupation en % des lots : zéro est une vraie valeur (immeuble vide). */
     const occupation = typeof im.occupation_lots === "number" && Number.isFinite(im.occupation_lots) && im.occupation_lots >= 0
@@ -3648,11 +3648,13 @@ function fourchette(min: unknown, max: unknown, fmt: (v: number) => string) {
  */
 export function rentaPotentielle(im: Record<string, unknown>): number | undefined {
   const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : undefined);
-  const bm = n(im.fin_renta_bm);
-  if (bm !== undefined) return bm;
+  /* Retour #659 (MAV, 07/12) : « là y écrit 7 alors que la renta c'est 6,5 ».
+     `fin_renta_bm` n'est écrit qu'aux changements de prix ; quand l'état
+     locatif bouge, il reste en arrière. On recalcule donc d'abord, avec la
+     formule même qui l'écrit (loyers potentiels ÷ prix HAI + travaux). */
   const max = n(im.fin_loyers_an_max), prix = n(im.prix_hai);
-  if (max !== undefined && prix !== undefined) return Math.round((max / prix) * 10000) / 100;
-  return n(im.fin_renta_ba);
+  if (max !== undefined && prix !== undefined) return Math.round((max / (prix + (n(im.fin_travaux) ?? 0))) * 10000) / 100;
+  return n(im.fin_renta_bm) ?? n(im.fin_renta_ba);
 }
 
 export function critereBien(im: Record<string, unknown>): CriteresBien {
@@ -3734,7 +3736,7 @@ const CHAMPS_RECHERCHE = [
 const CHAMPS_IMMEUBLE_CRITERES = [
   "Statut", "prix_hai_estim", "date_last_est", "ESTIMATIONs", "Cibles", "Destination_principale", "Destinations",
   "adresse_dpt", "adresse_ville", "adresse_zipcode", "adresse_numero_rue", "adresse_rue", "fin_renta_ba",
-  "occupation_lots", "prix_hai", "surface_carrez", "fin_renta_bm", "fin_loyers_an_max", "lot_de",
+  "occupation_lots", "prix_hai", "surface_carrez", "fin_renta_bm", "fin_loyers_an_max", "fin_travaux", "lot_de",
 ];
 
 export async function listRecherchesBO(

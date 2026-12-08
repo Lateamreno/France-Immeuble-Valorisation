@@ -16,6 +16,7 @@
  * si le message n'est pas parti. Entre deux relances, vingt-quatre heures au
  * moins (#374) — plus de blocage à sept jours sur la fiche immeuble.
  */
+import { PiecesJointes, type PieceDeposee } from "@/components/pieces-jointes";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useDepartUrl, useMemoireUrl } from "@/lib/etat-url";
@@ -411,6 +412,7 @@ export function ModaleRelance({ lignes, ids, client, agent, email, tel, chemins,
   /* MAV (28/09) : « quand on modifie le message il faut pouvoir dire si on
      veut envoyer le SMS OU l'e-mail ». Deux cases, l'e-mail cochée d'office. */
   const [mail, setMail] = useState(!!email);
+  const [ajouts, setAjouts] = useState<PieceDeposee[]>([]);
   /* Les liens posés depuis cette fenêtre, par immeuble : le message se
      recompose avec, sans recharger la page. */
   const [liens, setLiens] = useState<Record<string, { url: string; expireLe?: string }>>({});
@@ -474,7 +476,7 @@ export function ModaleRelance({ lignes, ids, client, agent, email, tel, chemins,
               try {
                 if (mail) {
                   const r = await envoyerRelances(
-                    [{ contactId: c.contactId, email, objet, corps, propositionIds: retenus, immeubleIds: c.immeubles.map((i) => i.immeubleId) }],
+                    [{ contactId: c.contactId, email, objet, corps, propositionIds: retenus, immeubleIds: c.immeubles.map((i) => i.immeubleId), ajouts: ajouts.length ? ajouts : undefined }],
                     agent?.id, undefined, chemins,
                   );
                   parts.push(r.envoyes ? `E-mail envoyé à ${email}.` : `E-mail non envoyé : ${r.journal[0] ?? "l'envoi n'est pas parti."}`);
@@ -533,7 +535,7 @@ export function ModaleRelance({ lignes, ids, client, agent, email, tel, chemins,
         </div>
       )}
       <RedactionRelance
-        pieces={c.immeubles}
+        pieces={c.immeubles} ajouts={ajouts} onAjouts={setAjouts}
         mail={mail} onMail={() => setMail((v) => !v)} mailDispo={!!email}
         mailLibelle={email ? ` à ${email}` : " — pas d'adresse sur la fiche"}
         objet={objet} onObjet={setObjetTexte}
@@ -560,8 +562,10 @@ export function ModaleRelance({ lignes, ids, client, agent, email, tel, chemins,
  */
 export function RedactionRelance({
   pieces, mail, onMail, mailDispo, mailLibelle, objet, onObjet, corps, onCorps, note,
-  sms, onSms, smsDispo, smsConfigure, smsLibelle, smsCorps, onSmsCorps,
+  sms, onSms, smsDispo, smsConfigure, smsLibelle, smsCorps, onSmsCorps, ajouts, onAjouts,
 }: {
+  /** Des fichiers en plus du PDF du dossier (MAV, 08/12) ; sans `onAjouts`, pas de bouton. */
+  ajouts?: PieceDeposee[]; onAjouts?: (l: PieceDeposee[]) => void;
   pieces: { immeubleId: string; libelle: string; pdf?: string; pdfNom?: string }[];
   mail: boolean; onMail: () => void; mailDispo: boolean; mailLibelle: string;
   objet: string; onObjet: (v: string) => void;
@@ -599,6 +603,10 @@ export function RedactionRelance({
       <input className="min" value={objet} onChange={(e) => onObjet(e.target.value)} />
       <span className="mlab" style={{ marginTop: 10 }}>Message — modifiable avant l&apos;envoi</span>
       <textarea className="min" rows={11} value={corps} onChange={(e) => onCorps(e.target.value)} />
+      {onAjouts && (
+        <PiecesJointes immeubleId={pieces.length === 1 ? pieces[0].immeubleId : null} valeur={ajouts ?? []} onChange={onAjouts}
+          titre="Autres pièces" aide="Elles partent à chaque destinataire, avec le PDF du dossier. Le SMS ne les emporte pas." />
+      )}
       <div className="asst-note">{note}</div>
       {/* #373 — le SMS en plus, avec son texte tel qu'il partira. */}
       <label className={`prop-sms${!smsDispo || smsConfigure === false ? " off" : ""}`}>

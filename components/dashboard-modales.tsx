@@ -11,6 +11,7 @@ import { apercuMailHorsSecteur } from "@/lib/bo/actions";
 import { Modale } from "@/components/modale";
 import { MOTIF_TEST } from "@/lib/referentiels";
 import { VICTOIRE } from "@/lib/bo/victoire";
+import { PiecesJointes, type PieceDeposee } from "@/components/pieces-jointes";
 
 /* ---------- Validation du formulaire (mode de contact) ---------- */
 
@@ -203,7 +204,7 @@ export function ModaleArchivage({
   /** Avec lui, le motif « Hors Secteur » propose l'e-mail au propriétaire (retour #443). */
   immeubleId?: string;
   onAnnuler: () => void;
-  onArchiver: (motif: string, precision: string, mail?: { to: string; objet: string; corps: string }) => void;
+  onArchiver: (motif: string, precision: string, mail?: { to: string; objet: string; corps: string; ajouts?: PieceDeposee[] }) => void;
 }) {
   const [motif, setMotif] = useState("");
   const [precision, setPrecision] = useState("");
@@ -226,7 +227,8 @@ export function ModaleArchivage({
   const mailTo = to ?? apercu?.to ?? "";
   const mailObjet = objet ?? apercu?.objet ?? "";
   const mailCorps = corps ?? apercu?.corps ?? "";
-  const mail = horsSecteur && envoyerMail && mailTo.trim() ? { to: mailTo.trim(), objet: mailObjet, corps: mailCorps } : undefined;
+  const [ajouts, setAjouts] = useState<PieceDeposee[]>([]);
+  const mail = horsSecteur && envoyerMail && mailTo.trim() ? { to: mailTo.trim(), objet: mailObjet, corps: mailCorps, ajouts: ajouts.length ? ajouts : undefined } : undefined;
   const pret = !!motif && !pending && !(horsSecteur && envoyerMail && (!apercu || !mailTo.trim()));
 
   return (
@@ -309,6 +311,7 @@ export function ModaleArchivage({
                     <input className="min" value={mailObjet} onChange={(e) => setObjet(e.target.value)} />
                   </label>
                   <textarea className="min" rows={12} value={mailCorps} onChange={(e) => setCorps(e.target.value)} />
+                  <PiecesJointes immeubleId={immeubleId} valeur={ajouts} onChange={setAjouts} />
                   <div className="tr-mail-att">Vous êtes en copie cachée de chaque envoi, pour voir qu&apos;il est parti et que les liens fonctionnent.</div>
                 </>
               )

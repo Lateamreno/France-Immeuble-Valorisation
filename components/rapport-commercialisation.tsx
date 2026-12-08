@@ -15,6 +15,7 @@
  * l'envoi, ce qu'on voit ici est ce qui part.
  */
 
+import { PiecesJointes, type PieceDeposee } from "@/components/pieces-jointes";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { Modale } from "@/components/modale";
 import type { Controle } from "@/lib/bo/rapport-commercialisation";
@@ -153,6 +154,8 @@ function FenetreRapport({ immeubleId, onFermer }: { immeubleId: string; onFermer
      bloc ne part que si l'agent le coche. */
   const [ecartes, setEcartes] = useState<Set<Bloc>>(new Set());
   const [dest, setDest] = useState<Set<string>>(new Set());
+  /* MAV, 08/12 : des pièces jointes dans tous les e-mails — en plus du PDF du rapport. */
+  const [ajouts, setAjouts] = useState<PieceDeposee[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; texte: string } | null>(null);
   const [analyse, setAnalyse] = useState<string | null>(null);
   const [largeur, setLargeur] = useState<375 | 640>(375);
@@ -224,7 +227,7 @@ function FenetreRapport({ immeubleId, onFermer }: { immeubleId: string; onFermer
   const envoyer = () => start(async () => {
     if (!final) return;
     setMsg(null);
-    const r = await envoyerRapport(immeubleId, final, [...dest]).catch(() => ({ ok: false, message: "Le BO n'a pas répondu." }));
+    const r = await envoyerRapport(immeubleId, final, [...dest], ajouts).catch(() => ({ ok: false, message: "Le BO n'a pas répondu." }));
     setMsg({ ok: r.ok, texte: r.message });
     if (r.ok) setTimeout(() => onFermer(true), 1800);
   });
@@ -324,6 +327,8 @@ function FenetreRapport({ immeubleId, onFermer }: { immeubleId: string; onFermer
 
             <label className="sv2-champ"><span className="sv2-lbl">Objet</span>
               <input className="min" value={c.objet} onChange={(e) => set("objet", e.target.value)} /></label>
+            <PiecesJointes immeubleId={immeubleId} valeur={ajouts} onChange={setAjouts} titre="Autres pièces"
+              aide="Jointes en plus du PDF du rapport." desactive={pending} />
 
             <h4 className="rpc-t">L&apos;e-mail</h4>
             <div className="rpc-deux">
