@@ -15,7 +15,7 @@ import Link from "next/link";
 import { Modale } from "@/components/modale";
 import { useSalveRelances } from "@/components/salve-relances";
 import {
-  TYPES_RELANCE, messageProprio, piecesDemandees, titreType, type Phase, type TypeRelance,
+  TYPES_RELANCE, basculerPiece, messageProprio, piecesDemandees, titreType, type Phase, type TypeRelance,
 } from "@/lib/bo/fenetre-relancer";
 import type { DonneesRelancer, LigneRelancer } from "@/lib/bo/fenetre-relancer-serveur";
 import { envoyerRelancesProprio, ouvrirRelancer } from "@/lib/bo/fenetre-relancer-actions";
@@ -75,7 +75,7 @@ export function FenetreRelancer({ agentSlug, seul, onFermer }: {
   /* -------------------------------------------- Les messages, à la demande */
   const signataire = donnees?.expediteur;
   const piecesDe = (l: LigneRelancer, type: TypeRelance) =>
-    piecesDemandees(type, { copro: l.copro, societe: l.proprio?.societe, bureaux: l.bureaux, mandatSigne: l.mandatSigne }, l.documents);
+    piecesDemandees(type, { copro: l.copro, societe: l.proprio?.societe, bureaux: l.bureaux, mandatSigne: l.mandatSigne, prixNv: l.prixNv }, l.documents);
   const piecesCochees = (l: LigneRelancer, type: TypeRelance) =>
     pieces[`${l.id}|${type}`] ?? new Set(piecesDe(l, type).filter((p) => !p.auCoffre).map((p) => p.cle));
   const texteGenere = (l: LigneRelancer, type: TypeRelance): Texte => {
@@ -268,8 +268,10 @@ export function FenetreRelancer({ agentSlug, seul, onFermer }: {
                           const s = new Set(coches);
                           if (e.target.checked) s.add(p.cle); else s.delete(p.cle);
                           setPieces((x) => ({ ...x, [`${l.id}|${type}`]: s }));
-                          /* Le texte suit les cases, tant qu'il n'a pas été retouché. */
+                          /* Le texte suit les cases ; retouché, il gagne ou perd la
+                             seule ligne de la pièce, le reste ne bouge pas (MAV, 09/12). */
                           if (!t.edite) setTextes((x) => { const y = { ...x }; delete y[cle(l)]; return y; });
+                          else setTextes((x) => ({ ...x, [cle(l)]: { ...t, corps: basculerPiece(t.corps, ps, p, e.target.checked) } }));
                         }} />
                         {p.libelle}{p.auCoffre && <span className="rlc-coffre">déjà au coffre</span>}
                       </label>

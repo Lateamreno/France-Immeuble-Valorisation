@@ -64,6 +64,8 @@ export type LigneRelancer = {
   /** Pour la liste des pièces (09/12) : mandat déjà signé, lots de bureaux. */
   mandatSigne: boolean;
   bureaux: boolean;
+  /** Le prix net vendeur de la fiche, rappelé dans la demande de documents (MAV, 09/12). */
+  prixNv?: number;
   /** Noms des pièces au coffre, pour décocher ce qu'on a déjà. */
   documents: string[];
   estimationLe?: string;
@@ -227,6 +229,7 @@ export async function donneesRelancer(agentId: string | undefined, seul?: string
       } : undefined,
       copro: im.en_copropriete === true,
       mandatSigne: mandatSigne.has(id),
+      prixNv: typeof im.prix_nv === "number" && im.prix_nv > 0 ? im.prix_nv : undefined,
       bureaux: Array.isArray(im.Destinations) && (im.Destinations as unknown[]).some((d) => /bureau/i.test(String(d))),
       documents: documents.get(id) ?? [],
       estimationLe,
