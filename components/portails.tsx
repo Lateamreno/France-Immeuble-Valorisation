@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState, useTransition } from "react";
 import type { Portail } from "@/lib/bo/portails";
 import {
-  actualiserPortail, apercuPortails, cocherPortail, enregistrerTextePortail, publierPortail, retirerPortail,
+  actualiserPortail, apercuPortails, cocherPortail, enregistrerDpeAnnonce, enregistrerTextePortail, publierPortail, retirerPortail,
   type ApercuPortail, type ApercuPortails,
 } from "@/lib/bo/portails-actions";
 import { useQuestion } from "@/components/modale";
@@ -19,6 +19,67 @@ const date = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("fr-FR", 
 const nombre = (n: number) => n.toLocaleString("fr-FR");
 
 type Saisie = { titre: string; texte: string };
+
+const LETTRES_DPE = ["A", "B", "C", "D", "E", "F", "G"];
+
+/**
+ * Le DPE de la case « DPE » des annonces SeLoger et Leboncoin (MAV, 09/12).
+ * Vide par défaut : un immeuble a un DPE par logement, et SeLoger veut
+ * « lettre + valeur, ou rien ». L'agent le remplit quand un DPE vaut pour tout
+ * le bien (DPE collectif, ou un seul logement). Le texte de l'annonce donne
+ * toujours le DPE de chaque lot.
+ */
+function DpeAnnonceBloc({ immeubleId, valeur, pending, onEnregistre }: {
+  immeubleId: string;
+  valeur: { classe?: string; conso?: number; ges_classe?: string; ges?: number } | null;
+  pending: boolean;
+  onEnregistre: (message: string) => void;
+}) {
+  const depart = {
+    classe: valeur?.classe ?? "", conso: valeur?.conso !== undefined ? String(valeur.conso) : "",
+    ges_classe: valeur?.ges_classe ?? "", ges: valeur?.ges !== undefined ? String(valeur.ges) : "",
+  };
+  const [v, setV] = useState(depart);
+  const [enCours, start] = useTransition();
+  const nb = (x: string) => (x.trim() ? Number(x.replace(",", ".")) : undefined);
+  const change = JSON.stringify(v) !== JSON.stringify(depart);
+  const incomplet = (!!v.classe !== !!v.conso.trim()) || (!!v.ges_classe !== !!v.ges.trim()) || (!!v.ges_classe && !v.classe);
+  const vide = !v.classe && !v.conso.trim() && !v.ges_classe && !v.ges.trim();
+  const enregistrer = () => start(async () => {
+    const r = await enregistrerDpeAnnonce(immeubleId, vide ? null : {
+      classe: v.classe || undefined, conso: nb(v.conso), ges_classe: v.ges_classe || undefined, ges: nb(v.ges),
+    });
+    onEnregistre(r.ok ? (vide ? "DPE de l'annonce vidé : la case restera vide." : "DPE de l'annonce enregistré. Une annonce déjà en ligne change à sa prochaine mise à jour.") : r.message);
+  });
+  return (
+    <div className="ptl-dpe">
+      <div className="ptl-dpe-t">
+        <b>DPE de la case « DPE » des annonces</b>
+        <span>Facultatif, pour Leboncoin et SeLoger. Vide, la case reste vide et le texte donne le DPE de chaque lot. À remplir seulement avec un DPE qui vaut pour tout le bien (DPE collectif, ou un seul logement) : la lettre <i>et</i> la valeur.</span>
+      </div>
+      <div className="ptl-dpe-l">
+        <label>DPE <select value={v.classe} disabled={pending || enCours} onChange={(e) => setV({ ...v, classe: e.target.value })}>
+          <option value="">—</option>{LETTRES_DPE.map((l) => <option key={l}>{l}</option>)}
+        </select></label>
+        <label><input inputMode="decimal" value={v.conso} disabled={pending || enCours} placeholder="kWh/m²/an"
+          onChange={(e) => setV({ ...v, conso: e.target.value })} /> kWh/m²/an</label>
+        <label>GES <select value={v.ges_classe} disabled={pending || enCours} onChange={(e) => setV({ ...v, ges_classe: e.target.value })}>
+          <option value="">—</option>{LETTRES_DPE.map((l) => <option key={l}>{l}</option>)}
+        </select></label>
+        <label><input inputMode="decimal" value={v.ges} disabled={pending || enCours} placeholder="kg CO2/m²/an"
+          onChange={(e) => setV({ ...v, ges: e.target.value })} /> kg CO2/m²/an</label>
+        <button type="button" className="fadd" disabled={pending || enCours || !change || incomplet} onClick={enregistrer}>
+          {enCours ? "Enregistrement…" : "Enregistrer"}
+        </button>
+        {!vide && (
+          <button type="button" className="fadd" disabled={pending || enCours}
+            onClick={() => { setV({ classe: "", conso: "", ges_classe: "", ges: "" }); }}>Vider</button>
+        )}
+      </div>
+      {incomplet && <p className="rm-avert">Il faut la lettre ET la valeur (et le DPE avant le GES) : une paire incomplète ne part pas.</p>}
+    </div>
+  );
+}
 
 export function PanneauPortails({ immeubleId }: { immeubleId: string }) {
   const [a, setA] = useState<ApercuPortails | null>(null);
@@ -120,6 +181,9 @@ export function PanneauPortails({ immeubleId }: { immeubleId: string }) {
           </div>
         ))}
       </div>
+
+      <DpeAnnonceBloc key={JSON.stringify(a.dpe)} immeubleId={immeubleId} valeur={a.dpe} pending={pending}
+        onEnregistre={(m) => { setMsg(m); void relire(); }} />
 
       <div className="ptl-onglets" role="tablist">
         {a.portails.map((x) => (

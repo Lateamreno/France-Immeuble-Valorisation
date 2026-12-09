@@ -10,6 +10,7 @@
  *
  * Lecture complète de leur documentation : `docs/PORTAILS-SELOGER.md`.
  */
+import { energieSeLoger, lireDpeAnnonce, resumeDpe } from "./dpe-annonce";
 import type { ChargeUtile, LotAnnonce } from "../diffusion";
 import { chiffresAnnonce } from "./portails";
 
@@ -67,6 +68,9 @@ export type OptionsSeLoger = {
   codeInsee?: string;
   mandat?: MandatSeLoger;
   reglages?: Partial<ReglagesSeLoger>;
+  /** Le DPE saisi par l'agent pour la case de l'annonce (`dpe_annonce`, MAV
+   *  09/12) ; sans lui, la case reste vide. */
+  dpe?: unknown;
 };
 
 export type TypeSeLoger = {
@@ -258,8 +262,14 @@ export function annonceSeLoger(
      que la lettre de chaque lot (pas la consommation) : la case reste donc
      vide, l'annonce est acceptée, et le texte détaille le DPE lot par lot.
      (Avant le 08/12 : la meilleure lettre, seule — ce qu'ils ne veulent pas.) */
-  const energy: Record<string, unknown> | undefined = undefined;
-  if (ch.dpe) {
+  /* MAV, 09/12 : l'agent peut la remplir lui-même (lettre + valeur), bien par
+     bien, quand il a un DPE qui vaut pour tout le bien. */
+  const saisi = lireDpeAnnonce(o.dpe);
+  const energy = energieSeLoger(saisi);
+  if (saisi.incomplet.length) remarques.push(`DPE de l'annonce incomplet, rien ne part dans la case : il manque ${saisi.incomplet.join(" et ")}.`);
+  if (energy) {
+    remarques.push(`La case DPE de SeLoger porte le DPE saisi pour l'annonce : ${resumeDpe(saisi)}.`);
+  } else if (ch.dpe) {
     remarques.push(
       ch.dpe.meilleur !== ch.dpe.pire
         ? `Les lots vont de ${ch.dpe.meilleur} à ${ch.dpe.pire} : la case DPE de SeLoger reste vide (lettre + valeur, ou rien) ; le texte détaille chaque lot.`

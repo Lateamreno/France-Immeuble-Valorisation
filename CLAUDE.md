@@ -1160,12 +1160,16 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   (longitude d'abord), que SeLoger n'affiche jamais en précision PARTIAL — il
   les demande pour une adresse complète. Leboncoin : pas de numéro (voir
   plus bas).
-- **DPE chez SeLoger (leur réponse du 08/12)** : « lettre + valeur, soit
-  rien », et rien pour un immeuble à plusieurs DPE : la case reste vide, le
-  texte détaille chaque lot. Leboncoin garde la règle ci-dessous.
-- **DPE** (MAV, 01/12) : les portails n'ont qu'une case ; elle porte la
-  **meilleure** lettre des lots, le texte détaille le DPE de chaque lot et
-  garde la mention des logements F et G.
+- **DPE des annonces (MAV, 09/12, revirement du 01/12)** : la case « DPE »
+  de SeLoger ET de Leboncoin reste **vide par défaut** — SeLoger (08/12) veut
+  « lettre + valeur, soit rien », et rien pour un immeuble à plusieurs DPE ;
+  le texte détaille le DPE de chaque lot et garde la mention des logements F
+  et G. L'agent peut la remplir bien par bien (bloc Portails, « DPE de la case
+  des annonces », champ `dpe_annonce` : classe + kWh/m²/an, GES classe +
+  kg CO2/m²/an) quand un DPE vaut pour tout le bien (DPE collectif, un seul
+  logement). Une paire incomplète ne part pas (`lib/bo/dpe-annonce.ts`, pur,
+  testé). **Rien n'est calculé d'office à partir des lots** : une moyenne de
+  DPE n'est pas un DPE.
 - **SeLoger** : bac à sable tant que `SELOGER_ENV` ne vaut pas `production` —
   c'est MAV qui bascule. Le jeton dure 24 h et doit être réutilisé : gardé
   chiffré dans `fi_portail_etat`. **Types confirmés par SeLoger le 04/12** :
