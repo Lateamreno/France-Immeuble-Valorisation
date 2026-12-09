@@ -167,7 +167,17 @@ const MANDAT: Modele[] = [
   { cle: "gerant", libelle: "Un justificatif d'identité du gérant", motif: /identit|\bcni\b|passeport/i, seulement: "societe" },
   { cle: "identite", libelle: "Un justificatif d'identité de chaque propriétaire", motif: /identit|\bcni\b|passeport/i, seulement: "personne" },
   { cle: "titre", libelle: "Un justificatif de propriété (attestation ou acte de vente)", motif: /acte\s+(de\s+)?(propri|vente|notari|authentique)|attestation\s+de\s+propri|titre\s+de\s+propri/i },
+  /* MAV, 09/12 : « Le prix net vendeur dans l'état (j'avais noté 1.9 M€) » —
+     le prix est celui de la fiche, quand il y en a un. */
+  { cle: "prix-nv", libelle: "Le prix net vendeur dans l'état" },
 ];
+
+/** « 1,9 M€ », « 850 k€ » : comme on l'écrit dans un e-mail. */
+export function prixCourt(n?: number): string | undefined {
+  if (typeof n !== "number" || !Number.isFinite(n) || n <= 0) return undefined;
+  const fr = (x: number, d: number) => x.toLocaleString("fr-FR", { maximumFractionDigits: d });
+  return n >= 1_000_000 ? `${fr(n / 1_000_000, 2)} M€` : n >= 1000 ? `${fr(Math.round(n / 1000), 0)} k€` : `${fr(n, 0)} €`;
+}
 
 /* MAV, 04/12, complété le 09/12 par ses propres e-mails (taxe sur les bureaux,
    charges annuelles, photos prises lors d'une visite). */
@@ -196,7 +206,7 @@ const DOSSIER: Modele[] = [
  */
 export function piecesDemandees(
   type: TypeRelance,
-  bien: { copro?: boolean; societe?: boolean; bureaux?: boolean; mandatSigne?: boolean },
+  bien: { copro?: boolean; societe?: boolean; bureaux?: boolean; mandatSigne?: boolean; prixNv?: number },
   documents: string[],
 ): Piece[] {
   const garder = (m: Modele) => !m.seulement
@@ -204,8 +214,9 @@ export function piecesDemandees(
     || (m.seulement === "societe" && bien.societe)
     || (m.seulement === "personne" && !bien.societe)
     || (m.seulement === "bureaux" && bien.bureaux);
+  const prix = prixCourt(bien.prixNv);
   const vers = (groupe?: "mandat" | "dossier") => (m: Modele): Piece => ({
-    cle: m.cle, libelle: m.libelle, auCoffre: !!m.motif && documents.some((d) => m.motif!.test(d)), ...(groupe ? { groupe } : {}),
+    cle: m.cle, libelle: m.cle === "prix-nv" && prix ? `${m.libelle} (j'avais noté ${prix})` : m.libelle, auCoffre: !!m.motif && documents.some((d) => m.motif!.test(d)), ...(groupe ? { groupe } : {}),
   });
   if (type === "docs-appel") return DOSSIER.filter(garder).map(vers());
   if (type !== "docs-vente") return [];
@@ -241,6 +252,15 @@ const leJour = (s?: string) => {
  * l'envoi, sans changer le modèle (seul MAV modifie les modèles, 04/12).
  * `pieces` : les libellés cochés, pour les trois demandes de documents.
  */
+export const ENTETE_MANDAT = "Pour le mandat, qui nous permettra de présenter le bien à nos clients :";
+export const ENTETE_DOSSIER = "Pour la constitution du dossier :";
+
+/** « 06.30.76.83.81 », comme MAV signe (09/12). */
+const telPoints = (tel: string) => {
+  const d = tel.replace(/\D/g, "");
+  return d.length === 10 ? d.match(/../g)!.join(".") : tel;
+};
+
 export function messageProprio(
   type: TypeRelance, c: ContexteProprio,
   pieces: (string | { libelle: string; groupe?: "mandat" | "dossier" })[] = [],
@@ -305,27 +325,86 @@ export function messageProprio(
       break;
     case "docs-vente": {
       /* MAV, 09/12 : un seul e-mail, une partie pour le mandat, une pour le
-         dossier — sur le ton de ses propres messages. */
+         dossier — mot pour mot le modèle qu'il a écrit. */
       const groupe = (g: "mandat" | "dossier") => pieces
         .filter((p) => typeof p !== "string" && p.groupe === g)
         .map((p) => `- ${(p as { libelle: string }).libelle}`);
       const mandat = groupe("mandat");
       const dossier = groupe("dossier");
       objet = `Documents pour la mise en vente — ${imm}`;
-      lignes.push(`Suite à notre échange, voici les éléments dont nous aurons besoin pour la mise en vente de ${imm}.`, "");
-      if (mandat.length) {
-        lignes.push("Pour le mandat, qui nous permettra de présenter le bien à nos clients en off-market :", "", ...mandat, "");
-      }
-      if (dossier.length) {
-        lignes.push("Pour le dossier de présentation remis aux acquéreurs :", "", ...dossier, "");
-      }
+      lignes.push(`Suite à notre rendez-vous, vous trouverez ci-après les éléments dont nous aurons besoin pour la mise en vente de ${imm}.`, "");
+      if (mandat.length) lignes.push(ENTETE_MANDAT, "", ...mandat, "");
+      if (dossier.length) lignes.push(ENTETE_DOSSIER, "", ...dossier, "");
       if (!mandat.length && !dossier.length) lignes.push("- (aucune pièce cochée)", "");
-      lignes.push(envoi);
-      break;
+      lignes.push("Cordialement", "", ...(agent ? [agent] : []), "France Immeuble", ...(c.agentTel ? [telPoints(c.agentTel)] : []));
+      return { objet, corps: lignes.join("\n") };
     }
     case "dossier":
       break;
   }
   lignes.push("", "Bien cordialement,", "", ...(agent ? [agent] : []), "France Immeuble", ...(c.agentTel ? [c.agentTel] : []));
   return { objet, corps: lignes.join("\n") };
+}
+
+/* ------------------------------------------------------ Cocher une pièce */
+
+/**
+ * Une case cochée ou décochée ajoute ou retire sa ligne dans un message déjà
+ * retouché, sans toucher au reste du texte (MAV, 09/12 : « que les lignes
+ * s'ajoutent ou s'enlèvent quand je coche ou décoche »). La ligne prend sa
+ * place parmi ses voisines ; une partie qui se vide perd son titre, une partie
+ * qui renaît le retrouve.
+ */
+export function basculerPiece(
+  corps: string,
+  ordre: { libelle: string; groupe?: "mandat" | "dossier" }[],
+  piece: { libelle: string; groupe?: "mandat" | "dossier" },
+  coche: boolean,
+): string {
+  const L = corps.split("\n");
+  const ligne = (p: { libelle: string }) => `- ${p.libelle}`;
+  const entete = (g?: "mandat" | "dossier") => (g === "mandat" ? ENTETE_MANDAT : g === "dossier" ? ENTETE_DOSSIER : undefined);
+  const ici = (x: string) => L.findIndex((l) => l.trim() === x);
+  if (!coche) {
+    const i = ici(ligne(piece));
+    if (i < 0) return corps;
+    L.splice(i, 1);
+    const h = entete(piece.groupe);
+    const j = h ? ici(h) : -1;
+    if (j >= 0) {
+      let k = j + 1;
+      while (k < L.length && !L[k].trim()) k++;
+      if (!L[k]?.trim().startsWith("- ")) L.splice(j, k - j); // le titre et ses blancs
+    }
+    return L.join("\n");
+  }
+  if (ici(ligne(piece)) >= 0) return corps;
+  const memes = ordre.filter((p) => p.groupe === piece.groupe);
+  const rang = memes.findIndex((p) => p.libelle === piece.libelle);
+  for (let r = rang - 1; r >= 0; r--) {
+    const i = ici(ligne(memes[r]));
+    if (i >= 0) { L.splice(i + 1, 0, ligne(piece)); return L.join("\n"); }
+  }
+  for (let r = rang + 1; r < memes.length; r++) {
+    const i = ici(ligne(memes[r]));
+    if (i >= 0) { L.splice(i, 0, ligne(piece)); return L.join("\n"); }
+  }
+  const h = entete(piece.groupe);
+  const j = h ? ici(h) : -1;
+  if (j >= 0) {
+    let k = j + 1;
+    while (k < L.length && !L[k].trim()) k++;
+    L.splice(k, 0, ligne(piece));
+    return L.join("\n");
+  }
+  /* Rien où l'accrocher : la partie renaît avant la suivante, sinon avant la
+     formule de politesse. */
+  const vide = ici("- (aucune pièce cochée)");
+  if (vide >= 0) L.splice(vide, 1);
+  let avant = piece.groupe === "mandat" ? ici(ENTETE_DOSSIER) : -1;
+  if (avant < 0) avant = L.findIndex((l) => /^(bien )?cordialement,?$/i.test(l.trim()) || l.startsWith("Vous pouvez me les adresser"));
+  if (avant < 0) avant = L.length;
+  const bloc = h ? [h, "", ligne(piece), ""] : [ligne(piece), ""];
+  L.splice(avant, 0, ...bloc);
+  return L.join("\n");
 }

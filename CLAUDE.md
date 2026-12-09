@@ -718,6 +718,15 @@ testé), `victoire-serveur.ts`, `victoire-actions.ts`.
   gérant ou de chaque propriétaire, justificatif de propriété ; surfaces Carrez
   et loyers HC, baux, diagnostics, taxe foncière recto verso, taxe sur les
   bureaux (s'il y a des bureaux), charges annuelles, plans, photos.
+  **Le texte est celui que MAV a écrit le 09/12, mot pour mot** : « Suite à
+  notre rendez-vous, vous trouverez ci-après les éléments… », « Pour le
+  mandat, qui nous permettra de présenter le bien à nos clients : », « Pour la
+  constitution du dossier : », puis « Cordialement », nom, France Immeuble,
+  téléphone à points (06.30.76.83.81). La partie mandat finit par « Le prix
+  net vendeur dans l'état (j'avais noté 1,9 M€) » — le `prix_nv` de la fiche,
+  sans parenthèse à défaut. Une case cochée ou décochée ajoute ou retire sa
+  ligne **même dans un texte déjà retouché** (`basculerPiece`), à sa place ;
+  une partie vidée perd son titre.
 - Pièces des e-mails de documents (`piecesDemandees`) ; « après un appel »
   demande la liste du dossier. Ce qui est au
   coffre (reconnu au nom du fichier) arrive décoché. Le texte suit les cases

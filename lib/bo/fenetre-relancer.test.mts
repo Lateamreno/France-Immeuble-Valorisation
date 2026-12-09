@@ -1,4 +1,4 @@
-import { messageProprio, piecesDemandees, ranger, type FaitsBien } from "./fenetre-relancer.ts";
+import { messageProprio, basculerPiece, prixCourt, piecesDemandees, ranger, type FaitsBien } from "./fenetre-relancer.ts";
 
 let ko = 0;
 const ok = (c: boolean, q: string) => { if (!c) ko++; console.log(`${c ? "✓" : "✗"} ${q}`); };
@@ -51,8 +51,8 @@ ok(ranger(f({ statut: 6, acquereurs: { dus: 0, finales: 0, gardes: 3, auto: true
 
 console.log("\n— Les pièces —");
 const pm = piecesDemandees("docs-vente", { societe: false }, ["Acte de vente 1998.pdf"]).filter((p) => p.groupe === "mandat");
-ok(pm.map((p) => p.cle).join() === "identite,titre" && !pm[0].auCoffre && pm[1].auCoffre, "personne : pièce d'identité, et titre (au coffre)");
-ok(piecesDemandees("docs-vente", { societe: true }, []).filter((p) => p.groupe === "mandat").map((p) => p.cle).join() === "kbis,gerant,titre", "société : K-bis, identité du gérant, justificatif de propriété");
+ok(pm.map((p) => p.cle).join() === "identite,titre,prix-nv" && !pm[0].auCoffre && pm[1].auCoffre, "personne : pièce d'identité, titre (au coffre), prix net vendeur");
+ok(piecesDemandees("docs-vente", { societe: true }, []).filter((p) => p.groupe === "mandat").map((p) => p.cle).join() === "kbis,gerant,titre,prix-nv", "société : K-bis, identité du gérant, justificatif de propriété, prix net vendeur");
 ok(!piecesDemandees("docs-vente", { mandatSigne: true }, []).some((p) => p.groupe === "mandat"), "mandat signé : plus de pièces du mandat");
 const pd = piecesDemandees("docs-vente", { copro: false }, ["Etat locatif 2026.xlsx", "TF 2025.pdf"]).filter((p) => p.groupe === "dossier");
 ok(!pd.some((p) => p.cle === "reglement") && !pd.some((p) => p.cle === "taxe-bureaux"), "hors copropriété, sans bureaux : ni règlement ni taxe sur les bureaux");
@@ -73,9 +73,57 @@ const dv = messageProprio("docs-vente", ctx, [
   { libelle: "Un justificatif de propriété (attestation ou acte de vente)", groupe: "mandat" },
   { libelle: "Les baux", groupe: "dossier" },
 ]);
-ok(dv.objet.startsWith("Documents pour la mise en vente") && dv.corps.indexOf("Pour le mandat") < dv.corps.indexOf("Pour le dossier"), "un seul e-mail : la partie mandat, puis la partie dossier");
+ok(dv.objet.startsWith("Documents pour la mise en vente") && dv.corps.indexOf("Pour le mandat") < dv.corps.indexOf("Pour la constitution du dossier"), "un seul e-mail : la partie mandat, puis la partie dossier");
 ok(dv.corps.includes("- Un justificatif de propriété") && dv.corps.includes("- Les baux"), "les pièces cochées sont dans leur partie");
 const seulDossier = messageProprio("docs-vente", ctx, [{ libelle: "Les baux", groupe: "dossier" }]);
-ok(!seulDossier.corps.includes("Pour le mandat") && seulDossier.corps.includes("Pour le dossier"), "mandat signé : la seule partie dossier");
+ok(!seulDossier.corps.includes("Pour le mandat") && seulDossier.corps.includes("Pour la constitution du dossier"), "mandat signé : la seule partie dossier");
+
+console.log("\n— Le modèle de MAV (09/12) —");
+const psMav = piecesDemandees("docs-vente", { societe: true, prixNv: 1_900_000 }, []);
+ok(psMav.find((p) => p.cle === "prix-nv")?.libelle === "Le prix net vendeur dans l'état (j'avais noté 1,9 M€)", "le prix net vendeur de la fiche dans la partie mandat");
+ok(piecesDemandees("docs-vente", { societe: true }, []).find((p) => p.cle === "prix-nv")?.libelle === "Le prix net vendeur dans l'état", "sans prix sur la fiche : la ligne sans parenthèse");
+ok(prixCourt(850_000) === "850 k€" && prixCourt(2_150_000) === "2,15 M€" && prixCourt(0) === undefined, "prix courts");
+const choisies = psMav.filter((p) => ["kbis", "gerant", "titre", "prix-nv", "diagnostics", "taxe-fonciere", "plans"].includes(p.cle));
+const mav = messageProprio("docs-vente", { civilite: "Monsieur", nom: "DE SAINT BLANQUAT", ville: "La Garenne-Colombes", statut: 4, agentPrenom: "Marc-Antoine", agentNom: "Voci", agentTel: "06 30 76 83 81" }, choisies);
+const attendu = [
+  "Suite à notre rendez-vous, vous trouverez ci-après les éléments dont nous aurons besoin pour la mise en vente de votre immeuble de La Garenne-Colombes.",
+  "",
+  "Pour le mandat, qui nous permettra de présenter le bien à nos clients :",
+  "",
+  "- Le K-bis de la société",
+  "- Un justificatif d'identité du gérant",
+  "- Un justificatif de propriété (attestation ou acte de vente)",
+  "- Le prix net vendeur dans l'état (j'avais noté 1,9 M€)",
+  "",
+  "Pour la constitution du dossier :",
+  "",
+  "- Les diagnostics",
+  "- La dernière taxe foncière (recto verso)",
+  "- Les plans",
+  "",
+  "Cordialement",
+  "",
+  "Marc-Antoine Voci",
+  "France Immeuble",
+  "06.30.76.83.81",
+].join("\n");
+ok(mav.corps.endsWith(attendu), "mot pour mot le message de MAV");
+if (!mav.corps.endsWith(attendu)) console.log(mav.corps);
+
+console.log("\n— Cocher une pièce dans un texte retouché —");
+const retouche = mav.corps.replace("Suite à notre rendez-vous", "Merci pour ce rendez-vous. Suite à celui-ci");
+const sansPlans = basculerPiece(retouche, psMav, psMav.find((p) => p.cle === "plans")!, false);
+ok(!sansPlans.includes("- Les plans") && sansPlans.includes("Merci pour ce rendez-vous"), "décocher retire la seule ligne, la retouche reste");
+const avecBaux = basculerPiece(sansPlans, psMav, psMav.find((p) => p.cle === "baux")!, true);
+ok(avecBaux.indexOf("- Les baux") < avecBaux.indexOf("- Les diagnostics") && avecBaux.indexOf("- Les baux") > avecBaux.indexOf("Pour la constitution"), "cocher remet la ligne à sa place, dans sa partie");
+let vide = avecBaux;
+for (const k of ["baux", "diagnostics", "taxe-fonciere"]) vide = basculerPiece(vide, psMav, psMav.find((p) => p.cle === k)!, false);
+ok(!vide.includes("Pour la constitution du dossier"), "une partie vidée perd son titre");
+const renait = basculerPiece(vide, psMav, psMav.find((p) => p.cle === "plans")!, true);
+ok(/Pour la constitution du dossier :\n\n- Les plans\n\nCordialement/.test(renait), "une partie qui renaît retrouve son titre, avant la formule de politesse");
+let sansMandat = mav.corps;
+for (const k of ["kbis", "gerant", "titre", "prix-nv"]) sansMandat = basculerPiece(sansMandat, psMav, psMav.find((p) => p.cle === k)!, false);
+const kbis = basculerPiece(sansMandat, psMav, psMav.find((p) => p.cle === "kbis")!, true);
+ok(kbis.indexOf("Pour le mandat") < kbis.indexOf("Pour la constitution") && kbis.includes("- Le K-bis"), "la partie mandat renaît avant la partie dossier");
 
 if (ko) { console.log(`\n${ko} échec(s)`); process.exit(1); }
