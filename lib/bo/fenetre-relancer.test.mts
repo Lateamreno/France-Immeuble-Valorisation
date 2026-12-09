@@ -38,9 +38,9 @@ ok(vieille?.type === "point" && !vieille.coche, "estimation de 2022 sans répons
 ok(ranger(f({ estimationLe: ilYa(60), dernierEchangeLe: ilYa(25) }), M)?.coche === true, "estimation ancienne, dernier échange il y a 25 j : point coché");
 
 console.log("\n— Mandat et dossier —");
-ok(ranger(f({ statut: 4 }), M)?.type === "docs-mandat", "OK pour vendre : documents pour le mandat");
-ok(ranger(f({ statut: 4, messages: [{ le: ilYa(9), type: "docs-mandat" }] }), M)?.coche === false, "déjà demandés : décoché");
-ok(ranger(f({ statut: 4, mandatSigne: true }), M)?.type === "docs-dossier", "mandat signé : documents pour le dossier");
+ok(ranger(f({ statut: 4 }), M)?.type === "docs-vente", "OK pour vendre : documents pour le mandat et le dossier, une seule ligne");
+ok(ranger(f({ statut: 4, messages: [{ le: ilYa(9), type: "docs-mandat" }] }), M)?.coche === false, "déjà demandés sous l'ancien nom : décoché");
+ok(ranger(f({ statut: 4, mandatSigne: true }), M)?.type === "docs-vente", "mandat signé : la même ligne, pour le dossier");
 ok(ranger(f({ statut: 4, mandatSigne: true, avecDossier: true }), M) === null, "dossier fait : rien");
 
 console.log("\n— En vente : les acquéreurs —");
@@ -50,13 +50,16 @@ ok(d?.type === "dossier" && d.coche && d.situation.includes("9 acquéreurs") && 
 ok(ranger(f({ statut: 6, acquereurs: { dus: 0, finales: 0, gardes: 3, auto: true } }), M)?.coche === false, "seulement des gardés : décoché");
 
 console.log("\n— Les pièces —");
-const pm = piecesDemandees("docs-mandat", { societe: false }, ["Acte de vente 1998.pdf"]);
-ok(pm.map((p) => p.cle).join() === "titre,identite" && pm[0].auCoffre && !pm[1].auCoffre, "personne : titre (au coffre) et pièce d'identité");
-ok(piecesDemandees("docs-mandat", { societe: true }, []).map((p) => p.cle).join() === "titre,kbis,gerant", "société : K-bis et identité du gérant");
-const pd = piecesDemandees("docs-dossier", { copro: false }, ["Etat locatif 2026.xlsx", "TF 2025.pdf"]);
-ok(!pd.some((p) => p.cle === "reglement"), "hors copropriété : ni règlement ni AG");
+const pm = piecesDemandees("docs-vente", { societe: false }, ["Acte de vente 1998.pdf"]).filter((p) => p.groupe === "mandat");
+ok(pm.map((p) => p.cle).join() === "identite,titre" && !pm[0].auCoffre && pm[1].auCoffre, "personne : pièce d'identité, et titre (au coffre)");
+ok(piecesDemandees("docs-vente", { societe: true }, []).filter((p) => p.groupe === "mandat").map((p) => p.cle).join() === "kbis,gerant,titre", "société : K-bis, identité du gérant, justificatif de propriété");
+ok(!piecesDemandees("docs-vente", { mandatSigne: true }, []).some((p) => p.groupe === "mandat"), "mandat signé : plus de pièces du mandat");
+const pd = piecesDemandees("docs-vente", { copro: false }, ["Etat locatif 2026.xlsx", "TF 2025.pdf"]).filter((p) => p.groupe === "dossier");
+ok(!pd.some((p) => p.cle === "reglement") && !pd.some((p) => p.cle === "taxe-bureaux"), "hors copropriété, sans bureaux : ni règlement ni taxe sur les bureaux");
 ok(pd.find((p) => p.cle === "etat-locatif")?.auCoffre === true && pd.find((p) => p.cle === "taxe-fonciere")?.auCoffre === true, "état locatif et taxe foncière reconnus au coffre");
-ok(piecesDemandees("docs-dossier", { copro: true }, []).some((p) => p.cle === "pv-ag"), "copropriété : PV d'AG demandé");
+ok(piecesDemandees("docs-vente", { copro: true }, []).some((p) => p.cle === "pv-ag"), "copropriété : PV d'AG demandé");
+ok(piecesDemandees("docs-vente", { bureaux: true }, []).some((p) => p.cle === "taxe-bureaux"), "bureaux : taxe sur les bureaux demandée");
+ok(piecesDemandees("docs-appel", {}, []).every((p) => !p.groupe), "après un appel : la liste du dossier, sans parties");
 
 console.log("\n— Les messages —");
 const ctx = { civilite: "Madame", nom: "MARTIN", ville: "Sens", statut: 3, agentPrenom: "Romain", agentNom: "VOCI", agentTel: "06 00 00 00 00", estimationLe: "2026-12-01T10:00:00Z" };
@@ -66,7 +69,13 @@ ok(m1.corps.startsWith("Bonjour Madame Martin,") && m1.corps.includes("le 1er d�
 ok(messageProprio("avis", { ...ctx, n: 2 }).objet.startsWith("Re : "), "la 2e en « Re : »");
 ok(!/class|archiv|dernière fois/i.test(messageProprio("avis", { ...ctx, n: 3 }).corps), "la 3e ne ferme pas la porte");
 ok(messageProprio("point", { ...ctx, statut: 6 }).objet === "La commercialisation de votre immeuble de Sens", "point en vente : la commercialisation");
-const dm = messageProprio("docs-mandat", ctx, ["Acte de propriété ou attestation de propriété"]);
-ok(dm.corps.includes("- Acte de propriété") && dm.objet.startsWith("Documents pour le mandat"), "la liste cochée est dans le message");
+const dv = messageProprio("docs-vente", ctx, [
+  { libelle: "Un justificatif de propriété (attestation ou acte de vente)", groupe: "mandat" },
+  { libelle: "Les baux", groupe: "dossier" },
+]);
+ok(dv.objet.startsWith("Documents pour la mise en vente") && dv.corps.indexOf("Pour le mandat") < dv.corps.indexOf("Pour le dossier"), "un seul e-mail : la partie mandat, puis la partie dossier");
+ok(dv.corps.includes("- Un justificatif de propriété") && dv.corps.includes("- Les baux"), "les pièces cochées sont dans leur partie");
+const seulDossier = messageProprio("docs-vente", ctx, [{ libelle: "Les baux", groupe: "dossier" }]);
+ok(!seulDossier.corps.includes("Pour le mandat") && seulDossier.corps.includes("Pour le dossier"), "mandat signé : la seule partie dossier");
 
 if (ko) { console.log(`\n${ko} échec(s)`); process.exit(1); }

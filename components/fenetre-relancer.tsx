@@ -1,5 +1,7 @@
 "use client";
 
+import React from "react";
+
 // La fenêtre « Relancer » du tableau de bord (CLAUDE.md §7.7, maquette validée
 // par MAV le 04/12). Étape 1 : une colonne par message type, chaque bien rangé
 // d'office, coché ou non ; l'agent coche, décoche, change de colonne. Étape 2 :
@@ -73,7 +75,7 @@ export function FenetreRelancer({ agentSlug, seul, onFermer }: {
   /* -------------------------------------------- Les messages, à la demande */
   const signataire = donnees?.expediteur;
   const piecesDe = (l: LigneRelancer, type: TypeRelance) =>
-    piecesDemandees(type, { copro: l.copro, societe: l.proprio?.societe }, l.documents);
+    piecesDemandees(type, { copro: l.copro, societe: l.proprio?.societe, bureaux: l.bureaux, mandatSigne: l.mandatSigne }, l.documents);
   const piecesCochees = (l: LigneRelancer, type: TypeRelance) =>
     pieces[`${l.id}|${type}`] ?? new Set(piecesDe(l, type).filter((p) => !p.auCoffre).map((p) => p.cle));
   const texteGenere = (l: LigneRelancer, type: TypeRelance): Texte => {
@@ -81,7 +83,7 @@ export function FenetreRelancer({ agentSlug, seul, onFermer }: {
     return messageProprio(type, {
       civilite: l.proprio?.civilite, nom: l.proprio?.nomFamille, ville: l.ville, statut: l.statut,
       agentPrenom: signataire?.nom, agentTel: signataire?.tel, estimationLe: l.estimationLe, n: l.avisN,
-    }, piecesDe(l, type).filter((p) => coches.has(p.cle)).map((p) => p.libelle));
+    }, piecesDe(l, type).filter((p) => coches.has(p.cle)).map((p) => ({ libelle: p.libelle, groupe: p.groupe })));
   };
   const cle = (l: LigneRelancer) => `${l.id}|${choix[l.id]?.type}`;
   const texteDe = (l: LigneRelancer) => textes[cle(l)] ?? texteGenere(l, choix[l.id].type);
@@ -256,8 +258,12 @@ export function FenetreRelancer({ agentSlug, seul, onFermer }: {
                 {!l.proprio?.email && <div className="rlc-alerte">Pas d&apos;adresse e-mail du propriétaire : ce message ne partira pas.</div>}
                 {ps.length > 0 && (
                   <div className="rlc-pieces">
-                    {ps.map((p) => (
-                      <label key={p.cle}>
+                    {ps.map((p, i) => (
+                      <React.Fragment key={p.cle}>
+                      {p.groupe && p.groupe !== ps[i - 1]?.groupe && (
+                        <div className="rlc-pieces-groupe">{p.groupe === "mandat" ? "Pour le mandat" : "Pour le dossier"}</div>
+                      )}
+                      <label>
                         <input type="checkbox" checked={coches.has(p.cle)} onChange={(e) => {
                           const s = new Set(coches);
                           if (e.target.checked) s.add(p.cle); else s.delete(p.cle);
@@ -267,6 +273,7 @@ export function FenetreRelancer({ agentSlug, seul, onFermer }: {
                         }} />
                         {p.libelle}{p.auCoffre && <span className="rlc-coffre">déjà au coffre</span>}
                       </label>
+                      </React.Fragment>
                     ))}
                   </div>
                 )}

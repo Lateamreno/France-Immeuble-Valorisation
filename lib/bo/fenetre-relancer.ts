@@ -12,15 +12,21 @@
 // pour les acquéreurs, à la 4e relance d'un dossier (colonne « Dossier envoyé »).
 import { nomPropre, salutation } from "./victoire";
 
-export type TypeRelance = "dossier" | "point" | "avis" | "docs-appel" | "docs-mandat" | "docs-dossier";
+export type TypeRelance = "dossier" | "point" | "avis" | "docs-appel" | "docs-vente";
+
+/* MAV, 09/12 : « pour les messages à envoyer sur mandat et dossier, en général
+   c'est un seul e-mail qui fait les deux ». Les deux lignes « Documents pour le
+   mandat » et « Documents pour le dossier » n'en font plus qu'une, et l'e-mail
+   a deux parties. Les messages déjà partis sous les anciens noms comptent
+   comme celle-ci. */
+const ANCIENS_DOCS = new Set(["docs-mandat", "docs-dossier"]);
 
 export const TYPES_RELANCE: { k: TypeRelance; titre: string; desc: string; pour: "acquereurs" | "proprietaire" }[] = [
   { k: "dossier", titre: "Dossier envoyé, sans réponse", desc: "Acquéreurs relancés à J+2, +2, +3, +4 ouvrés ; la 4e demande si l'on peut classer.", pour: "acquereurs" },
   { k: "avis", titre: "Avis sur l'estimation", desc: "Estimation envoyée, pas de retour : J+2, J+7, J+15.", pour: "proprietaire" },
   { k: "point", titre: "Faire le point", desc: "Propriétaire sans nouvelles depuis un moment.", pour: "proprietaire" },
   { k: "docs-appel", titre: "Documents à réunir (après un appel)", desc: "Ce qu'il faut pour étudier l'immeuble.", pour: "proprietaire" },
-  { k: "docs-mandat", titre: "Documents pour le mandat", desc: "OK pour vendre, mandat à préparer.", pour: "proprietaire" },
-  { k: "docs-dossier", titre: "Documents pour le dossier", desc: "Mandat signé, dossier de vente à monter.", pour: "proprietaire" },
+  { k: "docs-vente", titre: "Documents pour le mandat et le dossier", desc: "OK pour vendre : un e-mail, une partie pour le mandat, une pour le dossier.", pour: "proprietaire" },
 ];
 
 export const titreType = (k: TypeRelance) => TYPES_RELANCE.find((t) => t.k === k)?.titre ?? k;
@@ -42,7 +48,7 @@ export type Phase = "estimation" | "mandat" | "vente";
 export const phaseDe = (statut: number): Phase => (statut >= 5 ? "vente" : statut === 4 ? "mandat" : "estimation");
 
 /** Un message déjà parti au propriétaire depuis la fenêtre (fiche : `relances_proprio`). */
-export type MessageProprio = { le: string; type: TypeRelance; objet?: string; par?: string };
+export type MessageProprio = { le: string; type: TypeRelance | "docs-mandat" | "docs-dossier"; objet?: string; par?: string };
 
 export type FaitsBien = {
   statut: number;
@@ -73,7 +79,8 @@ const pl = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 
 /** Les messages d'un type partis depuis une date. */
 export const messagesDepuis = (m: MessageProprio[], type: TypeRelance, depuis?: number) =>
-  m.filter((x) => x.type === type && (depuis === undefined || (t(x.le) ?? 0) >= depuis));
+  m.filter((x) => (x.type === type || (type === "docs-vente" && ANCIENS_DOCS.has(x.type)))
+    && (depuis === undefined || (t(x.le) ?? 0) >= depuis));
 
 /**
  * La colonne que le BO suggère pour un bien, cochée ou non, et la ligne qui
@@ -102,13 +109,12 @@ export function ranger(f: FaitsBien, maintenant: number): Rangement | null {
   const peut = !auRepos && !!f.proprioEmail;
 
   if (st === 4) {
-    if (f.mandatSigne) {
-      if (f.avecDossier) return null;
-      const deja = messagesDepuis(f.messages, "docs-dossier").length;
-      return { type: "docs-dossier", coche: peut && !deja, situation: `Mandat signé, dossier à monter${deja ? ", documents déjà demandés" : ""}${repos}${sansMail}` };
-    }
-    const deja = messagesDepuis(f.messages, "docs-mandat").length;
-    return { type: "docs-mandat", coche: peut && !deja, situation: `OK pour vendre, mandat à préparer${deja ? ", documents déjà demandés" : ""}${repos}${sansMail}` };
+    if (f.mandatSigne && f.avecDossier) return null;
+    const deja = messagesDepuis(f.messages, "docs-vente").length;
+    return {
+      type: "docs-vente", coche: peut && !deja,
+      situation: `${f.mandatSigne ? "Mandat signé, dossier à monter" : "OK pour vendre, mandat et dossier à préparer"}${deja ? ", documents déjà demandés" : ""}${repos}${sansMail}`,
+    };
   }
 
   /* Statut 3 : estimé. */
@@ -149,54 +155,64 @@ const duree = (j: number) => (j < 60 ? pl(j, "jour") : j < 730 ? `${Math.round(j
 
 /* ------------------------------------------------------ Les pièces */
 
-export type Piece = { cle: string; libelle: string; auCoffre: boolean };
+export type Piece = { cle: string; libelle: string; auCoffre: boolean; groupe?: "mandat" | "dossier" };
 
-type Modele = { cle: string; libelle: string; motif?: RegExp; seulement?: "copro" | "societe" | "personne" };
+type Modele = { cle: string; libelle: string; motif?: RegExp; seulement?: "copro" | "societe" | "personne" | "bureaux" };
 
-/* MAV, 04/12 : « Mandat : acte ou attestation de propriété ; pièce d'identité
-   de chaque propriétaire, ou K-bis et pièce d'identité du gérant. » */
+/* MAV, 04/12, reformulé le 09/12 sur ses propres e-mails : « Kbis de la
+   société ; justificatif d'identité du gérant ; justificatif de propriété
+   (attestation ou acte de vente) ». */
 const MANDAT: Modele[] = [
-  { cle: "titre", libelle: "Acte de propriété ou attestation de propriété", motif: /acte\s+(de\s+)?(propri|vente|notari|authentique)|attestation\s+de\s+propri|titre\s+de\s+propri/i },
-  { cle: "identite", libelle: "Pièce d'identité de chaque propriétaire", motif: /identit|\bcni\b|passeport/i, seulement: "personne" },
-  { cle: "kbis", libelle: "K-bis de la société", motif: /k-?\s?bis/i, seulement: "societe" },
-  { cle: "gerant", libelle: "Pièce d'identité du gérant", motif: /identit|\bcni\b|passeport/i, seulement: "societe" },
+  { cle: "kbis", libelle: "Le K-bis de la société", motif: /k-?\s?bis/i, seulement: "societe" },
+  { cle: "gerant", libelle: "Un justificatif d'identité du gérant", motif: /identit|\bcni\b|passeport/i, seulement: "societe" },
+  { cle: "identite", libelle: "Un justificatif d'identité de chaque propriétaire", motif: /identit|\bcni\b|passeport/i, seulement: "personne" },
+  { cle: "titre", libelle: "Un justificatif de propriété (attestation ou acte de vente)", motif: /acte\s+(de\s+)?(propri|vente|notari|authentique)|attestation\s+de\s+propri|titre\s+de\s+propri/i },
 ];
 
-/* MAV, 04/12 : « Dossier : état locatif à jour (surface, typologie, loyer hors
-   charges) ; baux idéalement ; dernière taxe foncière ; plans et diagnostics
-   idéalement ; photos intérieures, extérieures, parties communes ; dernières
-   quittances s'ils en ont ; en copropriété, règlement, dernier PV d'AG,
-   dernier appel de fonds, idéalement dernière régularisation. » */
+/* MAV, 04/12, complété le 09/12 par ses propres e-mails (taxe sur les bureaux,
+   charges annuelles, photos prises lors d'une visite). */
 const DOSSIER: Modele[] = [
-  { cle: "etat-locatif", libelle: "L'état locatif à jour : surface, typologie et loyer hors charges de chaque lot", motif: /[ée]tat\s+locatif/i },
-  { cle: "baux", libelle: "Les baux, idéalement", motif: /\bbaux\b|\bbail\b/i },
-  { cle: "taxe-fonciere", libelle: "La dernière taxe foncière", motif: /taxe\s+fonci|\btf\s?20\d\d/i },
-  { cle: "plans", libelle: "Les plans et les diagnostics, idéalement", motif: /\bplans?\b|diagnostic|\bdpe\b|amiante|plomb/i },
-  { cle: "photos", libelle: "Des photos intérieures, extérieures et des parties communes" },
+  { cle: "etat-locatif", libelle: "Les surfaces Carrez et le loyer hors charges de chaque lot", motif: /[ée]tat\s+locatif/i },
+  { cle: "baux", libelle: "Les baux", motif: /\bbaux\b|\bbail\b/i },
+  { cle: "diagnostics", libelle: "Les diagnostics", motif: /diagnostic|\bdpe\b|\bddt\b|amiante|plomb/i },
+  { cle: "taxe-fonciere", libelle: "La dernière taxe foncière (recto verso)", motif: /taxe\s+fonci|\btf\s?20\d\d/i },
+  { cle: "taxe-bureaux", libelle: "La dernière taxe sur les bureaux", motif: /taxe\s+(sur\s+les\s+)?bureau|\btb\s?20\d\d/i, seulement: "bureaux" },
+  { cle: "charges", libelle: "Idéalement, le montant des charges annuelles (eau, électricité, entretien, nettoyage…)" },
+  { cle: "plans", libelle: "Les plans", motif: /\bplans?\b/i },
+  { cle: "photos", libelle: "Des photos (que nous pouvons aussi prendre lors d'une visite, si les lots occupés se visitent)" },
   { cle: "quittances", libelle: "Les dernières quittances, si vous en avez", motif: /quittance/i },
   { cle: "reglement", libelle: "Le règlement de copropriété", motif: /r[èe]glement\s+de\s+copro|état\s+descriptif|\bEDD\b/i, seulement: "copro" },
   { cle: "pv-ag", libelle: "Le dernier procès-verbal d'assemblée générale", motif: /\bpv\b|proc[èe]s[\s-]verbal|assembl[ée]e\s+g[ée]n[ée]rale|\bAGO?\b/i, seulement: "copro" },
   { cle: "appel-fonds", libelle: "Le dernier appel de fonds", motif: /appel\s+de\s+fonds/i, seulement: "copro" },
-  { cle: "regularisation", libelle: "La dernière régularisation des charges, idéalement", motif: /r[ée]gularisation/i, seulement: "copro" },
+  { cle: "regularisation", libelle: "Idéalement, la dernière régularisation des charges", motif: /r[ée]gularisation/i, seulement: "copro" },
 ];
 
 /**
  * Les pièces à demander, dans l'ordre de MAV. Ce qui est déjà au coffre (reconnu
  * au nom du fichier) arrive décoché — MAV, 04/12. « Après un appel » demande
- * ce qu'il faut pour étudier l'immeuble : la liste du dossier.
+ * ce qu'il faut pour étudier l'immeuble : la liste du dossier. « Mandat et
+ * dossier » réunit les deux listes, chacune dans sa partie ; le mandat déjà
+ * signé, il ne reste que le dossier.
  */
 export function piecesDemandees(
   type: TypeRelance,
-  bien: { copro?: boolean; societe?: boolean },
+  bien: { copro?: boolean; societe?: boolean; bureaux?: boolean; mandatSigne?: boolean },
   documents: string[],
 ): Piece[] {
-  const liste = type === "docs-mandat" ? MANDAT : type === "docs-dossier" || type === "docs-appel" ? DOSSIER : [];
-  return liste
-    .filter((m) => !m.seulement
-      || (m.seulement === "copro" && bien.copro)
-      || (m.seulement === "societe" && bien.societe)
-      || (m.seulement === "personne" && !bien.societe))
-    .map((m) => ({ cle: m.cle, libelle: m.libelle, auCoffre: !!m.motif && documents.some((d) => m.motif!.test(d)) }));
+  const garder = (m: Modele) => !m.seulement
+    || (m.seulement === "copro" && bien.copro)
+    || (m.seulement === "societe" && bien.societe)
+    || (m.seulement === "personne" && !bien.societe)
+    || (m.seulement === "bureaux" && bien.bureaux);
+  const vers = (groupe?: "mandat" | "dossier") => (m: Modele): Piece => ({
+    cle: m.cle, libelle: m.libelle, auCoffre: !!m.motif && documents.some((d) => m.motif!.test(d)), ...(groupe ? { groupe } : {}),
+  });
+  if (type === "docs-appel") return DOSSIER.filter(garder).map(vers());
+  if (type !== "docs-vente") return [];
+  return [
+    ...(bien.mandatSigne ? [] : MANDAT.filter(garder).map(vers("mandat"))),
+    ...DOSSIER.filter(garder).map(vers("dossier")),
+  ];
 }
 
 /* ------------------------------------------------------ Les messages */
@@ -225,15 +241,20 @@ const leJour = (s?: string) => {
  * l'envoi, sans changer le modèle (seul MAV modifie les modèles, 04/12).
  * `pieces` : les libellés cochés, pour les trois demandes de documents.
  */
-export function messageProprio(type: TypeRelance, c: ContexteProprio, pieces: string[] = []): { objet: string; corps: string } {
+export function messageProprio(
+  type: TypeRelance, c: ContexteProprio,
+  pieces: (string | { libelle: string; groupe?: "mandat" | "dossier" })[] = [],
+): { objet: string; corps: string } {
   const ville = c.ville?.trim();
   const imm = `votre immeuble${ville ? ` de ${ville}` : ""}`;
   const agent = [c.agentPrenom, c.agentNom].filter(Boolean).map((x) => nomPropre(String(x))).join(" ").trim();
   const lignes: string[] = [salutation(c), ""];
   let objet = `${imm.charAt(0).toUpperCase()}${imm.slice(1)}`;
+  const libelles = pieces.map((p) => (typeof p === "string" ? p : p.libelle));
+  const envoi = "Vous pouvez me les adresser en réponse à ce message, en pièces jointes ou par un lien de téléchargement.";
   const liste = () => {
-    lignes.push(...(pieces.length ? pieces.map((p) => `- ${p}`) : ["- (aucune pièce cochée)"]), "");
-    lignes.push("Vous pouvez me les adresser en réponse à ce message, en pièces jointes ou par un lien de téléchargement.");
+    lignes.push(...(libelles.length ? libelles.map((p) => `- ${p}`) : ["- (aucune pièce cochée)"]), "");
+    lignes.push(envoi);
   };
   switch (type) {
     case "avis": {
@@ -282,16 +303,26 @@ export function messageProprio(type: TypeRelance, c: ContexteProprio, pieces: st
       lignes.push(`Suite à notre échange téléphonique, voici les documents qui me permettront d'étudier ${imm} :`, "");
       liste();
       break;
-    case "docs-mandat":
-      objet = `Documents pour le mandat — ${imm}`;
-      lignes.push(`Pour préparer le mandat de vente de ${imm}, pourriez-vous me transmettre les documents suivants :`, "");
-      liste();
+    case "docs-vente": {
+      /* MAV, 09/12 : un seul e-mail, une partie pour le mandat, une pour le
+         dossier — sur le ton de ses propres messages. */
+      const groupe = (g: "mandat" | "dossier") => pieces
+        .filter((p) => typeof p !== "string" && p.groupe === g)
+        .map((p) => `- ${(p as { libelle: string }).libelle}`);
+      const mandat = groupe("mandat");
+      const dossier = groupe("dossier");
+      objet = `Documents pour la mise en vente — ${imm}`;
+      lignes.push(`Suite à notre échange, voici les éléments dont nous aurons besoin pour la mise en vente de ${imm}.`, "");
+      if (mandat.length) {
+        lignes.push("Pour le mandat, qui nous permettra de présenter le bien à nos clients en off-market :", "", ...mandat, "");
+      }
+      if (dossier.length) {
+        lignes.push("Pour le dossier de présentation remis aux acquéreurs :", "", ...dossier, "");
+      }
+      if (!mandat.length && !dossier.length) lignes.push("- (aucune pièce cochée)", "");
+      lignes.push(envoi);
       break;
-    case "docs-dossier":
-      objet = `Documents pour le dossier de vente — ${imm}`;
-      lignes.push(`Pour monter le dossier de présentation de ${imm}, qui sera remis aux acquéreurs, pourriez-vous me transmettre les documents suivants :`, "");
-      liste();
-      break;
+    }
     case "dossier":
       break;
   }

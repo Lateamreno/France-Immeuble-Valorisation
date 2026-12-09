@@ -61,6 +61,9 @@ export type LigneRelancer = {
   rangement: Rangement | null;
   proprio?: { contactId: string; nom: string; email?: string; civilite?: string; nomFamille?: string; societe: boolean };
   copro: boolean;
+  /** Pour la liste des pièces (09/12) : mandat déjà signé, lots de bureaux. */
+  mandatSigne: boolean;
+  bureaux: boolean;
   /** Noms des pièces au coffre, pour décocher ce qu'on a déjà. */
   documents: string[];
   estimationLe?: string;
@@ -223,6 +226,8 @@ export async function donneesRelancer(agentId: string | undefined, seul?: string
         societe: !!(S(owner.entreprise_siren) || S(owner.entreprise_nom)),
       } : undefined,
       copro: im.en_copropriete === true,
+      mandatSigne: mandatSigne.has(id),
+      bureaux: Array.isArray(im.Destinations) && (im.Destinations as unknown[]).some((d) => /bureau/i.test(String(d))),
       documents: documents.get(id) ?? [],
       estimationLe,
       avisN: Math.min(3, messagesDepuis(messages, "avis", envoi).length + 1),
