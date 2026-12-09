@@ -10309,3 +10309,6 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 .ptl-dpe-l label { display: inline-flex; align-items: center; gap: 6px; }
 .ptl-dpe-l input { width: 90px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; }
 .ptl-dpe-l select { padding: 3px 6px; border: 1px solid var(--line); border-radius: 4px; }
+
+/* Fenêtre « Relancer » : les deux parties de « Documents pour le mandat et le dossier » (09/12) */
+.rlc-pieces-groupe { font-weight: 600; font-size: 12px; margin: 6px 0 2px; color: var(--slate, #333); width: 100%; }

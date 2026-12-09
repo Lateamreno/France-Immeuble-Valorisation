@@ -352,8 +352,7 @@ export function Card({
                   {([
                     ["point", "Faire le point"],
                     ...((c.statutNum ?? 0) >= 3 ? [["avis", "Son avis sur l'estimation"]] : []),
-                    ["docs-mandat", "Documents pour le mandat"],
-                    ...((c.statutNum ?? 0) === 4 ? [["docs-dossier", "Documents pour le dossier"]] : []),
+                    ["docs-vente", "Documents pour le mandat et le dossier"],
                     ["docs-appel", "Documents à réunir (après un appel)"],
                   ] as [TypeRelance, string][]).map(([k, lib]) => (
                     <button key={k} type="button" className="sous" onClick={() => { setMenu(false); setMessage(k); }}>{lib}</button>

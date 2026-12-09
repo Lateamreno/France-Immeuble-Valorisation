@@ -708,8 +708,18 @@ testé), `victoire-serveur.ts`, `victoire-actions.ts`.
   propriétaire à qui l'on a écrit depuis moins de 5 jours n'est pas coché.
   Relances automatiques allumées : la fenêtre ne montre pas ce qu'elles
   envoient (dossiers partis depuis l'allumage), pour ne pas doubler.
-- Pièces des trois e-mails de documents (`piecesDemandees`, listes de MAV du
-  04/12) ; « après un appel » demande la liste du dossier. Ce qui est au
+- **Mandat et dossier : une seule ligne, un seul e-mail (MAV, 09/12)** —
+  « en général c'est un seul e-mail qui fait les deux ». La colonne et le menu
+  disent « Documents pour le mandat et le dossier » (`docs-vente`) ; l'e-mail
+  a deux parties, « Pour le mandat » puis « Pour le dossier », sur le ton des
+  e-mails de MAV ; mandat déjà signé, il ne reste que la partie dossier. Les
+  messages partis sous les anciens noms (`docs-mandat`, `docs-dossier`)
+  comptent comme celui-ci. Listes reprises de ses e-mails : K-bis, identité du
+  gérant ou de chaque propriétaire, justificatif de propriété ; surfaces Carrez
+  et loyers HC, baux, diagnostics, taxe foncière recto verso, taxe sur les
+  bureaux (s'il y a des bureaux), charges annuelles, plans, photos.
+- Pièces des e-mails de documents (`piecesDemandees`) ; « après un appel »
+  demande la liste du dossier. Ce qui est au
   coffre (reconnu au nom du fichier) arrive décoché. Le texte suit les cases
   tant qu'il n'est pas retouché. Les modèles sont dans le code : **seul MAV
   les change** (par une demande, pas d'éditeur de modèles pour l'instant).
