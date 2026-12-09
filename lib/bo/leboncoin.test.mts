@@ -106,13 +106,19 @@ test("les photos : une seule principale, la première", () => {
   assert.ok(m.every((x: any) => x.type === 1));
 });
 
-test("le DPE : la meilleure lettre dans la case, le détail de chaque lot dans le texte, sans lettre GES", () => {
+test("le DPE : case vide par défaut (MAV, 09/12), le détail de chaque lot dans le texte", () => {
   const a = construire(charge());
-  assert.deepEqual((a.corps as Record<string, any>).ad.real_estate.energy_performance_diagnostic, { energy_rate_label: "D", is_dpe_subject: true });
+  assert.equal((a.corps as Record<string, any>).ad.real_estate.energy_performance_diagnostic, undefined);
   const texte = (a.corps as Record<string, any>).ad.body as string;
   assert.match(texte, /DPE D/); assert.match(texte, /DPE E/); assert.match(texte, /DPE F/);
   assert.match(texte, /consommation énergétique excessive : classe F/);
-  assert.ok(a.remarques.some((r) => /de D à F/.test(r)));
+  assert.ok(a.remarques.some((r) => /de D à F/.test(r) && /reste vide/.test(r)));
+});
+
+test("le DPE saisi pour l'annonce part, lettre et valeur, DPE et GES", () => {
+  const a = construire(charge(), { dpe: { classe: "C", conso: 160, ges_classe: "B", ges: 9 } });
+  assert.deepEqual((a.corps as Record<string, any>).ad.real_estate.energy_performance_diagnostic,
+    { energy_rate_label: "C", energy_rate_value: 160, is_dpe_subject: true, ges_label: "B", ges_value: 9 });
 });
 
 test("un local commercial en copropriété : catégorie 4, conforme, sans pourcentage ni prix hors honoraires", () => {

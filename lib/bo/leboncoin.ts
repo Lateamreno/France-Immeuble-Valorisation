@@ -11,6 +11,7 @@
  * texte qui les porte, et la première photo. Lecture de leur documentation :
  * `docs/PORTAILS-LEBONCOIN.md`.
  */
+import { energieLeboncoin, lireDpeAnnonce, resumeDpe } from "./dpe-annonce";
 import type { ChargeUtile, LotAnnonce } from "../diffusion";
 import { chiffresAnnonce } from "./portails";
 
@@ -40,6 +41,8 @@ export type OptionsLeboncoin = {
   rue?: string;
   mandat?: { numero?: string; regime?: "simple" | "semi_exclusif" | "exclusif" };
   reglages: ReglagesLeboncoin;
+  /** Le DPE saisi par l'agent pour la case de l'annonce (MAV, 09/12). */
+  dpe?: unknown;
 };
 
 export type TypeLeboncoin = {
@@ -177,14 +180,23 @@ export function annonceLeboncoin(c: ChargeUtile, annonce: { titre: string; texte
   if (enCopro && premier?.etage !== undefined && premier.etage >= 0 && premier.etage <= 99) details.floor_number = premier.etage;
   if (Object.keys(details).length) real_estate.details = details;
 
-  /* Une seule case pour tout le bien : la MEILLEURE lettre des lots, décision
-     de MAV du 01/12 ; le texte donne le DPE de chaque lot, et la mention des
-     logements F et G. Sans la valeur des émissions, pas de lettre GES
-     (Leboncoin exige la valeur dès qu'il y a la lettre). */
-  if (ch.dpe) {
-    real_estate.energy_performance_diagnostic = { energy_rate_label: ch.dpe.meilleur, is_dpe_subject: true };
-    if (ch.dpe.meilleur !== ch.dpe.pire)
-      remarques.push(`Les lots vont de ${ch.dpe.meilleur} à ${ch.dpe.pire} : la case DPE de Leboncoin porte ${ch.dpe.meilleur}, la meilleure ; le texte détaille chaque lot.`);
+  /* MAV, 09/12 (revirement du 01/12, qui mettait la meilleure lettre des
+     lots) : la case DPE reste VIDE par défaut, comme chez SeLoger ; le texte
+     donne le DPE de chaque lot et la mention des logements F et G. L'agent
+     peut la remplir lui-même, lettre + valeur, quand un DPE vaut pour tout le
+     bien. */
+  const saisi = lireDpeAnnonce(o.dpe);
+  const energie = energieLeboncoin(saisi);
+  if (saisi.incomplet.length) remarques.push(`DPE de l'annonce incomplet, rien ne part dans la case : il manque ${saisi.incomplet.join(" et ")}.`);
+  if (energie) {
+    real_estate.energy_performance_diagnostic = energie;
+    remarques.push(`La case DPE de Leboncoin porte le DPE saisi pour l'annonce : ${resumeDpe(saisi)}.`);
+  } else if (ch.dpe) {
+    remarques.push(
+      ch.dpe.meilleur !== ch.dpe.pire
+        ? `Les lots vont de ${ch.dpe.meilleur} à ${ch.dpe.pire} : la case DPE de Leboncoin reste vide ; le texte détaille chaque lot.`
+        : `DPE ${ch.dpe.meilleur} : la case DPE de Leboncoin reste vide ; le texte le donne.`,
+    );
   } else if (hab.length) {
     manques.push("La classe énergie (DPE) des logements.");
   }

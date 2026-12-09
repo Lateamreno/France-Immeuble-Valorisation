@@ -176,8 +176,9 @@ le message de Leboncoin, l'agent corrige et renvoie — l'annonce est alors recr
   revient à « Autre ». Une annonce envoyée avant le 04/12 garde « Autre » jusqu'à sa mise à jour.
 - **La rue part, sans numéro ni point sur la carte** (`LBC_LIEU=ville` pour s'en tenir à la
   commune).
-- **DPE** : la case unique porte la **meilleure** lettre des lots ; le texte détaille le DPE
-  de chaque lot et garde la mention des logements F et G.
+- **DPE (MAV, 09/12, revirement du 01/12)** : la case reste **vide par défaut** ; le texte
+  détaille le DPE de chaque lot. L'agent peut la remplir sur la fiche (lettre + valeur, DPE et
+  GES : `energy_rate_label` / `energy_rate_value`, `ges_label` / `ges_value`).
 - **Biens vendus** : le prix réel s'affiche, la rue part. Pour un immeuble, le type reste
   bloqué : leur liste (maison, appartement, terrain, bureau) n'a pas « autre ».
 

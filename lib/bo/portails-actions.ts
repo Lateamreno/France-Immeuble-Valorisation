@@ -10,7 +10,8 @@ import type { Blocage } from "@/lib/diffusion";
 import { authActive, compteCourant, estDirection } from "@/lib/auth/comptes";
 import { PORTAILS, type AnnoncePortail, type Portail } from "./portails";
 import { enLigne, lectureNote, libelleStatut, tauxContact, type PublicationPortail, type TonEtat } from "./portails-etat";
-import { actualiser, ecrireMemoire, preparerPortails, publier, releverPortails, retirer, type Envoi, type ResultatPortail } from "./portails-serveur";
+import type { DpeAnnonce } from "./dpe-annonce";
+import { actualiser, ecrireDpeAnnonce, ecrireMemoire, preparerPortails, publier, releverPortails, retirer, type Envoi, type ResultatPortail } from "./portails-serveur";
 import { abonnerRetoursSeLoger, essaiLeboncoin, essaiSeLoger, retirerEssaiLeboncoin, verifierLeboncoin } from "./portails-essai";
 
 export type ApercuPortail = {
@@ -45,7 +46,7 @@ export type ApercuPortail = {
 
 export type ApercuPortails =
   | { ok: false; message: string }
-  | { ok: true; blocages: Blocage[]; droit: { ok: boolean; motif?: string }; photo: boolean; portails: ApercuPortail[] };
+  | { ok: true; blocages: Blocage[]; droit: { ok: boolean; motif?: string }; photo: boolean; portails: ApercuPortail[]; dpe: DpeAnnonce | null };
 
 export async function apercuPortails(immeubleId: string): Promise<ApercuPortails> {
   const prep = await preparerPortails(immeubleId);
@@ -53,6 +54,7 @@ export async function apercuPortails(immeubleId: string): Promise<ApercuPortails
   return {
     ok: true,
     blocages: prep.blocages,
+    dpe: prep.dpe,
     droit: prep.droit,
     photo: prep.photo,
     portails: prep.portails.map((p) => {
@@ -102,6 +104,22 @@ export async function cocherPortail(immeubleId: string, portail: Portail, coche:
   const q = await qui();
   if (!q.ok) return q;
   await ecrireMemoire(immeubleId, portail, (m) => ({ ...m, coche }), { par: q.nom, texte: coche ? "case cochée" : "case décochée" });
+  revalidatePath(`/bien/${immeubleId}`);
+  return { ok: true as const };
+}
+
+/** Le DPE de la case des annonces (MAV, 09/12) : lettre + valeur, ou rien.
+ *  `null` vide la case. Une annonce déjà en ligne ne change qu'à sa mise à jour. */
+export async function enregistrerDpeAnnonce(immeubleId: string, d: DpeAnnonce | null) {
+  const q = await qui();
+  if (!q.ok) return q;
+  const propre = d && (d.classe || d.conso !== undefined || d.ges_classe || d.ges !== undefined) ? {
+    classe: d.classe?.trim().toUpperCase() || undefined,
+    conso: typeof d.conso === "number" && Number.isFinite(d.conso) ? d.conso : undefined,
+    ges_classe: d.ges_classe?.trim().toUpperCase() || undefined,
+    ges: typeof d.ges === "number" && Number.isFinite(d.ges) ? d.ges : undefined,
+  } : null;
+  await ecrireDpeAnnonce(immeubleId, propre, q.nom);
   revalidatePath(`/bien/${immeubleId}`);
   return { ok: true as const };
 }

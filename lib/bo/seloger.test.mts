@@ -124,6 +124,13 @@ test("le DPE : rien dans la case de SeLoger (lettre + valeur, ou rien — 08/12)
   assert.ok(a.remarques.some((r) => /de D à F/.test(r) && /reste vide/.test(r)));
 });
 
+test("le DPE saisi pour l'annonce part chez SeLoger, lettre et valeur", () => {
+  const a = construire(charge(), { dpe: { classe: "C", conso: 160 } });
+  const e = (a.corps.data as Record<string, any>).energy.countrySpecific.fr.energyCertificate;
+  assert.equal(e.efficiencyClass, "C"); assert.equal(e.overallEnergyNeed, 160);
+  assert.equal(verifier(a.corps).conforme, true);
+});
+
 test("aucun nom dans l'état locatif structuré, et pas d'état locatif pour un bien seul", () => {
   const a = construire(charge());
   const parts = (a.corps.data as Record<string, any>).countrySpecific.fr.subdivisions.buildings[0].parts;

@@ -18,6 +18,7 @@ import { regimeDe } from "@/lib/bo/mandat-doc";
 import { annoncePortail, droitPortail, PORTAILS, type AnnoncePortail, type Portail } from "./portails";
 import { appliquerNote, appliquerRetourLeboncoin, appliquerStatut, appliquerUrls, annonceAbsente, enLigne, enTraitement, publieIci, type PublicationPortail } from "./portails-etat";
 import { annonceSeLoger } from "./seloger";
+import { lireDpeAnnonce, resumeDpe, type DpeAnnonce } from "./dpe-annonce";
 import { annonceLeboncoin } from "./leboncoin";
 import {
   annonceParIdentifiant, configSeLoger, contactsSeLoger, dernierStatut, envoyerAnnonce, statistiques, supprimerAnnonce, verifierAnnonce,
@@ -82,6 +83,18 @@ export async function ecrireMemoire(immeubleId: string, portail: Portail, fn: (m
   await patch(immeubleId, p);
 }
 
+/** Le DPE de la case des annonces, saisi par l'agent (MAV, 09/12). Vide, la
+ *  case reste vide sur les deux portails. Vaut pour SeLoger et Leboncoin. */
+export async function ecrireDpeAnnonce(immeubleId: string, d: DpeAnnonce | null, par?: string) {
+  const f = await lireFiche(`id=eq.${encodeURIComponent(immeubleId)}`);
+  if (!f) throw new Error("Fiche introuvable.");
+  const lu = d ? lireDpeAnnonce(d) : { incomplet: [] as string[] };
+  await patch(immeubleId, {
+    dpe_annonce: d,
+    diffusion_journal: [...f.journal, { le: new Date().toISOString(), agent: par, destination: "portails", geste: `DPE de l'annonce : ${d ? resumeDpe(lu) : "case vide"}` }].slice(-100),
+  });
+}
+
 /* ---------------------------------------------------------------- Préparer */
 
 export type Envoi = {
@@ -125,6 +138,8 @@ export type Preparation = {
   plan: PhotoPrevue[];
   charge: ChargeUtile;
   portails: PortailPret[];
+  /** Le DPE saisi pour la case des annonces (MAV, 09/12), tel qu'enregistré. */
+  dpe: DpeAnnonce | null;
 };
 
 /** Le corps d'une annonce, lu en profondeur pour le résumé affiché à l'agent. */
@@ -168,7 +183,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
     const contact = [charge.contact.nom, charge.contact.telephone].filter(Boolean).join(" · ") || "—";
     const lieu = [charge.bien.code_postal, charge.bien.ville].filter(Boolean).join(" ") || "—";
     if (portail === "seloger") {
-      const a = annonceSeLoger(charge, texte, { enCopropriete, photos: urls, rue, numero: numeroRue, codeInsee: insee, coordonnees, mandat: { numero, exclusif: regime === "exclusif" }, reglages: cfgSl.reglages });
+      const a = annonceSeLoger(charge, texte, { enCopropriete, photos: urls, rue, numero: numeroRue, codeInsee: insee, coordonnees, mandat: { numero, exclusif: regime === "exclusif" }, reglages: cfgSl.reglages, dpe: b.im.dpe_annonce });
       const v = verifierAnnonce(a.corps);
       const data = a.corps.data as Champs;
       return {
@@ -184,7 +199,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
             { label: "Prix affiché", valeur: `${euros(data.prices.buy.price.amount)} honoraires inclus` },
             { label: "Honoraires", valeur: data.prices.brokerageFee.feeNote?.fr ?? "—" },
             ...(data.prices.buy.rentalIncome ? [{ label: "Loyers", valeur: `${euros(data.prices.buy.rentalIncome.amount)} par an` }] : []),
-            ...(data.energy ? [{ label: "DPE", valeur: String(data.energy.countrySpecific.fr.energyCertificate.efficiencyClass) }] : []),
+            { label: "DPE", valeur: resumeDpe(lireDpeAnnonce(b.im.dpe_annonce)) },
             { label: "Lieu", valeur: `${lieu}${cfgSl.reglages.lieu === "quartier" && rue ? `, ${rue}${numeroRue || coordonnees ? " — numéro et point GPS transmis à SeLoger, jamais affichés (précision partielle)" : ""}` : " — ni rue ni numéro"}` },
             { label: "Contact", valeur: contact },
             { label: "Référence", valeur: String(data.metaData.source.offererMarketingKey) },
@@ -192,7 +207,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
         },
       };
     }
-    const a = annonceLeboncoin(charge, texte, { enCopropriete, photos: urls, rue, mandat: { numero, regime }, reglages: cfgLbc.reglages });
+    const a = annonceLeboncoin(charge, texte, { enCopropriete, photos: urls, rue, mandat: { numero, regime }, reglages: cfgLbc.reglages, dpe: b.im.dpe_annonce });
     const v = verifierAnnonceLeboncoin(a.corps);
     const re = (a.corps.ad as Champs).real_estate;
     const hono = re.outgoings.fees_at_the_expanse_of === "2"
@@ -211,7 +226,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
           { label: "Prix affiché", valeur: `${euros((a.corps.ad as Champs).price[0])} honoraires inclus` },
           { label: "Honoraires", valeur: hono },
           ...(re.outgoings.property_tax ? [{ label: "Taxe foncière", valeur: `${euros(re.outgoings.property_tax)} par an` }] : []),
-          ...(re.energy_performance_diagnostic ? [{ label: "DPE", valeur: String(re.energy_performance_diagnostic.energy_rate_label) }] : []),
+          { label: "DPE", valeur: resumeDpe(lireDpeAnnonce(b.im.dpe_annonce)) },
           { label: "Lieu", valeur: `${lieu}${cfgLbc.reglages.lieu === "quartier" && rue ? `, ${rue} (sans numéro, sans point sur la carte)` : " — ni rue ni numéro"}` },
           { label: "Contact", valeur: contact },
           { label: "Référence", valeur: a.reference },
@@ -220,7 +235,8 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
     };
   });
 
-  return { immeubleId, statutBien: String(b.im.Statut ?? ""), droit, blocages: blocs, photo: plan.length > 0, plan, charge, portails };
+  const dpe = b.im.dpe_annonce && typeof b.im.dpe_annonce === "object" ? (b.im.dpe_annonce as DpeAnnonce) : null;
+  return { immeubleId, statutBien: String(b.im.Statut ?? ""), droit, blocages: blocs, photo: plan.length > 0, plan, charge, portails, dpe };
 }
 
 /* ------------------------------------------------------- Publier et retirer */

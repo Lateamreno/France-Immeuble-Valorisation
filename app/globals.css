@@ -10300,3 +10300,12 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 .pjx-err { flex-basis: 100%; font-size: 12px; color: #8d2020; }
 .pjx-masse .pjx-att { display: block; font-size: 12.5px; line-height: 1.45; color: #8a5300; font-weight: 600; }
 .pjx-masse .pjx-att + .pjx-att { margin-top: 4px; }
+
+/* DPE de la case des annonces (MAV, 09/12) */
+.ptl-dpe { border: 1px solid var(--line); border-radius: 6px; padding: 10px 13px; margin: 10px 0 12px; background: #fff; }
+.ptl-dpe-t { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.ptl-dpe-t span { font-size: 12px; color: var(--gray-txt); }
+.ptl-dpe-l { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; font-size: 13px; }
+.ptl-dpe-l label { display: inline-flex; align-items: center; gap: 6px; }
+.ptl-dpe-l input { width: 90px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; }
+.ptl-dpe-l select { padding: 3px 6px; border: 1px solid var(--line); border-radius: 4px; }

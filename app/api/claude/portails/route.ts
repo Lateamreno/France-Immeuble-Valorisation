@@ -16,12 +16,19 @@
 //   GET ?im=<id>&photos=1   dépose les photos prévues dans le seau public,
 //                           vérifie qu'elles se téléchargent, puis les efface.
 //
-// Rien ici ne publie une annonce réelle et rien n'écrit sur une fiche.
+//   POST { im, portail, motif }  met à jour l'annonce d'ESSAI d'un bien (bac à sable
+//                           de SeLoger, environnement de test de Leboncoin) : le
+//                           même geste que « Mettre à jour » sur la fiche. Refusé
+//                           en production, et pour un bien qui n'a pas déjà son
+//                           annonce d'essai. Seulement sur demande de MAV, citée
+//                           dans le motif (09/12 : « modifie les annonces »).
+//
+// Rien ici ne publie une annonce réelle.
 import { jetonClaudeValide } from "@/lib/bo/claude-demandes";
 import { adresseWebhook, annonceParIdentifiant, configSeLoger } from "@/lib/bo/seloger-serveur";
 import { abonnerRetoursSeLoger, essaiLeboncoin, essaiSeLoger, retirerEssaiLeboncoin, verifierLeboncoin } from "@/lib/bo/portails-essai";
 import { configLeboncoin } from "@/lib/bo/leboncoin-serveur";
-import { preparerPortails, releverPortails } from "@/lib/bo/portails-serveur";
+import { preparerPortails, publier, releverPortails } from "@/lib/bo/portails-serveur";
 import { deposerPhotos, effacerPhotos } from "@/lib/bo/photos-portails";
 
 export const dynamic = "force-dynamic";
@@ -92,4 +99,18 @@ export async function GET(req: Request) {
       lieu: lbc.reglages.lieu, typeImmeuble: lbc.reglages.typeImmeuble,
     },
   });
+}
+
+export async function POST(req: Request) {
+  if (!jetonClaudeValide(req.headers.get("authorization"))) return Response.json({ ok: false, message: "Jeton refusé." }, { status: 401 });
+  const b = (await req.json().catch(() => ({}))) as { im?: string; portail?: string; motif?: string };
+  if (!b.im || (b.portail !== "seloger" && b.portail !== "lbc")) return Response.json({ ok: false, message: "im et portail (seloger ou lbc) attendus." }, { status: 400 });
+  if (!b.motif?.trim()) return Response.json({ ok: false, message: "Un motif qui cite la demande de MAV est exigé." }, { status: 400 });
+  const prep = await preparerPortails(b.im);
+  const p = prep?.portails.find((x) => x.portail === b.portail);
+  if (!prep || !p) return Response.json({ ok: false, message: "Fiche introuvable." }, { status: 404 });
+  if (p.env !== "sandbox") return Response.json({ ok: false, message: "Environnement de production : la mise à jour se fait sur la fiche, d'un clic." }, { status: 403 });
+  if (!p.memoire.publie?.id || p.memoire.publie.retireLe) return Response.json({ ok: false, message: "Ce bien n'a pas d'annonce d'essai à mettre à jour." }, { status: 409 });
+  const r = await publier(b.im, b.portail, "Claude (demande de MAV)");
+  return Response.json(r);
 }
