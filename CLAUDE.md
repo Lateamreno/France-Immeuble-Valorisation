@@ -414,8 +414,9 @@ commercialisation, l'estimation, l'offre transmise au propriétaire, la mise en
 attente, le rapport de commercialisation, les e-mails de la vente (notaires),
 les modèles de campagne (`{{agent}}`, `{{agent_tel}}` formatés à la fusion).
 Victoire garde sa ligne « Assistante de … » et sa « Ligne directe » ; l'e-mail
-« hors secteur » garde « France Immeuble & Pleinbail ». Tout nouvel e-mail
-client passe par `signatureMail`.
+« hors secteur » garde « France Immeuble & Pleinbail » (les deux exceptions
+confirmées par MAV le 10/12). Tout nouvel e-mail client passe par
+`signatureMail`.
 
 **Commun aux deux routes :** doctrine héritée du netlinking — **validation
 humaine avant tout envoi**. L'app prépare, MAV/agent envoie. Aucun envoi
@@ -698,6 +699,15 @@ testé), `victoire-serveur.ts`, `victoire-actions.ts`.
   quelle boîte, réponse rattachée, SMS, réponse d'un acquéreur ou e-mail
   rattaché au bien, statut passé à 4 ou plus, archivage. Trois relances sans
   réponse, sept jours après la dernière : `terminee`, rien n'est classé.
+- **Son onglet au tableau de bord** (MAV, 10/12 : « voir ce qu'elle gère en
+  ce moment ») : « Immeubles confiés à Victoire (relances) » dans le choix de
+  l'agent (`VUE_VICTOIRE`, `/?agent=victoire`). Ses relances en cours, plus ce
+  qu'elle a rendu ou terminé tant que l'agent n'a pas cliqué « C'est noté »
+  (`dansLaVueVictoire`) ; chaque carte porte les initiales de l'agent à qui la
+  fiche appartient. Ni fenêtre « Relancer », ni réponses d'acquéreurs, ni
+  demandes du site : ce n'est pas un portefeuille. Défaut corrigé en chemin :
+  le tableau de bord ne lisait pas le champ `victoire` des fiches (liste de
+  clés de `getDashboardLive`), la pastille violette ne pouvait pas s'afficher.
 - Passage toutes les cinq minutes dans le cron de chaque minute
   (`passageVictoire`). **Interrupteur « Victoire » éteint au départ, MAV seul**
   (`fi_reglages` › `relances_auto.victoire`, Réglages › Envois › Relances

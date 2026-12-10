@@ -414,7 +414,7 @@ function ilYa(iso: unknown): { texte: string; heures: number } | undefined {
 import type { KBloc, KCard, KCol } from "@/lib/data/dashboard";
 import { repartir, type Repartition } from "@/lib/repartition";
 import { phraseRelances } from "@/lib/bo/relances-auto";
-import { pastilleVictoire, type Victoire } from "@/lib/bo/victoire";
+import { dansLaVueVictoire, pastilleVictoire, type Victoire } from "@/lib/bo/victoire";
 
 /**
  * L'étape du bien dans le pipeline, de 1 (formulaire reçu) à 11 (vendu).
@@ -496,6 +496,9 @@ function attenteEnCours(im: Record<string, unknown>, suivi?: Record<string, unkn
 
 /** Le slug de la vue qui mélange tous les portefeuilles (retour #509). */
 export const TOUS_AGENTS = "tous";
+/** Le slug de la vue « Victoire » (MAV, 10/12) : les fiches qu'elle relance
+ *  en ce moment, et celles qu'elle vient de rendre sans que l'agent l'ait vu. */
+export const VUE_VICTOIRE = "victoire";
 
 /**
  * Les cartes du tableau de bord, pour tout le parc (retour #561 : « dans le
@@ -521,6 +524,7 @@ export async function getDashboardLive(
   /* Retour #509 : la vue « Tous » mélange les portefeuilles. C'est la seule
      où les initiales de l'agent ont un sens sur la vignette. */
   const tous = agentSlug === TOUS_AGENTS;
+  const vueVictoire = agentSlug === VUE_VICTOIRE;
   const agent = all.find((a) => a.slug === agentSlug) ?? all[0];
   if (!agent) return null;
   const parId = new Map(all.map((a) => [a.id, a]));
@@ -535,6 +539,9 @@ export async function getDashboardLive(
     "adresse_zipcode", "fin_renta_ba", "fin_renta_bm", "fin_loyers_an", "fin_loyers_an_max", "fin_travaux", "occupation_lots",
     "photo_main_compressed", "prix_hai", "prix_hai_m", "surface_carrez",
     "date_contact_form", "fin_charges_total", "CHARGEs",
+    /* La pastille de Victoire et sa vue (10/12) : sans cette clé, la fiche
+       arrivait sans son champ `victoire` et la pastille ne s'affichait jamais. */
+    "victoire",
   ];
   const [imsActifs, imsArchives, suivis, offres, mandats, dossiers] = await Promise.all([
     fetchAll("immeuble", [{ key: "archived", constraint_type: "equals", value: "false" }], 2000, undefined, clesIm),
@@ -622,7 +629,7 @@ export async function getDashboardLive(
     const id = im._id as string;
     const o = offreByIm.get(id);
     const honos = typeof o?.honos_ht === "number" ? (o.honos_ht as number) : 0;
-    if (!honos || tous) return honos;
+    if (!honos || tous || vueVictoire) return honos;
     const r = (statutOf(im) === 11 && repartitionVendue.get(id))
       || repartir({ honos, agentAffaire: agentAffaireDe(id), agentAcheteur: agentAcheteurDe(o), estAgentCo, cumuls });
     return estAgentCo(agent.id) ? (r.parts.get(agent.id) ?? 0) : r.agence;
@@ -630,6 +637,10 @@ export async function getDashboardLive(
 
   const imsAgent = [...imsActifs, ...imsArchives]
     .filter((i) => {
+      /* Victoire (MAV, 10/12 : « voir ce qu'elle gère en ce moment ») : ses
+         relances en cours, et ce qu'elle a rendu ou terminé tant que l'agent
+         n'a pas cliqué « C'est noté ». */
+      if (vueVictoire) return dansLaVueVictoire(i.victoire as Victoire | undefined);
       if (tous || i.AGENT === agent.id) return true;
       const st = statutOf(i);
       /* L'agent de l'acquéreur voit aussi la vente dans son tableau de bord. */
@@ -840,7 +851,7 @@ export async function getDashboardLive(
       // donc elle arrive par `photoUrl` comme n'importe quelle photo. Le
       // drapeau sert seulement à la signaler « à remplacer ».
       facadeRue: estFacadeRue(im.photo_main_compressed),
-      rv: tous && parId.has(String(im.AGENT ?? "")),
+      rv: (tous || vueVictoire) && parId.has(String(im.AGENT ?? "")),
       rvText: parId.get(String(im.AGENT ?? ""))?.initials,
       rvCouleur: parId.get(String(im.AGENT ?? ""))?.color,
       history: !!suivi,
@@ -1127,7 +1138,7 @@ export async function getDashboardLive(
   return {
     blocs,
     agentSlug,
-    agentName: tous ? "tous les agents" : agent.name,
+    agentName: tous ? "tous les agents" : vueVictoire ? "Victoire Vauclair" : agent.name,
     // Retour #58 : le badge « En cours » ne compte que les vignettes rouges —
     // les biens mis en attente dont l'échéance est passée sans nouveau suivi.
     // Le reste du flux n'est pas une alerte, il n'a rien à faire au compteur.
