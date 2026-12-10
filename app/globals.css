@@ -10312,3 +10312,24 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 
 /* Fenêtre « Relancer » : les deux parties de « Documents pour le mandat et le dossier » (09/12) */
 .rlc-pieces-groupe { font-weight: 600; font-size: 12px; margin: 6px 0 2px; color: var(--slate, #333); width: 100%; }
+
+/* Retour #664 : la visite à confirmer s'ouvre d'un clic depuis la proposition. */
+.cfc-visite { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; }
+.cfc-visite:hover .pst { text-decoration: underline; }
+/* Retour #665 : chaque vente de l'étude de découpe s'ouvre dans Street View. */
+.etd-sv { display: inline-block; margin-left: 8px; font-size: 11.5px; font-weight: 700; color: var(--slate-2); text-decoration: none; white-space: nowrap; }
+.etd-sv:hover { color: var(--red); text-decoration: underline; }
+/* Retour #667 : la recherche gardée se refait sur demande ; chaque lot a ses annonces concurrentes. */
+.etd-refaire { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--slate-2); text-decoration: underline; cursor: pointer; }
+.etd-refaire:hover { color: var(--red); }
+.etd-refaire:disabled { color: var(--gray-lt); text-decoration: none; cursor: default; }
+.etd-annonce { display: inline-block; margin: 2px 8px 0 0; font-size: 11px; font-weight: 700; color: var(--slate-2); text-decoration: none; white-space: nowrap; }
+.etd-annonce:hover { color: var(--red); text-decoration: underline; }
+/* Retour #666 : tant que le texte est retouché, on le dit en bas, avec le retour au texte rédigé. */
+.est-retouche {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+  margin: 6px 0 2px; padding: 7px 10px; border-left: 3px solid var(--gold-bo);
+  background: rgb(180 140 60 / 0.08); border-radius: 0 4px 4px 0;
+  font-size: 12px; color: var(--slate-2);
+}
+.est-retouche .est-reprendre { margin-right: 0; font-size: 12px; font-weight: 700; }

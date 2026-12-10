@@ -22,7 +22,12 @@ export type Suites = {
   offre?: string;
   /** « Visite effectuée le 20/11/26 », « Visite prévue le 02/12/26 ». */
   visite?: string;
+  /** La visite pas encore marquée effectuée ni annulée : la carte l'ouvre d'un
+   *  clic pour la dire effectuée, avec son retour (MAV, 09/12, retour #664). */
+  visiteOuverte?: VisiteOuverte;
 };
+
+export type VisiteOuverte = { id: string; immeubleId: string; date?: string };
 
 const liste = (v: unknown): string[] =>
   Array.isArray(v) ? v.map(String).filter(Boolean) : typeof v === "string" && v ? [v] : [];
@@ -111,7 +116,18 @@ export function suitesDesPropositions(offres: Doc[], visites: Doc[], aujourdhui?
   for (const v of [...visites].sort(parDate)) {
     const m = mentionVisite(v, aujourdhui);
     if (!m) continue;
-    for (const c of liste(v.VISITEURs)) for (const im of liste(v.IMMEUBLE)) poser(cleSuite(c, im), "visite", m);
+    const effectuee = (texte(v.Statut) ?? "").toLowerCase().startsWith("effectu");
+    for (const c of liste(v.VISITEURs)) for (const im of liste(v.IMMEUBLE)) {
+      const cle = cleSuite(c, im);
+      const avant: Suites = { ...out.get(cle) };
+      delete avant.visiteOuverte;
+      const id = texte(v._id);
+      out.set(cle, {
+        ...avant,
+        visite: m,
+        ...(effectuee || !id ? {} : { visiteOuverte: { id, immeubleId: im, ...(texte(v.date) ? { date: texte(v.date) } : {}) } }),
+      });
+    }
   }
   return out;
 }

@@ -783,7 +783,18 @@ va chercher, `/api/etude-decoupe` sert l'écran, `/api/facade-dvf` les façades.
   annonce (conditions Google). Chaque façade est facturée une fois puis gardée
   dans le seau (`dvf-facades/`).
 - Les réglages (exclusions, rendements, forfaits) vivent sur la fiche,
-  `etude_decoupe`.
+  `etude_decoupe`, et s'enregistrent par le bouton **Enregistrer** comme
+  l'état locatif (saisie gardée en mémoire, §10 nonies ; MAV, 10/12, #667).
+- **La recherche est gardée** (MAV, 10/12, #667) : la première recherche de
+  ventes est rangée dans `fi_dvf_cache` sous `etude:<immeuble>` (serveur
+  seul, `etudeGardee`) et ne se refait que sur « Refaire la recherche ».
+- Chaque vente a un lien **Street View** (Google Maps, nouvel onglet, #665) ;
+  chaque logement de l'évaluation lot par lot a ses liens **leboncoin** et
+  **SeLoger** : même commune, appartement ou maison, même nombre de pièces,
+  surface ± 5 m², à la vente (`lib/bo/annonces-concurrence.ts`, pur, testé).
+  Des liens seulement : le BO ne lit pas les portails. Le lien SeLoger
+  (`list.htm`, commune par son code INSEE à six chiffres) n'a pas pu être
+  essayé depuis le BO : à défaut de code INSEE, la page de la ville.
 - **Évaluation lot par lot (MAV, 15/11)** : chaque lot reçoit une prédiction
   (surface × prix au m² du secteur, médiane de sa typologie) que l'agent ajuste
   en % — étage, état, extérieur (balcon, terrasse), autre, avec une note
@@ -1301,6 +1312,22 @@ visite effectuée la passe « Visite effectuée ». Le statut ne recule jamais
 (offre, vente). Chaque étape ajoute une ligne au commentaire de la
 proposition : « Visite effectuée le 12/12/26 à 10 h 00 — <retour> ». Hors
 « Envoyée », la proposition n'est plus relancée.
+**La visite à confirmer s'ouvre depuis la proposition** (#664, MAV, 09/12) :
+sur la carte, la pastille « Visite prévue / à confirmer » et un clic sur la
+ligne « Visite programmée » de la note ouvrent une petite fenêtre — elle a eu
+lieu (retour interne) ou pas (motif) — qui passe par `setVisiteStatut`, comme
+la fiche du bien (`visiteOuverte`, `lib/bo/proposition-suites.ts`).
+
+**Le texte de l'analyse de l'estimation : des champs de fusion** (#666, MAV,
+10/12). Les montants du texte rédigé (HAI, net vendeur, rendement potentiel,
+€/m² après travaux, écart à la découpe, travaux) sont des champs : un texte
+retouché à la main les garde tant que l'agent ne les retape pas, et ils
+suivent le prix (`lib/bo/texte-fusion.ts`, `gabaritAnalyse` /
+`valeursAnalyse`, purs, testés). Un montant retapé devient du texte et ne
+bouge plus ; le cadre rouge du #283 ne vient plus que si le HAI a été retapé.
+Tant que le texte est retouché, une ligne en bas le dit, avec « Reprendre le
+texte rédigé automatiquement ». Une estimation reprise garde son texte tel
+quel.
 
 **« Biens à proposer » d'une recherche envoie vraiment (08/12, retours #660
 à #662).** Jusqu'au 08/12, « Envoyer par e-mail » de cette fenêtre créait la

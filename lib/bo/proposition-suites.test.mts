@@ -64,3 +64,18 @@ test("MAV 24/11 — celui qui a fait une offre sur un bien n'y est plus relancé
   assert.equal(c.size, 6);
   assert.equal(MOTIF_OFFRE_DEPOSEE, "Offre déposée");
 });
+
+test("Retour #664 — la visite pas encore effectuée s'ouvre depuis la proposition", () => {
+  const s = suitesDesPropositions([], [
+    { _id: "v1", VISITEURs: ["c1"], IMMEUBLE: "im1", date: "2026-12-09T14:00:00.000Z", Statut: "En attente" },
+    { _id: "v2", VISITEURs: ["c2"], IMMEUBLE: "im1", date: "2026-12-01T10:00:00.000Z", Statut: "Effectuée" },
+    { _id: "v3", VISITEURs: ["c3"], IMMEUBLE: "im1", date: "2026-11-01", Statut: "En attente" },
+    { _id: "v4", VISITEURs: ["c3"], IMMEUBLE: "im1", date: "2026-11-20", Statut: "Effectuée" },
+  ], "2026-12-10");
+  assert.deepEqual(s.get(cleSuite("c1", "im1"))?.visiteOuverte, { id: "v1", immeubleId: "im1", date: "2026-12-09T14:00:00.000Z" });
+  assert.equal(s.get(cleSuite("c1", "im1"))?.visite, "Visite du 09/12/26 — à confirmer");
+  // effectuée : plus rien à ouvrir
+  assert.equal(s.get(cleSuite("c2", "im1"))?.visiteOuverte, undefined);
+  // la plus récente, effectuée, l'emporte sur une ancienne restée en attente
+  assert.equal(s.get(cleSuite("c3", "im1"))?.visiteOuverte, undefined);
+});
