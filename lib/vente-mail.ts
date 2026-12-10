@@ -7,6 +7,7 @@
  */
 
 import type { DonneesVente, LienPieces, Partie } from "@/lib/bo/vente";
+import { signatureMail } from "./signature";
 
 /** Ce qu'un lien de pièces peut contenir — les cases à cocher (#570). */
 export const PIECES_LIEN = [
@@ -112,7 +113,7 @@ function phrasePrix(d: DonneesVente): string | undefined {
 const enListe = (l: string[]) => l.map((x, i) => `${x}${i === l.length - 1 ? "." : ","}`);
 
 function signature(s: Signature): string[] {
-  return ["Cordialement", "", s.nom, "France Immeuble", ...(s.tel ? [s.tel] : [])];
+  return signatureMail({ nom: s.nom, tel: s.tel });
 }
 
 /** Le premier e-mail aux notaires : qui est qui, le prix, les pièces (#570). */

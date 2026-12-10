@@ -397,6 +397,26 @@ l'ajouter »). Les **envois à quelques personnes** qui joignent le PDF
 (proposition faite à la main, relance directe depuis la fiche contact en
 e-mail seul) n'exigent pas de lien (MAV, 01/12).
 
+**La signature, une seule partout (MAV, 10/12/26).** Tout e-mail qui part à
+un client finit par :
+
+    Cordialement
+
+    Prénom NOM
+    France Immeuble
+    06 30 76 83 81
+
+Une seule source : `signatureMail` (`lib/signature.ts`, pur, testé) — le nom de
+famille en capitales (`nomSignature`), le téléphone à espaces (`telSignature`,
+`+33` ramené à `0`). Branchée sur : la fenêtre « Relancer » (propriétaires),
+les relances d'acquéreurs (à la main et automatiques), la proposition et la
+commercialisation, l'estimation, l'offre transmise au propriétaire, la mise en
+attente, le rapport de commercialisation, les e-mails de la vente (notaires),
+les modèles de campagne (`{{agent}}`, `{{agent_tel}}` formatés à la fusion).
+Victoire garde sa ligne « Assistante de … » et sa « Ligne directe » ; l'e-mail
+« hors secteur » garde « France Immeuble & Pleinbail ». Tout nouvel e-mail
+client passe par `signatureMail`.
+
 **Commun aux deux routes :** doctrine héritée du netlinking — **validation
 humaine avant tout envoi**. L'app prépare, MAV/agent envoie. Aucun envoi
 automatique, jamais.
@@ -721,8 +741,7 @@ testé), `victoire-serveur.ts`, `victoire-actions.ts`.
   **Le texte est celui que MAV a écrit le 09/12, mot pour mot** : « Suite à
   notre rendez-vous, vous trouverez ci-après les éléments… », « Pour le
   mandat, qui nous permettra de présenter le bien à nos clients : », « Pour la
-  constitution du dossier : », puis « Cordialement », nom, France Immeuble,
-  téléphone à points (06.30.76.83.81). La partie mandat finit par « Le prix
+  constitution du dossier : », puis la signature commune (§7.1). La partie mandat finit par « Le prix
   net vendeur dans l'état (j'avais noté 1,9 M€) » — le `prix_nv` de la fiche,
   sans parenthèse à défaut. Une case cochée ou décochée ajoute ou retire sa
   ligne **même dans un texte déjà retouché** (`basculerPiece`), à sa place ;

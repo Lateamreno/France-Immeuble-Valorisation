@@ -21,6 +21,7 @@
 // Les e-mails partent de SA boîte (v.vauclair@…, branchée dans Mails comme
 // celle d'un agent, sous l'identifiant VICTOIRE.id).
 
+import { nomSignature, telSignature } from "../signature";
 /** L'identifiant sous lequel la boîte de Victoire est rangée (fi_boite_agent). */
 export const VICTOIRE = { id: "fi_victoire", prenom: "Victoire", nom: "Vauclair", nomComplet: "Victoire Vauclair" } as const;
 
@@ -128,7 +129,9 @@ export function messageVictoire(n: number, c: ContexteVictoire): { objet: string
       `Si votre projet a évolué ou s'il n'est plus d'actualité, n'hésitez pas à nous le dire. ${prenom} reste à votre disposition pour en parler, aujourd'hui comme plus tard.`,
     );
   }
-  lignes.push("", "Bien cordialement,", "", "Victoire Vauclair", `Assistante ${de(agent)}`, "France Immeuble", ...(c.agentTel ? [`Ligne directe ${de(prenom)} : ${c.agentTel}`] : []));
+  /* La signature commune (MAV, 10/12), avec la ligne d'assistante. */
+  lignes.push("", "Cordialement", "", nomSignature("Victoire Vauclair"), `Assistante ${de(c.agentPrenom || c.agentNom ? nomSignature(agent) : agent)}`, "France Immeuble",
+    ...(c.agentTel ? [`Ligne directe ${de(prenom)} : ${telSignature(c.agentTel)}`] : []));
   return { objet: n === 1 ? sujet : `Re : ${sujet}`, corps: lignes.join("\n") };
 }
 

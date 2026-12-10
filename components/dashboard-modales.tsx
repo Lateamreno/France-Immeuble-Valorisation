@@ -12,6 +12,8 @@ import { Modale } from "@/components/modale";
 import { MOTIF_TEST } from "@/lib/referentiels";
 import { VICTOIRE } from "@/lib/bo/victoire";
 import { PiecesJointes, type PieceDeposee } from "@/components/pieces-jointes";
+import { signatureMail } from "@/lib/signature";
+import { useSession } from "@/components/session";
 
 /* ---------- Validation du formulaire (mode de contact) ---------- */
 
@@ -380,6 +382,8 @@ export function ModaleAttente({
   const [date, setDate] = useState(dansNMois(6));
   const [prevenir, setPrevenir] = useState(false);
   const [pending, start] = useTransition();
+  /* La signature de qui écrit (MAV, 10/12). */
+  const moi = useSession();
 
   const indefini = DELAIS[choix].mois === 0;
   const quand = date.split("-").reverse().join("/");
@@ -392,7 +396,7 @@ export function ModaleAttente({
       ? "Nous restons évidemment disponibles : dites-nous simplement quand vous souhaitez que nous reprenions le sujet."
       : `Nous vous recontacterons autour du ${quand}. N'hésitez pas à nous proposer une date si vous préférez en reparler plus tôt.`,
     "",
-    "Bien à vous,",
+    ...signatureMail({ nom: moi.nom, tel: moi.tel }),
   ].join("\n");
 
   return (

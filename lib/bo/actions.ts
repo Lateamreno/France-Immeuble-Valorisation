@@ -26,6 +26,7 @@ import {
 import {
   lireRegistre, type BailLocal, type Copro, type EmplacementCommerce, type LocataireLocal, type SocieteRegistre,
 } from "@/lib/bo/lot-copro";
+import { signatureMail } from "@/lib/signature";
 
 const SB_URL =
   process.env.SUPABASE_URL ?? "https://sojtmhdrzmdbtqborxsi.supabase.co";
@@ -389,11 +390,7 @@ export async function apercuMailHorsSecteur(immeubleId: string): Promise<{
     "",
     "Vous pourrez d'ailleurs mettre gratuitement votre immeuble en vente en cliquant sur le bouton « déposer une annonce » dans la barre de menu du site.",
     "",
-    "Cordialement",
-    "",
-    agent?.name ?? "France Immeuble",
-    "France Immeuble & Pleinbail",
-    agent?.tel ?? "",
+    ...signatureMail({ nom: agent?.name, tel: agent?.tel }, { societe: "France Immeuble & Pleinbail" }),
   ].join("\n").replace(/\n{3,}/g, "\n\n").trimEnd();
   return {
     to: S(proprio?.email) || undefined,

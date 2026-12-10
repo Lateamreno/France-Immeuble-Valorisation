@@ -10,7 +10,8 @@
 // Côté propriétaire, aucune colonne « Peut-on classer ? » : MAV, 04/12, « on
 // ne classe jamais sans un non ferme ». La demande de classement ne vaut que
 // pour les acquéreurs, à la 4e relance d'un dossier (colonne « Dossier envoyé »).
-import { nomPropre, salutation } from "./victoire";
+import { salutation } from "./victoire";
+import { signatureMail } from "../signature";
 
 export type TypeRelance = "dossier" | "point" | "avis" | "docs-appel" | "docs-vente";
 
@@ -255,19 +256,12 @@ const leJour = (s?: string) => {
 export const ENTETE_MANDAT = "Pour le mandat, qui nous permettra de présenter le bien à nos clients :";
 export const ENTETE_DOSSIER = "Pour la constitution du dossier :";
 
-/** « 06.30.76.83.81 », comme MAV signe (09/12). */
-const telPoints = (tel: string) => {
-  const d = tel.replace(/\D/g, "");
-  return d.length === 10 ? d.match(/../g)!.join(".") : tel;
-};
-
 export function messageProprio(
   type: TypeRelance, c: ContexteProprio,
   pieces: (string | { libelle: string; groupe?: "mandat" | "dossier" })[] = [],
 ): { objet: string; corps: string } {
   const ville = c.ville?.trim();
   const imm = `votre immeuble${ville ? ` de ${ville}` : ""}`;
-  const agent = [c.agentPrenom, c.agentNom].filter(Boolean).map((x) => nomPropre(String(x))).join(" ").trim();
   const lignes: string[] = [salutation(c), ""];
   let objet = `${imm.charAt(0).toUpperCase()}${imm.slice(1)}`;
   const libelles = pieces.map((p) => (typeof p === "string" ? p : p.libelle));
@@ -336,13 +330,15 @@ export function messageProprio(
       if (mandat.length) lignes.push(ENTETE_MANDAT, "", ...mandat, "");
       if (dossier.length) lignes.push(ENTETE_DOSSIER, "", ...dossier, "");
       if (!mandat.length && !dossier.length) lignes.push("- (aucune pièce cochée)", "");
-      lignes.push("Cordialement", "", ...(agent ? [agent] : []), "France Immeuble", ...(c.agentTel ? [telPoints(c.agentTel)] : []));
-      return { objet, corps: lignes.join("\n") };
+      break;
     }
     case "dossier":
       break;
   }
-  lignes.push("", "Bien cordialement,", "", ...(agent ? [agent] : []), "France Immeuble", ...(c.agentTel ? [c.agentTel] : []));
+  /* Une seule signature partout (MAV, 10/12) : « Cordialement », Prénom NOM,
+     France Immeuble, téléphone à espaces. */
+  if (lignes[lignes.length - 1] !== "") lignes.push("");
+  lignes.push(...signatureMail({ nom: [c.agentPrenom, c.agentNom].filter(Boolean).join(" "), tel: c.agentTel }));
   return { objet, corps: lignes.join("\n") };
 }
 

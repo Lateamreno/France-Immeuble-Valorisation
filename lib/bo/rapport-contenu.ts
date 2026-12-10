@@ -8,6 +8,7 @@
 
 import type { Rapport } from "./rapport-commercialisation";
 import { euros, type ContenuRapport } from "./rapport-html";
+import { signatureMail } from "../signature";
 
 /** La légende des notes, dans les mots de MAV (19/11/26). */
 export const LEGENDE_NOTES =
@@ -105,7 +106,7 @@ export function contenuParDefaut(r: Rapport, ctx: ContexteRapport): ContenuRappo
     fait: phraseActions(r),
     retient: "",
     libre: "",
-    signature: ["Cordialement,", "", ctx.agent.nom, "France Immeuble", ctx.agent.tel ?? ""].filter((l, i) => i < 2 || l).join("\n"),
+    signature: signatureMail({ nom: ctx.agent.nom, tel: ctx.agent.tel }).join("\n"),
 
     actions: r.actions.map((a) => ({
       date: a.dateFin ? `${jjmm(a.date)} au ${jjmm(a.dateFin)}` : jjmm(a.date),

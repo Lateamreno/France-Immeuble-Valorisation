@@ -19,6 +19,7 @@
 // lib/bo/relances-auto-serveur.ts.
 import { jourOuvre, joursOuvresDepuis, minutesParis } from "./creneau-legal";
 import type { ClientRelance, ImmeubleRelance } from "./relances";
+import { signatureMail } from "../signature";
 
 /** Les délais, en jours ouvrés, avant la 1re, 2e, 3e et 4e relance. */
 export const DELAIS_AUTO = [2, 2, 3, 4] as const;
@@ -145,11 +146,7 @@ export function messageClasser(c: ClientRelance, agent?: { nom?: string; tel?: s
     "",
     "Un simple oui ou non me suffit.",
     "",
-    "Cordialement",
-    "",
-    agent?.nom ?? "",
-    "France Immeuble",
-    agent?.tel ?? "",
+    ...signatureMail({ nom: agent?.nom, tel: agent?.tel }),
   ].join("\n").replace(/\n{3,}/g, "\n\n").trimEnd();
 }
 
