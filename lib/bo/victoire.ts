@@ -146,6 +146,13 @@ export function signeDeVie(
     .sort((a, b) => (date(a.le) ?? 0) - (date(b.le) ?? 0))[0];
 }
 
+/**
+ * Ce que montre l'onglet « Victoire » du tableau de bord (MAV, 10/12 : « voir
+ * ce qu'elle gère en ce moment ») : ses relances en cours, et ce qu'elle a
+ * rendu ou terminé tant que l'agent n'a pas cliqué « C'est noté ».
+ */
+export const dansLaVueVictoire = (v?: Victoire | null): boolean => !!v && (v.etat === "en_cours" || !v.vu);
+
 /** La pastille de la carte : « Victoire · 1/3 », « Victoire vous rend la fiche ». */
 export function pastilleVictoire(v?: Victoire | null): { texte: string; ton: "victoire" | "alerte" | "fin" } | undefined {
   if (!v) return undefined;

@@ -26,7 +26,8 @@ export function TopBar({
   agent?: string;
   agentSlug?: string;
   /** Agents réels du BO (table agentfi), avec leur couleur `color_main`. */
-  agents?: { slug: string; name: string; couleur?: string; initiales?: string }[];
+  /** `libelle` remplace « Immeubles suivis par … » (la vue de Victoire). */
+  agents?: { slug: string; name: string; couleur?: string; initiales?: string; libelle?: string }[];
   /** Ce qui filtre déjà le dashboard, pour que la case le montre (#306). */
   recherche?: string;
   /** Un geste du tableau de bord, après les deux vues (la fenêtre « Relancer », 04/12). */
@@ -110,9 +111,9 @@ export function TopBar({
           ...(couleurAgent ? { background: couleurAgent } : null),
         }}
       >
-        {agents.map(({ slug, name }) => (
+        {agents.map(({ slug, name, libelle }) => (
           <option key={slug} value={slug}>
-            Immeubles suivis par {name}
+            {libelle ?? `Immeubles suivis par ${name}`}
           </option>
         ))}
       </select>
@@ -131,8 +132,8 @@ export function TopBar({
             + `${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ""}`,
           )}
         >
-          {agents.map(({ slug, name }) => (
-            <option key={slug} value={slug}>Immeubles suivis par {name}</option>
+          {agents.map(({ slug, name, libelle }) => (
+            <option key={slug} value={slug}>{libelle ?? `Immeubles suivis par ${name}`}</option>
           ))}
         </select>
       </label>

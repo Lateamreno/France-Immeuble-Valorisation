@@ -1,6 +1,6 @@
 import { dateParis } from "./creneau-legal.ts";
 import {
-  departVictoire, messageVictoire, pastilleVictoire, relanceVictoireDue, salutation, signeDeVie, type Victoire,
+  dansLaVueVictoire, departVictoire, messageVictoire, pastilleVictoire, relanceVictoireDue, salutation, signeDeVie, type Victoire,
 } from "./victoire.ts";
 
 let ko = 0;
@@ -47,5 +47,12 @@ console.log("\n— La pastille —");
 ok(pastilleVictoire(v())?.texte === "Victoire · 0/3", "confiée : Victoire · 0/3");
 ok(pastilleVictoire(v({ etat: "rendue", motif: "M. X a répondu" }))?.ton === "alerte", "rendue : alerte");
 ok(pastilleVictoire(v({ etat: "rendue", vu: true })) === undefined, "vue : plus de pastille");
+
+// L'onglet « Victoire » du tableau de bord (MAV, 10/12).
+ok(dansLaVueVictoire(v()), "vue Victoire : relances en cours");
+ok(dansLaVueVictoire(v({ etat: "rendue" })), "vue Victoire : rendue, pas encore vue");
+ok(!dansLaVueVictoire(v({ etat: "rendue", vu: true })), "vue Victoire : rendue et vue, sortie");
+ok(!dansLaVueVictoire(v({ etat: "terminee", vu: true })), "vue Victoire : terminée et vue, sortie");
+ok(!dansLaVueVictoire(undefined), "vue Victoire : fiche jamais confiée");
 
 if (ko) { console.log(`\n${ko} échec(s)`); process.exit(1); }
