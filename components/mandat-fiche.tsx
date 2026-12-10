@@ -119,6 +119,12 @@ const parse = (s: string) => {
   const n = parseFloat(s.replace(/\s/g, "").replace(",", "."));
   return Number.isFinite(n) ? n : undefined;
 };
+/** Un montant avec ses milliers espacés, « 66 425 » (MAV, 10/12, #669) ; la
+ *  saisie se relit par `parse`, qui ôte les espaces. */
+const milliers = (v: unknown): string =>
+  typeof v === "number" && Number.isFinite(v)
+    ? (Number.isInteger(v) ? group(v) : v.toLocaleString("fr-FR", { maximumFractionDigits: 2 }).replace(/[\u202f\u00a0]/g, " "))
+    : typeof v === "string" ? v : "";
 const dateInput = (v: unknown) => (typeof v === "string" ? v.slice(0, 10) : "");
 
 /**
@@ -1038,7 +1044,7 @@ function CarteMandant({
                 onChange={(e) => onMaj({ societe: { ...x.societe, rcs: e.target.value || undefined } })} />
             </Champ>
             <Champ libelle="Capital (€)" className="mdt-ch" htmlFor={`mdt-${x.uid}-soc-capital`}>
-              <input id={`mdt-${x.uid}-soc-capital`} className="mi" value={x.societe?.capital ?? ""} disabled={locked} inputMode="numeric"
+              <input id={`mdt-${x.uid}-soc-capital`} className="mi" value={milliers(x.societe?.capital)} disabled={locked} inputMode="numeric"
                 onChange={(e) => onMaj({ societe: { ...x.societe, capital: parse(e.target.value) } })} />
             </Champ>
             <Champ libelle="Siège social" className="mdt-ch lg">
@@ -1091,7 +1097,7 @@ function CarteMandant({
                   onChange={(e) => onMaj({ representante: { ...x.representante, rcs: e.target.value || undefined } })} />
               </Champ>
               <Champ libelle="Capital (€)" className="mdt-ch" htmlFor={`mdt-${x.uid}-rep-capital`}>
-                <input id={`mdt-${x.uid}-rep-capital`} className="mi" value={x.representante.capital ?? ""} disabled={locked} inputMode="numeric"
+                <input id={`mdt-${x.uid}-rep-capital`} className="mi" value={milliers(x.representante.capital)} disabled={locked} inputMode="numeric"
                   onChange={(e) => onMaj({ representante: { ...x.representante, capital: parse(e.target.value) } })} />
               </Champ>
               <Champ libelle="Siège social" className="mdt-ch lg">

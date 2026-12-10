@@ -10333,3 +10333,7 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
   font-size: 12px; color: var(--slate-2);
 }
 .est-retouche .est-reprendre { margin-right: 0; font-size: 12px; font-weight: 700; }
+/* Retour #668 : tout l'historique du suivi, notes entières, dans un cadre qui défile. */
+.khist { max-height: 320px; overflow-y: auto; }
+.khist .l > span:last-child { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.khist .l .m:empty { display: none; }
