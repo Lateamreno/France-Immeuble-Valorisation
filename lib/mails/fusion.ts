@@ -12,6 +12,8 @@
  * qu'on n'a pas choisi quoi faire d'eux.
  */
 
+import { nomSignature, telSignature } from "../signature";
+
 export type Groupe = "Personne" | "Société" | "Immeuble" | "Agent" | "Agence";
 
 export type ChampFusion = {
@@ -197,10 +199,11 @@ export function valeursDe(
     email: c.email,
     telephone: c.telephone,
     societe: c.societe,
-    agent: agent.nom,
+    /* La signature commune (MAV, 10/12) : Prénom NOM, téléphone à espaces. */
+    agent: agent.nom ? nomSignature(agent.nom) : agent.nom,
     agent_prenom: agent.nom?.split(" ")[0],
     agent_email: agent.email,
-    agent_tel: agent.telephone,
+    agent_tel: agent.telephone ? telSignature(agent.telephone) : agent.telephone,
     agence: "France Immeuble",
     site: "france-immeuble.fr",
   };

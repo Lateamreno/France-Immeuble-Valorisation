@@ -108,7 +108,7 @@ test("message : la trame de MAV, avec son lien", () => {
   ));
   assert.ok(m.includes("L'immeuble est loué à 90 %, pour un rendement brut potentiel de 10,6 %."));
   assert.ok(m.includes("via ce lien : https://transfer.it/t/0rYZT3pV3DTY"));
-  assert.ok(m.endsWith("Cordialement\n\nRomain Voci\nFrance Immeuble\n06 12 34 56 78"));
+  assert.ok(m.endsWith("Cordialement\n\nRomain VOCI\nFrance Immeuble\n06 12 34 56 78"));
 });
 
 test("message : sans lien, on propose de l'envoyer plutôt qu'un lien vide", () => {

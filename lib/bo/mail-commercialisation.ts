@@ -1,3 +1,4 @@
+import { signatureMail } from "../signature";
 /**
  * L'objet et le corps de l'e-mail de commercialisation (retours #357, #358).
  *
@@ -208,11 +209,7 @@ export function messageCommercialisationPlusieurs(
     "",
     PAS_INTERESSE,
     "",
-    "Cordialement",
-    "",
-    premier.agentNom,
-    "France Immeuble",
-    premier.agentTel,
+    ...signatureMail({ nom: premier.agentNom, tel: premier.agentTel }),
   ]
     .filter((l) => l !== undefined && l !== null)
     .map((l) => String(l))
@@ -291,11 +288,7 @@ export function messageCommercialisation(b: BienMail, lien: string): string {
     "",
     PAS_INTERESSE,
     "",
-    "Cordialement",
-    "",
-    b.agentNom,
-    "France Immeuble",
-    b.agentTel,
+    ...signatureMail({ nom: b.agentNom, tel: b.agentTel }),
   ]
     .filter((l) => l !== undefined && l !== null)
     .map((l) => String(l))

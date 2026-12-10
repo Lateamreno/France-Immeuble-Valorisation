@@ -51,6 +51,7 @@ const STATUTS_CLOS = new Set([
   "Vendu",
 ]);
 import { smsRelance } from "./resume-immeuble";
+import { signatureMail } from "../signature";
 
 export type PropositionRelance = {
   id: string;
@@ -310,14 +311,9 @@ export function messageRelance(c: ClientRelance, agent?: { nom?: string; tel?: s
       ? `Avez-vous eu le temps de l'étudier ? Souhaitez-vous avancer sur ce dernier ou puis-je l'archiver ?`
       : `Avez-vous eu le temps de les étudier ? Souhaitez-vous avancer sur l'un d'eux, ou puis-je les archiver ?`,
     ``,
-    /* MAV, 28/09 : « Cordialement », sans virgule, comme l'e-mail d'envoi. */
-    `Cordialement`,
-    ``,
-    agent?.nom ?? "",
-    /* Retour #441 : « sur la signature il faut qu'il y ait écrit France
-       Immeuble, là il y a juste nom, prénom et tél ». */
-    `France Immeuble`,
-    agent?.tel ?? "",
+    /* MAV, 28/09 : « Cordialement », sans virgule ; retour #441 : « France
+       Immeuble » ; MAV, 10/12 : Prénom NOM, téléphone à espaces. */
+    ...signatureMail({ nom: agent?.nom, tel: agent?.tel }),
   ].filter((l) => l !== undefined).join("\n").replace(/\n{3,}/g, "\n\n").trimEnd();
 }
 

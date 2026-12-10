@@ -49,6 +49,7 @@ import {
   deposerOffrePdf, deposerPieceJointe, politesseDe, proprietairesPourOffre, sourcesVisite, traiterAProposer,
   type BienProposition, type ContactTrouve, type ImmeubleTrouve,
 } from "@/lib/bo/actions";
+import { signatureMail } from "@/lib/signature";
 
 type Bien = { id: string; libelle: string };
 type Personne = { id: string; nom: string; email?: string };
@@ -786,11 +787,7 @@ export function ModaleOffre({
         pdf ? "Vous trouverez l'offre en pièce jointe." : "",
         "Pouvez-vous me dire si vous souhaitez l'accepter, la refuser ou faire une contre-proposition ? Je reste à votre disposition pour en parler.",
         "",
-        "Cordialement",
-        "",
-        ctx.agent.nom,
-        "France Immeuble",
-        ctx.agent.telephone ?? "",
+        ...signatureMail({ nom: ctx.agent.nom, tel: ctx.agent.telephone }),
       ].filter((l, i, a) => !(l === "" && (i === 0 || a[i - 1] === ""))).join("\n").trimEnd();
       setMail({
         agent: ctx.agent, modeles: ctx.modeles,

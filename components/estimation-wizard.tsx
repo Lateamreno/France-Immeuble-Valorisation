@@ -34,6 +34,7 @@ import {
 } from "@/lib/bo/marche";
 import { CurseurPrix, TableauActuelPotentiel } from "@/components/prix-marche";
 import { CIBLES_EST } from "@/lib/cibles-bien";
+import { signatureMail } from "@/lib/signature";
 
 const STEPS = ["Immeuble", "Secteur", "Prix et analyse", "PDF", "Envoi"] as const;
 
@@ -942,7 +943,6 @@ export function EstimationWizard({
     "",
     "Vous en souhaitant bonne réception, je reste à votre disposition pour tout complément.",
     "",
-    "Cordialement,",
   ].join("\n");
 
   /* L'objet et le message sont modifiables directement — pas de crayon à
@@ -953,9 +953,8 @@ export function EstimationWizard({
   /* Retour #280 — la signature porte le prénom et le nom de l'agent, puis son
      téléphone, pas ses initiales : « MAV — France Immeuble » ne dit rien à un
      propriétaire, et ne lui donne aucun moyen de rappeler. */
-  const signature = [b.agentNom || "France Immeuble", "France Immeuble", b.agentTel]
-    .filter(Boolean).join("\n");
-  const corps = corpsSaisi ?? reprise?.corps ?? `${mailCorps}\n\n${signature}`;
+  const signature = signatureMail({ nom: b.agentNom, tel: b.agentTel }).join("\n");
+  const corps = corpsSaisi ?? reprise?.corps ?? `${mailCorps}\n${signature}`;
 
   return (
     <div className="est">

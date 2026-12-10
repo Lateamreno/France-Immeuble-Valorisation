@@ -65,7 +65,7 @@ console.log("\n— Les messages —");
 const ctx = { civilite: "Madame", nom: "MARTIN", ville: "Sens", statut: 3, agentPrenom: "Romain", agentNom: "VOCI", agentTel: "06 00 00 00 00", estimationLe: "2026-12-01T10:00:00Z" };
 const m1 = messageProprio("avis", { ...ctx, n: 1 });
 ok(m1.objet === "L'estimation de votre immeuble de Sens", "objet de l'avis");
-ok(m1.corps.startsWith("Bonjour Madame Martin,") && m1.corps.includes("le 1er décembre") && m1.corps.includes("Romain Voci"), "salutation, date, signature");
+ok(m1.corps.startsWith("Bonjour Madame Martin,") && m1.corps.includes("le 1er décembre") && m1.corps.includes("Romain VOCI"), "salutation, date, signature");
 ok(messageProprio("avis", { ...ctx, n: 2 }).objet.startsWith("Re : "), "la 2e en « Re : »");
 ok(!/class|archiv|dernière fois/i.test(messageProprio("avis", { ...ctx, n: 3 }).corps), "la 3e ne ferme pas la porte");
 ok(messageProprio("point", { ...ctx, statut: 6 }).objet === "La commercialisation de votre immeuble de Sens", "point en vente : la commercialisation");
@@ -103,9 +103,9 @@ const attendu = [
   "",
   "Cordialement",
   "",
-  "Marc-Antoine Voci",
+  "Marc-Antoine VOCI",
   "France Immeuble",
-  "06.30.76.83.81",
+  "06 30 76 83 81",
 ].join("\n");
 ok(mav.corps.endsWith(attendu), "mot pour mot le message de MAV");
 if (!mav.corps.endsWith(attendu)) console.log(mav.corps);
