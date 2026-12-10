@@ -1376,6 +1376,17 @@ Tant que le texte est retouché, une ligne en bas le dit, avec « Reprendre le
 texte rédigé automatiquement ». Une estimation reprise garde son texte tel
 quel.
 
+**Le suivi d'une carte ouvre tout l'historique** (#668, MAV, 10/12). Sur la
+carte du tableau de bord, un clic sur la ligne du suivi (date, « Estimation »,
+note, ou le motif d'une attente) ou sur le picto Historique déroule **tous**
+les suivis du bien, notes entières, dans un cadre qui défile. La carte ne
+porte que les six derniers, coupés ; le reste se lit au clic
+(`historiqueDuBien`, `lib/bo/historique-actions.ts`).
+
+**Le capital d'une société au mandat s'écrit avec ses milliers espacés**
+(#669, MAV, 10/12) : « 66 425 », société mandante et société représentante
+(`milliers`, `components/mandat-fiche.tsx`) ; la saisie ôte les espaces.
+
 **« Biens à proposer » d'une recherche envoie vraiment (08/12, retours #660
 à #662).** Jusqu'au 08/12, « Envoyer par e-mail » de cette fenêtre créait la
 proposition « Envoyée » et rangeait le texte, **sans rien envoyer** : MAV et

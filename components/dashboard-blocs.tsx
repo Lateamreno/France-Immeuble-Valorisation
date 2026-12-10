@@ -22,6 +22,7 @@ import { VICTOIRE } from "@/lib/bo/victoire";
 import { ModaleProposition } from "@/components/actions-rapides";
 import { confierAVictoire, reprendreDeVictoire } from "@/lib/bo/victoire-actions";
 import { FenetreRelancer } from "@/components/fenetre-relancer";
+import { historiqueDuBien, type LigneHistorique } from "@/lib/bo/historique-actions";
 import type { TypeRelance } from "@/lib/bo/fenetre-relancer";
 
 const COL_IC: Record<KCol["icon"], React.ReactNode> = {
@@ -68,7 +69,19 @@ export function Card({
   const [refus, setRefus] = useState<string | null>(null);
   const [archivage, setArchivage] = useState(false);
   const [attente, setAttente] = useState(false);
-  const [note, setNote] = useState(false);
+  /* MAV, 10/12 (#668) : un clic sur le suivi ouvre tout l'historique, lu à
+     la demande (la carte n'en porte que les six derniers, coupés). */
+  const [histComplet, setHistComplet] = useState<LigneHistorique[] | null>(null);
+  const [histCharge, setHistCharge] = useState(false);
+  const ouvrirHist = (v: boolean) => {
+    setHist(v);
+    if (v && !histComplet && !histCharge) {
+      setHistCharge(true);
+      historiqueDuBien(c.id).then(setHistComplet).catch(() => undefined).finally(() => setHistCharge(false));
+    }
+  };
+  const note = hist;
+  const setNote = ouvrirHist;
   const [desc, setDesc] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -238,18 +251,18 @@ export function Card({
             <div className={`kwait${c.wait.late === false ? " soon" : ""}`}>
               <span className="d">{c.wait.from}</span>
               <span className="mid">
-                {c.noteComplete ? (
+                {c.history ? (
                   <span className="lbl kdep" role="button" tabIndex={0}
-                    title={note ? "Replier le dernier suivi" : "Voir le dernier suivi"}
+                    title={note ? "Replier l'historique" : "Voir tout l'historique du suivi"}
                     onClick={basculer(setNote, note)} onKeyDown={touche(setNote, note)}>
                     {c.wait.motif}
                   </span>
                 ) : <span className="lbl">{c.wait.motif}</span>}
                 {c.wait.pct !== undefined && <span className="bar"><i style={{ width: `${c.wait.pct}%` }} /></span>}
                 {/* La flèche déroule et replie le dernier suivi (retour #349). */}
-                {c.noteComplete ? (
+                {c.history ? (
                   <span className={`ar act${note ? " on" : ""}`} role="button" tabIndex={0}
-                    title={note ? "Replier le dernier suivi" : "Voir le dernier suivi"}
+                    title={note ? "Replier l'historique" : "Voir tout l'historique du suivi"}
                     onClick={basculer(setNote, note)} onKeyDown={touche(setNote, note)}>
                     ▾
                   </span>
@@ -263,7 +276,11 @@ export function Card({
             <div className="krow2">
               {c.date && <span className="kdate">{c.date}</span>}
               {c.estimation && !c.note && (
-                <span className="knote">
+                <span className={`knote${c.history ? " kdep" : ""}`}
+                  {...(c.history ? {
+                    role: "button", tabIndex: 0, title: note ? "Replier l'historique" : "Voir tout l'historique du suivi",
+                    onClick: basculer(setNote, note), onKeyDown: touche(setNote, note),
+                  } : {})}>
                   <span className="nic"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></svg></span>
                   Estimation
                 </span>
@@ -271,17 +288,17 @@ export function Card({
               {c.note && (
                 /* Retour #495 : le texte du suivi déroule le suivi, comme la
                    flèche — sans ouvrir la fiche. */
-                <span className={`knote${c.noteComplete ? " kdep" : ""}`}
-                  {...(c.noteComplete ? {
-                    role: "button", tabIndex: 0, title: note ? "Replier le suivi" : "Dérouler le suivi",
+                <span className={`knote${c.history ? " kdep" : ""}`}
+                  {...(c.history ? {
+                    role: "button", tabIndex: 0, title: note ? "Replier l'historique" : "Voir tout l'historique du suivi",
                     onClick: basculer(setNote, note), onKeyDown: touche(setNote, note),
                   } : {})}>
                   {c.note}
                 </span>
               )}
-              {c.noteComplete && (
+              {c.history && (
                 <span className={`kchev${note ? " on" : ""}`} role="button" tabIndex={0}
-                  title={note ? "Replier le suivi" : "Dérouler le suivi"}
+                  title={note ? "Replier l'historique" : "Voir tout l'historique du suivi"}
                   onClick={basculer(setNote, note)} onKeyDown={touche(setNote, note)}>
                   <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
                 </span>
@@ -291,7 +308,6 @@ export function Card({
             <div className="krow2"><span className="knote vide">Pas encore de suivi</span></div>
           )}
 
-          {note && c.noteComplete && <div className="knote-full">{c.noteComplete}</div>}
           {/* Victoire Vauclair (MAV, 04/12) : confiée, ou rendue avec l'alerte. */}
           {c.victoire && <div className={`kvic ${c.victoire.ton}`}>{c.victoire.texte}</div>}
         </div>
@@ -393,7 +409,7 @@ export function Card({
           )}
         </div>
         {c.history && (
-          <button className={`kbtn${hist ? " on" : ""}`} type="button" aria-label="Historique" onClick={() => setHist((v) => !v)}>
+          <button className={`kbtn${hist ? " on" : ""}`} type="button" aria-label="Historique" onClick={() => ouvrirHist(!hist)}>
             <svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 1 1-1 5" /><path d="M4 4v5h5" /><path d="M12 8v4l3 2" /></svg>
           </button>
         )}
@@ -468,9 +484,10 @@ export function Card({
         )}
       </div>
 
-      {hist && c.historique && c.historique.length > 0 && (
+      {hist && ((histComplet ?? c.historique)?.length ?? 0) > 0 && (
         <div className="khist">
-          {c.historique.map((h, i) => (
+          {histCharge && !histComplet && <div className="l"><span className="d">Chargement de tout l&apos;historique…</span></div>}
+          {(histComplet ?? c.historique ?? []).map((h, i) => (
             <div className="l" key={i}>
               <span className="d">{h.date}</span>
               <span className="m">{h.motif}</span>
