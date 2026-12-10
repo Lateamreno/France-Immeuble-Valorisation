@@ -7,10 +7,15 @@
  * Les ventes DVF autour de l'immeuble donnent, typologie par typologie, un
  * prix au m² du quartier ; chaque vente se montre avec sa façade (Street View,
  * à l'écran seulement) et l'année de construction de son immeuble (BDNB),
- * pour écarter ce qui n'a pas notre standing. Le calcul se refait aussitôt et
- * les réglages restent sur la fiche.
+ * pour écarter ce qui n'a pas notre standing. Le calcul se refait aussitôt.
+ *
+ * MAV, 10/12 (retour #667) : la recherche des ventes est gardée — elle ne se
+ * refait que sur « Refaire la recherche » — et les réglages s'enregistrent
+ * avec le bouton Enregistrer, comme l'état locatif (saisie gardée en mémoire
+ * tant qu'elle n'est pas enregistrée, §10 nonies). Chaque lot a ses liens
+ * leboncoin et SeLoger, recherche préremplie.
  */
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import type { BienData } from "@/lib/bubble/server";
 import {
   AJUSTEMENT_MAX, AJUSTEMENTS, calculerEtude, MINIMUM_REFS, REGLAGES_VIDES, TOLERANCE_SURFACE,
@@ -20,6 +25,8 @@ import { etageDeLot } from "@/lib/bo/etages";
 import type { DonneesEtude } from "@/lib/bo/etude-decoupe-serveur";
 import { enregistrerReglagesEtude } from "@/lib/bo/etude-decoupe-actions";
 import { updateBien } from "@/lib/bo/actions";
+import { BarreEnregistrer } from "@/components/barre-enregistrer";
+import { liensConcurrence, type LieuLot } from "@/lib/bo/annonces-concurrence";
 
 const fmt = (n?: number) => (n === undefined || !Number.isFinite(n) ? "—" : Math.round(n).toLocaleString("fr-FR").replace(/ /g, " "));
 const eur = (n?: number) => (n === undefined || !Number.isFinite(n) || n === 0 ? "—" : `${fmt(n)} €`);
@@ -30,6 +37,9 @@ const titre = (s: string) => s.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, 
   .replace(/\b(De|Du|Des|La|Le|Les|Et|D|L)\b/g, (m) => m.toLowerCase());
 /** L'écart d'époque au-delà duquel un immeuble est dit « d'une autre époque ». */
 const ECART_EPOQUE = 20;
+/** Google Maps ouvert sur Street View au point de la vente (lien gratuit, aucune image gardée). */
+const streetView = (lat: number, lon: number) =>
+  `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lon.toFixed(6)}`;
 
 type Donnees = Extract<DonneesEtude, { ok: true }>;
 
@@ -45,37 +55,42 @@ export function EtudeDecoupe({ b }: { b: BienData }) {
   const [ouvert, setOuvert] = useState<CleTypo | null>(null);
   const [vue, setVue] = useState<"liste" | "facades">("liste");
   const [annee, setAnnee] = useState<number | undefined>(typeof b.im.year_constru === "number" ? b.im.year_constru : undefined);
-  const charge = useRef(false);
+  /* Les réglages tels qu'enregistrés sur la fiche : « Annuler » y revient. */
+  const [base, setBase] = useState<ReglagesEtude>(REGLAGES_VIDES);
+  /* Change à chaque retour en arrière : les cases (non contrôlées) se relisent. */
+  const [rendu, setRendu] = useState(0);
+  const [refaire, setRefaire] = useState(0);
+  const [recherche, setRecherche] = useState(false);
 
   useEffect(() => {
     let vivant = true;
-    fetch(`/api/etude-decoupe?immeuble=${encodeURIComponent(immeubleId)}`)
+    fetch(`/api/etude-decoupe?immeuble=${encodeURIComponent(immeubleId)}${refaire ? "&refaire=1" : ""}`)
       .then((r) => r.json() as Promise<DonneesEtude>)
       .then((d) => {
         if (!vivant) return;
+        setRecherche(false);
         if (!d.ok) { setErreur(d.raison); return; }
+        setErreur(null);
         setDonnees(d);
-        setReglages(d.reglages);
-        charge.current = true;
+        /* Une saisie en cours survit à une recherche refaite. */
+        if (refaire === 0) setReglages(d.reglages);
+        setBase(d.reglages);
       })
-      .catch(() => { if (vivant) setErreur("Les ventes DVF n'ont pas pu être chargées. Réessayez dans un instant."); });
+      .catch(() => { if (vivant) { setRecherche(false); setErreur("Les ventes DVF n'ont pas pu être chargées. Réessayez dans un instant."); } });
     return () => { vivant = false; };
-  }, [immeubleId]);
+  }, [immeubleId, refaire]);
 
-  /* Les réglages s'enregistrent d'eux-mêmes, une seconde après le dernier geste. */
+  /* Enregistrer, comme l'état locatif (MAV, 10/12, #667). */
+  const modifie = JSON.stringify(reglages) !== JSON.stringify(base);
   const [enregistre, setEnregistre] = useState<"ok" | "en_cours" | "erreur">("ok");
-  const premier = useRef(true);
-  useEffect(() => {
-    if (!charge.current) return;
-    if (premier.current) { premier.current = false; return; }
+  const enregistrer = () => {
+    const a = reglages;
     setEnregistre("en_cours");
-    const t = setTimeout(() => {
-      enregistrerReglagesEtude(immeubleId, reglages)
-        .then((r) => setEnregistre(r.ok ? "ok" : "erreur"))
-        .catch(() => setEnregistre("erreur"));
-    }, 900);
-    return () => clearTimeout(t);
-  }, [reglages, immeubleId]);
+    enregistrerReglagesEtude(immeubleId, a)
+      .then((r) => { setEnregistre(r.ok ? "ok" : "erreur"); if (r.ok) setBase(a); })
+      .catch(() => setEnregistre("erreur"));
+  };
+  const annuler = () => { setReglages(base); setRendu((n) => n + 1); };
 
   const etude = useMemo(
     () => (donnees ? calculerEtude(b.lots, donnees.ventes, donnees.finDonnees, reglages) : null),
@@ -84,7 +99,7 @@ export function EtudeDecoupe({ b }: { b: BienData }) {
 
   if (erreur) return <div className="etd-vide">{erreur}</div>;
   if (!donnees || !etude) {
-    return <div className="etd-vide">Recherche des ventes DVF autour de l&apos;immeuble… (la première fois sur une commune, quelques secondes)</div>;
+    return <div className="etd-vide">Recherche des ventes DVF autour de l&apos;immeuble… (la première fois, quelques secondes)</div>;
   }
 
   const anneeBdnb = donnees.immeuble.annee;
@@ -143,7 +158,15 @@ export function EtudeDecoupe({ b }: { b: BienData }) {
         <span className="etd-chip">Surface des lots <b>± {Math.round(TOLERANCE_SURFACE * 100)} %</b></span>
         <span className="etd-chip">Annexes vendues avec : <b>gardées, signalées</b></span>
         <span className="etd-aide">Ventes DVF publiées jusqu&apos;au {jma(donnees.finDonnees)}</span>
-        <span className={`etd-sauve ${enregistre}`}>{enregistre === "en_cours" ? "Enregistrement…" : enregistre === "erreur" ? "Réglages non enregistrés" : "Réglages enregistrés"}</span>
+        <span className="etd-sauve">
+          {donnees.rechercheLe ? <>Recherche du {jma(donnees.rechercheLe.slice(0, 10))}, gardée</> : "Recherche gardée"}
+          {" · "}
+          <button type="button" className="etd-refaire" disabled={recherche}
+            title="Relit les ventes DVF et les années de construction ; vos réglages ne bougent pas"
+            onClick={() => { setRecherche(true); setRefaire((n) => n + 1); }}>
+            {recherche ? "Recherche en cours…" : "Refaire la recherche"}
+          </button>
+        </span>
       </div>
 
       <div className="etd-immeuble">
@@ -157,7 +180,7 @@ export function EtudeDecoupe({ b }: { b: BienData }) {
         ) : null}
       </div>
 
-      <div className="etd-tz">
+      <div className="etd-tz" key={rendu}>
         <table className="etd-t">
           <thead>
             <tr>
@@ -212,7 +235,7 @@ export function EtudeDecoupe({ b }: { b: BienData }) {
         <p className="etd-aide">{etude.nonChiffres.length} lot{etude.nonChiffres.length > 1 ? "s" : ""} sans destination chiffrable (annexes, destination vide) : hors du calcul.</p>
       )}
 
-      <EvaluationLots lots={etude.lots} onAjuster={setAjustement} />
+      <EvaluationLots key={rendu} lots={etude.lots} onAjuster={setAjustement} lieu={donnees.lieu ?? {}} />
 
       <div className="etd-resume">
         <div className="or"><span>Valeur découpe, libre</span><b>{eur(etude.totalLibre)}</b></div>
@@ -228,6 +251,11 @@ export function EtudeDecoupe({ b }: { b: BienData }) {
         Sources : DVF géolocalisé (data.gouv.fr), ventes d&apos;un seul local · années de construction : BDNB ·
         façades : Street View, à l&apos;écran seulement (pas dans un dossier ni une annonce).
       </p>
+
+      <BarreEnregistrer modifie={modifie} pending={enregistre === "en_cours"} onEnregistrer={enregistrer} onAnnuler={annuler}
+        brouillon={{ fiche: immeubleId, ecran: "etude-decoupe", etat: reglages, base, restaurer: (r) => { setReglages(r); setRendu((n) => n + 1); } }}>
+        {enregistre === "erreur" ? "L'enregistrement a échoué : réessayez." : undefined}
+      </BarreEnregistrer>
     </div>
   );
 }
@@ -331,6 +359,10 @@ function DetailTypo({ g, vue, setVue, donnees, anneeRef, onEcarterVente, onEcart
                       {r.insee !== donnees.communes[0] ? <span className="etd-aide"> · {r.commune}</span> : null}
                       {meme ? <span className="etd-badge or">même adresse</span> : null}
                       {r.annexes > 0 ? <span className="etd-badge orange" title="Le prix comprend des annexes vendues avec (cave, parking…)">+ {r.annexes} annexe{r.annexes > 1 ? "s" : ""}</span> : null}
+                      {/* MAV, 09/12 (retour #665) : aller voir l'immeuble dans Street View. Un lien, rien n'est téléchargé. */}
+                      {r.lat && r.lon ? (
+                        <a className="etd-sv" href={streetView(r.lat, r.lon)} target="_blank" rel="noreferrer" title="Voir l'immeuble dans Google Street View (nouvel onglet)">Street View ↗</a>
+                      ) : null}
                     </td>
                     <td>{a ? <span className={`etd-annee${autreEpoque(r.cleAdresse) ? " autre" : ""}`}>{a}</span> : <span className="etd-aide">inconnue</span>}</td>
                     <td className="r">{r.distance} m</td>
@@ -413,9 +445,11 @@ const pctTxt = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${String(Math.
  * l'extérieur… Un local commercial loué s'évalue au rendement, comparé au prix
  * au m² du secteur.
  */
-function EvaluationLots({ lots, onAjuster }: {
+function EvaluationLots({ lots, onAjuster, lieu }: {
   lots: LotEvalue[];
   onAjuster: (id: string, cle: CleAjustement | "note", v: string) => void;
+  /** La commune de l'immeuble : les liens d'annonces de chaque lot (#667). */
+  lieu: LieuLot;
 }) {
   const total = (f: (l: LotEvalue) => number) => lots.reduce((t, l) => t + f(l), 0);
   const prediction = total((l) => (l.methode === "m2" ? l.prediction : 0));
@@ -459,6 +493,10 @@ function EvaluationLots({ lots, onAjuster }: {
                   <td className="etd-lot">
                     <b>Lot {String(num)}</b> <span>{type}</span>
                     <span className="etd-aide">{[etage, etat, l.loyerAnnuel > 0 ? "loué" : l.methode === "m2" || l.methode === "rendement" ? "libre" : null].filter(Boolean).join(" · ")}</span>
+                    {/* MAV, 10/12 (#667) : la concurrence en ligne, même typologie, ± 5 m², même commune. */}
+                    {liensConcurrence(l.lot, l.surface, lieu).map((x) => (
+                      <a key={x.cle} className="etd-annonce" href={x.href} target="_blank" rel="noreferrer" title={x.titre}>{x.label} ↗</a>
+                    ))}
                   </td>
                   <td className="r">{l.surface ? `${fmt(l.surface)} m²` : "—"}</td>
                   <td className="r">{l.prixM2Secteur ? `${fmt(l.prixM2Secteur)} €` : "—"}</td>

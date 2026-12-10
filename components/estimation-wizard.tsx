@@ -27,7 +27,8 @@ import {
 import { COMPTE_SITE_URL } from "@/lib/site-public";
 import { MOYENS } from "@/lib/bo/itineraire";
 import { loyerAffiche, loyerStocke, uniteSecteur } from "@/lib/bo/secteur-unites";
-import { analyseAuto } from "@/lib/bo/analyse";
+import { gabaritAnalyse, valeursAnalyse, type SourceAnalyse } from "@/lib/bo/analyse";
+import { aLeChamp, remplir, retoucher, texteSeul, type Morceau } from "@/lib/bo/texte-fusion";
 import { reduireImage } from "@/lib/reduire-image";
 import {
   DEST_PREFIX, aggLocatif, ecartRef, loyerM2Actuel, loyerM2Potentiel, pistesPrix,
@@ -518,8 +519,8 @@ export function EstimationWizard({
    * mémoire garde la version de l'agent (voir `useMemoireServie`).
    */
   const { carrez, loyersMaxAn } = agg;
-  const analyseServie = useMemo(
-    () => analyseAuto({
+  const sourceAnalyse = useMemo<SourceAnalyse>(
+    () => ({
       phraseEmplacement: scores.emp > 0 ? FONDAMENTAUX[1].libelles[scores.emp - 1] : undefined,
       phraseBati: scores.bati > 0 ? FONDAMENTAUX[0].libelles[scores.bati - 1] : undefined,
       ecartLoyers: ecart(lm2Act, rLoyer),
@@ -535,25 +536,46 @@ export function EstimationWizard({
       m2ApresTravaux: carrez > 0 ? haiTravaux / carrez : 0,
       m2Decoupe: rPrix,
     }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [scores, lm2Act, rLoyer, rPrix, b.lots, b.travaux, travauxTot, hai, nv, haiTravaux, carrez, loyersMaxAn],
   );
-  const [analyse, setAnalyse] = useMemServi("analyse", analyseServie);
+  const valeursTexte = useMemo(() => valeursAnalyse(sourceAnalyse), [sourceAnalyse]);
+  const gabaritServi = useMemo(() => gabaritAnalyse(sourceAnalyse), [sourceAnalyse]);
+  const analyseServie = useMemo(() => remplir(gabaritServi, valeursTexte), [gabaritServi, valeursTexte]);
+  const [analyseGardee, setAnalyse] = useMemServi("analyse", analyseServie);
+  /**
+   * Le texte retouché, en morceaux (MAV, 10/12, retour #666) : « que tous les
+   * prix soient des champs de fusion, de telle façon que dans le texte qu'on
+   * rentre à la main, si on ne modifie pas les chiffres, les chiffres bougent
+   * en même temps qu'on bouge le prix ». Un montant que l'agent retape
+   * devient du texte et ne bouge plus. Null tant que personne n'y a touché.
+   */
+  const [gabaritAgent, setGabaritAgent] = useMem<Morceau[] | null>("analyseGabarit", null);
+  const analyse = gabaritAgent ? remplir(gabaritAgent, valeursTexte) : analyseGardee;
   /**
    * Le prix qu'avait l'immeuble la dernière fois qu'on a touché au texte
    * (retour #283).
    *
    * MAV : « le texte, si on le modifie et qu'on modifie ensuite le prix, je
    * veux qu'il s'entoure en rouge pour qu'on fasse bien attention qu'il y a eu
-   * un changement. » Tant que personne n'écrit dedans, le texte se refait tout
-   * seul et suit le prix : aucun risque. Dès qu'on y met la main, il se fige —
-   * et un prix corrigé après coup laisse dans le dossier une phrase qui annonce
-   * l'ancien montant. C'est ce décalage-là qu'on montre, pas la simple
-   * modification.
+   * un changement. » Depuis le retour #666, un texte retouché suit le prix
+   * tant que l'agent n'a pas retapé le montant HAI : le rouge ne vient plus
+   * que dans ce cas-là — une phrase qui annonce encore l'ancien montant.
    */
   const [haiDuTexte, setHaiDuTexte] = useMem<number | null>("haiDuTexte", null);
-  const ecrireAnalyse = (t: string) => { setAnalyse(t); setHaiDuTexte(hai); };
-  const textePerime = haiDuTexte !== null && haiDuTexte !== hai
-    && analyse.trim() !== analyseServie.trim();
+  const ecrireAnalyse = (t: string) => {
+    /* La base de la retouche : le texte à champs de l'agent, sinon le texte
+       servi s'il est encore intact, sinon (estimation reprise) le texte seul. */
+    const base = gabaritAgent
+      ?? (analyseGardee.trim() === analyseServie.trim() ? gabaritServi : texteSeul(analyseGardee));
+    setGabaritAgent(retoucher(base, valeursTexte, t));
+    setAnalyse(t);
+    setHaiDuTexte(hai);
+  };
+  const reprendreTexte = () => { setGabaritAgent(null); setAnalyse(analyseServie); setHaiDuTexte(null); };
+  const texteRetouche = analyse.trim() !== analyseServie.trim();
+  const haiSuit = !!gabaritAgent && aLeChamp(gabaritAgent, "hai");
+  const textePerime = haiDuTexte !== null && haiDuTexte !== hai && texteRetouche && !haiSuit;
   const [titre, setTitre] = useMem("titre", `Estimation ${S(im.adresse_ville)}`.trim());
 
   /* Ce qui a servi à fabriquer le PDF, en une empreinte.
@@ -1336,13 +1358,22 @@ export function EstimationWizard({
                 encore {euros(haiDuTexte ?? 0)}. Relisez-le, ou reprenez la rédaction automatique.
               </div>
             )}
-            <div className={`est-cpt${analyse.length > 900 ? " trop" : ""}`}>
-              {analyse.trim() !== analyseServie.trim() && (
-                <button type="button" className="est-reprendre"
-                  onClick={() => { setAnalyse(analyseServie); setHaiDuTexte(null); }}>
-                  Reprendre le texte rédigé
+            {/* MAV, 10/12 (#666) : l'information reste en bas tant que le texte
+                est retouché, avec ce qui suit encore le prix. */}
+            {texteRetouche && (
+              <div className="est-retouche">
+                <span>
+                  Texte retouché à la main.{" "}
+                  {gabaritAgent && gabaritAgent.some((m) => typeof m !== "string")
+                    ? "Les montants que vous n'avez pas retapés suivent le prix."
+                    : "Ses montants ne suivent plus le prix."}
+                </span>
+                <button type="button" className="est-reprendre" onClick={reprendreTexte}>
+                  Reprendre le texte rédigé automatiquement
                 </button>
-              )}
+              </div>
+            )}
+            <div className={`est-cpt${analyse.length > 900 ? " trop" : ""}`}>
               {analyse.length} / 900 caractères
               {analyse.length > 900 && " — au-delà, le texte risque de déborder de la page. Vérifiez le PDF avant d'envoyer."}
             </div>

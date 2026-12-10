@@ -16,7 +16,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { estFacadeRue } from "@/lib/bo/facade";
 import { motifHorsVente, motifSousOffre } from "@/lib/bo/relances";
-import { cleSuite, suitesDesPropositions } from "@/lib/bo/proposition-suites";
+import { cleSuite, suitesDesPropositions, type VisiteOuverte } from "@/lib/bo/proposition-suites";
 import { objetDepuisDoc, resumeDepuisDoc } from "@/lib/bo/resume-immeuble";
 import { nomPdfDossier, urlPdfDossier } from "@/lib/bo/lien-dossier";
 import { derniersDossiers } from "@/lib/bo/piece-dossier";
@@ -2270,6 +2270,8 @@ export type PropositionLigne = {
   offre?: string;
   /** « Visite effectuée le 20/11/26 » : sa visite de ce bien (#630). */
   visite?: string;
+  /** La visite à dire effectuée, ouverte d'un clic depuis la carte (#664). */
+  visiteOuverte?: VisiteOuverte;
   /* Retours #365 et #366 : la carte de la fiche contact porte ce que porte
      celle du BO — les recherches matchées, le dossier envoyé, la relance. */
   refusee: boolean;
@@ -2391,6 +2393,7 @@ export async function propositionsDuBien(immeubleId: string): Promise<Propositio
         sousOffre,
         offre: suites.get(cleSuite(String(p.ACHETEUR ?? ""), immeubleId))?.offre,
         visite: suites.get(cleSuite(String(p.ACHETEUR ?? ""), immeubleId))?.visite,
+        visiteOuverte: suites.get(cleSuite(String(p.ACHETEUR ?? ""), immeubleId))?.visiteOuverte,
         refusee: (st ?? "").startsWith("Refus"),
         refusLe: dmy(p.date_fin),
         stop: p.stop_relances_yn === true,
@@ -2663,6 +2666,7 @@ export async function getContact(id: string): Promise<ContactData | null> {
         sousOffre: motifSousOffre(im),
         offre: suitesContact.get(cleSuite(id, String(p.IMMEUBLE ?? "")))?.offre,
         visite: suitesContact.get(cleSuite(id, String(p.IMMEUBLE ?? "")))?.visite,
+        visiteOuverte: suitesContact.get(cleSuite(id, String(p.IMMEUBLE ?? "")))?.visiteOuverte,
         refusee: (st ?? "").startsWith("Refus"),
         refusLe: jjmmaa(p.date_fin),
         stop: p.stop_relances_yn === true,

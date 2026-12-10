@@ -27,7 +27,9 @@ import { Modale } from "@/components/modale";
 import { Pastille, PastilleStatut } from "@/components/pastille";
 import { Avatar } from "@/components/avatar";
 import { PuceImmeuble } from "@/components/puce-immeuble";
-import { noterProposition, setPropositionStatut } from "@/lib/bo/actions";
+import { noterProposition, setPropositionStatut, setVisiteStatut } from "@/lib/bo/actions";
+import { quand as quandVisite } from "@/lib/bo/visite-proposition";
+import type { VisiteOuverte } from "@/lib/bo/proposition-suites";
 import {
   couperRelances, departRecherche, departRechercheDeProposition, envoyerRelances, marquerRelances,
   relanceEnvoiPossible,
@@ -128,8 +130,11 @@ export function Pagination({ total, page, taille, onPage, onTaille, collee, quoi
 /* ---------------------------------------------------------- Note de suivi */
 
 /** La note de suivi, écrite directement sur la carte : on tape, on sort du champ, c'est enregistré. */
-export function NoteProposition({ propositionId, contactId, valeur }: {
+export function NoteProposition({ propositionId, contactId, valeur, onVisite }: {
   propositionId: string; contactId: string; valeur: string;
+  /** MAV, 09/12 (retour #664) : un clic sur la ligne « Visite programmée »
+   *  ouvre la visite, pour la dire effectuée et noter le retour. */
+  onVisite?: () => void;
 }) {
   const [texte, setTexte] = useState(valeur);
   const [pending, start] = useTransition();
@@ -139,9 +144,65 @@ export function NoteProposition({ propositionId, contactId, valeur }: {
       rows={texte ? 2 : 1}
       value={texte}
       placeholder="Écrivez une note de suivi…"
+      title={onVisite ? "Cliquer sur la ligne « Visite programmée » pour indiquer la visite effectuée" : undefined}
       onChange={(e) => setTexte(e.target.value)}
+      onClick={(e) => {
+        if (!onVisite) return;
+        const t = e.currentTarget;
+        const debut = t.value.lastIndexOf("\n", t.selectionStart - 1) + 1;
+        const fin = t.value.indexOf("\n", t.selectionStart);
+        const ligne = t.value.slice(debut, fin < 0 ? undefined : fin);
+        if (/^\s*visite (programm|pr[ée]vue)/i.test(ligne)) onVisite();
+      }}
       onBlur={() => { if (texte !== valeur) start(() => noterProposition(propositionId, contactId, texte)); }}
     />
+  );
+}
+
+/**
+ * La visite, ouverte depuis la proposition (retour #664) : la dire effectuée
+ * avec son retour, ou annulée avec son motif. Mêmes gestes que la fiche du
+ * bien (`setVisiteStatut`) : la proposition passe « Visite effectuée » et son
+ * commentaire reçoit la ligne datée, avec le retour.
+ */
+export function ModaleSuiteVisite({ visite, onFermer, onFait }: {
+  visite: VisiteOuverte; onFermer: () => void; onFait: () => void;
+}) {
+  const [issue, setIssue] = useState<"effectuee" | "annulee">("effectuee");
+  const [texte, setTexte] = useState("");
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const le = visite.date ? quandVisite(visite.date) : "";
+  return (
+    <Modale titre={`Visite${le ? ` ${le}` : ""}`} onFermer={onFermer} className="etroit"
+      pied={
+        <>
+          <button className="fadd" type="button" onClick={onFermer}>Fermer</button>
+          <span className="sp" style={{ flex: 1 }} />
+          <button className="kgo" type="button" disabled={pending}
+            onClick={() => start(async () => {
+              try {
+                await setVisiteStatut(visite.immeubleId, visite.id, issue === "effectuee" ? "Effectuée" : "Annulée",
+                  issue === "effectuee" ? { rex_fi: texte.trim() || undefined } : { motif_annulation: texte.trim() || undefined });
+                onFait();
+              } catch (e) {
+                setErreur(e instanceof Error ? e.message : "L'enregistrement a échoué.");
+              }
+            })}>
+            <span className="ch">›</span> {pending ? "Enregistrement…" : issue === "effectuee" ? "Visite effectuée" : "Annuler la visite"}
+          </button>
+        </>
+      }>
+      <div className="mrow" style={{ marginBottom: 10 }}>
+        <button type="button" className={`mopt${issue === "effectuee" ? " on" : ""}`} onClick={() => setIssue("effectuee")}>Elle a eu lieu</button>
+        <button type="button" className={`mopt${issue === "annulee" ? " on" : ""}`} onClick={() => setIssue("annulee")}>Elle n&apos;a pas eu lieu</button>
+      </div>
+      <span className="mlab">{issue === "effectuee" ? "Retour de visite (interne)" : "Motif de l'annulation"}</span>
+      <textarea className="min" rows={4} value={texte} autoFocus onChange={(e) => setTexte(e.target.value)}
+        placeholder={issue === "effectuee" ? "Ex. : intéressé, trouve le prix élevé, revient avec son architecte." : "Ex. : reportée à sa demande."} />
+      <p className="mhint">Le retour s&apos;ajoute à la note de la proposition, après « Visite effectuée le … ».</p>
+      {erreur && <p className="rm-avert">{erreur}</p>}
+    </Modale>
   );
 }
 
@@ -167,6 +228,7 @@ export function CarteProposition({
   const [motif, setMotif] = useState("");
   const [recherche, setRecherche] = useState<DepartRecherche | null>(null);
   const [creerPour, setCreerPour] = useState<{ id: string; nom: string } | null>(null);
+  const [suiteVisite, setSuiteVisite] = useState(false);
   const immeubleId = contexte.immeubleId ?? p.immeuble?.id ?? "";
   const contactId = contexte.contactId ?? p.contact?.id ?? "";
   const qui: VignetteData | undefined = p.contact ?? vignette;
@@ -196,7 +258,14 @@ export function CarteProposition({
           <span className="cfc-t">{p.quand}</span>
           {/* Retours #629 et #630 : ce que la proposition est devenue — la
               visite, puis l'offre et son montant — à côté de sa date. */}
-          {p.visite && <Pastille ton="bleu" titre="Sa visite de ce bien">{p.visite}</Pastille>}
+          {p.visite && (p.visiteOuverte
+            ? (
+              <button type="button" className="cfc-visite" onClick={() => setSuiteVisite(true)}
+                title="Indiquer la visite effectuée et noter son retour">
+                <Pastille ton="bleu">{p.visite} ›</Pastille>
+              </button>
+            )
+            : <Pastille ton="bleu" titre="Sa visite de ce bien">{p.visite}</Pastille>)}
           {p.offre && <Pastille ton="vert" titre="Son offre sur ce bien, honoraires inclus">{p.offre}</Pastille>}
           {/* Retour #400 : une proposition refusée le dit EN DESSOUS, dans un
               cadre rouge qui porte le motif — comme le BO. */}
@@ -277,7 +346,12 @@ export function CarteProposition({
             </span>
           )}
         </div>
-        <NoteProposition propositionId={p.id} contactId={contactId} valeur={p.commentaire ?? ""} />
+        <NoteProposition key={p.commentaire ?? ""} propositionId={p.id} contactId={contactId} valeur={p.commentaire ?? ""}
+          onVisite={p.visiteOuverte ? () => setSuiteVisite(true) : undefined} />
+        {suiteVisite && p.visiteOuverte && (
+          <ModaleSuiteVisite visite={p.visiteOuverte} onFermer={() => setSuiteVisite(false)}
+            onFait={() => { setSuiteVisite(false); onRafraichir(); }} />
+        )}
         <div className="cfc-l3">
           {montrerImmeuble && p.immeuble && (
             <PuceImmeuble id={p.immeuble.id} libelle={p.immeuble.libelle} petit />

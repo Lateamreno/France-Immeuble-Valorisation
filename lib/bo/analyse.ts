@@ -21,6 +21,8 @@
  * modifiable : il propose une rédaction, il ne la impose pas.
  */
 
+import { remplir, type Morceau, type Valeurs } from "./texte-fusion";
+
 const fr1 = (x: number) => x.toFixed(1).replace(".", ",");
 const groupe = (x: number) => Math.round(x).toLocaleString("fr-FR");
 const eur = (x: number) => `${groupe(x)} €`;
@@ -105,34 +107,61 @@ function phraseDpe(b: SourceAnalyse): string | undefined {
  * propriétaire. Le motif ne s'écrit donc que là où il existe — un logement au
  * moins sous D.
  */
-function phraseTravaux(b: SourceAnalyse): string | undefined {
+function phraseTravaux(b: SourceAnalyse): Morceau[] | undefined {
   if (b.travaux > 0) {
     const motif = logementsSousD(b) > 0 ? ", notamment pour sortir des interdictions de louer" : "";
-    return `${eur(b.travaux)} de travaux sont prévisionnés${motif}.`;
+    return [{ champ: "travaux" }, ` de travaux sont prévisionnés${motif}.`];
   }
   if (b.travauxAPrevoir) {
-    return "Les travaux ne sont pas encore chiffrés : une négociation à hauteur de leur montant est à prévoir.";
+    return ["Les travaux ne sont pas encore chiffrés : une négociation à hauteur de leur montant est à prévoir."];
   }
   return undefined;
 }
 
+/** L'écart au prix de la découpe, quand il a du sens (au-dessous seulement). */
+const ecartDecoupe = (b: SourceAnalyse) =>
+  b.m2Decoupe && b.m2Decoupe > 0 && b.m2ApresTravaux > 0 ? Math.round((1 - b.m2ApresTravaux / b.m2Decoupe) * 100) : 0;
+
 /** La conclusion : le prix, et ce qu'il représente. */
-function phrasePrix(b: SourceAnalyse): string | undefined {
+function phrasePrix(b: SourceAnalyse): Morceau[] | undefined {
   if (b.hai <= 0) return undefined;
-  const bouts = [`Au vu de ces éléments, nous estimons l'immeuble à ${eur(b.hai)} HAI`];
-  if (b.netVendeur > 0) bouts.push(` (${eur(b.netVendeur)} net vendeur)`);
-  const suites: string[] = [];
-  if (b.rendementPotentiel > 0) suites.push(`${fr1(b.rendementPotentiel)} % de rendement potentiel`);
-  if (b.m2ApresTravaux > 0) suites.push(`${groupe(b.m2ApresTravaux)} €/m² après travaux`);
-  if (suites.length) bouts.push(`, soit ${suites.join(" et ")}`);
+  const bouts: Morceau[] = ["Au vu de ces éléments, nous estimons l'immeuble à ", { champ: "hai" }, " HAI"];
+  if (b.netVendeur > 0) bouts.push(" (", { champ: "nv" }, " net vendeur)");
+  const suites: Morceau[][] = [];
+  if (b.rendementPotentiel > 0) suites.push([{ champ: "renta" }, " de rendement potentiel"]);
+  if (b.m2ApresTravaux > 0) suites.push([{ champ: "m2" }, " après travaux"]);
+  if (suites.length) bouts.push(", soit ", ...suites.flatMap((x, i) => (i ? [" et ", ...x] : x)));
   /* L'écart au prix de la découpe ne s'écrit que dans le sens qui a du sens :
      au-dessus du prix de revente lot par lot, l'immeuble n'a pas d'histoire à
      raconter à un marchand, et la phrase se tairait mieux. */
-  if (b.m2Decoupe && b.m2Decoupe > 0 && b.m2ApresTravaux > 0) {
-    const ecart = Math.round((1 - b.m2ApresTravaux / b.m2Decoupe) * 100);
-    if (ecart > 0) bouts.push(`, soit ${ecart} % en dessous du prix au m² à la découpe`);
-  }
-  return `${bouts.join("")}.`;
+  if (ecartDecoupe(b) > 0) bouts.push(", soit ", { champ: "decoupe" }, " en dessous du prix au m² à la découpe");
+  bouts.push(".");
+  return bouts;
+}
+
+/**
+ * Les montants du texte, tels qu'ils s'écrivent (retour #666) : ce sont eux
+ * qui suivent le prix, même dans un texte retouché, tant que l'agent ne les a
+ * pas retapés.
+ */
+export function valeursAnalyse(b: SourceAnalyse): Valeurs {
+  return {
+    hai: eur(b.hai),
+    nv: eur(b.netVendeur),
+    renta: `${fr1(b.rendementPotentiel)} %`,
+    m2: `${groupe(b.m2ApresTravaux)} €/m²`,
+    decoupe: `${ecartDecoupe(b)} %`,
+    travaux: eur(b.travaux),
+  };
+}
+
+/** Le texte servi, en morceaux : les montants y sont des champs. */
+export function gabaritAnalyse(b: SourceAnalyse): Morceau[] {
+  const phrases: Morceau[][] = [
+    phraseIdentite(b), phraseLoyers(b), phraseDpe(b),
+  ].filter((x): x is string => !!x).map((x) => [x]);
+  for (const p of [phraseTravaux(b), phrasePrix(b)]) if (p) phrases.push(p);
+  return phrases.flatMap((p, i) => (i ? [" ", ...p] : p));
 }
 
 /**
@@ -142,11 +171,5 @@ function phrasePrix(b: SourceAnalyse): string | undefined {
  * liste, et le dossier lui réserve un bloc de quelques lignes.
  */
 export function analyseAuto(b: SourceAnalyse): string {
-  return [
-    phraseIdentite(b),
-    phraseLoyers(b),
-    phraseDpe(b),
-    phraseTravaux(b),
-    phrasePrix(b),
-  ].filter(Boolean).join(" ");
+  return remplir(gabaritAnalyse(b), valeursAnalyse(b));
 }

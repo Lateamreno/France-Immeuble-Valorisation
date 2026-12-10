@@ -255,8 +255,46 @@ export type DonneesEtude = {
   batiments: Record<string, Batiment>;
   /** L'immeuble étudié, dans la BDNB. */
   immeuble: { cleAdresse?: string } & Batiment;
+  /** La commune de l'immeuble, pour les liens d'annonces de chaque lot (#667). */
+  lieu: { ville?: string; cp?: string; insee?: string };
+  /** Le jour de la recherche gardée (MAV, 10/12, #667) : elle ne se refait que sur demande. */
+  rechercheLe: string;
   reglages: ReglagesEtude;
 } | { ok: false; raison: string };
+
+type Recherche = Omit<Extract<DonneesEtude, { ok: true }>, "reglages">;
+
+/** Les réglages gardés sur la fiche, complétés. */
+const reglagesDe = (immeuble: Record<string, unknown>): ReglagesEtude => {
+  const brut = immeuble.etude_decoupe as Partial<ReglagesEtude> | undefined;
+  return { ...REGLAGES_VIDES, ...(brut && typeof brut === "object" ? brut : {}) };
+};
+
+/**
+ * L'étude d'un immeuble : la recherche gardée (MAV, 10/12, retour #667 :
+ * « quand une première recherche de vente a été effectuée, j'aimerais qu'on
+ * n'ait pas besoin de la refaire à chaque fois »), sinon une recherche neuve,
+ * gardée aussitôt. `refaire` relance la recherche (bouton « Refaire la
+ * recherche »). La recherche vit dans `fi_dvf_cache` (serveur seul), sous
+ * `etude:<immeuble>` ; les réglages de l'agent restent sur la fiche.
+ */
+export async function etudeGardee(
+  immeuble: Record<string, unknown>, adresse: Record<string, unknown> | undefined, refaire: boolean,
+): Promise<DonneesEtude> {
+  const id = String(immeuble._id ?? "");
+  const cle = `etude:${id}`;
+  if (!refaire && id) {
+    const g = (await lireCache<Recherche>([cle])).get(cle)?.donnees;
+    if (g?.ok && Array.isArray(g.ventes)) return { ...g, reglages: reglagesDe(immeuble) };
+  }
+  const d = await donneesEtude(immeuble, adresse);
+  if (d.ok && id) {
+    const recherche: Partial<typeof d> = { ...d };
+    delete recherche.reglages;
+    await ecrireCache([{ cle, donnees: recherche }]);
+  }
+  return d;
+}
 
 /** Tout ce que l'écran demande : ventes à moins de 600 m sur les 12 derniers mois publiés. */
 export async function donneesEtude(immeuble: Record<string, unknown>, adresse?: Record<string, unknown>): Promise<DonneesEtude> {
@@ -285,13 +323,19 @@ export async function donneesEtude(immeuble: Record<string, unknown>, adresse?: 
     ?? [adresse?.numero_rue, adresse?.rue, adresse?.zipcode, adresse?.ville_name].filter(Boolean).join(" ");
   const cleImmeuble = await cleBan(String(adresseTexte ?? ""));
   const batiments = await batimentsDe([...ventes.map((v) => v.cleAdresse), cleImmeuble ?? ""]);
-  const brut = immeuble.etude_decoupe as Partial<ReglagesEtude> | undefined;
+  const texteDe = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : typeof v === "number" ? String(v) : undefined);
   return {
     ok: true,
     centre: { lat, lon, adresse: String(adresseTexte ?? "") },
     finDonnees, communes, ventes,
     batiments,
     immeuble: { cleAdresse: cleImmeuble, ...(cleImmeuble ? batiments[cleImmeuble] : {}) },
-    reglages: { ...REGLAGES_VIDES, ...(brut && typeof brut === "object" ? brut : {}) },
+    lieu: {
+      ville: texteDe(adresse?.ville_name) ?? texteDe(immeuble.adresse_ville),
+      cp: texteDe(adresse?.zipcode) ?? texteDe(immeuble.adresse_zipcode),
+      insee: communes[0],
+    },
+    rechercheLe: new Date().toISOString(),
+    reglages: reglagesDe(immeuble),
   };
 }

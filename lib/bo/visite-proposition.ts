@@ -13,7 +13,8 @@ export type EvenementVisite = { type: "programmee" | "effectuee" | "annulee"; da
 
 const AVANT_VISITE = new Set(["", "Envoyée", "Intéressé", "Refusée (sans offre)"]);
 
-const quand = (iso: string) => {
+/** « le 09/12/26 à 15 h 00 » — la façon dont la visite s'écrit partout. */
+export const quand = (iso: string) => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
   const j = d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "Europe/Paris" });
