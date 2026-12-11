@@ -634,31 +634,96 @@ export async function deposerChiffres() {
 
 /* ---------------------------------------------------------- Rapprochement */
 
+/** Au-delà, un passage qui retirerait autant d'annonces d'un coup s'arrête :
+ *  c'est plus sûrement une panne qu'une vague de ventes. */
+const RETRAITS_MAX_SANS_ALERTE = 5;
+
 /**
- * Chaque nuit : toute ligne de `biens_a_vendre` dont le bien n'est plus
- * publiable est retirée, photos comprises, et chaque bien publié est remis à
- * jour s'il a changé. C'est ce qui rattrape un retrait manqué.
+ * Le rapprochement du site (contrat §2 et §7, demande du site du 11/12/26).
+ *
+ * Toute ligne de `biens_a_vendre` dont le bien ne doit plus être en ligne en
+ * est retirée, photos comprises : fiche archivée (quel qu'en soit le motif),
+ * statut 0, 5 ou 11, case du site décochée, mandat annulé ou arrivé à sa date
+ * de fin sans nouveau mandat signé. Le retrait se décide sur la fiche ET sur
+ * ce qui est en ligne : une ligne que le BO croyait retirée part aussi.
+ *
+ *   · `retraitsSeuls` : le passage de chaque heure, qui ne fait que retirer —
+ *     un mandat échu le matin sort le jour même ;
+ *   · sinon, le passage de nuit : il remet aussi à jour les biens qui ont
+ *     changé, puis écrit les deux témoins que le site surveille dans
+ *     `chiffres` (`annonces_rapprochees_le`, `annonces_en_ligne`).
+ *
+ * Une fiche illisible (base du BO indisponible) n'est jamais retirée : seule
+ * une fiche que le BO ne connaît plus l'est.
  */
-export async function rapprocherSite() {
+export async function rapprocherSite(o: { retraitsSeuls?: boolean } = {}) {
   const c = config();
   if (!c) return { ok: false as const, message: "Le site n'est pas branché." };
+  if (!BO_KEY) return { ok: false as const, message: "Base du BO indisponible : rapprochement remis." };
   const res = await site(c, "/rest/v1/biens_a_vendre?select=id");
   const ids = ((await res.json()) as { id: string }[]).map((r) => r.id);
-  let retires = 0;
-  let maj = 0;
+
+  /* D'abord, ce qui doit partir — rien n'est encore touché. */
+  const aRetirer: { id: string; motif: string; inconnu?: boolean }[] = [];
+  const illisibles: string[] = [];
   for (const id of ids) {
-    const b = await getBien(id).catch(() => null);
+    let b: BienData | null;
+    try {
+      b = await getBien(id);
+    } catch {
+      illisibles.push(id);
+      continue;
+    }
     if (!b) {
-      // Un bien que le BO ne connaît plus n'a rien à faire en ligne.
-      await site(c, `/rest/v1/biens_a_vendre?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => undefined);
-      await supprimerPhotos(c, await photosDeposees(c, id));
+      aRetirer.push({ id, motif: "Fiche inconnue du BO", inconnu: true });
+      continue;
+    }
+    const { empeche, statut, motif } = await calculer(b);
+    if (!statut || empeche.some((x) => ["mandat", "signature", "web"].includes(x.cle))) {
+      aRetirer.push({ id, motif: motif || empeche[0]?.label || "Conditions de diffusion non réunies" });
+    }
+  }
+  if (aRetirer.length > RETRAITS_MAX_SANS_ALERTE && aRetirer.length > ids.length / 2) {
+    console.error("[site-fi] rapprochement arrêté : trop de retraits d'un coup", { aRetirer: aRetirer.length, enLigne: ids.length });
+    return { ok: false as const, message: `Rapprochement arrêté : ${aRetirer.length} retraits sur ${ids.length} annonces, à vérifier.`, aRetirer };
+  }
+
+  let retires = 0;
+  for (const r of aRetirer) {
+    if (r.inconnu) {
+      await site(c, `/rest/v1/biens_a_vendre?id=eq.${encodeURIComponent(r.id)}`, { method: "DELETE" }).catch(() => undefined);
+      await supprimerPhotos(c, await photosDeposees(c, r.id));
       retires++;
       continue;
     }
-    const r = await synchroniserSite(id);
-    if ("rien" in r && r.rien) continue;
-    if (lireEtatSite((await getBien(id).catch(() => b))?.im ?? b.im).publie) maj++;
-    else retires++;
+    const x = await retirerDuSite(r.id, r.motif);
+    if (x.ok) retires++;
+    else console.error("[site-fi] retrait impossible", { id: r.id, message: "message" in x ? x.message : "" });
   }
-  return { ok: true as const, lignes: ids.length, retires, maj };
+  if (retires) console.log("[site-fi] retirés du site", aRetirer.map((r) => `${r.id} (${r.motif})`));
+  if (o.retraitsSeuls) return { ok: true as const, lignes: ids.length, retires, retraits: aRetirer, illisibles: illisibles.length };
+
+  /* La nuit : ce qui reste en ligne est remis à jour s'il a changé. */
+  let maj = 0;
+  const partis = new Set(aRetirer.map((r) => r.id));
+  for (const id of ids) {
+    if (partis.has(id) || illisibles.includes(id)) continue;
+    const r = await synchroniserSite(id).catch(() => ({ ok: false as const }));
+    if (r.ok && !("rien" in r && r.rien)) maj++;
+  }
+
+  /* Les deux témoins du site (demande du 11/12/26). */
+  const restants = await site(c, "/rest/v1/biens_a_vendre?select=id", { headers: { Prefer: "count=exact", Range: "0-0" } })
+    .then((r) => parseInt(r.headers.get("content-range")?.split("/")[1] ?? "", 10))
+    .catch(() => NaN);
+  const maj_le = new Date().toISOString();
+  const temoins = [{ cle: "annonces_rapprochees_le", valeur: Math.floor(Date.now() / 1000), maj_le }];
+  if (Number.isFinite(restants)) temoins.push({ cle: "annonces_en_ligne", valeur: restants, maj_le });
+  await site(c, "/rest/v1/chiffres?on_conflict=cle", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify(temoins),
+  }).catch((e) => console.error("[site-fi] témoins non écrits", String(e)));
+
+  return { ok: true as const, lignes: ids.length, retires, retraits: aRetirer, maj, enLigne: restants, illisibles: illisibles.length };
 }

@@ -54,6 +54,16 @@ export type StatutAnnonce =
  * le statut ne se saisit jamais, il se déduit. Personne ne clique quand un
  * mandat arrive à échéance — d'où le calcul plutôt que le bouton.
  */
+/**
+ * Une fiche archivée n'a plus rien à faire en ligne, quel que soit son statut
+ * (MAV, 11/12/26 : Montereau et Melun, archivées « vendu » au statut 6, sont
+ * restées sur le site et sur Plein Bail plus d'un mois). Le statut d'une fiche
+ * archivée n'est pas remis à jour : c'est l'archivage qu'il faut lire.
+ */
+export function ficheArchivee(im: Record<string, unknown>): boolean {
+  return im.archived === true || im.archived === "true";
+}
+
 export function statutCible(b: BienData, mandat: Record<string, unknown> | null): {
   statut: StatutAnnonce | null;
   motif: string;
@@ -61,6 +71,7 @@ export function statutCible(b: BienData, mandat: Record<string, unknown> | null)
   const statutBien = String(b.im.Statut ?? "");
   const rang = parseInt(statutBien, 10);
 
+  if (ficheArchivee(b.im)) return { statut: null, motif: "Fiche archivée." };
   if (b.im.pb_coche === false) return { statut: null, motif: "Case « Plein Bail » décochée." };
   if (!mandat) return { statut: null, motif: "Aucun mandat de vente signé." };
   if (mandat.publication_web_yn === false) {
@@ -148,6 +159,7 @@ export function statutSite(
   mandat: Record<string, unknown> | null,
   dejaPublie: boolean,
 ): { statut: StatutSite | null; motif: string } {
+  if (ficheArchivee(b.im)) return { statut: null, motif: "Fiche archivée." };
   if (b.im.site_coche === false) return { statut: null, motif: "Case « Site France Immeuble » décochée." };
   if (!mandat) return { statut: null, motif: "Aucun mandat de vente signé." };
   if (mandat.publication_web_yn === false) {

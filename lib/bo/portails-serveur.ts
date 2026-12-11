@@ -11,7 +11,7 @@
 //    l'écran le dit, l'agent met à jour.
 import "server-only";
 import { getAgentFiche, getBien } from "@/lib/bubble/server";
-import { blocages, chargeUtile, empreinte, mandatEnVigueur, mandatPermetLigne, type Blocage, type ChargeUtile } from "@/lib/diffusion";
+import { blocages, chargeUtile, empreinte, ficheArchivee, mandatEnVigueur, mandatPermetLigne, type Blocage, type ChargeUtile } from "@/lib/diffusion";
 import { BAREME_HONORAIRES } from "@/lib/vitrine";
 import { invaliderTable } from "@/lib/bo/cache-tables";
 import { regimeDe } from "@/lib/bo/mandat-doc";
@@ -164,7 +164,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
   const coordonnees = typeof charge.bien.lat === "number" && typeof charge.bien.lng === "number" ? { lat: charge.bien.lat, lng: charge.bien.lng } : undefined;
   const numero = mandat?.numero === undefined || mandat?.numero === null || mandat?.numero === "" ? undefined : String(mandat.numero);
   const regime = regimeDe(mandat?.Type_exclu);
-  const droit = droitPortail(b.im.Statut, mandatPermetLigne(mandat));
+  const droit = droitPortail(b.im.Statut, mandatPermetLigne(mandat), ficheArchivee(b.im));
   /* Les blocages du bien valent pour toute publication en ligne, sauf la case
      « Plein Bail », qui ne regarde pas les portails. */
   const blocs = blocages(b, mandat);
@@ -367,7 +367,7 @@ export async function synchroniserPortails(immeubleId: string): Promise<void> {
   if (!enCours.length) return;
   const b = await getBien(immeubleId);
   if (!b) return;
-  const droit = droitPortail(b.im.Statut, mandatPermetLigne(mandatEnVigueur(b.mandats)));
+  const droit = droitPortail(b.im.Statut, mandatPermetLigne(mandatEnVigueur(b.mandats)), ficheArchivee(b.im));
   if (droit.ok) return;
   for (const p of enCours) {
     const r = await retirer(immeubleId, p, droit.motif ?? "le bien n'est plus publiable", "retrait d'office");

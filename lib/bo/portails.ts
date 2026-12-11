@@ -32,7 +32,8 @@ export const PORTAILS: Record<Portail, { nom: string; sous: string; titreMax: nu
  * ligne ; dès l'offre acceptée (8 à 10), la vente (11) ou le retrait (0),
  * l'annonce sort.
  */
-export function droitPortail(statutBien: unknown, mandatPermet: boolean): { ok: boolean; motif?: string } {
+export function droitPortail(statutBien: unknown, mandatPermet: boolean, archivee = false): { ok: boolean; motif?: string } {
+  if (archivee) return { ok: false, motif: "Fiche archivée." };
   if (!mandatPermet) return { ok: false, motif: "Pas de mandat de vente en cours qui autorise la publication en ligne." };
   const rang = parseInt(String(statutBien ?? ""), 10);
   if (rang === 6 || rang === 7) return { ok: true };
