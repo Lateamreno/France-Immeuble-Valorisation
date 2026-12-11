@@ -19,6 +19,7 @@ const nc = (s?: string) => (s && s.trim() ? s : "n.c.");
 /* --- Pictos, au trait, comme le reste de la maison --- */
 const I = {
   doc: <><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4" /><path d="M9 12h6M9 16h6" /></>,
+  plans: <><rect x="3.5" y="3.5" width="17" height="17" rx="1.5" /><path d="M3.5 11h7v9.5M10.5 3.5V7M14 11h6.5M14 11v4" /></>,
   photo: <><rect x="3" y="7" width="18" height="13" rx="2.5" /><path d="M8 7l1.5-3h5L16 7" /><circle cx="12" cy="13.5" r="3.4" /></>,
   pin: <><path d="M12 22s7-6.6 7-12a7 7 0 1 0-14 0c0 5.4 7 12 7 12z" /><circle cx="12" cy="10" r="2.6" /></>,
   pouls: <><path d="M3 12h4l2.5-6 4 12L16 12h5" /></>,
@@ -242,6 +243,24 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
           </div>
         </>} />
       )}
+
+      {/* ------------------------------------------------------ Plans */}
+      {/* MAV, 11/12 : une page « Plans » quand la fiche en a — un plan debout
+          par page, deux plans couchés l'un au-dessus de l'autre ; le titre
+          saisi dans l'onglet Plans au-dessus de chacun. */}
+      {(d.plans ?? []).map((page, pi) => (
+        <Page key={`plan-${pi}`} titre="Plans" picto={I.plans} pied={pied} enfants={
+          <div className={`dv-plans n${page.length}`}>
+            {page.map((pl, i) => (
+              <figure key={i} className="dv-plan">
+                {pl.titre && <figcaption>{pl.titre}</figcaption>}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={pl.src} alt={pl.titre || "Plan"} />
+              </figure>
+            ))}
+          </div>
+        } />
+      ))}
 
       {/* ----------------------------------------------- 3. Emplacement */}
       <Page titre="Emplacement" picto={I.pin} pied={pied} enfants={<>

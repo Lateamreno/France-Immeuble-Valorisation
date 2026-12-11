@@ -61,6 +61,7 @@ import { Avion, Corbeille, Picto } from "@/components/pictos";
 import { CIBLES_EST } from "@/lib/cibles-bien";
 import { MOTIFS_CHANGEMENT_PROPRIETAIRE, MOTIFS_VENTE } from "@/lib/referentiels";
 import { PhotosEcran, HORS_GALERIE } from "@/components/photos";
+import { PlansEcran } from "@/components/plans";
 import { ContactPicker } from "@/components/contact-picker";
 import { SocietePicker } from "@/components/societe-picker";
 import { useQuestion } from "@/components/modale";
@@ -88,7 +89,7 @@ import { useDepartUrl, useMemoireUrl } from "@/lib/etat-url";
 
 type SectionKey =
   | "suivi" | "proprietaire" | "emplacement" | "locatif" | "technique"
-  | "prix" | "photos" | "estimations" | "mandats" | "dossiers" | "tous-docs" | "diffusion"
+  | "prix" | "photos" | "plans" | "estimations" | "mandats" | "dossiers" | "tous-docs" | "diffusion"
   | "acheteurs" | "notes" | "decoupe"
   /* Retour #327 — les cinq sous-menus du BO sous « Acheteurs ». Ils étaient
      repliés en deux onglets maison ; MAV en a envoyé les dix captures et
@@ -108,7 +109,7 @@ type SectionKey =
    la main ne doit pas pouvoir afficher une section qui n'existe pas. */
 const SECTIONS: readonly SectionKey[] = [
   "suivi", "proprietaire", "emplacement", "locatif", "technique", "prix",
-  "photos", "estimations", "mandats", "dossiers", "tous-docs", "diffusion",
+  "photos", "plans", "estimations", "mandats", "dossiers", "tous-docs", "diffusion",
   "acheteurs", "notes", "decoupe", "encours",
   "commercialisations", "propositions", "visites", "offres", "vente",
   "bail", "copro", "commerce",
@@ -149,6 +150,7 @@ const I = {
   key: <><circle cx="8" cy="14" r="4" /><path d="M11 11 20 2M16 6l2.5 2.5M13 9l2 2" /></>,
   tech: <><path d="M12 3v4M12 17v4M3 12h4M17 12h4" /><circle cx="12" cy="12" r="4.5" /></>,
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 10.5V17M12 7.2v.2" /></>,
+  plan: <><rect x="3.5" y="3.5" width="17" height="17" rx="1.5" /><path d="M3.5 11h7v9.5M10.5 3.5V7M14 11h6.5M14 11v4" /></>,
   cam: <><rect x="3" y="7" width="18" height="13" rx="2.5" /><path d="M8 7l1.5-3h5L16 7" /><circle cx="12" cy="13" r="3.4" /></>,
   folder: <><path d="M3 6h6l2 2.5h10V20H3z" /></>,
   calc: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 7h6M9 12h.1M12 12h.1M15 12h.1M9 16h.1M12 16h.1M15 16h.1" /></>,
@@ -573,6 +575,8 @@ export function BienFiche({
     { key: "technique", label: "Etat technique", icon: I.tech, indicator: pastille("technique") },
     { key: "prix", label: "Description et prix", icon: I.euro, indicator: pastille("prix") },
     { key: "photos", label: "Photos", icon: I.cam, indicator: manque("photos") ? <span className="ncount">{b.photos.length}</span> : <span className="okv">✓</span> },
+    /* MAV, 11/12 : les plans, à part des photos ; une page « Plans » au dossier. */
+    { key: "plans", label: "Plans", icon: I.plan, indicator: <span className="ncount">{b.plans.length}</span> },
   ];
 
   const docSub: typeof sections = [
@@ -676,6 +680,13 @@ export function BienFiche({
                   onReprendre={() => setSect("encours")} />
               )}
               {sect === "photos" && <PhotosSection b={b} />}
+              {sect === "plans" && (
+                <>
+                  <SectTitle icon={I.plan} title="Plans"
+                    chips={<span className="fchip">{b.plans.length} plan{b.plans.length > 1 ? "s" : ""}</span>} />
+                  <PlansEcran b={b} />
+                </>
+              )}
               {sect === "estimations" && (
                 <EstimationsSection
                   b={b}

@@ -29,6 +29,7 @@ import { etagesDepuisLots } from "./etages";
 import { libelleBail, nomComposant, situationLot } from "@/lib/referentiels";
 import { ventilerHai } from "@/lib/bareme";
 import { prixSecteurPrincipal } from "./prix-secteur-principal";
+import { pagesDePlans, titrePlan } from "./plans";
 
 /* Retours #461 et #465 : les destinations PRINCIPALES font la nature du bien ;
    parkings, caves et annexes sont des accessoires — ils complètent la
@@ -230,6 +231,15 @@ export function construireDossierVente(
        Le tri, le plafond et le choix des photos vivent dans un seul endroit :
        l'écran de sélection et l'impression ne peuvent plus dire deux choses
        différentes. */
+    /* MAV, 11/12 : les plans de l'onglet Plans, leur titre au-dessus, un ou
+       deux par page selon leur format. Pas de plan, pas de page. */
+    plans: pagesDePlans((b.plans ?? [])
+      .map((p) => ({
+        src: taille(p.urlPleine ?? p.url, 1800),
+        titre: titrePlan(p, b.lots.map((l) => ({ ...l, id: String(l._id) }))),
+        largeur: p.largeur, hauteur: p.hauteur,
+      }))
+      .filter((x): x is { src: string; titre: string; largeur: number | undefined; hauteur: number | undefined } => !!x.src)),
     photos: selectionDossier(b.photos)
       .retenues
       .map((p) => ({ src: taille(p.urlPleine ?? p.url, 760), zoom: p.cadrage === "zoom" }))
