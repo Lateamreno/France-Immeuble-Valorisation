@@ -446,6 +446,16 @@ formulaires sur `/api/site/lead` (jeton `BO_LEAD_TOKEN`), qui ne sait
 qu'enregistrer. Le BO ne crée aucune table dans la base du site. Le statut 5
 n'est jamais en ligne, ni sur le site ni sur Plein Bail.
 
+**Une fiche archivée sort de partout (11/12/26).** Montereau et Melun,
+archivées « vendu » mais restées au statut 6, sont restées plus d'un mois sur
+le site et sur Plein Bail : la diffusion ne lisait que le statut. `ficheArchivee`
+(`lib/diffusion.ts`) passe avant tout dans `statutSite`, `statutCible` et
+`droitPortail`. Le cron du site (`/api/site/tourner`) fait chaque heure les
+retraits seuls (site : `rapprocherSite({ retraitsSeuls })` ; Plein Bail et
+portails : `lib/bo/retraits-office.ts`), pour qu'un mandat échu sorte le jour
+même ; à 3 h le rapprochement complet écrit les témoins `annonces_rapprochees_le`
+et `annonces_en_ligne` dans `chiffres` (contrat §8).
+
 ### 7.4 Docusign (V2)
 Mandats, contrats de mission, protocoles de départ locataire.
 

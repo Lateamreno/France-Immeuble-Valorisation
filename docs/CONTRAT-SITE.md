@@ -243,6 +243,18 @@ envoyer le dossier. »
 - Upsert sur `id` partout : un dépôt rejoué ne duplique rien.
 - Rapprochement chaque nuit : toute ligne de `biens_a_vendre` dont le bien n'est
   plus publiable est supprimée, et ses photos avec.
+- **Retraits (demande du site du 11/12/26, Montereau et Melun).** Un bien sort
+  de `biens_a_vendre` s'il est archivé (quel que soit le motif), au statut 0, 5
+  ou 11, case du site décochée, ou si le mandat de vente en vigueur est annulé
+  ou a passé sa date de fin (`date_fin` du mandat, `bo_mandat`) ; un
+  renouvellement est un **nouveau mandat signé**, qui devient le mandat en
+  vigueur (le plus récent par `date_effet`). Le retrait part avec l'écriture
+  qui le provoque, et un passage de **chaque heure** rattrape ce qui n'écrit
+  rien sur la fiche (mandat échu). Il ne touche que ce qui doit partir et
+  s'arrête s'il retirerait plus de la moitié des annonces d'un coup.
+- **Témoins** (table `chiffres`), écrits à la fin du rapprochement de 3 h :
+  `annonces_rapprochees_le` (secondes depuis le 01/01/1970, UTC) et
+  `annonces_en_ligne` (lignes restantes dans `biens_a_vendre`).
 - Un dépôt refusé par la base du site est journalisé et visible dans le panneau
   de diffusion (« à republier », dernière erreur).
 - Le site relit sa base toutes les 10 minutes.

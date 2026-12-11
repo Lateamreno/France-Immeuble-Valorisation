@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chargeUtile } from "./diffusion.ts";
+import { chargeUtile, ficheArchivee, statutCible, statutSite } from "./diffusion.ts";
 import type { BienData } from "./bubble/server.ts";
 
 const bien = (lots: Record<string, unknown>[]) => ({
@@ -14,4 +14,26 @@ test("un lot au bail « n.c. » dont le loyer est saisi part loué, avec son loy
   assert.deepEqual(c.lots.map((l) => l.statut), ["occupe", "libre", "libre", "occupe"]);
   assert.equal(c.lots[0].loyer_mensuel_hc, 696);
   assert.equal(c.lots[2].loyer_mensuel_hc, undefined);
+});
+
+/* Demande du site, 11/12/26 : Montereau et Melun, archivées au statut 6,
+   sont restées en ligne. Une fiche archivée sort, quel que soit son statut. */
+test("une fiche archivée n'est publiable ni sur le site ni sur Plein Bail", () => {
+  const mandat = { Type: "Vente", Statut: "En cours", date_signature: "2026-07-06", date_fin: "2099-01-01" };
+  const b = (im: Record<string, unknown>) => ({ im, lots: [], mandats: [mandat] }) as unknown as BienData;
+  assert.equal(statutSite(b({ Statut: "6 - Commercialisé (all)" }), mandat, true).statut, "en_vente");
+  assert.equal(statutCible(b({ Statut: "6 - Commercialisé (all)" }), mandat).statut, "online");
+  for (const archived of [true, "true"]) {
+    const im = { Statut: "6 - Commercialisé (all)", archived };
+    assert.equal(ficheArchivee(im), true);
+    assert.equal(statutSite(b(im), mandat, true).statut, null);
+    assert.equal(statutCible(b(im), mandat).statut, null);
+  }
+  assert.equal(ficheArchivee({ archived: false }), false);
+});
+
+test("un mandat arrivé à sa date de fin retire le bien du site", () => {
+  const echu = { Type: "Vente", Statut: "En cours", date_signature: "2026-06-15", date_fin: "2026-12-11T08:00:28.318Z" };
+  const b = { im: { Statut: "6 - Commercialisé (all)" }, lots: [], mandats: [echu] } as unknown as BienData;
+  assert.equal(statutSite(b, echu, true).statut, null);
 });
