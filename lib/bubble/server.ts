@@ -17,6 +17,7 @@ import { unstable_cache } from "next/cache";
 import { estFacadeRue } from "@/lib/bo/facade";
 import { motifHorsVente, motifSousOffre } from "@/lib/bo/relances";
 import { cleSuite, suitesDesPropositions, type VisiteOuverte } from "@/lib/bo/proposition-suites";
+import { ordonnerPlans, TYPE_PLAN, type Plan } from "@/lib/bo/plans";
 import { objetDepuisDoc, resumeDepuisDoc } from "@/lib/bo/resume-immeuble";
 import { nomPdfDossier, urlPdfDossier } from "@/lib/bo/lien-dossier";
 import { derniersDossiers } from "@/lib/bo/piece-dossier";
@@ -1254,6 +1255,8 @@ export type BienData = {
     annonce: boolean;
     estimation: boolean;
   }[];
+  /** Les plans (onglet Plans, MAV 11/12), dans l'ordre de l'onglet. */
+  plans: Plan[];
   documents: Record<string, unknown>[];
   estimations: Record<string, unknown>[];
   mandats: Record<string, unknown>[];
@@ -1420,7 +1423,10 @@ export async function getBien(id: string): Promise<BienData | null> {
     composants,
     travaux,
     // La principale d'abord, puis le rang saisi au glisser-déposer (#95).
+    /* Les plans (MAV, 11/12) sont rangés comme des photos mais vivent à part :
+       ni galerie, ni pages Photos du dossier, ni annonces. */
     photos: [...photos]
+      .filter((p) => p.Type !== TYPE_PLAN)
       .sort((a, c) =>
         (a.Type === "Principale" ? 0 : 1) - (c.Type === "Principale" ? 0 : 1) ||
         (Number(a.order ?? 0) || 0) - (Number(c.order ?? 0) || 0) ||
@@ -1441,6 +1447,18 @@ export async function getBien(id: string): Promise<BienData | null> {
         annonce: p.show_in_ann === true,
         estimation: p.show_in_est === true,
       })),
+    plans: ordonnerPlans(photos.filter((p) => p.Type === TYPE_PLAN).map((p): Plan => ({
+      id: p._id as string,
+      url: photoProxy(typeof p.compressed === "string" && p.compressed ? p.compressed : p.image),
+      urlPleine: photoProxy(p.image ?? p.compressed),
+      legende: typeof p.legende === "string" ? p.legende : undefined,
+      genre: p.plan_genre === "etage" || p.plan_genre === "lot" || p.plan_genre === "autre" ? p.plan_genre : undefined,
+      niveau: typeof p.plan_niveau === "string" ? p.plan_niveau : undefined,
+      lotId: typeof p.LOT === "string" ? (p.LOT as string) : undefined,
+      largeur: typeof p.largeur === "number" ? p.largeur : undefined,
+      hauteur: typeof p.hauteur === "number" ? p.hauteur : undefined,
+      ordre: Number(p.order ?? 0) || 0,
+    }))),
     documents: [...documents].sort((a, b) => String(b["Created Date"]).localeCompare(String(a["Created Date"]))),
     estimations: [...estimations].sort((a, b) => String(b["Created Date"]).localeCompare(String(a["Created Date"]))),
     mandats: [...mandats].sort((a, b) => String(b["Created Date"]).localeCompare(String(a["Created Date"]))),

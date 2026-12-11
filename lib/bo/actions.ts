@@ -2497,6 +2497,85 @@ export async function uploadPhoto(
   return { ok: true, id, avertissement };
 }
 
+/* ------------------------------------------------------------------ */
+/* Les plans (MAV, 11/12/26) : rangés comme des photos, Type « Plan ».  */
+/* ------------------------------------------------------------------ */
+
+export type MetaPlan = { legende?: string; genre?: "etage" | "lot" | "autre"; niveau?: string; lotId?: string };
+
+const metaPropre = (m: MetaPlan) => ({
+  legende: typeof m.legende === "string" ? m.legende.trim().slice(0, 140) : "",
+  plan_genre: m.genre === "etage" || m.genre === "lot" || m.genre === "autre" ? m.genre : null,
+  plan_niveau: typeof m.niveau === "string" && m.niveau.trim() ? m.niveau.trim().slice(0, 60) : null,
+  LOT: m.genre === "lot" && typeof m.lotId === "string" && m.lotId ? m.lotId : null,
+});
+
+/**
+ * Dépose un plan : une image, ou une page de PDF que le navigateur a déjà
+ * rendue en image (l'onglet Plans découpe le PDF page par page). Le plan
+ * garde une définition plus haute qu'une photo : il se lit, il ne se regarde
+ * pas.
+ */
+export async function deposerPlan(immeubleId: string, fd: FormData, meta: MetaPlan, ordre: number, silencieux?: boolean): Promise<ResultatUpload> {
+  const file = fd.get("file");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, message: "Aucun fichier." };
+  if (file.size > 25 * 1024 * 1024) return { ok: false, message: `« ${file.name} » : trop lourd (25 Mo max).` };
+  let web: { pleine: Buffer; vignette: Buffer; largeur?: number; hauteur?: number };
+  try {
+    const { versWeb } = await import("@/lib/bo/images");
+    web = await versWeb(file, { coteMax: 3000, qualite: 85 });
+  } catch (e) {
+    if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) {
+      return { ok: false, message: `« ${file.name} » : format non traité — ${e instanceof Error ? e.message : String(e)}` };
+    }
+    const brut = Buffer.from(await file.arrayBuffer());
+    web = { pleine: brut, vignette: brut };
+  }
+  const id = newId();
+  const now = new Date().toISOString();
+  const base = `photos/${immeubleId}/plan-${id}-${safeName(file.name).replace(/\.[^.]+$/, "")}`;
+  try {
+    await Promise.all([
+      deposer(`${base}.jpg`, web.pleine, "image/jpeg"),
+      deposer(`${base}-min.jpg`, web.vignette, "image/jpeg"),
+    ]);
+    await rpc("bo_insert_doc", {
+      p_table: "bo_photo",
+      p_id: id,
+      p_doc: cleanPatch({
+        IMMEUBLE: immeubleId,
+        image: `storage:${base}.jpg`,
+        compressed: `storage:${base}-min.jpg`,
+        Type: "Plan",
+        ...metaPropre(meta),
+        format: "image/jpeg",
+        largeur: web.largeur,
+        hauteur: web.hauteur,
+        size_kB: Math.round(web.pleine.length / 1024),
+        order: ordre,
+        // Un plan n'est ni une photo du dossier, ni une photo d'annonce.
+        show_in_doss: false,
+        show_in_ann: false,
+        show_in_est: false,
+        file_name: file.name,
+        date: now,
+        "Created Date": now,
+        "Modified Date": now,
+      }),
+    });
+  } catch (e) {
+    return { ok: false, message: `« ${file.name} » : dépôt refusé — ${e instanceof Error ? e.message : String(e)}` };
+  }
+  if (!silencieux) refresh(immeubleId);
+  return { ok: true, id };
+}
+
+/** Enregistre les titres et l'ordre des plans de l'onglet, d'un seul geste. */
+export async function enregistrerPlans(immeubleId: string, plans: (MetaPlan & { id: string })[]) {
+  await Promise.all(plans.map((p, i) => patchPhoto(p.id, { ...metaPropre(p), order: i })));
+  refresh(immeubleId);
+}
+
 /** Revalide la fiche une fois la rafale d'imports terminée. */
 export async function rafraichirFiche(immeubleId: string) {
   refresh(immeubleId);

@@ -1420,6 +1420,54 @@ et s'ouvre sur une petite fenêtre pour la régler ou changer de type. Le
 dossier et la page Copropriété impriment le même libellé (`libelleBail`,
 `lib/referentiels.ts`). Changer de type de bail efface la durée.
 
+### 7.16 Copropriété, plans et locaux commerciaux (cadrage du 11/12/26)
+
+Cadrage : artifact « Locaux, copro et plans », réponses de MAV relues dans sa
+base le 11/12. Décisions :
+- **Copropriété** : un **bloc sur la page État financier** (pas une page à
+  part) pour un lot comme pour un immeuble ; une case « immeuble en
+  copropriété » sur la fiche des immeubles entiers ; lots et tantièmes, dernier
+  appel de fonds, nombre de copropriétaires (saisi, PV d'AG), nombre de lots /
+  syndic / immatriculation préremplis depuis le registre national des
+  copropriétés, travaux votés. La page Copropriété détaillée ne sort que si
+  des travaux votés ou un résumé d'AG sont saisis.
+- **Plans** : onglet à part, PDF acceptés, un ou deux par page selon le format.
+- **Bail** : premier bail puis chaque renouvellement (autant qu'il y en a) ;
+  pas de mention plafonné / déplafonné.
+- **Locataire** : nom, activité (NAF), création, établissements, dernier CA
+  publié et son année, effectif (tranche INSEE) depuis le registre ; la
+  société se cherche par nom ou SIREN avec propositions, comme les sociétés
+  de la fiche client. BFR : seulement s'il est obtenu (comptes publiés, INPI),
+  rien sinon.
+- **Local et rue** : linéaire de vitrine, surface par niveau (saisis) ;
+  commerces à moins de 150 m, enseignes nationales, transports (automatiques).
+  Hauteur, extraction, réserve : à voir. Qualité de l'emplacement (n° 1, 1 bis,
+  2) : à voir — proposé à MAV, des indicateurs gratuits (densité de
+  commerces, part d'enseignes nationales, fréquentation RATP, rue piétonne)
+  qui suggèrent une classe que l'agent confirme, seuils calés sur des rues
+  qu'il classe lui-même.
+- **Prix du marché** : à voir. Aucune source à 20 €/mois ou moins ne donne
+  loyers et prix commerciaux rue par rue avec un accès automatique (recherche
+  du 11/12). Proposé : prix de vente au m² des locaux (DVF), tarif officiel
+  de la révision des valeurs locatives (DGFiP, par catégorie et secteur), et
+  une case « loyer constaté par l'agent » avec sa source.
+- **Pour quels biens** : les pages Bail et Locataire d'un immeuble qui a un
+  commerce se choisissent **à la fabrication du dossier**.
+
+**Tranche 1, livrée le 11/12 : les plans.** Onglet « Plans » de la fiche
+(`components/plans.tsx`) : images ou PDF ; un PDF est rendu **dans le
+navigateur**, page par page, en JPEG de 3 000 px sur fond blanc
+(`lib/pdf-en-images.ts`, bibliothèque `unpdf`, 40 pages au plus) ; un plan
+du coffre dont le nom parle de plan s'ajoute d'un clic. Un plan est une ligne
+de `bo_photo` de Type « Plan » (`legende`, `plan_genre` étage / lot / autre,
+`plan_niveau`, `LOT`), gardé à 3 000 px (`versWeb` accepte `coteMax`) ;
+`BienData.plans` les sépare de `photos` : ni galerie, ni pages Photos, ni
+annonces. Le titre imprimé : celui saisi, sinon le niveau, sinon le lot de
+l'état locatif (« Lot 3 — T2, 34,2 m² ») ; titres et ordre s'enregistrent par
+la barre (brouillon gardé). Dossier : page « Plans » après les photos, un plan
+debout par page, deux plans couchés qui se suivent par page
+(`pagesDePlans`, `lib/bo/plans.ts`, pur, testé).
+
 ---
 
 ## 8. Garde-fous (invariants — ne jamais contourner)

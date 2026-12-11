@@ -14,16 +14,19 @@ const COTE_CLIENT = 2400;
  * Un HEIC que le navigateur ne sait pas décoder (tout sauf Safari), ou une
  * image illisible, part tel quel : le serveur s'en charge.
  */
-export async function reduireImage(f: File): Promise<File> {
+export async function reduireImage(f: File, cote = COTE_CLIENT): Promise<File> {
   if (!/^image\//.test(f.type) && !/\.(jpe?g|png|webp|heic|heif|avif|gif)$/i.test(f.name)) return f;
   try {
     const bmp = await createImageBitmap(f);
-    const k = Math.min(1, COTE_CLIENT / Math.max(bmp.width, bmp.height));
+    const k = Math.min(1, cote / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas");
     c.width = Math.round(bmp.width * k);
     c.height = Math.round(bmp.height * k);
     const ctx = c.getContext("2d");
     if (!ctx) return f;
+    /* Un PNG transparent (plan exporté d'un logiciel) passerait au noir en JPEG. */
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(bmp, 0, 0, c.width, c.height);
     bmp.close();
     const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.85));

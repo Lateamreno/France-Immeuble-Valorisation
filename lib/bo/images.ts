@@ -42,7 +42,12 @@ export const estHeic = (nom: string, mime: string) =>
  * décodeur : on repasse alors par `heic-convert`, qui embarque libheif en
  * WebAssembly et n'a donc besoin d'aucune dépendance système.
  */
-export async function versWeb(fichier: File): Promise<ImageWeb> {
+export async function versWeb(
+  fichier: File,
+  /** Un plan se lit : plus grand et moins compressé qu'une photo (MAV, 11/12). */
+  options?: { coteMax?: number; qualite?: number },
+): Promise<ImageWeb> {
+  const coteMax = options?.coteMax ?? COTE_MAX;
   const brut = Buffer.from(await fichier.arrayBuffer());
   const heic = estHeic(fichier.name, fichier.type);
 
@@ -63,13 +68,13 @@ export async function versWeb(fichier: File): Promise<ImageWeb> {
       /* #517 : sans mozjpeg, l'encodage est trois à quatre fois plus rapide,
          pour un fichier ~20 % plus lourd ; l'optimisation des tables de
          Huffman, elle, ne coûte presque rien. */
-      .jpeg({ quality: cote === COTE_MAX ? 82 : 72, optimiseCoding: true })
+      .jpeg({ quality: cote === coteMax ? options?.qualite ?? 82 : 72, optimiseCoding: true })
       .toBuffer({ resolveWithObject: true });
 
   let pleine: { data: Buffer; info: { width: number; height: number } };
   let vignette: { data: Buffer };
   try {
-    [pleine, vignette] = await Promise.all([jpeg(COTE_MAX), jpeg(COTE_VIGNETTE)]);
+    [pleine, vignette] = await Promise.all([jpeg(coteMax), jpeg(COTE_VIGNETTE)]);
   } catch (e) {
     throw new Error(erreurLisible(fichier.name, e));
   }
