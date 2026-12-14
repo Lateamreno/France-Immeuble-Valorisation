@@ -85,3 +85,17 @@ test("Sans loyer : ni bail ni locataire", () => {
   assert.equal(c.bail, undefined);
   assert.equal(c.locataire, undefined);
 });
+
+test("Les surfaces par niveau de l'état locatif priment (MAV, 14/12)", () => {
+  const imSansPond = { ...im, copro: { ...im.copro, lots: im.copro.lots.map((l) => ({ numero: l.numero, designation: l.designation, tantiemes: l.tantiemes })) } };
+  const lotsNiv = [{ ...lots[0], niveaux: [
+    { niveau: "RDC", usage: "vente", surface: 92, utilisation: "Boutique et salle" },
+    { niveau: "R-1", usage: "reserve", relie: true, surface: 64.45, utilisation: "Réserves" },
+  ] }];
+  const c = dossierCommerce({ ...b, im: imSansPond, lots: lotsNiv }, o)!;
+  assert.equal(c.chiffres.surface, 156.45);
+  assert.equal(c.chiffres.ponderee, 104.9);
+  assert.deepEqual(c.lots.map((l) => [l.numero, l.niveau, l.utilisation, l.coef]), [["", "RDC", "Boutique et salle", 100], ["", "R-1", "Réserves", 20]]);
+  assert.equal(c.totalLots?.tantiemes, undefined);
+  assert.equal(c.copro[0].valeur, "n° 1 et 13");
+});

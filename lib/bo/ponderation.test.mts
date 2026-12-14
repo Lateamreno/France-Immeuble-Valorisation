@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { coefPropose, coefRetenu, niveauxEnClair, surfacePonderee, totauxPonderation } from "./ponderation.ts";
+import { coefPropose, coefRetenu, niveauxDesLots, niveauxEnClair, surfacePonderee, totauxPonderation } from "./ponderation.ts";
 import { atoutsDuDossier } from "./atouts-local.ts";
 
 test("Coefficient proposé par niveau (Charte de l'expertise)", () => {
@@ -43,4 +43,20 @@ test("Les atouts cochés, dans l'ordre du catalogue, six au plus", () => {
   assert.deepEqual(a.map((x) => [x.cle, x.valeur]), [["vitrine", "4,5 m"], ["clim", ""], ["lumiere", "verrière"]]);
   assert.equal(atoutsDuDossier(Array.from({ length: 10 }, (_, i) => ({ cle: ["vitrine", "hauteur", "extraction", "erp", "places", "pmr", "reserve", "cuisine"][i % 8] }))).length, 6);
   assert.deepEqual(atoutsDuDossier(undefined), []);
+});
+
+test("Les niveaux saisis à l'état locatif (MAV, 14/12)", () => {
+  const lots = [
+    { Destination: "Commerce", niveaux: [
+      { niveau: "RDC", usage: "vente", surface: 92, utilisation: "Boutique et salle" },
+      { niveau: "R-1", usage: "reserve", relie: true, surface: 64.45 },
+      "n'importe quoi", { autre: 1 },
+    ] },
+    { Destination: "Logement", niveaux: [{ niveau: "R+1", surface: 40 }] },
+  ];
+  const n = niveauxDesLots(lots);
+  assert.equal(n.length, 2);
+  const t = totauxPonderation(n)!;
+  assert.equal(t.surface, 156.45);
+  assert.equal(t.ponderee, 104.9);
 });

@@ -38,7 +38,7 @@ import { SuiviModal } from "@/components/suivi-modal";
 import { AddMandatButton } from "@/components/mandat-create";
 import { AjouterDelegation, ModifierDelegation, estDelegation, partFi } from "@/components/delegation";
 import { lireEtat } from "@/lib/diffusion";
-import { EmplacementTabs, ONGLETS_EMPLACEMENT } from "@/components/emplacement";
+import { EmplacementTabs, ONGLETS_EMPLACEMENT, libelleOngletEmplacement } from "@/components/emplacement";
 import { BailLocataireSection, CoproSection, EmplacementCommerceSection, PuceCopro } from "@/components/lot-copro";
 import { LienLots } from "@/components/scission";
 import { aUnCommerce, enCopropriete } from "@/lib/bo/lot-copro";
@@ -844,7 +844,7 @@ export function BienFiche({
                   className={`srow2 sub${(sous[s.key] ?? SOUS_ONGLETS[s.key]![0].key) === o.key ? " on" : ""}`}
                   onClick={() => setSous((p) => ({ ...p, [s.key]: o.key }))}>
                   <Picto nom={o.key} />
-                  {o.label}
+                  {s.key === "emplacement" ? libelleOngletEmplacement(o.key, o.label, b.im) : o.label}
                 </button>
               ))}
             </div>

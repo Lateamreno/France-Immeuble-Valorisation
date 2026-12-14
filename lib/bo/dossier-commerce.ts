@@ -14,7 +14,7 @@ import {
   aUnCommerce, bailLocalDe, coproDe, dureeEnClair, emplacementCommerceDe, enCopropriete, etatLocatifDuLot, locataireLocalDe,
   reperesBail, tantiemesVendus,
 } from "./lot-copro";
-import { coefRetenu, niveauxEnClair, surfacePonderee, totauxPonderation, LIBELLE_NIVEAU, type Niveau } from "./ponderation";
+import { coefRetenu, niveauxDesLots, niveauxEnClair, surfacePonderee, totauxPonderation, LIBELLE_NIVEAU, type Niveau } from "./ponderation";
 import { atoutsDuDossier } from "./atouts-local";
 
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -90,9 +90,14 @@ export function dossierCommerce(
   const copro = coproDe(im);
   const emp = emplacementCommerceDe(im);
 
-  /* --- Surfaces : la pondération des lots de copropriété, sinon l'état locatif --- */
+  /* --- Surfaces. MAV, 14/12 : la pondération se saisit à l'état locatif, sur
+     la ligne du commerce, niveau par niveau. Les lots de copropriété ne
+     servent plus qu'aux numéros et aux tantièmes ; une pondération saisie sur
+     eux avant le 14/12 reste lue à défaut. --- */
   const lotsSaisis = (copro.lots ?? []).filter((l) => (l.numero ?? "").trim() || (l.designation ?? "").trim() || l.surface || l.tantiemes);
-  const tp = totauxPonderation(lotsSaisis);
+  const niveaux = niveauxDesLots(b.lots);
+  const parNiveaux = niveaux.some((n) => n.surface);
+  const tp = totauxPonderation(parNiveaux ? niveaux : lotsSaisis);
   const surface = tp?.surface ?? el.surface;
   const ponderee = tp?.ponderee;
   const base = copro.tantiemes_base;
@@ -108,7 +113,15 @@ export function dossierCommerce(
     ["Surface totale", surface ? `${nb(surface, 2)} m²` : ""],
     ["Surface pondérée", ponderee ? `${nb(ponderee, 1)} m²` : ""],
   ] as [string, string][]).filter(([, v]) => v);
-  const lots = lotsSaisis.map((l) => ({
+  const lots = parNiveaux ? niveaux.map((l) => ({
+    numero: "",
+    niveau: l.niveau ?? "",
+    utilisation: S(l.utilisation) || (l.niveau ? LIBELLE_NIVEAU[l.niveau as Niveau] ?? "" : ""),
+    surface: N(l.surface),
+    coef: N(l.surface) ? coefRetenu(l) : undefined,
+    ponderee: surfacePonderee(l),
+    tantiemes: undefined as string | undefined,
+  })) : lotsSaisis.map((l) => ({
     numero: S(l.numero),
     niveau: l.niveau ?? "",
     utilisation: S(l.designation) || (l.niveau ? LIBELLE_NIVEAU[l.niveau as Niveau] ?? "" : ""),
@@ -245,7 +258,7 @@ export function dossierCommerce(
     recap,
     atouts: atoutsDuDossier(emp.atouts),
     lots,
-    totalLots: tp ? { surface: tp.surface, coef: tp.coefMoyen, ponderee: tp.ponderee, tantiemes: sur(vendus) } : undefined,
+    totalLots: tp ? { surface: tp.surface, coef: tp.coefMoyen, ponderee: tp.ponderee, tantiemes: parNiveaux ? undefined : sur(vendus) } : undefined,
     repartition: tp?.repartition.length && tp.repartition.length > 1 ? tp.repartition : [],
     copro: coproTuiles,
     bail: bailOut,

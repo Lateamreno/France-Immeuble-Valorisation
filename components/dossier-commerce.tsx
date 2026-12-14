@@ -160,24 +160,29 @@ export function PageLocal({ d, pied }: { d: DossierVente; pied: string }) {
           <Cases t={c.atouts.map((a) => ({ cle: a.cle, libelle: a.libelle, valeur: a.valeur || "✓" }))} />
         </>
       )}
-      {c.lots.length > 0 && (
+      {c.lots.length > 0 && (() => {
+        /* Saisi par niveau à l'état locatif (MAV, 14/12) : ni numéro de lot ni
+           tantièmes par ligne — ces colonnes ne s'impriment que remplies. */
+        const avecLot = c.lots.some((l) => l.numero);
+        const avecTant = c.lots.some((l) => l.tantiemes) || !!c.totalLots?.tantiemes;
+        return (
         <>
-          <h2 className="dv-h"><Ic d={I.cle} /> Le détail des lots</h2>
+          <h2 className="dv-h"><Ic d={I.cle} /> {avecLot ? "Le détail des lots" : "Le détail des surfaces"}</h2>
           <table className="dv-tab fin dc-lots">
-            <thead><tr><th>Lot</th><th className="c">Niveau</th><th>Utilisation</th><th className="c">Surface</th><th className="c">Pondération</th><th className="c">Pondérée</th><th className="r">Tantièmes</th></tr></thead>
+            <thead><tr>{avecLot && <th>Lot</th>}<th className="c">Niveau</th><th>Utilisation</th><th className="c">Surface</th><th className="c">Pondération</th><th className="c">Pondérée</th>{avecTant && <th className="r">Tantièmes</th>}</tr></thead>
             <tbody>
               {c.lots.map((l, i) => (
                 <tr key={i}>
-                  <td>{l.numero}</td><td className="c">{l.niveau}</td><td>{l.utilisation}</td>
+                  {avecLot && <td>{l.numero}</td>}<td className="c">{l.niveau}</td><td>{l.utilisation}</td>
                   <td className="c">{l.surface !== undefined ? `${m2(l.surface)} m²` : ""}</td>
                   <td className="c">{l.coef !== undefined ? `${l.coef} %` : ""}</td>
                   <td className="c">{l.ponderee !== undefined ? `${m2(l.ponderee)} m²` : ""}</td>
-                  <td className="r">{l.tantiemes ?? ""}</td>
+                  {avecTant && <td className="r">{l.tantiemes ?? ""}</td>}
                 </tr>
               ))}
             </tbody>
             {c.totalLots && c.lots.length > 1 && (
-              <tfoot><tr><td /><td /><td className="tot">Total</td><td className="c">{m2(c.totalLots.surface)} m²</td><td className="c">{c.totalLots.coef !== undefined ? `${c.totalLots.coef} %` : ""}</td><td className="c">{c.totalLots.ponderee !== undefined ? `${m2(c.totalLots.ponderee)} m²` : ""}</td><td className="r">{c.totalLots.tantiemes ?? ""}</td></tr></tfoot>
+              <tfoot><tr>{avecLot && <td />}<td /><td className="tot">Total</td><td className="c">{m2(c.totalLots.surface)} m²</td><td className="c">{c.totalLots.coef !== undefined ? `${c.totalLots.coef} %` : ""}</td><td className="c">{c.totalLots.ponderee !== undefined ? `${m2(c.totalLots.ponderee)} m²` : ""}</td>{avecTant && <td className="r">{c.totalLots.tantiemes ?? ""}</td>}</tr></tfoot>
             )}
           </table>
           {c.repartition.length > 1 && (
@@ -188,7 +193,8 @@ export function PageLocal({ d, pied }: { d: DossierVente; pied: string }) {
             </div>
           )}
         </>
-      )}
+        );
+      })()}
       {c.copro.length > 0 && (
         <>
           <h2 className="dv-h"><Ic d={I.brique} /> La copropriété</h2>

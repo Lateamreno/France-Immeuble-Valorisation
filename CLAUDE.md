@@ -1491,9 +1491,20 @@ pur et testé, `components/dossier-commerce.tsx`) :
 - **Pondération par niveau, pas par pièce** (MAV) : règles usuelles des baux
   commerciaux (`lib/bo/ponderation.ts`) — RDC 100 %, sous-sol réserve 20 %,
   sous-sol de vente relié 35 % (25 sinon), étage réserve 20 %, étage de vente
-  relié 50 % (30 sinon)… L'agent peut retaper le coefficient d'un lot.
-  Saisie : page Copropriété, tableau des lots (niveau, usage, relié, surface,
-  pondération, tantièmes). La totale reste dans le tableau et le récap.
+  relié 50 % (30 sinon)… L'agent peut retaper le coefficient d'un niveau.
+  **Saisie à l'état locatif** (revirement de MAV le 14/12 : « peut-être dans
+  l'état locatif quand je mets les différents étages ») : sous le tableau, un
+  bloc « Surfaces par niveau » par ligne Commerce (`components/niveaux-lot.tsx`,
+  champ `niveaux` sur `bo_lot` : niveau, utilisation, usage, relié, surface,
+  pondération), enregistré avec la grille. La page Copropriété ne garde que
+  numéros, désignations et tantièmes ; une pondération saisie sur ses lots
+  avant le 14/12 reste lue à défaut (`niveauxDesLots`, `lib/bo/ponderation.ts`).
+  Le descriptif automatique d'un local reprend la surface totale et la
+  pondérée (« offre une surface totale d'environ 156 m², sur rez-de-chaussée
+  et sous-sol, soit environ 105 m² pondérés »).
+- **Pas de PLU pour un bien en copropriété, à l'écran non plus** (MAV,
+  14/12) : l'onglet devient « Parcelles », les cases du PLU et la lecture par
+  l'IA disparaissent ; les parcelles restent.
 - **Le local** : photo, récap, jusqu'à six **atouts** cochés parmi dix-sept
   (`lib/bo/atouts-local.ts` ; Emplacement commercial), détail des lots, part
   RDC / sous-sol, copropriété (lots, tantièmes, appel de fonds). Pas de syndic.

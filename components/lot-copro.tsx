@@ -21,7 +21,6 @@ import {
   type BailLocal, type Copro, type EmplacementCommerce, type LocataireLocal, type LotCopro, type TravauxVotes,
 } from "@/lib/bo/lot-copro";
 import { INDICES_BAIL } from "@/lib/referentiels";
-import { LIBELLE_NIVEAU, NIVEAUX, USAGES, coefPropose, surfacePonderee, totauxPonderation } from "@/lib/bo/ponderation";
 import { ATOUTS } from "@/lib/bo/atouts-local";
 import { useBaseSaisie } from "@/lib/base-saisie";
 import { BarreEnregistrer } from "@/components/barre-enregistrer";
@@ -413,59 +412,6 @@ export function CoproSection({ b }: { b: BienData }) {
   });
   return (
     <div className="lc">
-      <div className="lc-bloc">
-        <Titre>Les lots de copropriété vendus</Titre>
-        <div className="lc-tab-w">
-        <table className="lc-tab lots">
-          <thead><tr><th>N° de lot</th><th>Utilisation</th><th>Niveau</th><th>Usage</th><th title="Relié au rez-de-chaussée par un escalier intérieur">Relié</th><th>Surface</th><th>Pondération</th><th>Pondérée</th><th>Tantièmes</th><th /></tr></thead>
-          <tbody>
-            {lots.map((l, i) => (
-              <tr key={i}>
-                <td><input className="min" aria-label="Numéro de lot" value={l.numero ?? ""} onChange={(e) => majLot(i, { numero: e.target.value })} /></td>
-                <td><input className="min" aria-label="Utilisation" placeholder="Boutique, réserves, cave…" value={l.designation ?? ""} onChange={(e) => majLot(i, { designation: e.target.value })} /></td>
-                <td>
-                  <select className="min" aria-label="Niveau" value={l.niveau ?? ""} onChange={(e) => majLot(i, { niveau: e.target.value || undefined })}>
-                    <option value="" />{[...NIVEAUX].reverse().map((n) => <option key={n} value={n}>{n} · {LIBELLE_NIVEAU[n]}</option>)}
-                  </select>
-                </td>
-                <td>
-                  <select className="min" aria-label="Usage" value={l.usage ?? ""} onChange={(e) => majLot(i, { usage: e.target.value || undefined })}>
-                    <option value="" />{Object.entries(USAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                  </select>
-                </td>
-                <td className="c"><input type="checkbox" aria-label="Relié au rez-de-chaussée" checked={l.relie === true} onChange={(e) => majLot(i, { relie: e.target.checked || undefined })} /></td>
-                <td><SaisieNombre className="min n" aria-label="Surface" valeur={l.surface} onChange={(v) => majLot(i, { surface: v })} /></td>
-                <td title={coefPropose(l)?.raison}>
-                  <SaisieNombre className="min n" aria-label="Pondération en %" valeur={l.ponderation}
-                    placeholder={coefPropose(l) ? `${coefPropose(l)!.coef} %` : "%"} onChange={(v) => majLot(i, { ponderation: v })} />
-                </td>
-                <td className="lc-calc">{surfacePonderee(l) !== undefined ? `${surfacePonderee(l)!.toLocaleString("fr-FR")} m²` : "—"}</td>
-                <td><SaisieNombre className="min n" aria-label="Tantièmes" valeur={l.tantiemes} onChange={(v) => majLot(i, { tantiemes: v })} /></td>
-                <td>
-                  <button type="button" className="lc-x" title="Retirer ce lot" aria-label="Retirer ce lot"
-                    onClick={() => setC((p) => ({ ...p, lots: (p.lots ?? []).filter((_, j) => j !== i) }))}>✕</button>
-                </td>
-              </tr>
-            ))}
-            {lots.length === 0 && <tr><td colSpan={10} className="lc-rien">Aucun lot saisi.</td></tr>}
-          </tbody>
-        </table>
-        </div>
-        <button type="button" className="fadd" onClick={() => setC((p) => ({ ...p, lots: [...(p.lots ?? []), {}] }))}>+ Ajouter un lot de copropriété</button>
-        <p className="mhint">
-          Les lots du règlement de copropriété, pas les lignes de l&apos;état locatif : un seul bail peut couvrir deux lots aux tantièmes différents.
-          Pour la surface pondérée, donnez à chaque lot son niveau, son usage et sa surface : la pondération proposée (en gris) vient de la Charte de l&apos;expertise, une pondération tapée la remplace.
-        </p>
-        {(() => {
-          const tp = totauxPonderation(lots);
-          return tp ? (
-            <p className="lc-pond">
-              Surface totale <b>{tp.surface.toLocaleString("fr-FR")} m²</b>
-              {tp.ponderee !== undefined ? <> · surface pondérée <b>{tp.ponderee.toLocaleString("fr-FR")} m²</b> ({tp.coefMoyen} %)</> : <> · surface pondérée : il manque le niveau d&apos;un lot</>}
-            </p>
-          ) : null;
-        })()}
-      </div>
       <div className="lc-duo">
         <div className="lc-bloc">
           <Titre>La copropriété</Titre>
@@ -483,7 +429,31 @@ export function CoproSection({ b }: { b: BienData }) {
           </div>
         </div>
         <div className="lc-bloc">
-          <Titre>Tantièmes et charges du bien</Titre>
+          <Titre>Les lots de copropriété vendus</Titre>
+          <div className="lc-tab-w">
+          <table className="lc-tab lots">
+            <thead><tr><th>N° de lot</th><th>Désignation</th><th>Tantièmes</th><th /></tr></thead>
+            <tbody>
+              {lots.map((l, i) => (
+                <tr key={i}>
+                  <td><input className="min" aria-label="Numéro de lot" value={l.numero ?? ""} onChange={(e) => majLot(i, { numero: e.target.value })} /></td>
+                  <td><input className="min" aria-label="Désignation" placeholder="Boutique, réserves, cave…" value={l.designation ?? ""} onChange={(e) => majLot(i, { designation: e.target.value })} /></td>
+                  <td><SaisieNombre className="min n" aria-label="Tantièmes" valeur={l.tantiemes} onChange={(v) => majLot(i, { tantiemes: v })} /></td>
+                  <td>
+                    <button type="button" className="lc-x" title="Retirer ce lot" aria-label="Retirer ce lot"
+                      onClick={() => setC((p) => ({ ...p, lots: (p.lots ?? []).filter((_, j) => j !== i) }))}>✕</button>
+                  </td>
+                </tr>
+              ))}
+              {lots.length === 0 && <tr><td colSpan={4} className="lc-rien">Aucun lot saisi.</td></tr>}
+            </tbody>
+          </table>
+          </div>
+          <button type="button" className="fadd" onClick={() => setC((p) => ({ ...p, lots: [...(p.lots ?? []), {}] }))}>+ Ajouter un lot de copropriété</button>
+          <p className="mhint">
+            Les lots du règlement de copropriété, pas les lignes de l&apos;état locatif : un seul bail peut couvrir deux lots aux tantièmes différents.
+            Les surfaces par niveau et la surface pondérée se saisissent à l&apos;état locatif, sous la ligne du commerce.
+          </p>
           <div className="lc-grille">
             <Champ libelle="Tantièmes vendus">
               <span className="lc-total">{vendus !== undefined ? vendus.toLocaleString("fr-FR") : "—"}</span>
