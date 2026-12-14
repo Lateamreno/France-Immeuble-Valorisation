@@ -73,7 +73,7 @@ const RECHERCHES: { cle: ClePoi; filtre: string; rayon: number; max: number }[] 
   { cle: "com", filtre: "[shop=convenience]", rayon: 800, max: 20 },
 ];
 
-type Element = {
+export type Element = {
   tags?: Record<string, string>;
   lat?: number;
   lon?: number;
@@ -145,23 +145,12 @@ function preciser(t: Record<string, string>, cle: ClePoi) {
 }
 
 /**
- * Cherche les points d'intérêt autour d'un point.
- *
- * @returns une liste par catégorie, la plus intéressante en tête. Un objet
- *          vide si tous les miroirs ont échoué — à l'appelant de garder ce
- *          qu'il avait plutôt que d'effacer.
+ * Une requête Overpass, posée en même temps à tous les miroirs : la première
+ * réponse non vide gagne, une reprise une seconde plus tard si tous ont
+ * refusé. `null` si rien n'a répondu. Sert aussi au relevé du quartier d'un
+ * local commercial (`lib/bo/quartier.ts`).
  */
-export async function chercherPoi(
-  lat: number,
-  lon: number,
-  signal?: AbortSignal,
-): Promise<Partial<Record<ClePoi, PoiOsm[]>>> {
-  // Un `out` par recherche : chacune ramène ses propres résultats, aucune ne
-  // peut être écrasée par une autre.
-  const requete =
-    "[out:json][timeout:25];" +
-    RECHERCHES.map((r) => `nwr(around:${r.rayon},${lat},${lon})${r.filtre};out center ${r.max};`).join("");
-
+export async function interrogerOverpass(requete: string, signal?: AbortSignal): Promise<{ elements: Element[] } | null> {
   const tenter = async (url: string) => {
     const rep = await fetch(url, {
       method: "POST",
@@ -187,18 +176,40 @@ export async function chercherPoi(
   /* Les miroirs sont gratuits et lâchent au hasard : il arrive que les
      quatre refusent en même temps. Une seule reprise, une seconde plus tard,
      suffit à rattraper la quasi-totalité de ces trous. */
-  let data: { elements: Element[] };
   try {
-    data = await Promise.any(MIROIRS.map(tenter));
+    return await Promise.any(MIROIRS.map(tenter));
   } catch {
-    if (signal?.aborted) return {};
+    if (signal?.aborted) return null;
     await new Promise((r) => setTimeout(r, 1200));
     try {
-      data = await Promise.any(MIROIRS.map(tenter));
+      return await Promise.any(MIROIRS.map(tenter));
     } catch {
-      return {};
+      return null;
     }
   }
+
+}
+
+/**
+ * Cherche les points d'intérêt autour d'un point.
+ *
+ * @returns une liste par catégorie, la plus intéressante en tête. Un objet
+ *          vide si tous les miroirs ont échoué — à l'appelant de garder ce
+ *          qu'il avait plutôt que d'effacer.
+ */
+export async function chercherPoi(
+  lat: number,
+  lon: number,
+  signal?: AbortSignal,
+): Promise<Partial<Record<ClePoi, PoiOsm[]>>> {
+  // Un `out` par recherche : chacune ramène ses propres résultats, aucune ne
+  // peut être écrasée par une autre.
+  const requete =
+    "[out:json][timeout:25];" +
+    RECHERCHES.map((r) => `nwr(around:${r.rayon},${lat},${lon})${r.filtre};out center ${r.max};`).join("");
+
+  const data = await interrogerOverpass(requete, signal);
+  if (!data) return {};
 
   const groupes: Partial<Record<ClePoi, (PoiOsm & { rang: number })[]>> = {};
   for (const el of data.elements) {

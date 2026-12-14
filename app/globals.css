@@ -10415,3 +10415,16 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 .np-tab input.n { text-align: right; }
 .np-calc { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .np .fadd { margin-top: 8px; }
+
+/* Le quartier d'un local commercial (lot 2, 14/12). */
+.qc-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 8px 0 12px; }
+.qc-ko { color: var(--red); font-size: 13px; }
+.qc-chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.qc-chiffres > div { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.qc-chiffres b { font-size: 20px; font-family: var(--font-title); }
+.qc-chiffres span { font-size: 12.5px; color: var(--gray-txt); }
+.qc-liste { font-size: 12.5px; color: var(--gray-txt); margin: 0 0 12px; }
+.qc-opt { display: block; margin: 6px 0 10px; font-size: 13.5px; font-weight: 600; }
+.qc-opt input { margin-right: 6px; }
+.qc-opt .mhint { font-weight: 400; }
+.qc-sir { font-size: 13px; }

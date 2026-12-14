@@ -597,3 +597,24 @@ body:has(.dv.nu) .fadd, body:has(.dv.nu) .fchip { display: none; }
 .dc-el th, .dc-el td { white-space: nowrap; font-size: 10pt !important; padding: 3mm 2mm !important; }
 .dc-el td small { display: block; font-size: 6.5pt; color: var(--dv-gris); font-weight: 600; letter-spacing: .04em; }
 .dc-src { margin-top: 4mm !important; position: static !important; }
+
+/* -------------------- Local commercial : carte, rue, secteur (lot 2, 14/12) */
+.dc-carte { position: relative; margin: 0 8mm; aspect-ratio: 640 / 340; border-radius: 1.5mm; overflow: hidden; border: .3mm solid var(--dv-or); background: #4a4b55; }
+.dc-carte > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; }
+.dc-poi, .dc-local { position: absolute; transform: translate(-50%, -50%); width: 6mm; height: 6mm; line-height: 0; }
+.dc-poi svg, .dc-local svg { width: 100%; height: 100%; filter: drop-shadow(0 .3mm .5mm rgba(0,0,0,.35)); }
+.dc-poi.pt { width: 3.6mm; height: 3.6mm; }
+.dc-poi.petit:not(.pt) { width: 4.5mm; height: 4.5mm; }
+.dc-local { width: 7mm; height: 9.3mm; transform: translate(-50%, -100%); z-index: 2; }
+.dc-leg { display: flex; flex-wrap: wrap; gap: 1.5mm 5mm; margin: 2mm 8mm 0; font-size: 8.5pt; color: var(--dv-texte); }
+.dc-leg span { display: inline-flex; align-items: center; gap: 1.5mm; }
+.dc-leg i { width: 4.2mm; height: 4.2mm; display: inline-block; line-height: 0; }
+.dc-leg i.pin { width: 3.4mm; height: 4.5mm; }
+.dc-leg svg { width: 100%; height: 100%; }
+.dc-rue { margin-top: 4mm; }
+.dc-t.estime b { color: #f0a060; }
+.dc-t.estime .dc-t-s { color: #f0a060; }
+.dc-sect { margin-top: 4mm; }
+.dc-t-ic.plein { stroke: none; }
+.dc-sources { margin: 5mm 8mm 0; font-size: 8pt; color: var(--dv-gris); line-height: 1.45; }
+.dc-sources p { margin: 0 0 1mm; }

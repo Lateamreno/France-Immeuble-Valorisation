@@ -22,6 +22,7 @@ import {
 } from "@/lib/bo/lot-copro";
 import { INDICES_BAIL } from "@/lib/referentiels";
 import { ATOUTS } from "@/lib/bo/atouts-local";
+import { BlocQuartier } from "@/components/quartier-commerce";
 import { useBaseSaisie } from "@/lib/base-saisie";
 import { BarreEnregistrer } from "@/components/barre-enregistrer";
 import { Modale } from "@/components/modale";
@@ -551,6 +552,8 @@ export function EmplacementCommerceSection({ b }: { b: BienData }) {
           })}
         </div>
       </div>
+
+      <BlocQuartier b={b} e={e} maj={maj} />
 
       <div className="lc-duo">
         <div className="lc-bloc">

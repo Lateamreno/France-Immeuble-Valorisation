@@ -1525,10 +1525,36 @@ pur et testé, `components/dossier-commerce.tsx`) :
   l'atlas de l'Apur. Photos debout sans bandes noires, **dans tous les
   dossiers**. Le descriptif automatique d'un bien en copropriété ne dit plus
   « immeuble ».
-- **Lot 2, pas fait** : carte des points d'intérêt (métro en logo RATP,
-  parking bleu, services en rose), « Le local dans sa rue » automatique
-  (commerces et enseignes à 150 m, trafic de la station), page Secteur en
-  option avec taux d'effort au CA moyen du secteur, signalé comme tel.
+- **Lot 2, livré le 14/12 : le quartier.** Emplacement commercial › « Le
+  quartier » : « Relever le quartier » interroge OpenStreetMap **depuis le
+  navigateur** (`interrogerOverpass`, `lib/overpass.ts`, même recette que les
+  vignettes de l'Emplacement) et garde le relevé sur la fiche
+  (`emp_commerce.quartier`, enregistré par la barre) — le dossier ne dépend
+  d'aucun appel au moment de sa fabrication. `lib/bo/quartier.ts` (pur,
+  testé) : la requête, le classement des points, commerces et enseignes
+  nationales (marque OpenStreetMap) à moins de 150 m, la projection Mercator.
+  - **Carte de la page Emplacement** (local commercial au quartier relevé) :
+    une seule carte pleine largeur, fond Google **épuré** (sans points
+    d'intérêt ni stations, `epure=1` sur `/api/staticmap`, incrusté comme les
+    autres cartes : `cartes.commerce`) et nos pictos posés dessus — métro rond
+    blanc et M bleu, RER, tram, bus violet, parking fond bleu lettre blanche,
+    supermarché vert, pharmacie, banque et poste en rose ; pas de Vélib.
+    Sans fond, la page garde ses deux cartes ordinaires.
+  - **« Le local dans sa rue »** : commerces et enseignes à 150 m, la station
+    la plus proche et ses **entrées sur douze mois** (Île-de-France
+    Mobilités, validations du réseau ferré, quatre trimestres sommés ;
+    `lib/bo/stations-idf.ts`, 715 stations, **à refaire chaque année**), les
+    passants de l'Apur s'ils sont saisis.
+  - **Page « Le secteur »**, cochée à la main (jamais d'office) : restaurants
+    orange, cafés bleus, bars violets, restauration rapide verte à 300 m, et
+    leurs comptes ; « Compter dans Sirene » (`etablissementsAutour`, API
+    Recherche d'entreprises `near_point`, même NAF que le locataire, 300 m) ;
+    un **CA moyen du secteur** saisi avec sa source. Sans CA du locataire, le
+    taux d'effort au CA du secteur s'imprime **en orange, « selon le CA moyen
+    du secteur »**, aussi sur la page du locataire. Sources écrites en pied.
+  - **Pas essayé depuis la session de Claude** (hôtes bloqués) : l'appel
+    OpenStreetMap du bouton et le comptage Sirene. Le premier vrai clic le
+    dira.
 
 ---
 
