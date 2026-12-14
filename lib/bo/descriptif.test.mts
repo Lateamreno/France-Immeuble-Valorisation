@@ -45,4 +45,15 @@ ok(hab.includes("surface habitable totale"), "que de l'habitation : « habitable
 ok(hab.includes("2 logements (2 Studio, environ 42 m²)"), "le type d'habitation est gardé");
 ok(hab.includes("L'immeuble est proche du RER."), "un nom sans durée : « proche du RER »");
 
+/* Un local commercial en copropriété vendu seul (rue Damrémont) : ni « immeuble de rapport » ni « l'immeuble ». */
+const local = descriptifAuto({
+  im: { adresse_ville: "Paris", adresse_zipcode: "75018", en_copropriete: true, emp_gare_name: "Lamarck - Caulaincourt", emp_gare_time: 4 },
+  lots: [lot("Commerce", "Commerce", 156, 4829, "Commercial")],
+  parcelles: [],
+});
+console.log(local, "\n");
+ok(!/immeuble/i.test(local), "un local seul ne parle pas d'immeuble");
+ok(local.startsWith("Un local commercial en copropriété situé à Paris."), "« Un local commercial en copropriété situé à Paris. »");
+ok(local.includes("Le local commercial est à 4 min à pied du métro"), "accès : « Le local commercial est… »");
+
 if (ko) { console.log(`\n${ko} échec(s)`); process.exit(1); }

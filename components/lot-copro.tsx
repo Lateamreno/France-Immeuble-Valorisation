@@ -21,6 +21,8 @@ import {
   type BailLocal, type Copro, type EmplacementCommerce, type LocataireLocal, type LotCopro, type TravauxVotes,
 } from "@/lib/bo/lot-copro";
 import { INDICES_BAIL } from "@/lib/referentiels";
+import { LIBELLE_NIVEAU, NIVEAUX, USAGES, coefPropose, surfacePonderee, totauxPonderation } from "@/lib/bo/ponderation";
+import { ATOUTS } from "@/lib/bo/atouts-local";
 import { useBaseSaisie } from "@/lib/base-saisie";
 import { BarreEnregistrer } from "@/components/barre-enregistrer";
 import { Modale } from "@/components/modale";
@@ -215,6 +217,7 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
       ...p, siren: s.siren,
       societe: s.societe ?? p.societe, creee_le: s.creee_le ?? p.creee_le, dirigeant: s.dirigeant ?? p.dirigeant,
       etablissements: s.etablissements ?? p.etablissements,
+      naf: s.naf ?? p.naf, effectif: s.effectif ?? p.effectif,
       /* Sans comptes publiés, on ne touche pas aux chiffres déjà saisis. */
       ...(s.ca !== undefined ? { ca: s.ca, ca_annee: s.ca_annee, resultat: s.resultat } : null),
       source_le: new Date().toISOString().slice(0, 10),
@@ -300,6 +303,7 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
             <Choix libelle="Taxe foncière" valeur={bail.taxe_fonciere} options={QUI_PAIE} onChange={(v) => majBail("taxe_fonciere", v)} />
             <Choix libelle="Charges de copropriété" valeur={bail.charges_copro} options={QUI_PAIE} onChange={(v) => majBail("charges_copro", v)} />
             <Choix libelle="Gros travaux" valeur={bail.gros_travaux} options={QUI_PAIE} onChange={(v) => majBail("gros_travaux", v)} />
+            <Choix libelle="Paiement du loyer" valeur={bail.paiement} options={["Mensuel", "Trimestriel"]} onChange={(v) => majBail("paiement", (v || undefined) as BailLocal["paiement"])} />
             <Texte libelle="Autre garantie" valeur={bail.garantie} onChange={(v) => majBail("garantie", v)} aide="Caution, garantie bancaire…" />
             <Texte libelle="Cession, sous-location" valeur={bail.cession} onChange={(v) => majBail("cession", v)} />
             <Texte libelle="Impayés, procédure" valeur={bail.impayes} onChange={(v) => majBail("impayes", v)} aide="« Aucun » s'imprime dans le dossier" />
@@ -307,6 +311,11 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
           <label className="lc-case">
             <input type="checkbox" checked={bail.tva === true} onChange={(e) => majBail("tva", e.target.checked || undefined)} />
             Loyer soumis à la TVA
+          </label>
+          <label className="lc-case">
+            <input type="checkbox" checked={bail.dg_revisable === true} onChange={(e) => majBail("dg_revisable", e.target.checked || undefined)} />
+            Le dépôt de garantie est révisé avec le loyer
+            <i>le dossier écrit « révisable selon l&apos;{el.indice ?? "indice du bail"} », sinon « fixe »</i>
           </label>
           <label className="lc-case">
             <input type="checkbox" checked={bail.droit_preference === true} onChange={(e) => majBail("droit_preference", e.target.checked || undefined)} />
@@ -334,6 +343,9 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
             <Jour libelle="Créée le" valeur={loc.creee_le} onChange={(v) => majLoc("creee_le", v)} />
             <Texte libelle="Dirigeant" valeur={loc.dirigeant} onChange={(v) => majLoc("dirigeant", v)} aide="Ne sort jamais du BO" />
             <Nombre libelle="Établissements" valeur={loc.etablissements} onChange={(v) => majLoc("etablissements", v)} />
+            <Texte libelle="Code NAF" valeur={loc.naf} onChange={(v) => majLoc("naf", v)} aide="Prérempli depuis le SIREN, ex. 56.10A" />
+            <Texte libelle="Effectif" valeur={loc.effectif} onChange={(v) => majLoc("effectif", v)} aide="Prérempli depuis le SIREN, ex. 10 à 19 salariés" />
+            <Nombre libelle="Capital social" valeur={loc.capital} onChange={(v) => majLoc("capital", v)} suffixe="€" aide="Sur le K-bis ou sur pappers.fr" />
             <Jour libelle="Entré dans les lieux" valeur={loc.entree} onChange={(v) => majLoc("entree", v)} aide="Vide : la date d'effet du bail" />
             <span />
             <Nombre libelle="Chiffre d'affaires publié" valeur={loc.ca} onChange={(v) => majLoc("ca", v)} suffixe="€" />
@@ -344,6 +356,19 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
             <Nombre libelle="Année" valeur={loc.ca_declare_annee} onChange={(v) => majLoc("ca_declare_annee", v)} />
           </div>
           {loc.source_le && <p className="mhint">Registre des entreprises consulté le {jjmmaaaa(loc.source_le)}.</p>}
+          {b.photos.length > 0 && (
+            <Champ libelle="Photo du locataire dans le dossier" aide="Le logo, la devanture ou l'exploitation : une photo de la fiche. Aucune : pas de photo sur la page.">
+              <div className="lc-photos">
+                {b.photos.slice(0, 16).map((ph) => (
+                  <button key={ph.id} type="button" className={`lc-ph${loc.photo === ph.id ? " on" : ""}`} title="Choisir cette photo"
+                    onClick={() => majLoc("photo", loc.photo === ph.id ? undefined : ph.id)}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={ph.url} alt="" />
+                  </button>
+                ))}
+              </div>
+            </Champ>
+          )}
           <Texte libelle="Note interne" valeur={loc.note_interne} onChange={(v) => majLoc("note_interne", v)} lignes={2} aide="Ne sort jamais du BO" />
         </div>
       </div>
@@ -388,6 +413,59 @@ export function CoproSection({ b }: { b: BienData }) {
   });
   return (
     <div className="lc">
+      <div className="lc-bloc">
+        <Titre>Les lots de copropriété vendus</Titre>
+        <div className="lc-tab-w">
+        <table className="lc-tab lots">
+          <thead><tr><th>N° de lot</th><th>Utilisation</th><th>Niveau</th><th>Usage</th><th title="Relié au rez-de-chaussée par un escalier intérieur">Relié</th><th>Surface</th><th>Pondération</th><th>Pondérée</th><th>Tantièmes</th><th /></tr></thead>
+          <tbody>
+            {lots.map((l, i) => (
+              <tr key={i}>
+                <td><input className="min" aria-label="Numéro de lot" value={l.numero ?? ""} onChange={(e) => majLot(i, { numero: e.target.value })} /></td>
+                <td><input className="min" aria-label="Utilisation" placeholder="Boutique, réserves, cave…" value={l.designation ?? ""} onChange={(e) => majLot(i, { designation: e.target.value })} /></td>
+                <td>
+                  <select className="min" aria-label="Niveau" value={l.niveau ?? ""} onChange={(e) => majLot(i, { niveau: e.target.value || undefined })}>
+                    <option value="" />{[...NIVEAUX].reverse().map((n) => <option key={n} value={n}>{n} · {LIBELLE_NIVEAU[n]}</option>)}
+                  </select>
+                </td>
+                <td>
+                  <select className="min" aria-label="Usage" value={l.usage ?? ""} onChange={(e) => majLot(i, { usage: e.target.value || undefined })}>
+                    <option value="" />{Object.entries(USAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                </td>
+                <td className="c"><input type="checkbox" aria-label="Relié au rez-de-chaussée" checked={l.relie === true} onChange={(e) => majLot(i, { relie: e.target.checked || undefined })} /></td>
+                <td><SaisieNombre className="min n" aria-label="Surface" valeur={l.surface} onChange={(v) => majLot(i, { surface: v })} /></td>
+                <td title={coefPropose(l)?.raison}>
+                  <SaisieNombre className="min n" aria-label="Pondération en %" valeur={l.ponderation}
+                    placeholder={coefPropose(l) ? `${coefPropose(l)!.coef} %` : "%"} onChange={(v) => majLot(i, { ponderation: v })} />
+                </td>
+                <td className="lc-calc">{surfacePonderee(l) !== undefined ? `${surfacePonderee(l)!.toLocaleString("fr-FR")} m²` : "—"}</td>
+                <td><SaisieNombre className="min n" aria-label="Tantièmes" valeur={l.tantiemes} onChange={(v) => majLot(i, { tantiemes: v })} /></td>
+                <td>
+                  <button type="button" className="lc-x" title="Retirer ce lot" aria-label="Retirer ce lot"
+                    onClick={() => setC((p) => ({ ...p, lots: (p.lots ?? []).filter((_, j) => j !== i) }))}>✕</button>
+                </td>
+              </tr>
+            ))}
+            {lots.length === 0 && <tr><td colSpan={10} className="lc-rien">Aucun lot saisi.</td></tr>}
+          </tbody>
+        </table>
+        </div>
+        <button type="button" className="fadd" onClick={() => setC((p) => ({ ...p, lots: [...(p.lots ?? []), {}] }))}>+ Ajouter un lot de copropriété</button>
+        <p className="mhint">
+          Les lots du règlement de copropriété, pas les lignes de l&apos;état locatif : un seul bail peut couvrir deux lots aux tantièmes différents.
+          Pour la surface pondérée, donnez à chaque lot son niveau, son usage et sa surface : la pondération proposée (en gris) vient de la Charte de l&apos;expertise, une pondération tapée la remplace.
+        </p>
+        {(() => {
+          const tp = totauxPonderation(lots);
+          return tp ? (
+            <p className="lc-pond">
+              Surface totale <b>{tp.surface.toLocaleString("fr-FR")} m²</b>
+              {tp.ponderee !== undefined ? <> · surface pondérée <b>{tp.ponderee.toLocaleString("fr-FR")} m²</b> ({tp.coefMoyen} %)</> : <> · surface pondérée : il manque le niveau d&apos;un lot</>}
+            </p>
+          ) : null;
+        })()}
+      </div>
       <div className="lc-duo">
         <div className="lc-bloc">
           <Titre>La copropriété</Titre>
@@ -405,28 +483,7 @@ export function CoproSection({ b }: { b: BienData }) {
           </div>
         </div>
         <div className="lc-bloc">
-          <Titre>Les lots de copropriété vendus</Titre>
-          <table className="lc-tab lots">
-            <thead><tr><th>N° de lot</th><th>Désignation</th><th>Tantièmes</th><th /></tr></thead>
-            <tbody>
-              {lots.map((l, i) => (
-                <tr key={i}>
-                  <td><input className="min" aria-label="Numéro de lot" value={l.numero ?? ""} onChange={(e) => majLot(i, { numero: e.target.value })} /></td>
-                  <td><input className="min" aria-label="Désignation" placeholder="Local, réserve, cave, parking…" value={l.designation ?? ""} onChange={(e) => majLot(i, { designation: e.target.value })} /></td>
-                  <td><SaisieNombre className="min n" aria-label="Tantièmes" valeur={l.tantiemes} onChange={(v) => majLot(i, { tantiemes: v })} /></td>
-                  <td>
-                    <button type="button" className="lc-x" title="Retirer ce lot" aria-label="Retirer ce lot"
-                      onClick={() => setC((p) => ({ ...p, lots: (p.lots ?? []).filter((_, j) => j !== i) }))}>✕</button>
-                  </td>
-                </tr>
-              ))}
-              {lots.length === 0 && <tr><td colSpan={4} className="lc-rien">Aucun lot saisi.</td></tr>}
-            </tbody>
-          </table>
-          <button type="button" className="fadd" onClick={() => setC((p) => ({ ...p, lots: [...(p.lots ?? []), {}] }))}>+ Ajouter un lot de copropriété</button>
-          <p className="mhint">
-            Les lots du règlement de copropriété, pas les lignes de l&apos;état locatif : un seul bail peut couvrir deux lots aux tantièmes différents.
-          </p>
+          <Titre>Tantièmes et charges du bien</Titre>
           <div className="lc-grille">
             <Champ libelle="Tantièmes vendus">
               <span className="lc-total">{vendus !== undefined ? vendus.toLocaleString("fr-FR") : "—"}</span>
@@ -502,6 +559,29 @@ export function EmplacementCommerceSection({ b }: { b: BienData }) {
   const maj = <K extends keyof EmplacementCommerce>(k: K, v: EmplacementCommerce[K]) => setE((p) => ({ ...p, [k]: v }));
   return (
     <div className="lc">
+      <div className="lc-bloc">
+        <Titre>Les atouts du local</Titre>
+        <p className="mhint">Cochez quatre à six atouts : ils s&apos;impriment en cases sur la page « Le local » du dossier, dans cet ordre. La valeur est facultative.</p>
+        <div className="lc-atouts">
+          {ATOUTS.map((a) => {
+            const pris = (e.atouts ?? []).find((x) => x.cle === a.cle);
+            const basculer = () => setE((p) => ({
+              ...p,
+              atouts: pris ? (p.atouts ?? []).filter((x) => x.cle !== a.cle) : [...(p.atouts ?? []), { cle: a.cle }],
+            }));
+            return (
+              <div key={a.cle} className={`lc-atout${pris ? " on" : ""}`}>
+                <label><input type="checkbox" checked={!!pris} onChange={basculer} /> {a.libelle}</label>
+                {pris && (
+                  <input className="min" placeholder={a.exemple} value={pris.valeur ?? ""}
+                    onChange={(ev) => setE((p) => ({ ...p, atouts: (p.atouts ?? []).map((x) => (x.cle === a.cle ? { ...x, valeur: ev.target.value || undefined } : x)) }))} />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="lc-duo">
         <div className="lc-bloc">
           <Titre>L&apos;emplacement</Titre>
@@ -524,6 +604,12 @@ export function EmplacementCommerceSection({ b }: { b: BienData }) {
         <div className="lc-bloc">
           <Titre>Autour</Titre>
           <div className="lc-grille une">
+            <Champ libelle="Passants par semaine" aide="Chiffre du tronçon de rue dans l'atlas de l'Apur (Paris). S'imprime dans « Le local dans sa rue ».">
+              <span className="lc-nb">
+                <SaisieNombre valeur={e.passants} onChange={(v) => maj("passants", v)} />
+                <a className="fadd" href="https://www.apur.org/fr/mobilites-espace-public/usages-espace-public/atlas-frequentation-pietonne-espaces-publics-parisiens" target="_blank" rel="noreferrer">Ouvrir l&apos;atlas de l&apos;Apur</a>
+              </span>
+            </Champ>
             <Texte libelle="Transports" valeur={e.transports} onChange={(v) => maj("transports", v)} />
             <Texte libelle="Commerces voisins" valeur={e.voisins} onChange={(v) => maj("voisins", v)} />
             <Texte libelle="Concurrents directs" valeur={e.concurrents} onChange={(v) => maj("concurrents", v)} aide="Ne s'imprime pas dans le dossier" />

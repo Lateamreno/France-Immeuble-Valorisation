@@ -1,0 +1,87 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { dossierCommerce, estLocalCommercial } from "./dossier-commerce.ts";
+
+/* La fiche de la rue Damrémont, telle qu'elle est le 11/12/26, plus ce que
+   MAV saisirait avec les nouveaux champs. */
+const im = {
+  en_copropriete: true,
+  bail_local: {
+    fin: "2031-03-31", tva: true, revision: "04-01", signe_le: "2021-12-15", destination: "Restauration/Traiteur",
+    taxe_fonciere: "Le bailleur", charges_copro: "Le locataire", gros_travaux: "Le bailleur", paiement: "Trimestriel", dg_revisable: true,
+  },
+  locataire_local: {
+    entree: "2013-04-01", societe: "COCORICO MONTMARTRE", enseigne: "Solyles Montmartre", activite: "Rôtisserie et traiteur",
+    creee_le: "2013-08-01", resultat: 83600, ca_annee: 2024, naf: "56.10A", effectif: "10 à 19 salariés", capital: 10000, photo: "p1",
+  },
+  copro: {
+    tantiemes_base: 1000, charges_trimestre: 710, lots_total: 25,
+    lots: [
+      { numero: "1", designation: "Boutique et salle de restauration", niveau: "RDC", surface: 92, tantiemes: 158 },
+      { numero: "13", designation: "Réserves", niveau: "R-1", usage: "reserve", relie: true, surface: 64.45, tantiemes: 35 },
+    ],
+  },
+  emp_commerce: { atouts: [{ cle: "vitrine", valeur: "4,5 m" }, { cle: "lumiere", valeur: "verrière" }], passants: 41000 },
+};
+const lots = [{ _id: "l1", Destination: "Commerce", Type_lot: "Restaurant", Type_bail: "3/6/9", loyer: 4829.08, surface_carrez: 91.98 }];
+const b = { im, lots, baux: [], locataires: [], photos: [{ id: "p1", url: "/a-min.jpg", urlPleine: "/a.jpg" }] };
+const o = { prixHai: 892500, chargeVendeur: true, nommerLocataire: true, aujourdHui: new Date("2026-12-14T00:00:00Z"), adresse: "74 Rue Damrémont, 75018 Paris" };
+
+test("Un local commercial : en copropriété, avec un lot Commerce", () => {
+  assert.equal(estLocalCommercial(b), true);
+  assert.equal(estLocalCommercial({ im: { en_copropriete: false }, lots }), false);
+  assert.equal(dossierCommerce({ ...b, im: { ...im, en_copropriete: false } }, o), null);
+});
+
+test("Les chiffres de la couverture", () => {
+  const c = dossierCommerce(b, o)!;
+  assert.equal(c.chiffres.surface, 156.45);
+  assert.equal(c.chiffres.ponderee, 104.9);
+  assert.equal(c.chiffres.loyerM2, 552);
+  assert.equal(c.chiffres.prixM2, 8510);
+  assert.equal(c.chargeVendeur, true);
+  assert.deepEqual(c.recap.map(([k]) => k), ["Destination", "Niveaux", "Surface totale", "Surface pondérée"]);
+  assert.equal(c.recap[1][1], "RDC et sous-sol");
+});
+
+test("Le local : lots pondérés, répartition, copropriété", () => {
+  const c = dossierCommerce(b, o)!;
+  assert.deepEqual(c.lots.map((l) => [l.numero, l.coef, l.ponderee]), [["1", 100, 92], ["13", 20, 12.89]]);
+  assert.deepEqual(c.repartition.map((r) => r.pct), [59, 41]);
+  assert.deepEqual(c.copro.map((t) => t.valeur), ["n° 1 et 13", "193 / 1 000", "710 €", "25 lots"]);
+  assert.deepEqual(c.atouts.map((a) => a.cle), ["vitrine", "lumiere"]);
+  assert.equal(c.passants, 41000);
+});
+
+test("Le bail : échéance trimestrielle, frise du premier bail au renouvellement, congé", () => {
+  const bail = dossierCommerce(b, o)!.bail!;
+  assert.equal(bail.tuiles[0].sous, "échéance trimestrielle de 14 487 €");
+  assert.equal(bail.tuiles[1].valeur, "31/03/2028");
+  assert.equal(bail.tuiles[2].valeur, "31/03/2031");
+  assert.deepEqual(bail.frise!.segments.map((s) => [s.libelle, s.du, s.au]), [
+    ["Premier bail", "01/04/2013", "31/03/2022"], ["Renouvellement", "01/04/2022", "31/03/2031"],
+  ]);
+  assert.equal(bail.frise!.conge!.date, "30/09/2027");
+  assert.ok(bail.frise!.aujourdHui! > 0.7 && bail.frise!.aujourdHui! < 0.8);
+  assert.deepEqual(bail.ligne, { surface: "156 m²", bail: "3/6/9", signe: "15/12/2021", dg: undefined, paiement: "Trimestriel", echeance: "14 487 €", loyerAnnuel: "57 949 €" });
+  assert.deepEqual(bail.charges, [{ libelle: "Taxe foncière", qui: "Bailleur" }, { libelle: "Charges de copropriété", qui: "Locataire" }]);
+  assert.deepEqual(bail.clauses.map((c) => [c.cle, c.valeur]), [["destination", "Restauration/Traiteur"], ["revision", "Annuelle"], ["dg", "Révisable"], ["tva", "Oui"]]);
+});
+
+test("Le locataire : nommé ou non", () => {
+  const n = dossierCommerce(b, o)!.locataire!;
+  assert.equal(n.photo, "/a.jpg");
+  assert.deepEqual(n.lignes.map((l) => l.cle), ["enseigne", "societe", "activite", "entree"]);
+  assert.deepEqual(n.exploitant.map((t) => [t.cle, t.valeur]), [["naf", "56.10A"], ["creation", "août 2013"], ["capital", "10 000 €"], ["effectif", "10 à 19"]]);
+  assert.deepEqual(n.chiffres.map((t) => [t.cle, t.valeur]), [["ca", "non publié"], ["resultat", "+ 83,6 k€"]]);
+  const a = dossierCommerce(b, { ...o, nommerLocataire: false })!.locataire!;
+  assert.deepEqual(a.lignes.map((l) => l.cle), ["activite", "entree"]);
+  assert.equal(a.exploitant.some((t) => t.cle === "capital"), false);
+  assert.deepEqual(a.chiffres, []);
+});
+
+test("Sans loyer : ni bail ni locataire", () => {
+  const c = dossierCommerce({ ...b, lots: [{ ...lots[0], loyer: 0 }] }, o)!;
+  assert.equal(c.bail, undefined);
+  assert.equal(c.locataire, undefined);
+});

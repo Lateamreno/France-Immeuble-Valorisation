@@ -11,13 +11,14 @@ import { PICTOS_DEST } from "@/components/pictos-destination";
 import { group } from "@/lib/format";
 import { MENTIONS } from "@/lib/bo/textes-cible";
 import { PhotoDossier } from "@/components/photo-dossier";
+import { CouvertureCommerce, PageEtatBail, PageLocal, PageLocataire, RevenusCharges, RueCommerce } from "@/components/dossier-commerce";
 
 const fr1 = (x?: number) => (x === undefined ? "n.c." : x.toFixed(1).replace(".", ","));
 const eur = (x?: number) => (x === undefined ? "n.c." : `${group(x)} €`);
 const nc = (s?: string) => (s && s.trim() ? s : "n.c.");
 
 /* --- Pictos, au trait, comme le reste de la maison --- */
-const I = {
+export const I = {
   doc: <><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4" /><path d="M9 12h6M9 16h6" /></>,
   plans: <><rect x="3.5" y="3.5" width="17" height="17" rx="1.5" /><path d="M3.5 11h7v9.5M10.5 3.5V7M14 11h6.5M14 11v4" /></>,
   photo: <><rect x="3" y="7" width="18" height="13" rx="2.5" /><path d="M8 7l1.5-3h5L16 7" /><circle cx="12" cy="13.5" r="3.4" /></>,
@@ -73,7 +74,7 @@ const I = {
   main: <><path d="M3 15.8c2.2-1.4 4.3-1.4 6.2 0l3.4 1.7h4.6a1.9 1.9 0 0 1 0 3.8H11L3 19.6" /><circle cx="9.5" cy="6" r="2.6" /><circle cx="15.5" cy="8.6" r="2.6" /></>,
 };
 
-const Ic = ({ d, cls = "dv-ic" }: { d: React.ReactNode; cls?: string }) => (
+export const Ic = ({ d, cls = "dv-ic" }: { d: React.ReactNode; cls?: string }) => (
   <svg className={cls} viewBox="0 0 24 24" aria-hidden>{d}</svg>
 );
 
@@ -97,7 +98,7 @@ const IC_POI: Record<string, React.ReactNode> = {
  * Elle le dit maintenant, elle a maigri, et la page y gagne la place qu'il
  * fallait pour grossir les polices (#223, #224, #225).
  */
-function Page({ titre, picto, pied, enfants, nu, compact, tasse }: {
+export function Page({ titre, picto, pied, enfants, nu, compact, tasse }: {
   titre?: string; picto?: React.ReactNode; pied?: string;
   enfants: React.ReactNode; nu?: boolean;
   /** Page très chargée : interlignes et titres resserrés (état financier). */
@@ -145,6 +146,8 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
   return (
     <div className={`dv${nu ? " nu" : ""}`}>
       {/* ------------------------------------------------ 1. Couverture */}
+      {/* Local commercial : la couverture C2 (MAV, 14/12/26). */}
+      {d.commerce ? <CouvertureCommerce d={d} /> : (
       <section className="dv-page dv-cv">
         <div className="dv-tranche">
           <span className="dv-tr-t">Dossier complet</span>
@@ -216,6 +219,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
         <div className="dv-cv-adr">{d.adresse}</div>
         </div>
       </section>
+      )}
 
       {/* ---------------------------------------------------- 2. Photos */}
       {/* Retour #312 — « dans le dossier, quand aucune photo n'est dans le
@@ -286,10 +290,11 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
 
         <table className="dv-poi">
           <tbody>
-            {d.poi.map((p) => (
+            {/* Une boutique : métro, bus, axes, locomotive (MAV, 11/12). */}
+            {d.poi.filter((p) => !d.commerce || ["gare", "bus", "route", "com"].includes(p.cle)).map((p) => (
               <tr key={p.cle}>
                 <td className="ic"><Ic d={IC_POI[p.cle] ?? I.drapeau} /></td>
-                <td className="l">{p.label}</td>
+                <td className="l">{d.commerce && p.cle === "gare" ? "Métro, gare" : d.commerce && p.cle === "com" ? "Locomotive" : p.label}</td>
                 <td className="n">{nc(p.nom)}</td>
                 <td className="t">{p.minutes !== undefined ? `${p.minutes} min ${p.moyen}` : "n.c."}</td>
               </tr>
@@ -297,6 +302,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
           </tbody>
         </table>
 
+        {d.commerce?.passants !== undefined ? <RueCommerce c={d.commerce} /> : (
         <div className="dv-ville">
           {/* Retour #409 : le titre dit ce que c'est, pas seulement le nom. */}
           <div className="dv-ville-t">Les principales données sur {d.ville}</div>
@@ -312,9 +318,12 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
               valeur={d.ville_stats.prix !== undefined ? group(d.ville_stats.prix) : "n.c."} unite="€/m²" />
           </div>
         </div>
+        )}
       </>} />
 
       {/* -------------------------------------------- 4. État technique */}
+      {/* Local commercial : la page « Le local » à sa place (MAV, 11-14/12). */}
+      {d.commerce ? <PageLocal d={d} pied={pied} /> : (
       <Page titre="Etat technique" picto={I.pouls} pied={pied} enfants={<>
         {/* MAV (25/09, soir) : pas d'étages ici, « on le voit sur les photos
             et l'état locatif déjà ». */}
@@ -401,6 +410,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
           </div>
         </div>}
       </>} />
+      )}
 
       {/* ---------------------------------------------- 5. État locatif */}
       {/* Retour #464 — « s'il y a plus de lots qu'il ne peut en tenir sur une
@@ -409,7 +419,9 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
           sous chaque page, seulement sur la dernière. » Vingt-huit lignes par
           page, « Lots x à y » en tête quand il y en a plusieurs, le total sur
           la dernière seulement. */}
-      {(() => {
+      {d.commerce?.bail && <PageEtatBail c={d.commerce} pied={pied} />}
+      {d.commerce?.locataire && <PageLocataire c={d.commerce} pied={pied} />}
+      {!d.commerce?.bail && (() => {
         /* Retour #318 — « quand on n'a pas les dates d'entrée ni le type de
             bail, le mieux c'est de ne pas mettre la ou les colonnes. »
             Une colonne de « n.c. » sur toute sa hauteur ne dit rien du bien :
@@ -500,7 +512,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
 
       {/* ---------------- Bien en copropriété : bail, locataire, copropriété
           (20/11/26). Une page sans rien à dire ne s'imprime pas. */}
-      {d.lot?.bail && (
+      {!d.commerce && d.lot?.bail && (
         <Page titre="Le bail" picto={I.cle} pied={pied} compact enfants={<>
           {d.lot.bail.frise && (
             <div className="dv-frise" aria-hidden>
@@ -537,7 +549,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
           )}
         </>} />
       )}
-      {d.lot?.locataire && (
+      {!d.commerce && d.lot?.locataire && (
         <Page titre="Le locataire et les chiffres" picto={I.perso} pied={pied} compact enfants={<>
           {d.lot.locataire.lignes.length > 0 && (
             <>
@@ -570,14 +582,14 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
           )}
         </>} />
       )}
-      {d.lot && !d.lot.locataire && d.lot.emplacement && (
+      {!d.commerce && d.lot && !d.lot.locataire && d.lot.emplacement && (
         <Page titre="Emplacement commercial" picto={I.pin} pied={pied} enfants={<>
               <table className="dv-tab cond">
                 <tbody>{d.lot.emplacement!.map(([k, v]) => <tr key={k}><td>{k}</td><td className="r">{v}</td></tr>)}</tbody>
               </table>
             </>} />
       )}
-      {d.lot?.copro && (
+      {!d.commerce && d.lot?.copro && (
         <Page titre="Copropriété" picto={I.brique} pied={pied} compact enfants={<>
           {d.lot.copro.lignes.length > 0 && (
             <>
@@ -630,6 +642,13 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
             <tr><th>Type de coût</th><th className="c">Montant</th><th className="c">Type de prix</th><th className="r">Prix</th></tr>
           </thead>
           <tbody>
+            {d.commerce?.chargeVendeur ? (
+              /* Honoraires à la charge du vendeur (MAV, 14/12) : l'acquéreur paie le prix de vente. */
+              <tr>
+                <td>Prix de vente <i>(honoraires à la charge du vendeur)</i></td><td className="c">{eur(d.prix.hai)}</td>
+                <td className="c">= Prix de vente</td><td className="r">{eur(d.prix.hai)}</td>
+              </tr>
+            ) : (<>
             <tr>
               <td>Net vendeur</td><td className="c">{eur(d.prix.nv)}</td>
               <td className="c">= Prix net vendeur</td><td className="r">{eur(d.prix.nv)}</td>
@@ -638,21 +657,24 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
               <td>+ Honoraires TTC <i>({fr1(d.prix.taux)} %)</i></td><td className="c">{eur(d.prix.honos)}</td>
               <td className="c">= Prix honoraires inclus</td><td className="r">{eur(d.prix.hai)}</td>
             </tr>
+            </>)}
             <tr>
               <td>+ Frais de notaire <i>(7,5 %)</i></td><td className="c">{eur(d.prix.notaire)}</td>
               <td className="c">= Prix acte en main</td><td className="r">{eur(d.prix.hai + d.prix.notaire)}</td>
             </tr>
-            <tr>
+            {/* Local commercial : la ligne des travaux seulement s'il y en a (MAV, 11/12). */}
+            {!(d.commerce && d.prix.travaux <= 0) && <tr>
               <td>+ Travaux à prévoir</td><td className="c">{eur(d.prix.travaux)}</td>
               <td className="c">= Coût total après travaux</td>
               <td className="r">{eur(d.prix.hai + d.prix.notaire + d.prix.travaux)}</td>
-            </tr>
+            </tr>}
           </tbody>
           <tfoot>
             <tr><td colSpan={2} /><td className="c tot">Total</td><td className="r">{eur(d.prix.hai + d.prix.notaire + d.prix.travaux)}</td></tr>
           </tfoot>
         </table>
 
+        {d.commerce ? <RevenusCharges d={d} /> : (<>
         <h2 className="dv-h"><Ic d={I.main} /> Revenus hors charges</h2>
         <table className="dv-tab fin">
           <thead>
@@ -710,7 +732,20 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
           </tfoot>
         </table>
 
+        </>)}
+
         <h2 className="dv-h"><Ic d={I.graphique} /> Rendement</h2>
+        {d.commerce ? (
+          /* Un local loué : pas d'actuel ni de potentiel, trois taux. */
+          <table className="dv-tab fin">
+            <thead><tr><th>Type de rendement</th><th className="r">Taux</th></tr></thead>
+            <tbody>
+              <tr><td>Rendement brut</td><td className="r or">{fr1(d.rendement.actuel.brut)} %</td></tr>
+              <tr><td>Rendement net</td><td className="r or">{fr1(d.rendement.actuel.net)} %</td></tr>
+              <tr><td>Rendement net acte en main</td><td className="r or">{fr1(d.rendement.actuel.acteEnMain)} %</td></tr>
+            </tbody>
+          </table>
+        ) : (
         <table className="dv-tab fin">
           <thead>
             <tr><th>Type de rendement</th><th className="c">Actuel</th><th className="c" /><th className="r">Potentiel</th></tr>
@@ -730,6 +765,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
             </tr>
           </tbody>
         </table>
+        )}
 
         {/* Retour #319 — « je pense que c'est un peu long, les descriptions,
             et ça peut faire bugger le truc. Est-ce qu'on ne ferait pas tout
@@ -744,7 +780,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
         <div className="dv-formules">
           {/* Retour #415 : le début de chaque calcul ressort en gras. */}
           <p><b>Brut</b> = Loyers HC / Prix HAI &nbsp;·&nbsp; <b>Net</b> = (Loyers HC − charges non récupérables) / Prix HAI &nbsp;·&nbsp; <b>Net acte en main</b> = (Loyers HC − charges non récupérables) / (Prix HAI + frais de notaire)</p>
-          <p>Le potentiel reprend les mêmes formules, sur les loyers de l&apos;immeuble loué à 100 % et un prix majoré des travaux à prévoir.</p>
+          {!d.commerce && <p>Le potentiel reprend les mêmes formules, sur les loyers de l&apos;immeuble loué à 100 % et un prix majoré des travaux à prévoir.</p>}
         </div>
       </>} />
 
@@ -797,10 +833,10 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
               <td>Conditions de financement</td>
               <td className="r">{accepte(d.conditions.financement)}</td>
             </tr>
-            <tr>
+            {!d.commerce && <tr>
               <td>Conditions de permis de construire</td>
               <td className="r">{accepte(d.conditions.permis)}</td>
-            </tr>
+            </tr>}
           </tbody>
         </table>
 
@@ -817,6 +853,17 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
           </div>
         </div>
 
+        {d.commerce ? (
+          /* Le récapitulatif d'un local (MAV, 11/12) : pas de « ,0 ». */
+          <div className="dv-fin-g">
+            <Stat picto={I.plans} label="Surface" source={d.commerce.chiffres.m2Pondere ? "pondérée" : "totale"}
+              valeur={fr1(d.commerce.chiffres.ponderee ?? d.commerce.chiffres.surface).replace(/,0$/, "")} unite="m²" />
+            <Stat picto={I.main} label="Loyer HC" source="par an" valeur={fr1(d.revenusTot.actuel / 1000).replace(/,0$/, "")} unite="k€" />
+            <Stat picto={I.carte} label="Charges" source="non récupérables" valeur={fr1(d.chargesTot.nonRecup / 1000).replace(/,0$/, "")} unite="k€/an" />
+            <Stat picto={I.graphique} label="Rendement" source="brut" valeur={fr1(d.rendement.actuel.brut)} unite="%" />
+            <Stat picto={I.graphique} label="Rendement" source="net acte en main" valeur={fr1(d.rendement.actuel.acteEnMain)} unite="%" />
+          </div>
+        ) : (
         <div className="dv-fin-g">
           <Stat picto={I.euro} label="Prix au m²" source="avant travaux"
             valeur={d.prix.m2 > 0 ? group(d.prix.m2) : "n.c."} unite="€/m²" />
@@ -833,11 +880,14 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
           <Stat picto={I.graphique} label="Rendement" source="brut après travaux"
             valeur={fr1(d.rendement.potentiel.brut)} unite="%" />
         </div>
+        )}
 
-        <div className="dv-prix-bar">{group(d.prix.hai)} <i>€ HAI</i></div>
+        <div className="dv-prix-bar">{group(d.prix.hai)} <i>{d.commerce?.chargeVendeur ? "€*" : "€ HAI"}</i></div>
         <p className="dv-note">
-          *Prix TTC dont {group(d.prix.honos)} € d&apos;honoraires d&apos;agence à la charge de
-          l&apos;acheteur soit {fr1(d.prix.taux)} % TTC du prix net vendeur.
+          {d.commerce?.chargeVendeur
+            ? <>*Honoraires d&apos;agence à la charge du vendeur, compris dans le prix.</>
+            : <>*Prix TTC dont {group(d.prix.honos)} € d&apos;honoraires d&apos;agence à la charge de
+              l&apos;acheteur soit {fr1(d.prix.taux)} % TTC du prix net vendeur.</>}
         </p>
       </>} />
 

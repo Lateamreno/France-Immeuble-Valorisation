@@ -30,6 +30,8 @@ import { libelleBail, nomComposant, situationLot } from "@/lib/referentiels";
 import { ventilerHai } from "@/lib/bareme";
 import { prixSecteurPrincipal } from "./prix-secteur-principal";
 import { pagesDePlans, titrePlan } from "./plans";
+import { dossierCommerce } from "./dossier-commerce";
+import { mandatEnVigueur } from "@/lib/diffusion";
 
 /* Retours #461 et #465 : les destinations PRINCIPALES font la nature du bien ;
    parkings, caves et annexes sont des accessoires — ils complètent la
@@ -408,6 +410,21 @@ export function construireDossierVente(
       prixHai: hai > 0 ? hai : undefined,
       nommerLocataire: d.locataire_nomme === true,
       aujourdHui: typeof d.date === "string" && !Number.isNaN(new Date(d.date).getTime()) ? new Date(d.date) : new Date(),
+    }),
+
+    /* Local commercial en copropriété (maquette validée par MAV, 11-14/12/26) :
+       couverture, « Le local », « État locatif et bail », « Le locataire ».
+       `null` pour tout autre bien : le dossier reste celui d'aujourd'hui. */
+    commerce: dossierCommerce(b, {
+      prixHai: hai,
+      /* Le mandat en vigueur dit qui paie les honoraires ; à défaut, la fiche. */
+      chargeVendeur: (S(mandatEnVigueur(b.mandats ?? [])?.Charge_hono) || S(im.prix_Charge_honos)) === "Vendeur",
+      nommerLocataire: d.locataire_nomme === true,
+      aujourdHui: typeof d.date === "string" && !Number.isNaN(new Date(d.date).getTime()) ? new Date(d.date) : new Date(),
+      adresse: [
+        [S(im.adresse_numero_rue), S(im.adresse_rue)].filter(Boolean).join(" "),
+        `${S(im.adresse_zipcode)} ${S(im.adresse_ville)}`.trim(),
+      ].filter(Boolean).join(", "),
     }),
 
     /* Page 6 — état financier */

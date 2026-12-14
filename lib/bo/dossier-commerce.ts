@@ -1,0 +1,255 @@
+/**
+ * Les pages du dossier d'un local commercial (maquette validée par MAV du 11
+ * au 14/12/26, artifact « Dossier Damrémont, maquette ») : couverture C2,
+ * « Le local », « État locatif et bail », « Le locataire », et ce que
+ * l'état financier et les conditions de la vente en reprennent.
+ *
+ * Un dossier passe en « local commercial » quand le bien est en copropriété
+ * et que l'état locatif porte un lot « Commerce ». Tout ce qui n'est pas
+ * saisi ne s'imprime pas : une case vide disparaît, elle ne dit pas « n.c. ».
+ *
+ * Pur et testé (dossier-commerce.test.mts) : la page ne fait que mettre en forme.
+ */
+import {
+  aUnCommerce, bailLocalDe, coproDe, dureeEnClair, emplacementCommerceDe, enCopropriete, etatLocatifDuLot, locataireLocalDe,
+  reperesBail, tantiemesVendus,
+} from "./lot-copro";
+import { coefRetenu, niveauxEnClair, surfacePonderee, totauxPonderation, LIBELLE_NIVEAU, type Niveau } from "./ponderation";
+import { atoutsDuDossier } from "./atouts-local";
+
+const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const S = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+const N = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+const nb = (n: number, d = 0) => n.toLocaleString("fr-FR", { maximumFractionDigits: d }).replace(/[\u00a0\u202f]/g, " ");
+export const eurC = (n?: number) => (n === undefined ? "" : `${nb(Math.round(n))} €`);
+const jma = (iso?: string) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "");
+const moisAnnee = (iso?: string) => (iso && /^\d{4}-\d{2}/.test(iso) ? `${MOIS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}` : "");
+const jourIso = (d: Date) => d.toISOString().slice(0, 10);
+const dateDe = (iso?: string) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? new Date(`${iso.slice(0, 10)}T00:00:00Z`) : undefined);
+const plusAns = (d: Date, n: number, j = 0) => { const x = new Date(d); x.setUTCFullYear(x.getUTCFullYear() + n); return new Date(x.getTime() + j * 86_400_000); };
+
+export type Frise = {
+  /** Bornes en ISO, et la position de chaque repère de 0 à 1. */
+  debut: string; fin: string;
+  segments: { libelle: string; du: string; au: string; de: number; a: number; or: boolean }[];
+  reperes: { annee: string; x: number }[];
+  aujourdHui?: number;
+  conge?: { date: string; x: number };
+};
+
+export type Tuile = { cle: string; libelle: string; valeur: string; sous?: string; vide?: boolean };
+/** Les cases à imprimer : celles qui ont quelque chose à dire. */
+const cases = (xs: (Tuile | null | undefined | false)[]): Tuile[] => xs.filter((x): x is Tuile => !!x);
+
+export type DossierCommerce = {
+  adresse: string;
+  /** Les chiffres de la couverture et du récapitulatif des conditions. */
+  chiffres: {
+    surface?: number; ponderee?: number;
+    loyerAnnuel?: number; loyerM2?: number; prixM2?: number; m2Pondere: boolean;
+  };
+  chargeVendeur: boolean;
+  recap: [string, string][];
+  atouts: { cle: string; libelle: string; valeur: string }[];
+  lots: { numero: string; niveau: string; utilisation: string; surface?: number; coef?: number; ponderee?: number; tantiemes?: string }[];
+  totalLots?: { surface: number; coef?: number; ponderee?: number; tantiemes?: string };
+  repartition: { libelle: string; surface: number; pct: number }[];
+  copro: Tuile[];
+  bail?: {
+    tuiles: Tuile[];
+    frise?: Frise;
+    ligne: { surface?: string; bail?: string; signe?: string; dg?: string; paiement?: string; echeance?: string; loyerAnnuel?: string };
+    charges: { libelle: string; qui: string }[];
+    clauses: Tuile[];
+  };
+  locataire?: {
+    photo?: string;
+    lignes: { cle: string; libelle: string; valeur: string }[];
+    exploitant: Tuile[];
+    chiffres: Tuile[];
+  };
+  passants?: number;
+};
+
+export function estLocalCommercial(b: { im: Record<string, unknown>; lots: Record<string, unknown>[] }) {
+  return enCopropriete(b.im) && aUnCommerce(b.lots);
+}
+
+export function dossierCommerce(
+  b: {
+    im: Record<string, unknown>; lots: Record<string, unknown>[]; baux: Record<string, unknown>[];
+    locataires: Record<string, unknown>[]; photos: { id: string; url?: string; urlPleine?: string }[];
+  },
+  o: { prixHai: number; chargeVendeur: boolean; nommerLocataire: boolean; aujourdHui: Date; adresse: string },
+): DossierCommerce | null {
+  if (!estLocalCommercial(b)) return null;
+  const im = b.im;
+  const el = etatLocatifDuLot(b);
+  const bail = bailLocalDe(im);
+  const loc = locataireLocalDe(im);
+  const copro = coproDe(im);
+  const emp = emplacementCommerceDe(im);
+
+  /* --- Surfaces : la pondération des lots de copropriété, sinon l'état locatif --- */
+  const lotsSaisis = (copro.lots ?? []).filter((l) => (l.numero ?? "").trim() || (l.designation ?? "").trim() || l.surface || l.tantiemes);
+  const tp = totauxPonderation(lotsSaisis);
+  const surface = tp?.surface ?? el.surface;
+  const ponderee = tp?.ponderee;
+  const base = copro.tantiemes_base;
+  const sur = (t?: number) => (t ? `${nb(t)}${base ? ` / ${nb(base)}` : ""}` : undefined);
+  const loyer = el.loyerAnnuel;
+  const ref = ponderee ?? surface;
+
+  /* --- Le local --- */
+  const destination = S(bail.destination) || S(loc.activite);
+  const recap: [string, string][] = ([
+    ["Destination", destination],
+    ["Niveaux", tp?.niveaux.length ? niveauxEnClair(tp.niveaux) : ""],
+    ["Surface totale", surface ? `${nb(surface, 2)} m²` : ""],
+    ["Surface pondérée", ponderee ? `${nb(ponderee, 1)} m²` : ""],
+  ] as [string, string][]).filter(([, v]) => v);
+  const lots = lotsSaisis.map((l) => ({
+    numero: S(l.numero),
+    niveau: l.niveau ?? "",
+    utilisation: S(l.designation) || (l.niveau ? LIBELLE_NIVEAU[l.niveau as Niveau] ?? "" : ""),
+    surface: N(l.surface),
+    coef: N(l.surface) ? coefRetenu(l) : undefined,
+    ponderee: surfacePonderee(l),
+    tantiemes: sur(N(l.tantiemes)),
+  }));
+  const vendus = tantiemesVendus(copro);
+  const numeros = lotsSaisis.map((l) => S(l.numero)).filter(Boolean);
+  const coproTuiles: Tuile[] = cases([
+    numeros.length ? { cle: "lots", libelle: numeros.length > 1 ? "Lots" : "Lot", valeur: `n° ${numeros.length > 1 ? `${numeros.slice(0, -1).join(", ")} et ${numeros[numeros.length - 1]}` : numeros[0]}` } : null,
+    vendus ? { cle: "tantiemes", libelle: "Tantièmes", valeur: sur(vendus)! } : null,
+    copro.charges_trimestre ? { cle: "appel", libelle: "Appel de fonds", valeur: eurC(copro.charges_trimestre), sous: "par trimestre" } : null,
+    copro.lots_total ? { cle: "copro", libelle: "Copropriété", valeur: `${nb(copro.lots_total)} lots` } : null,
+  ]);
+
+  /* --- Le bail --- */
+  let bailOut: DossierCommerce["bail"];
+  if (loyer) {
+    /* Le bail en cours : sa date d'effet (état locatif), sinon neuf ans avant sa fin. */
+    const fin = dateDe(bail.fin);
+    const effet = el.effet || (fin ? jourIso(plusAns(fin, -9, 1)) : undefined);
+    const r = reperesBail({ loyerAnnuel: loyer, prixHai: o.prixHai, surface, effet, bail, locataire: loc, aujourdHui: o.aujourdHui });
+    const finBail = fin ? jourIso(fin) : effet ? jourIso(plusAns(dateDe(effet)!, 9, -1)) : undefined;
+    const rythme = bail.paiement;
+    const echeance = rythme ? loyer / (rythme === "Trimestriel" ? 4 : 12) : undefined;
+    const tuiles: Tuile[] = cases([
+      { cle: "loyer", libelle: "Loyer annuel HT HC", valeur: eurC(loyer), sous: echeance ? `échéance ${rythme === "Trimestriel" ? "trimestrielle" : "mensuelle"} de ${eurC(echeance)}` : undefined },
+      r.prochaineEcheance ? { cle: "echeance", libelle: "Prochaine échéance", valeur: jma(r.prochaineEcheance), sous: "triennale" } : null,
+      finBail ? {
+        cle: "fin", libelle: "Fin du bail", valeur: jma(finBail),
+        sous: dateDe(finBail)!.getTime() > o.aujourdHui.getTime() ? `${dureeEnClair(o.aujourdHui, dateDe(finBail)!)} restants` : undefined,
+      } : null,
+    ]);
+
+    /* La frise : du premier bail (entrée dans les lieux) à la fin du bail en cours. */
+    let frise: Frise | undefined;
+    const entree = S(loc.entree) || effet;
+    if (entree && finBail && effet) {
+      const t0 = dateDe(entree)!.getTime(), t1 = dateDe(finBail)!.getTime();
+      const x = (iso: string) => Math.max(0, Math.min(1, (dateDe(iso)!.getTime() - t0) / (t1 - t0)));
+      const segments: Frise["segments"] = [];
+      if (entree < effet) segments.push({ libelle: "Premier bail", du: jma(entree), au: jma(jourIso(new Date(dateDe(effet)!.getTime() - 86_400_000))), de: 0, a: x(effet), or: false });
+      segments.push({ libelle: entree < effet ? "Renouvellement" : "Bail en cours", du: jma(effet), au: jma(finBail), de: x(effet), a: 1, or: true });
+      const a0 = Number(entree.slice(0, 4)), a1 = Number(finBail.slice(0, 4));
+      const pas = a1 - a0 > 12 ? 3 : a1 - a0 > 6 ? 2 : 1;
+      const reperes: Frise["reperes"] = [];
+      for (let a = a0; a <= a1; a += pas) reperes.push({ annee: String(a), x: x(`${a}${entree.slice(4, 10)}`) });
+      if (reperes[reperes.length - 1]?.annee !== String(a1)) reperes.push({ annee: String(a1), x: 1 });
+      const auj = jourIso(o.aujourdHui);
+      frise = {
+        debut: entree, fin: finBail, segments, reperes,
+        aujourdHui: auj > entree && auj < finBail ? x(auj) : undefined,
+        conge: r.congeAvant && r.congeAvant > auj ? { date: jma(r.congeAvant), x: x(r.congeAvant) } : undefined,
+      };
+    }
+
+    const indice = el.indice;
+    const revision = bail.revision && /^\d{2}-\d{2}$/.test(bail.revision)
+      ? `au ${Number(bail.revision.slice(3)) === 1 ? "1er" : Number(bail.revision.slice(3))} ${MOIS[Number(bail.revision.slice(0, 2)) - 1]}` : undefined;
+    const clauses: Tuile[] = cases([
+      destination ? { cle: "destination", libelle: "Destination", valeur: destination } : null,
+      revision ? { cle: "revision", libelle: "Révision", valeur: "Annuelle", sous: revision } : null,
+      indice ? { cle: "indice", libelle: "Indice", valeur: indice } : null,
+      el.depot || bail.dg_revisable !== undefined ? {
+        cle: "dg", libelle: "Dépôt de garantie",
+        valeur: bail.dg_revisable ? "Révisable" : "Fixe",
+        sous: bail.dg_revisable ? `avec le loyer${indice ? `, selon l'${indice}` : ""}` : undefined,
+      } : null,
+      bail.tva ? { cle: "tva", libelle: "TVA sur les loyers", valeur: "Oui" } : null,
+    ]);
+    const qui = (v?: string) => (v === "Le bailleur" ? "Bailleur" : v === "Le locataire" ? "Locataire" : v === "Partagé" ? "Partagé" : "");
+    const charges = ([["Taxe foncière", bail.taxe_fonciere], ["Charges de copropriété", bail.charges_copro]] as [string, string | undefined][])
+      .map(([libelle, v]) => ({ libelle, qui: qui(v) })).filter((c) => c.qui);
+    bailOut = {
+      tuiles, frise, charges, clauses,
+      ligne: {
+        surface: surface ? `${nb(surface, 0)} m²` : undefined,
+        bail: el.typeBail && !["Vide", "n.c."].includes(el.typeBail) ? el.typeBail : undefined,
+        signe: jma(bail.signe_le) || jma(effet) || undefined,
+        dg: el.depot ? eurC(el.depot) : undefined,
+        paiement: rythme,
+        echeance: echeance ? eurC(echeance) : undefined,
+        loyerAnnuel: eurC(loyer),
+      },
+    };
+  }
+
+  /* --- Le locataire --- */
+  let locOut: DossierCommerce["locataire"];
+  if (loyer) {
+    const nomme = o.nommerLocataire;
+    const entree = S(loc.entree) || el.effet;
+    const lignes = [
+      nomme && loc.enseigne ? { cle: "enseigne", libelle: "Enseigne", valeur: S(loc.enseigne) } : null,
+      nomme && loc.societe ? { cle: "societe", libelle: "Société", valeur: S(loc.societe) } : null,
+      loc.activite ? { cle: "activite", libelle: "Activité", valeur: S(loc.activite) } : null,
+      entree ? { cle: "entree", libelle: "Dans les murs depuis", valeur: moisAnnee(entree) } : null,
+    ].filter((x): x is { cle: string; libelle: string; valeur: string } => !!x);
+    const ans = loc.creee_le ? Math.floor((o.aujourdHui.getTime() - dateDe(loc.creee_le)!.getTime()) / (365.25 * 86_400_000)) : undefined;
+    const exploitant: Tuile[] = cases([
+      loc.naf ? { cle: "naf", libelle: "Code NAF", valeur: S(loc.naf) } : null,
+      loc.creee_le ? { cle: "creation", libelle: "Création", valeur: moisAnnee(loc.creee_le), sous: ans && ans > 0 ? `${ans} an${ans > 1 ? "s" : ""} d'activité` : undefined } : null,
+      nomme && loc.capital ? { cle: "capital", libelle: "Capital social", valeur: eurC(loc.capital) } : null,
+      loc.effectif ? { cle: "effectif", libelle: "Effectif", valeur: S(loc.effectif).replace(/ salariés?$/, ""), sous: "salariés" } : null,
+    ]);
+    const r = reperesBail({ loyerAnnuel: loyer, prixHai: o.prixHai, surface, effet: el.effet, bail, locataire: loc, aujourdHui: o.aujourdHui });
+    const kE = (n: number) => `${n >= 0 ? "+ " : "− "}${nb(Math.abs(n) / 1000, 1)} k€`;
+    const chiffres: Tuile[] = nomme
+      ? cases([
+          loc.ca ? { cle: "ca", libelle: "Chiffre d'affaires", valeur: `${nb(loc.ca / 1000, 0)} k€`, sous: loc.ca_annee ? `exercice ${loc.ca_annee}` : "comptes publiés" }
+            : loc.ca_declare ? { cle: "ca", libelle: "Chiffre d'affaires", valeur: `${nb(loc.ca_declare / 1000, 0)} k€`, sous: `déclaré${loc.ca_declare_annee ? `, ${loc.ca_declare_annee}` : ""}` }
+              : { cle: "ca", libelle: "Chiffre d'affaires", valeur: "non publié", sous: "comptes confidentiels", vide: true },
+          loc.resultat !== undefined ? { cle: "resultat", libelle: "Résultat net", valeur: kE(loc.resultat), sous: loc.ca_annee ? `exercice ${loc.ca_annee}` : undefined } : null,
+          r.tauxEffort !== undefined ? { cle: "effort", libelle: "Taux d'effort", valeur: `${nb(r.tauxEffort, 1)} %`, sous: `loyer ÷ chiffre d'affaires (${r.tauxEffortSource})` } : null,
+        ])
+      : (loc.ca || loc.ca_declare ? [{ cle: "ca", libelle: "Chiffre d'affaires", valeur: "sur demande", vide: true }] : []);
+    const ph = loc.photo ? b.photos.find((p) => p.id === loc.photo) : undefined;
+    if (lignes.length || exploitant.length || chiffres.length) {
+      locOut = { photo: ph?.urlPleine ?? ph?.url, lignes, exploitant, chiffres };
+    }
+  }
+
+  return {
+    adresse: o.adresse,
+    chiffres: {
+      surface, ponderee, loyerAnnuel: loyer,
+      loyerM2: loyer && ref ? Math.round(loyer / ref) : undefined,
+      prixM2: o.prixHai > 0 && ref ? Math.round(o.prixHai / ref / 10) * 10 : undefined,
+      m2Pondere: !!ponderee,
+    },
+    chargeVendeur: o.chargeVendeur,
+    recap,
+    atouts: atoutsDuDossier(emp.atouts),
+    lots,
+    totalLots: tp ? { surface: tp.surface, coef: tp.coefMoyen, ponderee: tp.ponderee, tantiemes: sur(vendus) } : undefined,
+    repartition: tp?.repartition.length && tp.repartition.length > 1 ? tp.repartition : [],
+    copro: coproTuiles,
+    bail: bailOut,
+    locataire: locOut,
+    passants: N(emp.passants),
+  };
+}
