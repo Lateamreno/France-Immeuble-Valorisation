@@ -40,7 +40,7 @@ import { AjouterDelegation, ModifierDelegation, estDelegation, partFi } from "@/
 import { lireEtat } from "@/lib/diffusion";
 import { EmplacementTabs, ONGLETS_EMPLACEMENT, libelleOngletEmplacement } from "@/components/emplacement";
 import { BailLocataireSection, CoproSection, EmplacementCommerceSection, PuceCopro } from "@/components/lot-copro";
-import { aUnCommerce, enCopropriete } from "@/lib/bo/lot-copro";
+import { aUnCommerce, enCopropriete, immeubleEnCopro } from "@/lib/bo/lot-copro";
 import { TechniqueTabs, ONGLETS_TECHNIQUE } from "@/components/technique";
 import { AddDossierButton } from "@/components/dossier-create";
 import { LienDossier } from "@/components/lien-dossier";
@@ -571,6 +571,10 @@ export function BienFiche({
       { key: "bail" as const, label: "Bail et locataire", icon: I.brief },
       { key: "copro" as const, label: "Copropriété", icon: I.folder },
       ...(aUnCommerce(b.lots) ? [{ key: "commerce" as const, label: "Emplacement commercial", icon: I.signpost }] : []),
+    ] : immeubleEnCopro(im) ? [
+      /* Cadrage du 11/12 : un immeuble entier en copropriété a sa page
+         Copropriété, sans bail ni emplacement commercial de lot. */
+      { key: "copro" as const, label: "Copropriété", icon: I.folder },
     ] : []),
     { key: "technique", label: "Etat technique", icon: I.tech, indicator: pastille("technique") },
     { key: "prix", label: "Description et prix", icon: I.euro, indicator: pastille("prix") },

@@ -40,7 +40,11 @@ export const estUneTaxe = (type: string) => TAXES.has(type) || /taxe|balayage|im
 const somme = (l: LigneCharge[], k: "total" | "recup" | "nonRecup") =>
   l.some((c) => c[k] !== undefined) ? l.reduce((s, c) => s + (c[k] ?? 0), 0) : undefined;
 
-export function chargesDuDossier(charges: LigneCharge[], nbRevenus: number): {
+/**
+ * `place` : lignes de tableau que d'autres blocs prennent déjà sur la page —
+ * le bloc « La copropriété » (cadrage du 11/12/26) en prend trois.
+ */
+export function chargesDuDossier(charges: LigneCharge[], nbRevenus: number, place = 0): {
   /** Ce que la page « État financier » imprime. */
   lignes: LigneCharge[];
   /** Vrai : la page resserre ses lignes pour tenir. */
@@ -48,8 +52,9 @@ export function chargesDuDossier(charges: LigneCharge[], nbRevenus: number): {
   /** Le détail complet, sur sa propre page — seulement quand la page a regroupé. */
   detail?: { lignes: LigneCharge[]; tasse: boolean };
 } {
-  if (charges.length <= SEUIL_REPLI) {
-    return { lignes: charges, tasse: charges.length + nbRevenus > LIGNES_A_L_AISE };
+  const aise = LIGNES_A_L_AISE - place;
+  if (charges.length <= SEUIL_REPLI - place) {
+    return { lignes: charges, tasse: charges.length + nbRevenus > aise };
   }
   const taxe = (c: LigneCharge) => c.taxe ?? estUneTaxe(c.type);
   const taxes = charges.filter(taxe);
@@ -59,7 +64,7 @@ export function chargesDuDossier(charges: LigneCharge[], nbRevenus: number): {
     : taxes;
   return {
     lignes,
-    tasse: lignes.length + nbRevenus > LIGNES_A_L_AISE,
+    tasse: lignes.length + nbRevenus > aise,
     detail: { lignes: charges, tasse: charges.length > DETAIL_A_L_AISE },
   };
 }

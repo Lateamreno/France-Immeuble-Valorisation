@@ -6,6 +6,7 @@
 import type { DossierVente } from "@/lib/bo/dossier-vente";
 import type { DossierCommerce, PointPlace, Tuile } from "@/lib/bo/dossier-commerce";
 import { LIBELLE_SORTE, type SortePoint } from "@/lib/bo/quartier";
+import type { CaseCopro } from "@/lib/bo/dossier-copro";
 import { I, Ic, Page } from "@/components/dossier-vente";
 import { group } from "@/lib/format";
 
@@ -55,6 +56,7 @@ const pictoDe = (cle: string): React.ReactNode => ((PICTOS ??= {
   activite: IC.cuisine, entree: I.cal, societe: IC.siren,
   commerces: I.boutique, enseignes: IC.enseigne, station: I.train, passants: IC.pieton,
   sirene: IC.siren, ouverts: I.cal,
+  coproprietaires: I.gens, syndic: IC.siren, procedure: IC.balance,
 }) as Record<string, React.ReactNode>)[cle] ?? I.coche;
 
 function Case({ t, cls = "" }: { t: Tuile; cls?: string }) {
@@ -71,6 +73,16 @@ function Case({ t, cls = "" }: { t: Tuile; cls?: string }) {
 }
 const Cases = ({ t, cls = "" }: { t: Tuile[]; cls?: string }) =>
   t.length ? <div className={`dc-g ${cls}`} style={{ gridTemplateColumns: `repeat(${t.length}, minmax(0, 1fr))` }}>{t.map((x) => <Case key={x.cle} t={x} />)}</div> : null;
+
+/* Le bloc « La copropriété » de la page État financier (cadrage du 11/12/26),
+   pour un lot ou un immeuble en copropriété. Les cases viennent de `blocCopro`. */
+export function BlocCopro({ cases }: { cases: CaseCopro[] }) {
+  if (!cases.length) return null;
+  return (<>
+    <h2 className="dv-h"><Ic d={I.gens} /> La copropriété</h2>
+    <Cases t={cases} cls="copro" />
+  </>);
+}
 
 /* ------------------------------------------------------- Couverture C2 */
 const St = ({ p, l, v, u }: { p: React.ReactNode; l: string; v: string; u: string }) => (

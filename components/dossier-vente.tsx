@@ -11,7 +11,7 @@ import { PICTOS_DEST } from "@/components/pictos-destination";
 import { group } from "@/lib/format";
 import { MENTIONS } from "@/lib/bo/textes-cible";
 import { PhotoDossier } from "@/components/photo-dossier";
-import { CarteQuartier, CouvertureCommerce, PageEtatBail, PageLocal, PageLocataire, PageSecteur, RevenusCharges, RueCommerce } from "@/components/dossier-commerce";
+import { BlocCopro, CarteQuartier, CouvertureCommerce, PageEtatBail, PageLocal, PageLocataire, PageSecteur, RevenusCharges, RueCommerce } from "@/components/dossier-commerce";
 
 const fr1 = (x?: number) => (x === undefined ? "n.c." : x.toFixed(1).replace(".", ","));
 const eur = (x?: number) => (x === undefined ? "n.c." : `${group(x)} €`);
@@ -745,6 +745,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
           </tfoot>
         </table>
 
+        <BlocCopro cases={d.coproBloc} />
         </>)}
 
         <h2 className="dv-h"><Ic d={I.graphique} /> Rendement</h2>

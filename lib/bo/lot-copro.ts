@@ -30,6 +30,13 @@ const nombre = (v: unknown) => {
 /** La copropriété ouvre les pages « Bail et locataire » et « Copropriété ». */
 export const enCopropriete = (im: Record<string, unknown>) => im.en_copropriete === true;
 
+/** Un immeuble entier, vendu en bloc, mais placé sous le régime de la copropriété
+ *  (cadrage du 11/12) : la page Copropriété s'ouvre, sans faire du bien un lot. */
+export const immeubleEnCopro = (im: Record<string, unknown>) => !enCopropriete(im) && im.immeuble_copro === true;
+
+/** Le bien a-t-il une copropriété à décrire ? Lot en copropriété ou immeuble en copropriété. */
+export const aUneCopro = (im: Record<string, unknown>) => enCopropriete(im) || immeubleEnCopro(im);
+
 /** Un commerce parmi les lots : la page « Emplacement commercial » a un sens. */
 export const aUnCommerce = (lots: Record<string, unknown>[]) => lots.some((l) => texte(l.Destination) === "Commerce");
 
@@ -123,6 +130,10 @@ export type Copro = Partial<{
   travaux: TravauxVotes[];
   resume: string;
   a_prevoir: string;
+  /** Le nombre de copropriétaires (procès-verbal d'AG), saisi (cadrage du 11/12). */
+  coproprietaires: number;
+  /** La copropriété retenue dans le registre national, et le jour du préremplissage. */
+  registre: { immatriculation: string; nom: string; le: string };
 }>;
 
 export const QUALITES_EMPLACEMENT = ["N° 1", "N° 1 bis", "N° 2"] as const;

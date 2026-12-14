@@ -11,9 +11,10 @@
  *  - le dirigeant et la note interne ne sortent jamais du BO (§8.3).
  */
 import {
-  bailLocalDe, chargesAnnuelles, coproDe, emplacementCommerceDe, enCopropriete, estBailCommercial,
+  aUneCopro, bailLocalDe, chargesAnnuelles, coproDe, emplacementCommerceDe, enCopropriete, estBailCommercial,
   etatLocatifDuLot, locataireLocalDe, reperesBail, tantiemesVendus, type Echeance,
 } from "./lot-copro";
+import { pageCopro } from "./dossier-copro";
 
 export type Ligne = [string, string];
 
@@ -60,7 +61,10 @@ export function pagesLot(
   o: { prixHai?: number; nommerLocataire?: boolean; aujourdHui: Date },
 ): PagesLot | null {
   const im = b.im;
-  if (!enCopropriete(im)) return null;
+  /* Un immeuble entier en copropriété (cadrage du 11/12) n'a que la page
+     Copropriété : ni bail, ni locataire, ni emplacement de lot. */
+  if (!aUneCopro(im)) return null;
+  const seulementCopro = !enCopropriete(im);
   const el = etatLocatifDuLot(b);
   const bail = bailLocalDe(im);
   const loc = locataireLocalDe(im);
@@ -75,7 +79,7 @@ export function pagesLot(
   const loue = !!el.loyerAnnuel;
 
   /* --- Le bail : seulement si le local est loué --- */
-  if (loue) {
+  if (loue && !seulementCopro) {
     const aSavoir: string[] = [];
     if (commercial && r.prochaineEcheance && r.congeAvant) {
       aSavoir.push(`Le locataire peut donner congé pour le ${enLettres(r.prochaineEcheance)}, en prévenant au plus tard le ${enLettres(r.congeAvant)}.`);
@@ -190,8 +194,11 @@ export function pagesLot(
     ["Locomotives", emp.locomotives],
     ["Projets du quartier", emp.projets],
   ]);
-  if (emplacement.length) out.emplacement = emplacement;
-  if (lignesCopro.length || lot.length || travaux.length || copro.resume || copro.a_prevoir) {
+  if (emplacement.length && !seulementCopro) out.emplacement = emplacement;
+  /* Cadrage du 11/12 : l'essentiel de la copropriété va en bloc sur la page
+     État financier (`blocCopro`) ; la page détaillée ne sort que si des
+     travaux votés ou un résumé d'AG ont quelque chose à dire. */
+  if (pageCopro(im)) {
     out.copro = {
       lignes: lignesCopro, lot, travaux,
       assemblee: enLettres(copro.ag_date) || undefined,

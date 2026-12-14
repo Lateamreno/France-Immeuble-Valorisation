@@ -1536,6 +1536,33 @@ pur et testé, `components/dossier-commerce.tsx`) :
     OpenStreetMap du bouton et le comptage Sirene. Le premier vrai clic le
     dira.
 
+**Tranche 3, livrée le 14/12 : la copropriété, lot ou immeuble entier.**
+- **Immeuble entier en copropriété** : case « L'immeuble est en copropriété »
+  dans la puce sous le prix (`immeuble_copro` sur `bo_immeuble`,
+  `immeubleEnCopro` / `aUneCopro`, `lib/bo/lot-copro.ts`). Elle ouvre la page
+  Copropriété de la fiche ; le bien reste vendu en bloc, avec son terrain et
+  son PLU, sans pages Bail et Locataire de lot.
+- **Préremplir depuis le registre** (page Copropriété) : les copropriétés
+  inscrites à moins de 80 m du point de l'adresse, la même adresse d'abord
+  (`coproprietesAutour`, `lib/bo/actions.ts` ; lecture pure
+  `lib/bo/registre-copro.ts`, testée). Source : registre national
+  d'immatriculation des copropriétés (Anah), lu par l'API ouverte de Koumoul
+  (`opendata.koumoul.com`, jeu `rnic`, sans clé). L'agent choisit la bonne
+  (74 rue Damrémont en a deux) ; nombre de lots, lots principaux, syndic
+  (« Syndic bénévole » / « Syndicat coopératif » quand le registre ne nomme
+  personne), immatriculation et date du règlement remplissent la page, à
+  relire avant d'enregistrer. Le **nombre de copropriétaires** se saisit (PV
+  d'AG) : le registre ne le donne pas.
+- **Dossier** : un bloc « La copropriété » sur la page **État financier**
+  (`blocCopro`, `lib/bo/dossier-copro.ts`, pur, testé : lots, tantièmes,
+  appel de fonds, copropriétaires, syndic, procédure en cours — cinq cases au
+  plus), pour un lot comme pour un immeuble ; le bloc compte pour trois
+  lignes dans la place du tableau des charges (`chargesDuDossier`, `place`).
+  La **page Copropriété détaillée ne sort que si des travaux votés, un
+  résumé d'AG ou des travaux à prévoir sont saisis** (`pageCopro`) — avant le
+  14/12 elle sortait pour tout bien en copropriété. Un local commercial garde
+  ses cases de copropriété sur sa page « Le local ».
+
 ---
 
 ## 8. Garde-fous (invariants — ne jamais contourner)
