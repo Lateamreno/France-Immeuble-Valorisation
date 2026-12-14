@@ -1473,10 +1473,22 @@ pur et testé, `components/dossier-commerce.tsx`) :
   sous-sol de vente relié 35 % (25 sinon), étage réserve 20 %, étage de vente
   relié 50 % (30 sinon)… L'agent peut retaper le coefficient d'un niveau.
   **Saisie à l'état locatif** (revirement de MAV le 14/12 : « peut-être dans
-  l'état locatif quand je mets les différents étages ») : sous le tableau, un
-  bloc « Surfaces par niveau » par ligne Commerce (`components/niveaux-lot.tsx`,
-  champ `niveaux` sur `bo_lot` : niveau, utilisation, usage, relié, surface,
-  pondération), enregistré avec la grille. La page Copropriété ne garde que
+  l'état locatif quand je mets les différents étages »), puis **« Composition
+  de ce lot »** (MAV, 14/12 au soir : « 1 lot c'est un bail et je rajoute de
+  quoi il est composé ») : une ligne de l'état locatif = un bail ; le picto à
+  côté du type déplie **sous la ligne, en cascade décalée**, ses parties —
+  désignation, niveau, usage, relié, surface, coefficient, pondérée — **sans
+  destination** (celle du lot suffit). La première partie reprend la surface
+  déjà saisie à 100 % (`premierePartie`) ; un coefficient non tapé vaut celui
+  de la Charte, 100 % sans niveau (`coefRetenu`). Dès qu'il y a une
+  composition, la ligne prend **la somme des surfaces en « au sol »** (surface
+  totale) et **la somme pondérée en « Carrez »** (`surfacesDuLot`), cases en
+  lecture seule. Toute destination sauf cave et parking ; une cave ou un
+  parking compris dans le bail est une partie, des places louées par un autre
+  bail sont une autre ligne. Même champ `niveaux` sur `bo_lot`
+  (`components/niveaux-lot.tsx`), enregistré avec la grille ; le bloc « Surfaces
+  par niveau » sous le tableau a disparu. Pas encore sur l'écran de téléphone
+  ni dans l'état locatif du dossier. La page Copropriété ne garde que
   numéros, désignations et tantièmes ; une pondération saisie sur ses lots
   avant le 14/12 reste lue à défaut (`niveauxDesLots`, `lib/bo/ponderation.ts`).
   Le descriptif automatique d'un local reprend la surface totale et la

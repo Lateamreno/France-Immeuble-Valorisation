@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { coefPropose, coefRetenu, niveauxDesLots, niveauxEnClair, surfacePonderee, totauxPonderation } from "./ponderation.ts";
+import { coefPropose, coefRetenu, premierePartie, surfacesDuLot, niveauxDesLots, niveauxEnClair, surfacePonderee, totauxPonderation } from "./ponderation.ts";
 import { atoutsDuDossier } from "./atouts-local.ts";
 
 test("Coefficient proposé par niveau (Charte de l'expertise)", () => {
@@ -34,7 +34,7 @@ test("Damrémont : 92 m² au RDC et 64,45 m² de réserves au sous-sol", () => {
 });
 
 test("Sans niveau, pas de pondérée ; sans surface, rien", () => {
-  assert.equal(totauxPonderation([{ surface: 50 }])!.ponderee, undefined);
+  assert.equal(totauxPonderation([{ surface: 50 }])!.ponderee, 50, "sans niveau ni coefficient : 100 %");
   assert.equal(totauxPonderation([{ niveau: "RDC" }]), null);
 });
 
@@ -59,4 +59,21 @@ test("Les niveaux saisis à l'état locatif (MAV, 14/12)", () => {
   const t = totauxPonderation(n)!;
   assert.equal(t.surface, 156.45);
   assert.equal(t.ponderee, 104.9);
+});
+
+test("composition d'un lot : la première partie reprend la surface, à 100 %", () => {
+  assert.deepEqual(premierePartie({ Destination: "Commerce", Type_lot: "Restaurant", surface_sol: 158.15, surface_carrez: 91.98 }),
+    { utilisation: "Restaurant", niveau: "RDC", usage: "vente", surface: 158.15, ponderation: 100 });
+  assert.equal(premierePartie({ Destination: "Logement", surface_carrez: 42 }).niveau, undefined);
+});
+
+test("composition d'un lot : totale au sol, pondérée en Carrez", () => {
+  const s = surfacesDuLot([
+    { niveau: "RDC", surface: 92, ponderation: 100 },
+    { niveau: "R-1", usage: "reserve", surface: 64.45 },
+    { utilisation: "Cave", surface: 8, ponderation: 10 },
+    { utilisation: "vide" },
+  ]);
+  assert.deepEqual(s, { totale: 164.45, ponderee: 105.69 });
+  assert.equal(surfacesDuLot([{ utilisation: "x" }]), null);
 });
