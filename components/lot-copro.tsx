@@ -14,10 +14,11 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { BienData } from "@/lib/bubble/server";
-import { societeDuSiren, updateLotCopro } from "@/lib/bo/actions";
+import { coproprietesAutour, societeDuSiren, updateLotCopro } from "@/lib/bo/actions";
+import type { CoproRegistre } from "@/lib/bo/registre-copro";
 import {
   QUALITES_EMPLACEMENT, QUI_PAIE, bailLocalDe, chargesAnnuelles, coproDe, emplacementCommerceDe,
-  enCopropriete, estBailCommercial, etatLocatifDuLot, locataireLocalDe, reperesBail, tantiemesVendus, tonTauxEffort,
+  enCopropriete, immeubleEnCopro, estBailCommercial, etatLocatifDuLot, locataireLocalDe, reperesBail, tantiemesVendus, tonTauxEffort,
   type BailLocal, type Copro, type EmplacementCommerce, type LocataireLocal, type LotCopro, type TravauxVotes,
 } from "@/lib/bo/lot-copro";
 import { INDICES_BAIL } from "@/lib/referentiels";
@@ -148,12 +149,15 @@ export function PuceCopro({ b }: { b: BienData }) {
   const id = String(b.im._id);
   const [ouverte, setOuverte] = useState(false);
   const [copro, setCopro] = useState(enCopropriete(b.im));
+  /* Cadrage du 11/12 : un immeuble entier peut être en copropriété — la page
+     Copropriété s'ouvre, le bien reste vendu en bloc. */
+  const [immCopro, setImmCopro] = useState(immeubleEnCopro(b.im));
   const [pending, start] = useTransition();
   return (
     <>
       <button type="button" className="lc-puce" title="Immeuble entier ou bien en copropriété ?"
-        onClick={() => { setCopro(enCopropriete(b.im)); setOuverte(true); }}>
-        {enCopropriete(b.im) ? "Bien en copropriété" : "Immeuble entier"}
+        onClick={() => { setCopro(enCopropriete(b.im)); setImmCopro(immeubleEnCopro(b.im)); setOuverte(true); }}>
+        {enCopropriete(b.im) ? "Bien en copropriété" : immeubleEnCopro(b.im) ? "Immeuble en copropriété" : "Immeuble entier"}
       </button>
       {ouverte && (
         <Modale titre={<b>Que vend-on ?</b>} onFermer={() => setOuverte(false)} largeur={520}
@@ -162,7 +166,7 @@ export function PuceCopro({ b }: { b: BienData }) {
             <button type="button" className="fadd" onClick={() => setOuverte(false)}>Annuler</button>
             <button type="button" className="kgo" disabled={pending}
               onClick={() => start(async () => {
-                await updateLotCopro(id, { en_copropriete: copro });
+                await updateLotCopro(id, { en_copropriete: copro, immeuble_copro: !copro && immCopro });
                 setOuverte(false);
                 router.refresh();
               })}>{pending ? "Enregistrement…" : "Enregistrer"}</button>
@@ -172,6 +176,13 @@ export function PuceCopro({ b }: { b: BienData }) {
               <button type="button" className={!copro ? "on" : undefined} onClick={() => setCopro(false)}>Un immeuble entier</button>
               <button type="button" className={copro ? "on" : undefined} onClick={() => setCopro(true)}>Un bien en copropriété</button>
             </div>
+            {!copro && (
+              <label className="qc-opt">
+                <input type="checkbox" checked={immCopro} onChange={(e) => setImmCopro(e.target.checked)} />
+                L&apos;immeuble est en copropriété
+                <span className="mhint"> — la page « Copropriété » s&apos;ouvre (registre, lots et tantièmes, appel de fonds, travaux votés) et son bloc s&apos;imprime au dossier.</span>
+              </label>
+            )}
             <p className="mhint">
               Un bien en copropriété ouvre les pages « Bail et locataire » et « Copropriété » de la fiche, et les ajoute au dossier.
               Ce que le bien contient (commerce, bureaux, logement, cave, parking) se saisit dans l&apos;état locatif.
@@ -380,6 +391,49 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
 
 /* ------------------------------------------------------- Copropriété --- */
 
+/** Préremplir depuis le registre national des copropriétés : l'agent choisit
+ *  parmi les copropriétés inscrites autour de l'adresse (cadrage du 11/12). */
+function PreremplirRegistre({ b, onChoix }: { b: BienData; onChoix: (r: CoproRegistre) => void }) {
+  const [liste, setListe] = useState<CoproRegistre[] | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const geo = (b.adr?.geo ?? {}) as { lat?: number; lng?: number };
+  const adresse = [b.im.adresse_numero_rue, b.im.adresse_rue, b.im.adresse_zipcode, b.im.adresse_ville].filter(Boolean).join(" ");
+  const chercher = () => start(async () => {
+    setErreur(null);
+    const r = await coproprietesAutour(Number(geo.lat), Number(geo.lng), adresse);
+    if (!r.ok) { setErreur(r.erreur); setListe([]); return; }
+    setListe(r.coproprietes);
+  });
+  return (
+    <>
+      <button type="button" className="fadd" disabled={pending} onClick={chercher}>
+        {pending ? "Recherche…" : "Préremplir depuis le registre"}
+      </button>
+      {liste && (
+        <Modale titre={<b>Registre des copropriétés</b>} onFermer={() => setListe(null)} largeur={620}>
+          {erreur ? <p className="qc-ko">{erreur}</p> : (
+            <>
+              <p className="mhint">Les copropriétés inscrites autour de {adresse || "l'adresse"}, celles de la même adresse d&apos;abord. Choisissez la bonne : ses chiffres remplissent la page, à relire avant d&apos;enregistrer.</p>
+              <div className="rc-liste">
+                {liste.map((r) => (
+                  <button key={r.immatriculation} type="button" className={`rc-l${r.memeAdresse ? " meme" : ""}`}
+                    onClick={() => { onChoix(r); setListe(null); }}>
+                    <b>{r.nom || r.adresse}</b>
+                    <span>{r.adresse}{r.memeAdresse ? " · même adresse" : ` · à ${r.distance} m`}</span>
+                    <span>{[r.lots !== undefined ? `${r.lots} lots${r.lotsPrincipaux !== undefined ? `, dont ${r.lotsPrincipaux} principaux` : ""}` : "", r.syndic, r.construction ? `construit ${r.construction}` : "", r.immatriculation].filter(Boolean).join(" · ")}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="mhint">Source : registre national d&apos;immatriculation des copropriétés (Anah).</p>
+            </>
+          )}
+        </Modale>
+      )}
+    </>
+  );
+}
+
 export function CoproSection({ b }: { b: BienData }) {
   const router = useRouter();
   const id = String(b.im._id);
@@ -415,22 +469,33 @@ export function CoproSection({ b }: { b: BienData }) {
     <div className="lc">
       <div className="lc-duo">
         <div className="lc-bloc">
-          <Titre>La copropriété</Titre>
+          <Titre droite={<PreremplirRegistre b={b} onChoix={(r) => setC((p) => ({
+            ...p,
+            lots_total: r.lots ?? p.lots_total,
+            lots_principaux: r.lotsPrincipaux ?? p.lots_principaux,
+            syndic: r.syndic ?? p.syndic,
+            immatriculation: r.immatriculation,
+            reglement: r.reglement ? `Règlement du ${r.reglement.split("-").reverse().join("/")}` : p.reglement,
+            registre: { immatriculation: r.immatriculation, nom: r.nom, le: new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }) },
+          }))} />}>La copropriété</Titre>
+          {c.registre && (
+            <p className="mhint">Prérempli depuis le registre national des copropriétés le {c.registre.le.split("-").reverse().join("/")} : {c.registre.nom} ({c.registre.immatriculation}). À relire, puis enregistrer.</p>
+          )}
           <div className="lc-grille">
             <Nombre libelle="Nombre de lots" valeur={c.lots_total} onChange={(v) => maj("lots_total", v)} />
             <Nombre libelle="dont lots principaux" valeur={c.lots_principaux} onChange={(v) => maj("lots_principaux", v)} />
             <Texte libelle="Syndic" valeur={c.syndic} onChange={(v) => maj("syndic", v)} />
             <Texte libelle="Immatriculation" valeur={c.immatriculation} onChange={(v) => maj("immatriculation", v)} aide="Registre des copropriétés" />
+            <Nombre libelle="Nombre de copropriétaires" valeur={c.coproprietaires} onChange={(v) => maj("coproprietaires", v)} aide="Sur le dernier procès-verbal d'AG" />
             <Texte libelle="Règlement" valeur={c.reglement} onChange={(v) => maj("reglement", v)} aide="Date, modificatifs" />
             <Texte libelle="Procédure en cours" valeur={c.procedure} onChange={(v) => maj("procedure", v)} aide="« Aucune » s'imprime dans le dossier" />
             <Texte libelle="Chauffage, eau" valeur={c.chauffage} onChange={(v) => maj("chauffage", v)} aide="Collectifs ou individuels" />
-            <span />
             <Nombre libelle="Fonds de travaux" valeur={c.fonds_travaux} onChange={(v) => maj("fonds_travaux", v)} suffixe="€" />
             <Jour libelle="Arrêté au" valeur={c.fonds_travaux_au} onChange={(v) => maj("fonds_travaux_au", v)} />
           </div>
         </div>
         <div className="lc-bloc">
-          <Titre>Les lots de copropriété vendus</Titre>
+          <Titre>{immeubleEnCopro(b.im) ? "Les lots de copropriété" : "Les lots de copropriété vendus"}</Titre>
           <div className="lc-tab-w">
           <table className="lc-tab lots">
             <thead><tr><th>N° de lot</th><th>Désignation</th><th>Tantièmes</th><th /></tr></thead>

@@ -32,6 +32,10 @@ import { ventilerHai } from "@/lib/bareme";
 import { prixSecteurPrincipal } from "./prix-secteur-principal";
 import { pagesDePlans, titrePlan } from "./plans";
 import { dossierCommerce, estLocalCommercial } from "./dossier-commerce";
+import { blocCopro } from "./dossier-copro";
+
+/** Lignes de tableau que le bloc « La copropriété » prend sur la page État financier. */
+const PLACE_BLOC_COPRO = 3;
 import { emplacementCommerceDe } from "./lot-copro";
 import { releveDe, CADRE_QUARTIER } from "./quartier";
 import { mandatEnVigueur } from "@/lib/diffusion";
@@ -98,6 +102,7 @@ export function construireDossierVente(
 ) {
   const im = b.im;
   const lots = b.lots;
+  const copro_bloc = estLocalCommercial(b) ? [] : blocCopro(im);
 
   /* --- Le prix, figé dans le dossier --- */
   const hai = N(d.prix_hai) ?? N(im.prix_hai) ?? 0;
@@ -449,7 +454,11 @@ export function construireDossierVente(
     charges, chargesTot,
     /* Tableau long : lignes resserrées, puis taxes + « autres charges » et
        une page de détail (MAV, 20/11 — dossier d'Argenteuil). */
-    chargesPage: chargesDuDossier(charges, revenus.length),
+    /* Le bloc « La copropriété » de la page État financier (cadrage du
+       11/12/26) : un lot ou un immeuble en copropriété. Un local commercial
+       porte déjà ces cases sur sa page « Le local ». */
+    coproBloc: copro_bloc,
+    chargesPage: chargesDuDossier(charges, revenus.length, copro_bloc.length ? PLACE_BLOC_COPRO : 0),
 
     /* Page 7 — conditions de la vente */
     /* Le profil se saisit sur la fiche du PROPRIÉTAIRE, à côté du motif de

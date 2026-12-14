@@ -6,6 +6,7 @@ import { colonneApres } from "./colonnes";
 import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { ecrireExclusions, lireExclusions } from "@/lib/bo/exclusions";
 import type { NiveauLot } from "@/lib/bo/ponderation";
+import { lireRegistreCopro, type CoproRegistre } from "@/lib/bo/registre-copro";
 import { after } from "next/server";
 import {
   filtreMots, getAgentFiche, getBien, getEstimation, getPrixSecteur, motsRecherche,
@@ -1474,6 +1475,8 @@ export async function saveSecteurDest(
 /** Ce que portent les pages « Bail et locataire », « Copropriété » et l'emplacement commercial. */
 export type LotCoproPatch = Partial<{
   en_copropriete: boolean;
+  /** Immeuble entier placé sous le régime de la copropriété (cadrage du 11/12). */
+  immeuble_copro: boolean;
   bail_local: BailLocal;
   locataire_local: LocataireLocal;
   copro: Copro;
@@ -1488,6 +1491,7 @@ export type LotCoproPatch = Partial<{
 export async function updateLotCopro(immeubleId: string, patch: LotCoproPatch) {
   const clean: Record<string, unknown> = {};
   if (patch.en_copropriete !== undefined) clean.en_copropriete = patch.en_copropriete === true;
+  if (patch.immeuble_copro !== undefined) clean.immeuble_copro = patch.immeuble_copro === true;
   for (const k of ["bail_local", "locataire_local", "copro", "emp_commerce"] as const) {
     const v = patch[k];
     if (v && typeof v === "object" && !Array.isArray(v)) clean[k] = v;
@@ -1551,6 +1555,27 @@ export async function etablissementsAutour(
     if (!d?.total_pages || page >= d.total_pages) break;
   }
   return { ok: true, n, ouverts12 };
+}
+
+/**
+ * Les copropriétés inscrites au registre national autour d'un bien (cadrage
+ * du 11/12) : celles de la même adresse d'abord. L'agent choisit ; rien n'est
+ * enregistré ici. Le registre est lu par la plateforme ouverte Koumoul, qui le
+ * rend cherchable par distance.
+ */
+export async function coproprietesAutour(lat: number, lon: number, adresse: string): Promise<
+  { ok: true; coproprietes: CoproRegistre[] } | { ok: false; erreur: string }
+> {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return { ok: false, erreur: "Adresse non géolocalisée : renseignez-la dans Emplacement › Adresse." };
+  const champs = ["nom_copropriete", "adresse_complete", "adresse", "immatriculation", "nb_total_lots", "nb_total_lots_usage", "nb_lots_habitation",
+    "type_syndic", "raison_sociale_representant", "syndicat_cooperatif", "date_reglement", "periode_construction"].join(",");
+  const url = `https://opendata.koumoul.com/data-fair/api/v1/datasets/rnic/lines?geo_distance=${lon},${lat},80&size=12&select=${champs}`;
+  const r = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  if (!r?.ok) return { ok: false, erreur: "Le registre des copropriétés ne répond pas. Réessayez dans un instant." };
+  const d = (await r.json().catch(() => null)) as { results?: Record<string, unknown>[] } | null;
+  const coproprietes = lireRegistreCopro(d?.results ?? [], adresse).slice(0, 6);
+  if (!coproprietes.length) return { ok: false, erreur: "Aucune copropriété inscrite au registre à moins de 80 m de l'adresse." };
+  return { ok: true, coproprietes };
 }
 
 /* ---------- État technique (composants / travaux) ---------- */

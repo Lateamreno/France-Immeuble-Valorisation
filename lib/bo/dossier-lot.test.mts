@@ -81,6 +81,22 @@ test("un local libre n'a ni page bail ni page locataire", () => {
 });
 
 test("un seul lot de copropriété : une ligne, et ses tantièmes en dessous", () => {
-  const c = pagesLot({ ...b, im: { ...im, copro: { lots: [{ numero: "2", tantiemes: 87 }], tantiemes_base: 1000 } } }, { prixHai: 990000, aujourdHui: AUJ })!.copro!;
+  const c = pagesLot({ ...b, im: { ...im, copro: { lots: [{ numero: "2", tantiemes: 87 }], tantiemes_base: 1000, resume: "AG sans travaux." } } }, { prixHai: 990000, aujourdHui: AUJ })!.copro!;
   assert.deepEqual(c.lot, [["Lot n° 2", "compris dans la vente"], ["Tantièmes généraux", "87 / 1 000"]]);
+});
+
+test("la page Copropriété détaillée : seulement avec des travaux votés ou un résumé d'AG (11/12)", () => {
+  const sans = pagesLot({ ...b, im: { ...im, copro: { lots_total: 24, syndic: "Cabinet Exemple" } } }, { prixHai: 990000, aujourdHui: AUJ })!;
+  assert.equal(sans.copro, undefined);
+  assert.ok(sans.bail, "le bail reste");
+});
+
+test("un immeuble entier en copropriété : la page Copropriété seule, ni bail ni locataire", () => {
+  const imm = { immeuble_copro: true, bail_local: im.bail_local, locataire_local: im.locataire_local, copro: im.copro };
+  const p = pagesLot({ ...b, im: imm }, { prixHai: 990000, aujourdHui: AUJ })!;
+  assert.equal(p.bail, undefined);
+  assert.equal(p.locataire, undefined);
+  assert.equal(p.emplacement, undefined);
+  assert.ok(p.copro);
+  assert.equal(pagesLot({ ...b, im: { ...imm, immeuble_copro: false } }, { prixHai: 990000, aujourdHui: AUJ }), null);
 });
