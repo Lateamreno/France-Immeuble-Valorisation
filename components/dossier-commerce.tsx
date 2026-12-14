@@ -1,0 +1,320 @@
+// Les pages du dossier d'un local commercial (maquette validée par MAV du 11
+// au 14/12/26). Elles ne calculent rien : tout vient de lib/bo/dossier-commerce.ts
+// (`d.commerce`). Même tenue que le reste du dossier : bandeau, tranche,
+// cartes sombres, pictos au trait.
+/* eslint-disable @next/next/no-img-element */
+import type { DossierVente } from "@/lib/bo/dossier-vente";
+import type { DossierCommerce, Tuile } from "@/lib/bo/dossier-commerce";
+import { I, Ic, Page } from "@/components/dossier-vente";
+import { group } from "@/lib/format";
+
+type C = DossierCommerce;
+const fr1 = (x?: number) => (x === undefined ? "n.c." : x.toFixed(1).replace(".", ","));
+const m2 = (x?: number) => (x === undefined ? "n.c." : x.toLocaleString("fr-FR", { maximumFractionDigits: 1 }).replace(/[  ]/g, " "));
+
+/* --- Pictos propres au commerce, au trait comme les autres --- */
+export const IC = {
+  vitrine: <><rect x="3" y="4" width="18" height="16" rx="1" /><path d="M3 9h18M12 9v11" /><path d="M5 4l1.5-2h11L19 4" /></>,
+  hauteur: <><path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4" /></>,
+  extraction: <><path d="M8 3h8v5l4 5H4l4-5z" /><path d="M7 17h10M9 21h6" /></>,
+  erp: <><path d="M4 21V9l8-5 8 5v12z" /><path d="M9 21v-6h6v6" /></>,
+  places: <><path d="M6 10V4h12v6" /><path d="M4 10h16v4H4zM6 14v6M18 14v6" /></>,
+  pmr: <><circle cx="11" cy="4.5" r="2" /><path d="M11 7v6h5l2 6M11 10h5" /><path d="M8.5 10a6 6 0 1 0 7 8" /></>,
+  reserve: <><path d="M3 8l9-4 9 4v10l-9 4-9-4z" /><path d="M3 8l9 4 9-4M12 12v10" /></>,
+  cuisine: <><path d="M7 14a4 4 0 1 1 1.5-7.7A4 4 0 0 1 16 6a4 4 0 1 1 1 8" /><path d="M7 14v6h10v-6" /></>,
+  terrasse: <><path d="M12 3 3 9h18z" /><path d="M12 9v12M7 21h10" /></>,
+  licence: <><path d="M8 3h8l-1 7a3 3 0 0 1-6 0z" /><path d="M12 13v7M8 21h8" /></>,
+  clim: <><rect x="3" y="5" width="18" height="7" rx="1.5" /><path d="M7 15v3M12 15v4M17 15v3" /></>,
+  rideau: <><path d="M4 3h16v18H4z" /><path d="M4 7h16M4 11h16M4 15h16" /></>,
+  livraison: <><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" /><circle cx="7" cy="18" r="1.8" /><circle cx="17" cy="18" r="1.8" /></>,
+  lumiere: <><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" /></>,
+  angle: <><path d="M4 20V4h16" /><path d="M8 20V8h12" /></>,
+  etat: <><path d="M3 12h4l2.5-6 4 12L16 12h5" /></>,
+  sanitaires: <><circle cx="8" cy="5" r="2" /><circle cx="16" cy="5" r="2" /><path d="M8 8v13M5 10h6M16 8l-3 8h6zM16 16v5" /></>,
+  balance: <><path d="M12 3v18M6 21h12M4 8h16" /><path d="M4 8l-2.5 6a3 3 0 0 0 5 0zM20 8l-2.5 6a3 3 0 0 0 5 0z" /></>,
+  niveaux: <><path d="M12 3 3 8l9 5 9-5z" /><path d="M3 13l9 5 9-5" /><path d="M3 17.5l9 5 9-5" /></>,
+  fleches: <><path d="M4 7h13l-3-3M20 17H7l3 3" /></>,
+  pourcent: <><path d="M5 19 19 5" /><circle cx="7" cy="7" r="2.5" /><circle cx="17" cy="17" r="2.5" /></>,
+  tampon: <><path d="M9 3h6l-1 7h-4z" /><path d="M5 14h14v3H5zM4 20h16" /></>,
+  siren: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 9h10M7 13h6M7 17h4" /></>,
+  enseigne: <><path d="M4 4h16v6H4z" /><path d="M8 10v10M16 10v10" /></>,
+  /* Le rendement acte en main : un acte et son sceau (MAV, 14/12). */
+  acte: <><path d="M6 3h8l4 4v8" /><path d="M14 3v4h4" /><path d="M6 3v18h7" /><circle cx="17.5" cy="17.5" r="3.5" /><path d="M16 21.5l1.5-1 1.5 1" /></>,
+  pieton: <><circle cx="13" cy="4" r="2" /><path d="M11 21l2-6-3-3 1-5 4 3 3 1M10 12l-3 2-1 4" /></>,
+};
+/* Construite au premier rendu : `I` vient de dossier-vente.tsx, qui importe ce
+   fichier — la lire au chargement du module tomberait avant son initialisation. */
+let PICTOS: Record<string, React.ReactNode> | null = null;
+const pictoDe = (cle: string): React.ReactNode => ((PICTOS ??= {
+  ...IC, lots: I.cle, tantiemes: I.camembert, appel: I.carte, copro: I.gens,
+  loyer: I.main, echeance: I.cal, fin: I.graphique,
+  destination: IC.cuisine, revision: IC.fleches, indice: IC.pourcent, dg: IC.tampon, tva: I.euro,
+  naf: IC.siren, creation: I.cal, capital: IC.tampon, effectif: I.gens,
+  ca: I.graphique, resultat: I.graphique, effort: IC.balance,
+  activite: IC.cuisine, entree: I.cal, societe: IC.siren,
+}) as Record<string, React.ReactNode>)[cle] ?? I.coche;
+
+function Case({ t, cls = "" }: { t: Tuile; cls?: string }) {
+  return (
+    <div className={`dc-t ${cls}${t.vide ? " vide" : ""}`}>
+      <Ic d={pictoDe(t.cle)} cls="dc-t-ic" />
+      <span className="dc-t-l">{t.libelle}</span>
+      {/* Une valeur longue (« Restauration/Traiteur ») passe en plus petit et
+          se coupe au besoin, plutôt que de déborder de sa case. */}
+      <b className={String(t.valeur ?? "").length > 13 ? "long" : undefined}>{String(t.valeur ?? "").replace(/\//g, "/\u200b")}</b>
+      {t.sous && <span className="dc-t-s">{t.sous}</span>}
+    </div>
+  );
+}
+const Cases = ({ t, cls = "" }: { t: Tuile[]; cls?: string }) =>
+  t.length ? <div className={`dc-g ${cls}`} style={{ gridTemplateColumns: `repeat(${t.length}, minmax(0, 1fr))` }}>{t.map((x) => <Case key={x.cle} t={x} />)}</div> : null;
+
+/* ------------------------------------------------------- Couverture C2 */
+const St = ({ p, l, v, u }: { p: React.ReactNode; l: string; v: string; u: string }) => (
+  <div className="dv-stat"><Ic d={p} cls="dv-stat-ic" /><span className="dv-stat-l">{l}</span><b>{v} <i>{u}</i></b></div>
+);
+export function CouvertureCommerce({ d }: { d: DossierVente }) {
+  const c = d.commerce!;
+  const ch = c.chiffres;
+  const groupes = [
+    { t: "Surfaces", x: [ch.surface !== undefined && <St key="s" p={I.plans} l="Totale" v={m2(ch.surface)} u="m²" />, ch.ponderee !== undefined && <St key="p" p={IC.balance} l="Pondérée" v={m2(ch.ponderee)} u="m²" />] },
+    { t: "Loyer HT HC", x: [ch.loyerAnnuel !== undefined && <St key="a" p={I.main} l="Par an" v={group(ch.loyerAnnuel)} u="€" />, ch.loyerM2 !== undefined && <St key="m" p={I.carte} l={ch.m2Pondere ? "Au m² pondéré" : "Au m²"} v={group(ch.loyerM2)} u="€/an" />] },
+    { t: "Rendement", x: [<St key="b" p={I.graphique} l="Brut" v={fr1(d.rendement.actuel.brut)} u="%" />, <St key="e" p={IC.acte} l="Net acte en main" v={fr1(d.rendement.actuel.acteEnMain)} u="%" />] },
+  ].map((g) => ({ ...g, x: g.x.filter(Boolean) })).filter((g) => g.x.length);
+  return (
+    <section className="dv-page dv-cv">
+      <div className="dv-tranche"><span className="dv-tr-t">Dossier complet</span><Ic d={I.doc} cls="dv-tr-ic" /></div>
+      <div className="dv-in">
+        <div className="dv-cv-h">
+          <div className="dv-cv-card">
+            <img className="dv-logo" src="/logos/fi-creme-bronze-fond-sombre.svg" alt="France Immeuble" />
+            <b>{d.agence.nom}</b>
+            <p>{d.agence.tel}<br />{d.agence.email}<br />{d.agence.site}</p>
+          </div>
+          <div className="dv-cv-ag">
+            {d.agent.photo ? <img className="dv-ag-ph" src={d.agent.photo} alt="" /> : <span className="dv-ag-ph vide" />}
+            <b>{d.agent.nom}</b>
+            <p>{d.agent.tel}<br />{d.agent.email}</p>
+          </div>
+        </div>
+        <div className="dc-titre"><b>Local commercial</b><span>{c.adresse}</span></div>
+        <div className="dv-cv-photo dc-cv-ph">
+          {d.photoPrincipale ? <img src={d.photoPrincipale} alt="" /> : <span className="dv-vide">Photo principale à ajouter</span>}
+        </div>
+        <div className="dc-grp" style={{ gridTemplateColumns: `repeat(${groupes.length}, minmax(0, 1fr))` }}>
+          {groupes.map((g) => (
+            <div key={g.t} className="dc-gr"><span className="t">{g.t}</span><div style={{ gridTemplateColumns: `repeat(${g.x.length}, 1fr)` }}>{g.x}</div></div>
+          ))}
+          <div className="dc-pb">
+            <span className="g">Prix de vente</span>
+            <b className="m">{group(d.prix.hai)} <i>€*</i></b>
+            {ch.prixM2 !== undefined && <span className="d"><b>{group(ch.prixM2)} €</b> / m²{ch.m2Pondere ? " pondéré" : ""}</span>}
+          </div>
+        </div>
+        <p className="dc-ast">* Honoraires à la charge {c.chargeVendeur ? "du vendeur" : "de l'acquéreur"}{c.chargeVendeur ? "." : `, compris dans le prix (${fr1(d.prix.taux)} % TTC du prix net vendeur).`}</p>
+      </div>
+    </section>
+  );
+}
+
+/* ----------------------------------------------- Emplacement : la rue */
+export function RueCommerce({ c }: { c: C }) {
+  if (c.passants === undefined) return null;
+  return (
+    <div className="dv-ville">
+      <div className="dv-ville-t">Le local dans sa rue</div>
+      <div className="dv-ville-g" style={{ gridTemplateColumns: "1fr" }}>
+        <div className="dv-stat">
+          <Ic d={IC.pieton} cls="dv-stat-ic" />
+          <span className="dv-stat-l">Passants</span>
+          <span className="dv-stat-s">par semaine devant le local (atlas de l&apos;Apur)</span>
+          <b>{group(c.passants)}</b>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------ Le local */
+export function PageLocal({ d, pied }: { d: DossierVente; pied: string }) {
+  const c = d.commerce!;
+  const photo = d.photos[0]?.src;
+  return (
+    <Page titre="Le local" picto={I.boutique} pied={pied} compact enfants={<>
+      {(photo || c.recap.length > 0) && (
+        <div className={`dc-id petit${photo ? "" : " sans"}`}>
+          {photo && <img src={photo} alt="" />}
+          <div className="dc-id-t">
+            {c.recap.map(([k, v]) => (
+              <div key={k} className="dc-ligne">
+                <Ic d={k === "Destination" ? IC.cuisine : k === "Niveaux" ? IC.niveaux : k === "Surface pondérée" ? IC.balance : I.plans} cls="dv-ic" />
+                <span>{k}</span><b>{v}</b>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {c.atouts.length > 0 && (
+        <>
+          <h2 className="dv-h"><Ic d={I.coche} /> Les atouts du local</h2>
+          <Cases t={c.atouts.map((a) => ({ cle: a.cle, libelle: a.libelle, valeur: a.valeur || "✓" }))} />
+        </>
+      )}
+      {c.lots.length > 0 && (
+        <>
+          <h2 className="dv-h"><Ic d={I.cle} /> Le détail des lots</h2>
+          <table className="dv-tab fin dc-lots">
+            <thead><tr><th>Lot</th><th className="c">Niveau</th><th>Utilisation</th><th className="c">Surface</th><th className="c">Pondération</th><th className="c">Pondérée</th><th className="r">Tantièmes</th></tr></thead>
+            <tbody>
+              {c.lots.map((l, i) => (
+                <tr key={i}>
+                  <td>{l.numero}</td><td className="c">{l.niveau}</td><td>{l.utilisation}</td>
+                  <td className="c">{l.surface !== undefined ? `${m2(l.surface)} m²` : ""}</td>
+                  <td className="c">{l.coef !== undefined ? `${l.coef} %` : ""}</td>
+                  <td className="c">{l.ponderee !== undefined ? `${m2(l.ponderee)} m²` : ""}</td>
+                  <td className="r">{l.tantiemes ?? ""}</td>
+                </tr>
+              ))}
+            </tbody>
+            {c.totalLots && c.lots.length > 1 && (
+              <tfoot><tr><td /><td /><td className="tot">Total</td><td className="c">{m2(c.totalLots.surface)} m²</td><td className="c">{c.totalLots.coef !== undefined ? `${c.totalLots.coef} %` : ""}</td><td className="c">{c.totalLots.ponderee !== undefined ? `${m2(c.totalLots.ponderee)} m²` : ""}</td><td className="r">{c.totalLots.tantiemes ?? ""}</td></tr></tfoot>
+            )}
+          </table>
+          {c.repartition.length > 1 && (
+            <div className="dc-rep">
+              {c.repartition.map((r, i) => (
+                <div key={r.libelle} style={{ width: `${r.pct}%` }} className={i === 0 ? "or" : undefined}><b>{r.libelle}</b><span>{m2(r.surface)} m² · {r.pct} %</span></div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+      {c.copro.length > 0 && (
+        <>
+          <h2 className="dv-h"><Ic d={I.brique} /> La copropriété</h2>
+          <Cases t={c.copro} cls="bas" />
+        </>
+      )}
+    </>} />
+  );
+}
+
+/* --------------------------------------------- État locatif et bail */
+export function PageEtatBail({ c, pied }: { c: C; pied: string }) {
+  const b = c.bail!;
+  const f = b.frise;
+  const pc = (x: number) => `${x * 100}%`;
+  const col = [
+    ["Surface", b.ligne.surface], ["Bail", b.ligne.bail], ["Signé le", b.ligne.signe], ["DG", b.ligne.dg],
+    ["Paiement", b.ligne.paiement], ["Échéance", b.ligne.echeance], ["Loyer annuel", b.ligne.loyerAnnuel],
+  ].filter(([, v]) => v) as [string, string][];
+  return (
+    <Page titre="État locatif et bail" picto={I.cle} pied={pied} compact enfants={<>
+      <Cases t={b.tuiles} cls="haut" />
+      {f && (
+        <>
+          <h2 className="dv-h"><Ic d={I.cal} /> Les échéances du bail</h2>
+          <div className="dc-frise">
+            {f.segments.map((s) => (
+              <div key={s.libelle} className={`seg${s.or ? " or" : ""}`} style={{ left: pc(s.de), width: pc(s.a - s.de) }}>
+                <b>{s.libelle}</b><span>{s.du} → {s.au}</span>
+              </div>
+            ))}
+            {f.reperes.map((r) => <i key={r.annee} style={{ left: pc(r.x) }}><em>{r.annee}</em></i>)}
+            {f.aujourdHui !== undefined && <u style={{ left: pc(f.aujourdHui) }}><em>aujourd&apos;hui</em></u>}
+            {f.conge && <s style={{ left: pc(f.conge.x) }}><em>congé possible jusqu&apos;au {f.conge.date}</em></s>}
+          </div>
+        </>
+      )}
+      <h2 className="dv-h"><Ic d={I.boutique} /> L&apos;état locatif</h2>
+      <table className="dv-tab fin dc-el">
+        <thead><tr>{col.map(([k]) => <th key={k} className={k === "Loyer annuel" ? "r" : "c"}>{k}</th>)}</tr></thead>
+        <tbody><tr>{col.map(([k, v]) => (
+          <td key={k} className={k === "Loyer annuel" ? "r or" : "c"}>
+            {v}{(k === "Échéance" || k === "Loyer annuel") && <small>HT HC</small>}
+          </td>
+        ))}</tr></tbody>
+      </table>
+      {b.charges.length > 0 && (
+        <>
+          <h2 className="dv-h"><Ic d={I.billet} /> Répartition des charges</h2>
+          <div className="dc-g" style={{ gridTemplateColumns: `repeat(${b.charges.length}, minmax(0, 1fr))` }}>
+            {b.charges.map((x) => (
+              <div key={x.libelle} className="dc-t">
+                <Ic d={x.libelle === "Taxe foncière" ? I.carte : I.brique} cls="dc-t-ic" />
+                <span className="dc-t-l">{x.libelle}</span>
+                <span className={`dc-chip${x.qui === "Locataire" ? " or" : ""}`}>{x.qui}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {b.clauses.length > 0 && (
+        <>
+          <h2 className="dv-h"><Ic d={I.doc} /> Les clauses</h2>
+          <Cases t={b.clauses} />
+        </>
+      )}
+    </>} />
+  );
+}
+
+/* --------------------------------------------------------- Le locataire */
+export function PageLocataire({ c, pied }: { c: C; pied: string }) {
+  const l = c.locataire!;
+  return (
+    <Page titre="Le locataire" picto={I.perso} pied={pied} enfants={<>
+      {(l.photo || l.lignes.length > 0) && (
+        <div className={`dc-id${l.photo ? "" : " sans"}`}>
+          {l.photo && <img src={l.photo} alt="" />}
+          <div className="dc-id-t">
+            {l.lignes.map((x) => (
+              <div key={x.cle} className="dc-ligne"><Ic d={pictoDe(x.cle)} cls="dv-ic" /><span>{x.libelle}</span><b>{x.valeur}</b></div>
+            ))}
+          </div>
+        </div>
+      )}
+      {l.exploitant.length > 0 && (
+        <>
+          <h2 className="dv-h"><Ic d={I.boutique} /> L&apos;exploitant</h2>
+          <Cases t={l.exploitant} />
+        </>
+      )}
+      {l.chiffres.length > 0 && (
+        <>
+          <h2 className="dv-h"><Ic d={I.courbe} /> Les chiffres</h2>
+          <Cases t={l.chiffres} />
+          <p className="dv-note dc-src">Registre national des entreprises et comptes déposés au greffe.</p>
+        </>
+      )}
+    </>} />
+  );
+}
+
+/* ------------------------- État financier : revenus et charges, un tableau */
+export function RevenusCharges({ d }: { d: DossierVente }) {
+  const loyer = d.revenusTot.actuel;
+  /* Le revenu net se cumule ligne après ligne : chaque charge retire sa part non récupérable. */
+  const nonRecup = (x: DossierVente["charges"][number]) => x.nonRecup ?? Math.max(0, (x.total ?? 0) - (x.recup ?? 0));
+  const avec = d.charges.filter((x) => (x.total ?? 0) > 0);
+  const lignes = avec.map((x, i) => ({ ...x, net: loyer - avec.slice(0, i + 1).reduce((s, y) => s + nonRecup(y), 0) }));
+  const net = lignes.length ? lignes[lignes.length - 1].net : loyer;
+  const e = (n?: number) => (n === undefined ? "n.c." : `${group(Math.round(n))} €/an`);
+  return (
+    <>
+      <h2 className="dv-h"><Ic d={I.main} /> Revenus et charges</h2>
+      <table className="dv-tab fin">
+        <thead><tr><th>Poste</th><th className="c">Montant</th><th className="c">dont récupérable</th><th className="r">Revenu net</th></tr></thead>
+        <tbody>
+          <tr><td>Loyer hors charges</td><td className="c">{e(loyer)}</td><td className="c gris">—</td><td className="r">{e(loyer)}</td></tr>
+          {lignes.map((x, i) => (
+            <tr key={i}><td>− {x.type}</td><td className="c">{e(x.total)}</td><td className="c">{e(x.recup ?? 0)}</td><td className="r">{e(x.net)}</td></tr>
+          ))}
+        </tbody>
+        {lignes.length > 0 && (
+          <tfoot><tr><td className="tot">Total des charges</td><td className="c">{e(d.chargesTot.total)}</td><td className="c">{e(d.chargesTot.recup)}</td><td className="r or">{e(net)}</td></tr></tfoot>
+        )}
+      </table>
+    </>
+  );
+}

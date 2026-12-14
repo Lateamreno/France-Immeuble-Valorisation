@@ -97,7 +97,25 @@ export function descriptifAuto(b: SourceDescriptif): string {
     true,
   );
   const acces = phraseAcces(b.im);
-  return [legal, acces].filter(Boolean).join("\n\n");
+  return enBienSeul([legal, acces].filter(Boolean).join("\n\n"), b);
+}
+
+/**
+ * Un bien en copropriété vendu seul n'est pas un « immeuble de rapport ». Le
+ * texte du mandat parle d'immeuble : on le dit « local commercial » quand
+ * l'état locatif a un commerce, « bien » sinon (MAV, 20/11 : « logement », pas
+ * « appartement » — ce peut être une maison).
+ */
+function enBienSeul(texte: string, b: SourceDescriptif): string {
+  const copro = b.im.en_copropriete === true || b.im.en_copropriete === "true";
+  if (!copro) return texte;
+  const commerce = b.lots.some((l) => /commerce/i.test(S(l.Destination ?? l.destination ?? l.Type)));
+  const nom = commerce ? "local commercial" : "bien";
+  return texte
+    /* « Un immeuble de rapport commercial situé… » : la nature redirait le nom. */
+    .replace(/Un immeuble de rapport(?: [a-zéè-]+)?(?= situé|[,.])/g, commerce ? "Un local commercial en copropriété" : "Un bien en copropriété")
+    .replace(/L'immeuble comporte/g, `Le ${nom} comporte`)
+    .replace(/L'immeuble est/g, `Le ${nom} est`);
 }
 
 /**

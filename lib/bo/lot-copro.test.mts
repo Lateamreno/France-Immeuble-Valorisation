@@ -89,6 +89,9 @@ test("le registre : comptes publiés, ou rien", () => {
     siren: "123456789", societe: "EXEMPLE RESTAURATION", creee_le: "2016-09-14", etablissements: 1,
     dirigeant: "ALEX EXEMPLE, président", ca: 612000, ca_annee: 2025, resultat: 31000,
   });
+  const naf = lireRegistre({ siren: "794760892", activite_principale: "56.10A", tranche_effectif_salarie: "11" });
+  assert.deepEqual(naf, { siren: "794760892", naf: "56.10A", effectif: "10 à 19 salariés" });
+  assert.deepEqual(lireRegistre({ siren: "794760892", activite_principale: "n.c.", tranche_effectif_salarie: "NN" }), { siren: "794760892" });
   const sans = lireRegistre({ siren: "123456789", finances: null, dirigeants: [] });
   assert.deepEqual(sans, { siren: "123456789" });
   assert.equal(lireRegistre({ siren: "12" }), null);

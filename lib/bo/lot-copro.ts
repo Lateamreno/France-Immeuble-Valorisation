@@ -56,6 +56,10 @@ export type BailLocal = Partial<{
   impayes: string;
   /** Le locataire dispose d'un droit de préférence sur la vente. */
   droit_preference: boolean;
+  /** Rythme de paiement du loyer : l'échéance du dossier suit ce rythme (MAV, 11/12). */
+  paiement: "Mensuel" | "Trimestriel";
+  /** Le dépôt de garantie suit-il le loyer à chaque révision ? (MAV, 14/12) */
+  dg_revisable: boolean;
 }>;
 
 /** La société qui exploite le local. Ne sort jamais du BO sans le choix de l'agent. */
@@ -78,10 +82,22 @@ export type LocataireLocal = Partial<{
   /** D'où viennent les lignes préremplies, et quand. */
   source_le: string;
   note_interne: string;
+  /** Code NAF (« 56.10A ») et tranche d'effectif, du registre (MAV, 11/12). */
+  naf: string;
+  effectif: string;
+  capital: number;
+  /** La photo du locataire dans le dossier (logo, devanture) : l'id d'une photo de la fiche. */
+  photo: string;
 }>;
 
 /** Un lot de copropriété vendu : son numéro au règlement, ce que c'est, ses tantièmes. */
-export type LotCopro = { numero?: string; designation?: string; tantiemes?: number };
+export type LotCopro = {
+  numero?: string; designation?: string; tantiemes?: number;
+  /** Pour la surface pondérée, niveau par niveau (MAV, 11/12) : lib/bo/ponderation.ts. */
+  niveau?: string; usage?: string; relie?: boolean; surface?: number;
+  /** Coefficient en %, quand l'agent corrige celui de la Charte. */
+  ponderation?: number;
+};
 
 export type TravauxVotes = { libelle: string; montant?: number; part?: number; appels?: string; charge?: string };
 
@@ -122,6 +138,10 @@ export type EmplacementCommerce = Partial<{
   concurrents: string;
   locomotives: string;
   projets: string;
+  /** Les atouts cochés pour le dossier (lib/bo/atouts-local.ts). */
+  atouts: { cle: string; valeur?: string }[];
+  /** Passants par semaine devant le local, relevés dans l'atlas de l'Apur (MAV, 11/12). */
+  passants: number;
 }>;
 
 const objet = <T,>(v: unknown): T => (v && typeof v === "object" && !Array.isArray(v) ? (v as T) : ({} as T));
@@ -336,7 +356,17 @@ export type SocieteRegistre = {
   ca?: number;
   ca_annee?: number;
   resultat?: number;
+  naf?: string;
+  effectif?: string;
 };
+
+/** Les tranches d'effectif de l'Insee (code → salariés). */
+const TRANCHES: Record<string, string> = {
+  "01": "1 ou 2 salariés", "02": "3 à 5 salariés", "03": "6 à 9 salariés", "11": "10 à 19 salariés", "12": "20 à 49 salariés",
+  "21": "50 à 99 salariés", "22": "100 à 199 salariés", "31": "200 à 249 salariés", "32": "250 à 499 salariés",
+  "41": "500 à 999 salariés", "42": "1 000 à 1 999 salariés", "51": "2 000 à 4 999 salariés", "52": "5 000 à 9 999 salariés", "53": "10 000 salariés et plus",
+};
+export const trancheEffectif = (code: unknown) => TRANCHES[texte(code)];
 
 /**
  * Range la réponse de recherche-entreprises.api.gouv.fr. Les comptes ne sont
@@ -358,6 +388,9 @@ export function lireRegistre(brut: unknown): SocieteRegistre | null {
     const nom = [texte(d.prenoms).split(" ")[0], texte(d.nom)].filter(Boolean).join(" ") || texte(d.denomination);
     if (nom) out.dirigeant = [nom, texte(d.qualite).toLowerCase()].filter(Boolean).join(", ");
   }
+  if (/^\d{2}\.\d{2}[A-Z]$/.test(texte(r.activite_principale))) out.naf = texte(r.activite_principale);
+  const tranche = trancheEffectif(r.tranche_effectif_salarie);
+  if (tranche) out.effectif = tranche;
   const finances = objet<Record<string, Record<string, unknown>>>(r.finances);
   const annee = Object.keys(finances).filter((k) => /^\d{4}$/.test(k)).sort().pop();
   if (annee) {

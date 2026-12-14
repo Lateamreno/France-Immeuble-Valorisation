@@ -1441,6 +1441,47 @@ la barre (brouillon gardé). Dossier : page « Plans » après les photos, un pl
 debout par page, deux plans couchés qui se suivent par page
 (`pagesDePlans`, `lib/bo/plans.ts`, pur, testé).
 
+**Tranche 2, livrée le 14/12 : le dossier d'un local commercial** (maquette
+validée par MAV, artifact « Dossier local commercial Damrémont », couverture
+C variante 2). Un bien en copropriété dont l'état locatif a un commerce
+(`estLocalCommercial`) reçoit ses propres pages (`lib/bo/dossier-commerce.ts`
+pur et testé, `components/dossier-commerce.tsx`) :
+- **Couverture** : bandeau « LOCAL COMMERCIAL — adresse », photo, trois
+  groupes (surfaces totale / pondérée ; loyer HT HC par an / au m² pondéré ;
+  rendement brut / net acte en main), barre « Prix de vente » avec le prix au
+  m² pondéré à droite, astérisque et mention des honoraires **hors cadre** —
+  la charge suit le mandat en vigueur (`Charge_hono`), pas un texte fixe.
+- **Pondération par niveau, pas par pièce** (MAV) : règles usuelles des baux
+  commerciaux (`lib/bo/ponderation.ts`) — RDC 100 %, sous-sol réserve 20 %,
+  sous-sol de vente relié 35 % (25 sinon), étage réserve 20 %, étage de vente
+  relié 50 % (30 sinon)… L'agent peut retaper le coefficient d'un lot.
+  Saisie : page Copropriété, tableau des lots (niveau, usage, relié, surface,
+  pondération, tantièmes). La totale reste dans le tableau et le récap.
+- **Le local** : photo, récap, jusqu'à six **atouts** cochés parmi dix-sept
+  (`lib/bo/atouts-local.ts` ; Emplacement commercial), détail des lots, part
+  RDC / sous-sol, copropriété (lots, tantièmes, appel de fonds). Pas de syndic.
+- **État locatif et bail** : trois cases (loyer, prochaine échéance, fin du
+  bail), frise « Les échéances du bail » avec aujourd'hui et la limite de
+  congé, tableau **sur une ligne** (Surface, Bail, Signé le, DG, Paiement,
+  Échéance, Loyer annuel, « HT HC » en petit), répartition des charges pleine
+  largeur, clauses (dépôt de garantie « fixe » ou « révisable avec le loyer »,
+  case du BO `dg_revisable`). Ni type, ni DPE, ni droit de préférence.
+- **Le locataire** : photo choisie (logo, devanture), exploitant (NAF,
+  création, capital, effectif — préremplis du registre), chiffres, taux
+  d'effort. Nommé seulement si la case de la fabrication est cochée.
+- **État financier et conditions** : une ligne de prix quand les honoraires
+  sont à la charge du vendeur, travaux seulement s'il y en a, « Revenus et
+  charges » en un tableau, rendement en trois lignes, pas de permis. Récap
+  sans « ,0 ».
+- Passants par semaine : saisis à la main (Emplacement commercial), lien vers
+  l'atlas de l'Apur. Photos debout sans bandes noires, **dans tous les
+  dossiers**. Le descriptif automatique d'un bien en copropriété ne dit plus
+  « immeuble ».
+- **Lot 2, pas fait** : carte des points d'intérêt (métro en logo RATP,
+  parking bleu, services en rose), « Le local dans sa rue » automatique
+  (commerces et enseignes à 150 m, trafic de la station), page Secteur en
+  option avec taux d'effort au CA moyen du secteur, signalé comme tel.
+
 ---
 
 ## 8. Garde-fous (invariants — ne jamais contourner)
