@@ -518,6 +518,11 @@ function toRow(
   l: Record<string, unknown>, i: number, travaux = "",
   bail?: Record<string, unknown>, loc?: Record<string, unknown>,
 ): Row {
+  /* Un lot composé (MAV, 14/12) : ses surfaces se relisent sur sa composition,
+     au sol la totale, en Carrez la pondérée — et partent ainsi au prochain
+     enregistrement de la ligne. */
+  const compo = !compteAuLot(S(l.Destination)) && Array.isArray(l.niveaux) && l.niveaux.length
+    ? surfacesComposees(JSON.stringify(l.niveaux)) : null;
   return {
     id: String(l._id), isNew: false,
     ordre: typeof l.ordre === "number" ? (l.ordre as number) : i,
@@ -525,7 +530,8 @@ function toRow(
     travaux_objet: "", travaux_urgence: "",
     batiment: S(l.batiment), etage: S(l.etage), numero: S(l.numero),
     Destination: S(l.Destination), Type_lot: S(l.Type_lot),
-    surface_carrez: S(l.surface_carrez), surface_sol: S(l.surface_sol),
+    surface_carrez: compo ? String(compo.ponderee) : S(l.surface_carrez),
+    surface_sol: compo ? String(compo.totale) : S(l.surface_sol),
     /* Même déduction que sur la saisie (#171) : un lot qui encaisse un loyer
        n'est pas « Vide », même si personne n'a encore choisi le type de bail.
        Les lignes déjà en base s'affichent donc juste, et la valeur déduite
