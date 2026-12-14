@@ -12,7 +12,9 @@ import sharp from "sharp";
 // page reçoit l'image toute faite. Une carte qui manque se dit en toutes
 // lettres, avec sa raison.
 
-export type DemandeCarte = { lat: number; lon: number; z: number; w: number; h: number; pin?: string | null; sat?: boolean };
+export type DemandeCarte = { lat: number; lon: number; z: number; w: number; h: number; pin?: string | null; sat?: boolean;
+  /** Sans les points d'intérêt ni les stations de Google : le dossier d'un local y pose les siens (lot 2, 14/12). */
+  epure?: boolean };
 export type Carte =
   | { ok: true; octets: Buffer; type: string }
   | { ok: false; status: number; motif: string };
@@ -30,7 +32,9 @@ function adresseGoogle(d: DemandeCarte, k: string): string {
     : d.pin === "petit" ? `&markers=size:tiny%7Ccolor:red%7C${d.lat},${d.lon}`
       : `&markers=color:red%7C${d.lat},${d.lon}`;
   return `https://maps.googleapis.com/maps/api/staticmap?center=${d.lat},${d.lon}`
-    + `&zoom=${z}&size=${w}x${h}&scale=2&maptype=${d.sat ? "hybrid" : "roadmap"}${marqueur}&key=${k}`;
+    + `&zoom=${z}&size=${w}x${h}&scale=2&maptype=${d.sat ? "hybrid" : "roadmap"}${marqueur}`
+    + (d.epure ? "&style=feature:poi%7Cvisibility:off&style=feature:transit%7Cvisibility:off" : "")
+    + `&key=${k}`;
 }
 
 /** Une carte, avec une seconde tentative : un refus passager de Google ne doit pas trouer un dossier. */
@@ -61,7 +65,7 @@ export function demandeDepuisUrl(url: string): DemandeCarte | null {
   const nb = (c: string) => { const v = p.get(c); return v === null || v.trim() === "" ? NaN : Number(v); };
   const lat = nb("lat"), lon = nb("lon");
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-  return { lat, lon, z: nb("z"), w: nb("w"), h: nb("h"), pin: p.get("pin"), sat: p.get("sat") === "1" };
+  return { lat, lon, z: nb("z"), w: nb("w"), h: nb("h"), pin: p.get("pin"), sat: p.get("sat") === "1", epure: p.get("epure") === "1" };
 }
 
 /** Le refus de Google, dit pour quelqu'un qui n'a pas la console sous les yeux. */
@@ -75,7 +79,9 @@ export function raisonEnClair(status: number, motif: string): string {
   return `Google Maps a répondu ${status} : ${motif}`;
 }
 
-export type CartesDossier = { region: string; quartier: string };
+export type CartesDossier = { region: string; quartier: string;
+  /** Le fond épuré de la carte des points d'intérêt d'un local commercial. */
+  commerce?: string };
 
 /**
  * Les deux cartes du dossier, incrustées dans la page (JPEG en `data:`), pour
@@ -92,8 +98,11 @@ export async function incrusterCartes(cartes: CartesDossier | null): Promise<{ c
     const jpeg = await sharp(c.octets).jpeg({ quality: 88 }).toBuffer().catch(() => null);
     return { ok: true as const, uri: jpeg ? `data:image/jpeg;base64,${jpeg.toString("base64")}` : `data:${c.type};base64,${c.octets.toString("base64")}` };
   };
-  const [region, quartier] = await Promise.all([une(cartes.region), une(cartes.quartier)]);
-  if (region.ok && quartier.ok) return { cartes: { region: region.uri, quartier: quartier.uri } };
+  const [region, quartier, commerce] = await Promise.all([une(cartes.region), une(cartes.quartier), cartes.commerce ? une(cartes.commerce) : null]);
+  if (region.ok && quartier.ok) {
+    /* Sans son fond, la carte du local retombe sur la carte de quartier ordinaire. */
+    return { cartes: { region: region.uri, quartier: quartier.uri, ...(commerce?.ok ? { commerce: commerce.uri } : null) } };
+  }
   const ko = !region.ok ? region : !quartier.ok ? quartier : null;
   return { cartes: null, erreur: `Cartes indisponibles : ${raisonEnClair(ko?.status ?? 0, ko?.motif ?? "")}.` };
 }

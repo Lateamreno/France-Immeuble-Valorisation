@@ -14,6 +14,11 @@ import {
   aUnCommerce, bailLocalDe, coproDe, dureeEnClair, emplacementCommerceDe, enCopropriete, etatLocatifDuLot, locataireLocalDe,
   reperesBail, tantiemesVendus,
 } from "./lot-copro";
+import {
+  entreesEnClair, placer, releveDe, stationProche, CADRE_QUARTIER, RAYON_SECTEUR, SORTES_QUARTIER, SORTES_SECTEUR,
+  type CadreCarte, type SortePoint,
+} from "./quartier";
+import { STATIONS_IDF } from "./stations-idf";
 import { coefRetenu, niveauxDesLots, niveauxEnClair, surfacePonderee, totauxPonderation, LIBELLE_NIVEAU, type Niveau } from "./ponderation";
 import { atoutsDuDossier } from "./atouts-local";
 
@@ -37,7 +42,9 @@ export type Frise = {
   conge?: { date: string; x: number };
 };
 
-export type Tuile = { cle: string; libelle: string; valeur: string; sous?: string; vide?: boolean };
+export type Tuile = { cle: string; libelle: string; valeur: string; sous?: string; vide?: boolean;
+  /** Un chiffre estimé, pas constaté : il s'imprime en orange, avec sa source (MAV, 14/12). */
+  estime?: boolean };
 /** Les cases à imprimer : celles qui ont quelque chose à dire. */
 const cases = (xs: (Tuile | null | undefined | false)[]): Tuile[] => xs.filter((x): x is Tuile => !!x);
 
@@ -69,7 +76,15 @@ export type DossierCommerce = {
     chiffres: Tuile[];
   };
   passants?: number;
+  /** La carte des points d'intérêt (page Emplacement) : son cadre et ses points placés. */
+  quartier?: { cadre: CadreCarte; points: PointPlace[]; legende: SortePoint[]; le: string };
+  /** « Le local dans sa rue » : commerces et enseignes à 150 m, la station, les passants. */
+  rue: Tuile[];
+  /** La page « Le secteur », si l'agent l'a cochée. */
+  secteur?: { points: PointPlace[]; comptes: { t: SortePoint; n: number }[]; tuiles: Tuile[]; sources: string[] };
 };
+
+export type PointPlace = { t: SortePoint; nom?: string; x: number; y: number };
 
 export function estLocalCommercial(b: { im: Record<string, unknown>; lots: Record<string, unknown>[] }) {
   return enCopropriete(b.im) && aUnCommerce(b.lots);
@@ -230,6 +245,11 @@ export function dossierCommerce(
       loc.effectif ? { cle: "effectif", libelle: "Effectif", valeur: S(loc.effectif).replace(/ salariés?$/, ""), sous: "salariés" } : null,
     ]);
     const r = reperesBail({ loyerAnnuel: loyer, prixHai: o.prixHai, surface, effet: el.effet, bail, locataire: loc, aujourdHui: o.aujourdHui });
+    /* MAV, 14/12 : sans le CA du locataire, le taux d'effort au CA moyen du
+       secteur, et on le dit. */
+    const effortSecteur: Tuile | null = r.tauxEffort === undefined && loyer && N(emp.ca_secteur)
+      ? { cle: "effort", libelle: "Taux d'effort estimé", valeur: `${nb((loyer / N(emp.ca_secteur)!) * 100, 1)} %`, sous: "selon le CA moyen du secteur", estime: true }
+      : null;
     const kE = (n: number) => `${n >= 0 ? "+ " : "− "}${nb(Math.abs(n) / 1000, 1)} k€`;
     const chiffres: Tuile[] = nomme
       ? cases([
@@ -237,9 +257,9 @@ export function dossierCommerce(
             : loc.ca_declare ? { cle: "ca", libelle: "Chiffre d'affaires", valeur: `${nb(loc.ca_declare / 1000, 0)} k€`, sous: `déclaré${loc.ca_declare_annee ? `, ${loc.ca_declare_annee}` : ""}` }
               : { cle: "ca", libelle: "Chiffre d'affaires", valeur: "non publié", sous: "comptes confidentiels", vide: true },
           loc.resultat !== undefined ? { cle: "resultat", libelle: "Résultat net", valeur: kE(loc.resultat), sous: loc.ca_annee ? `exercice ${loc.ca_annee}` : undefined } : null,
-          r.tauxEffort !== undefined ? { cle: "effort", libelle: "Taux d'effort", valeur: `${nb(r.tauxEffort, 1)} %`, sous: `loyer ÷ chiffre d'affaires (${r.tauxEffortSource})` } : null,
+          r.tauxEffort !== undefined ? { cle: "effort", libelle: "Taux d'effort", valeur: `${nb(r.tauxEffort, 1)} %`, sous: `loyer ÷ chiffre d'affaires (${r.tauxEffortSource})` } : effortSecteur,
         ])
-      : (loc.ca || loc.ca_declare ? [{ cle: "ca", libelle: "Chiffre d'affaires", valeur: "sur demande", vide: true }] : []);
+      : cases([loc.ca || loc.ca_declare ? { cle: "ca", libelle: "Chiffre d'affaires", valeur: "sur demande", vide: true } : null, effortSecteur]);
     const ph = loc.photo ? b.photos.find((p) => p.id === loc.photo) : undefined;
     if (lignes.length || exploitant.length || chiffres.length) {
       locOut = { photo: ph?.urlPleine ?? ph?.url, lignes, exploitant, chiffres };
@@ -264,5 +284,53 @@ export function dossierCommerce(
     bail: bailOut,
     locataire: locOut,
     passants: N(emp.passants),
+    ...quartierDuDossier(emp, loyer),
+  };
+}
+
+/* ------------------------------------------------ Quartier et secteur --- */
+
+/** La carte, la rue et le secteur, depuis le relevé gardé sur la fiche (lot 2, 14/12). */
+function quartierDuDossier(emp: ReturnType<typeof emplacementCommerceDe>, loyer?: number) {
+  const q = releveDe(emp.quartier);
+  const cadre: CadreCarte | undefined = q ? { lat: q.lat, lon: q.lon, ...CADRE_QUARTIER } : undefined;
+  const placer_ = (sortes: readonly SortePoint[], rayon = Infinity) => (q && cadre ? q.points.filter((p) => sortes.includes(p.t) && p.d <= rayon).flatMap((p) => {
+    const pos = placer(cadre, p.lat, p.lon);
+    return pos ? [{ t: p.t, nom: p.nom, ...pos }] : [];
+  }) : []);
+  const pointsQ = placer_(SORTES_QUARTIER);
+  const station = q ? stationProche(q.lat, q.lon, STATIONS_IDF) : undefined;
+  const passants = N(emp.passants);
+  const rue = cases([
+    q ? { cle: "commerces", libelle: "Commerces", valeur: String(q.commerces150), sous: "à moins de 150 m" } : null,
+    q ? { cle: "enseignes", libelle: "Enseignes nationales", valeur: String(q.enseignes150.length),
+      sous: q.enseignes150.length ? q.enseignes150.slice(0, 3).join(", ") + (q.enseignes150.length > 3 ? "…" : "") : "à moins de 150 m" } : null,
+    station ? { cle: "station", libelle: `Station ${station.nom}`, valeur: entreesEnClair(station.entrees),
+      sous: `entrées par an, à ${station.distance} m (Île-de-France Mobilités)` } : null,
+    passants !== undefined ? { cle: "passants", libelle: "Passants", valeur: nb(passants), sous: "par semaine devant le local (Apur)" } : null,
+  ]);
+  let secteur: DossierCommerce["secteur"];
+  if (emp.secteur_page === true && q) {
+    const points = placer_(SORTES_SECTEUR, RAYON_SECTEUR);
+    const comptes = SORTES_SECTEUR.map((t) => ({ t, n: q.points.filter((p) => p.t === t && p.d <= RAYON_SECTEUR).length }));
+    const ca = N(emp.ca_secteur);
+    const sir = emp.sirene;
+    const tuiles = cases([
+      sir ? { cle: "sirene", libelle: "Même activité", valeur: String(sir.n), sous: `établissements à ${sir.rayon} m (NAF ${sir.naf})` } : null,
+      sir ? { cle: "ouverts", libelle: "Ouvertures", valeur: String(sir.ouverts12), sous: "depuis un an, même activité" } : null,
+      ca ? { cle: "ca", libelle: "CA moyen du secteur", valeur: `${nb(ca / 1000, 0)} k€`, sous: "par établissement et par an" } : null,
+      ca && loyer ? { cle: "effort", libelle: "Taux d'effort estimé", valeur: `${nb((loyer / ca) * 100, 1)} %`, sous: "loyer ÷ CA moyen du secteur", estime: true } : null,
+    ]);
+    const sources = [
+      `Restauration à moins de ${RAYON_SECTEUR} m : OpenStreetMap, relevé du ${q.le.split("-").reverse().join("/")}.`,
+      sir ? `Établissements : répertoire Sirene (INSEE), le ${sir.le.split("-").reverse().join("/")}.` : "",
+      ca ? `Chiffre d'affaires moyen : ${S(emp.ca_secteur_source) || "source non précisée"}. Ce sont des chiffres du secteur, pas ceux du locataire.` : "",
+    ].filter(Boolean);
+    secteur = { points, comptes, tuiles, sources };
+  }
+  return {
+    quartier: q && cadre ? { cadre, points: pointsQ, legende: SORTES_QUARTIER.filter((s) => pointsQ.some((p) => p.t === s)), le: q.le } : undefined,
+    rue,
+    secteur,
   };
 }

@@ -4,7 +4,8 @@
 // cartes sombres, pictos au trait.
 /* eslint-disable @next/next/no-img-element */
 import type { DossierVente } from "@/lib/bo/dossier-vente";
-import type { DossierCommerce, Tuile } from "@/lib/bo/dossier-commerce";
+import type { DossierCommerce, PointPlace, Tuile } from "@/lib/bo/dossier-commerce";
+import { LIBELLE_SORTE, type SortePoint } from "@/lib/bo/quartier";
 import { I, Ic, Page } from "@/components/dossier-vente";
 import { group } from "@/lib/format";
 
@@ -52,11 +53,13 @@ const pictoDe = (cle: string): React.ReactNode => ((PICTOS ??= {
   naf: IC.siren, creation: I.cal, capital: IC.tampon, effectif: I.gens,
   ca: I.graphique, resultat: I.graphique, effort: IC.balance,
   activite: IC.cuisine, entree: I.cal, societe: IC.siren,
+  commerces: I.boutique, enseignes: IC.enseigne, station: I.train, passants: IC.pieton,
+  sirene: IC.siren, ouverts: I.cal,
 }) as Record<string, React.ReactNode>)[cle] ?? I.coche;
 
 function Case({ t, cls = "" }: { t: Tuile; cls?: string }) {
   return (
-    <div className={`dc-t ${cls}${t.vide ? " vide" : ""}`}>
+    <div className={`dc-t ${cls}${t.vide ? " vide" : ""}${t.estime ? " estime" : ""}`}>
       <Ic d={pictoDe(t.cle)} cls="dc-t-ic" />
       <span className="dc-t-l">{t.libelle}</span>
       {/* Une valeur longue (« Restauration/Traiteur ») passe en plus petit et
@@ -119,19 +122,105 @@ export function CouvertureCommerce({ d }: { d: DossierVente }) {
 
 /* ----------------------------------------------- Emplacement : la rue */
 export function RueCommerce({ c }: { c: C }) {
-  if (c.passants === undefined) return null;
+  if (!c.rue.length) return null;
   return (
-    <div className="dv-ville">
-      <div className="dv-ville-t">Le local dans sa rue</div>
-      <div className="dv-ville-g" style={{ gridTemplateColumns: "1fr" }}>
-        <div className="dv-stat">
-          <Ic d={IC.pieton} cls="dv-stat-ic" />
-          <span className="dv-stat-l">Passants</span>
-          <span className="dv-stat-s">par semaine devant le local (atlas de l&apos;Apur)</span>
-          <b>{group(c.passants)}</b>
-        </div>
-      </div>
+    <div className="dc-rue">
+      <h2 className="dv-h"><Ic d={IC.pieton} /> Le local dans sa rue</h2>
+      <Cases t={c.rue} />
     </div>
+  );
+}
+
+/* ----------------------------------------------- Carte des points d'intérêt */
+/* MAV, 14/12 : « métro tu mets rond blanc et M bleu comme le vrai logo de
+   métro. Parking tu mets fond bleu lettre blanche. Pharmacies et tout tu mets
+   en rose pour bien différencier. » Le secteur : restaurants orange, cafés
+   bleus, bars violets, restauration rapide verte. */
+const BLEU = "#1c3f94", ROSE = "#e0457b";
+const Lettre = ({ fond, bord, encre, txt, taille = 12, carre = false }: { fond: string; bord?: string; encre: string; txt: string; taille?: number; carre?: boolean }) => (
+  <svg viewBox="0 0 24 24">
+    {carre ? <rect x="1.5" y="1.5" width="21" height="21" rx="4" fill={fond} stroke={bord ?? "#fff"} strokeWidth="1.4" />
+      : <circle cx="12" cy="12" r="10.5" fill={fond} stroke={bord ?? "#fff"} strokeWidth="1.6" />}
+    <text x="12" y="12" dy=".36em" textAnchor="middle" fontSize={taille} fontWeight="800" fill={encre} fontFamily="Arial, Helvetica, sans-serif">{txt}</text>
+  </svg>
+);
+const Rond = ({ fond, children }: { fond: string; children: React.ReactNode }) => (
+  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill={fond} stroke="#fff" strokeWidth="1.6" />
+    <g fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{children}</g></svg>
+);
+const Point = ({ fond }: { fond: string }) => (
+  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill={fond} stroke="#fff" strokeWidth="2.4" /></svg>
+);
+export const COULEUR_SECTEUR: Record<string, string> = { restaurant: "#f08a24", cafe: "#2f7fd8", bar: "#8e44ad", rapide: "#2ea84f" };
+const PICTO_POINT: Record<SortePoint, React.ReactNode> = {
+  metro: <Lettre fond="#fff" bord={BLEU} encre={BLEU} txt="M" taille={14} />,
+  train: <Lettre fond="#fff" bord={BLEU} encre={BLEU} txt="RER" taille={7.5} />,
+  tram: <Lettre fond="#fff" bord={BLEU} encre={BLEU} txt="T" taille={14} />,
+  bus: <Lettre fond="#7b3fa0" encre="#fff" txt="BUS" taille={7} />,
+  parking: <Lettre fond="#1f5bb8" encre="#fff" txt="P" taille={15} carre />,
+  supermarche: <Lettre fond="#2e8b57" encre="#fff" txt="S" taille={13} />,
+  pharmacie: <Rond fond={ROSE}><path d="M12 7v10M7 12h10" strokeWidth="3" /></Rond>,
+  banque: <Lettre fond={ROSE} encre="#fff" txt="€" taille={13} />,
+  poste: <Rond fond={ROSE}><rect x="6.5" y="8" width="11" height="8" rx="1" /><path d="M6.8 8.5l5.2 4 5.2-4" /></Rond>,
+  restaurant: <Point fond={COULEUR_SECTEUR.restaurant} />,
+  cafe: <Point fond={COULEUR_SECTEUR.cafe} />,
+  bar: <Point fond={COULEUR_SECTEUR.bar} />,
+  rapide: <Point fond={COULEUR_SECTEUR.rapide} />,
+};
+const LocalPin = () => (
+  <svg viewBox="0 0 24 32"><path d="M12 31s10-11.2 10-18.5A10 10 0 0 0 2 12.5C2 19.8 12 31 12 31z" fill="#c9a96a" stroke="#fff" strokeWidth="1.6" />
+    <circle cx="12" cy="12.5" r="4" fill="#fff" /></svg>
+);
+
+/** Le fond Google épuré et, posés dessus, le local et les points d'intérêt. */
+export function CarteQuartier({ fond, points, legende, petit = false }: {
+  fond: string; points: PointPlace[]; legende: SortePoint[]; petit?: boolean;
+}) {
+  return (
+    <>
+      <div className="dc-carte">
+        <img src={fond} alt="" />
+        {points.map((p, i) => (
+          <span key={i} className={`dc-poi${p.t in COULEUR_SECTEUR ? " pt" : ""}${petit ? " petit" : ""}`} style={{ left: `${p.x}%`, top: `${p.y}%` }} title={p.nom}>
+            {PICTO_POINT[p.t]}
+          </span>
+        ))}
+        <span className="dc-local" style={{ left: "50%", top: "50%" }}><LocalPin /></span>
+      </div>
+      <div className="dc-leg">
+        <span><i className="pin"><LocalPin /></i>Le local</span>
+        {legende.map((s) => <span key={s}><i>{PICTO_POINT[s]}</i>{LIBELLE_SORTE[s]}</span>)}
+      </div>
+    </>
+  );
+}
+
+/* ---------------------------------------------------------- Le secteur */
+export function PageSecteur({ d, pied }: { d: DossierVente; pied: string }) {
+  const c = d.commerce!;
+  const s = c.secteur!;
+  const fond = d.cartes?.commerce;
+  return (
+    <Page titre="Le secteur" picto={IC.cuisine} pied={pied} compact enfants={<>
+      <h2 className="dv-h"><Ic d={IC.cuisine} /> La restauration à moins de 300 m</h2>
+      {fond ? <CarteQuartier fond={fond} points={s.points} legende={[]} petit /> : null}
+      <div className="dc-g dc-sect" style={{ gridTemplateColumns: `repeat(${s.comptes.length}, minmax(0, 1fr))` }}>
+        {s.comptes.map((x) => (
+          <div key={x.t} className="dc-t">
+            <svg viewBox="0 0 24 24" className="dc-t-ic plein"><circle cx="12" cy="12" r="8" fill={COULEUR_SECTEUR[x.t]} /></svg>
+            <span className="dc-t-l">{LIBELLE_SORTE[x.t]}</span>
+            <b>{x.n}</b>
+          </div>
+        ))}
+      </div>
+      {s.tuiles.length > 0 && (
+        <>
+          <h2 className="dv-h"><Ic d={I.graphique} /> Les chiffres du secteur</h2>
+          <Cases t={s.tuiles} />
+        </>
+      )}
+      <div className="dc-sources">{s.sources.map((x) => <p key={x}>{x}</p>)}</div>
+    </>} />
   );
 }
 

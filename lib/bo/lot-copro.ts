@@ -19,6 +19,7 @@
  * repères qu'un investisseur regarde en premier.
  */
 import { libelleBail } from "../referentiels";
+import type { ReleveQuartier } from "./quartier";
 
 const texte = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const nombre = (v: unknown) => {
@@ -142,6 +143,15 @@ export type EmplacementCommerce = Partial<{
   atouts: { cle: string; valeur?: string }[];
   /** Passants par semaine devant le local, relevés dans l'atlas de l'Apur (MAV, 11/12). */
   passants: number;
+  /** Le relevé du quartier (OpenStreetMap), fait d'un clic par l'agent (lot 2, 14/12). */
+  quartier: ReleveQuartier;
+  /** Imprimer la page « Le secteur » (une option, jamais d'office — MAV). */
+  secteur_page: boolean;
+  /** Chiffre d'affaires moyen d'un établissement de la même activité, et sa source. */
+  ca_secteur: number;
+  ca_secteur_source: string;
+  /** Établissements de la même activité autour du local, comptés dans le répertoire Sirene. */
+  sirene: { naf: string; rayon: number; n: number; ouverts12: number; le: string };
 }>;
 
 const objet = <T,>(v: unknown): T => (v && typeof v === "object" && !Array.isArray(v) ? (v as T) : ({} as T));

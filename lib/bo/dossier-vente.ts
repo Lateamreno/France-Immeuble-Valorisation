@@ -30,7 +30,9 @@ import { libelleBail, nomComposant, situationLot } from "@/lib/referentiels";
 import { ventilerHai } from "@/lib/bareme";
 import { prixSecteurPrincipal } from "./prix-secteur-principal";
 import { pagesDePlans, titrePlan } from "./plans";
-import { dossierCommerce } from "./dossier-commerce";
+import { dossierCommerce, estLocalCommercial } from "./dossier-commerce";
+import { emplacementCommerceDe } from "./lot-copro";
+import { releveDe, CADRE_QUARTIER } from "./quartier";
 import { mandatEnVigueur } from "@/lib/diffusion";
 
 /* Retours #461 et #465 : les destinations PRINCIPALES font la nature du bien ;
@@ -300,8 +302,14 @@ export function construireDossierVente(
       if (lat === undefined || lon === undefined) return null;
       const m = (z: number, pin: string, w: number, h: number) =>
         `/api/staticmap?lat=${lat}&lon=${lon}&z=${z}&w=${w}&h=${h}&pin=${pin}`;
-      return { region: m(5, "petit", 400, 460), quartier: m(15, "1", 560, 460) };
-    })() as { region: string; quartier: string } | null,
+      /* Un local commercial dont le quartier est relevé : un fond épuré, centré
+         sur le point du relevé, où le dossier pose ses propres pictos (lot 2). */
+      const q = estLocalCommercial(b) ? releveDe(emplacementCommerceDe(im).quartier) : undefined;
+      const commerce = q
+        ? `/api/staticmap?lat=${q.lat}&lon=${q.lon}&z=${CADRE_QUARTIER.z}&w=${CADRE_QUARTIER.w}&h=${CADRE_QUARTIER.h}&pin=0&epure=1`
+        : undefined;
+      return { region: m(5, "petit", 400, 460), quartier: m(15, "1", 560, 460), ...(commerce ? { commerce } : null) };
+    })() as { region: string; quartier: string; commerce?: string } | null,
     /* Posée par la page quand Google a refusé la carte (lib/bo/cartes.ts). */
     cartesErreur: undefined as string | undefined,
     poi: POI.map((p) => ({

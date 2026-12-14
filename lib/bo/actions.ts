@@ -1516,6 +1516,43 @@ export async function societeDuSiren(
   return { ok: true, societe };
 }
 
+/**
+ * Les établissements de la même activité autour d'un local, dans le
+ * répertoire Sirene (API Recherche d'entreprises, ouverte) — pour la page
+ * « Le secteur » (lot 2, 14/12) : combien il y en a dans le rayon, et combien
+ * ont ouvert depuis un an. Rien n'est enregistré : l'agent relit, puis
+ * enregistre l'écran.
+ */
+export async function etablissementsAutour(
+  lat: number, lon: number, naf: string, rayonM = 300,
+): Promise<{ ok: true; n: number; ouverts12: number } | { ok: false; erreur: string }> {
+  const code = (naf ?? "").trim().toUpperCase();
+  if (!/^\d{2}\.\d{2}[A-Z]$/.test(code)) return { ok: false, erreur: "Il faut le code NAF du locataire (ex. 56.10A)." };
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return { ok: false, erreur: "Adresse non géolocalisée." };
+  const ilYaUnAn = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
+  let n = 0, ouverts12 = 0;
+  for (let page = 1; page <= 4; page++) {
+    const url = `https://recherche-entreprises.api.gouv.fr/near_point?lat=${lat}&long=${lon}&radius=${rayonM / 1000}`
+      + `&activite_principale=${code}&per_page=25&page=${page}`;
+    const r = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    if (!r?.ok) return page === 1 ? { ok: false, erreur: "Le répertoire Sirene ne répond pas. Réessayez dans un instant." } : { ok: true, n, ouverts12 };
+    const d = (await r.json().catch(() => null)) as {
+      results?: { matching_etablissements?: { etat_administratif?: string; activite_principale?: string; date_creation?: string }[] }[];
+      total_pages?: number;
+    } | null;
+    for (const u of d?.results ?? []) {
+      for (const e of u.matching_etablissements ?? []) {
+        if (e.etat_administratif && e.etat_administratif !== "A") continue;
+        if (e.activite_principale && e.activite_principale !== code) continue;
+        n += 1;
+        if ((e.date_creation ?? "") >= ilYaUnAn) ouverts12 += 1;
+      }
+    }
+    if (!d?.total_pages || page >= d.total_pages) break;
+  }
+  return { ok: true, n, ouverts12 };
+}
+
 /* ---------- État technique (composants / travaux) ---------- */
 
 /** Année de construction + état général du bâti. */

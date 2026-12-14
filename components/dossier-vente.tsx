@@ -11,7 +11,7 @@ import { PICTOS_DEST } from "@/components/pictos-destination";
 import { group } from "@/lib/format";
 import { MENTIONS } from "@/lib/bo/textes-cible";
 import { PhotoDossier } from "@/components/photo-dossier";
-import { CouvertureCommerce, PageEtatBail, PageLocal, PageLocataire, RevenusCharges, RueCommerce } from "@/components/dossier-commerce";
+import { CarteQuartier, CouvertureCommerce, PageEtatBail, PageLocal, PageLocataire, PageSecteur, RevenusCharges, RueCommerce } from "@/components/dossier-commerce";
 
 const fr1 = (x?: number) => (x === undefined ? "n.c." : x.toFixed(1).replace(".", ","));
 const eur = (x?: number) => (x === undefined ? "n.c." : `${group(x)} €`);
@@ -272,7 +272,11 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
             direct, et de nulle part ailleurs. */}
         {/* Google refuse les cartes : la raison se lit à l'écran de l'agent ;
             le PDF remis au client, lui, n'imprime pas un message technique. */}
-        {!(d.cartesErreur && nu) && (
+        {/* Local commercial au quartier relevé : une seule carte, ses points
+            d'intérêt posés sur un fond Google épuré (lot 2, MAV, 14/12). */}
+        {d.commerce?.quartier && d.cartes?.commerce ? (
+          <CarteQuartier fond={d.cartes.commerce} points={d.commerce.quartier.points} legende={d.commerce.quartier.legende} />
+        ) : !(d.cartesErreur && nu) && (
         <div className={`dv-carte${d.cartes ? " duo" : ""}`}>
           {d.cartes ? (
             <>
@@ -302,7 +306,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
           </tbody>
         </table>
 
-        {d.commerce?.passants !== undefined ? <RueCommerce c={d.commerce} /> : (
+        {d.commerce?.rue.length ? <RueCommerce c={d.commerce} /> : (
         <div className="dv-ville">
           {/* Retour #409 : le titre dit ce que c'est, pas seulement le nom. */}
           <div className="dv-ville-t">Les principales données sur {d.ville}</div>
@@ -320,6 +324,9 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
         </div>
         )}
       </>} />
+
+      {/* La page « Le secteur », quand l'agent l'a cochée (lot 2). */}
+      {d.commerce?.secteur && <PageSecteur d={d} pied={pied} />}
 
       {/* -------------------------------------------- 4. État technique */}
       {/* Local commercial : la page « Le local » à sa place (MAV, 11-14/12). */}
