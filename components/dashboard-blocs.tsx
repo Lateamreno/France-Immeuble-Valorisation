@@ -170,6 +170,12 @@ export function Card({
     </div>
   );
 
+  const vueDeRue = (e: React.SyntheticEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    window.open(`/api/vue-de-rue?bien=${encodeURIComponent(c.id)}`, "_blank", "noopener,noreferrer");
+  };
+
   const top = (
     <>
         <Vignette c={c} />
@@ -177,8 +183,12 @@ export function Card({
           <div className="krow1">
             {/* Le département entre parenthèses, en texte, comme avant la
                 carte du 26/10 (MAV, 27/10 : pas de pastille). */}
-            <span className="kt" title={c.adresseComplete || c.ville}>{c.villeNom ?? c.ville}</span>
-            {c.dpt && <span className="kt kt-dpt">({c.dpt})</span>}
+            {/* Retour #670 (MAV, 11/12) : un clic sur l'adresse ouvre Street
+                View, tourné vers la façade ; le reste de la carte ouvre la fiche. */}
+            <span className="kt kt-rue" role="link" tabIndex={0}
+              title={`Street View : ${c.adresseComplete || c.ville}`}
+              onClick={vueDeRue} onKeyDown={(e) => { if (e.key === "Enter") vueDeRue(e); }}>{c.villeNom ?? c.ville}</span>
+            {c.dpt && <span className="kt kt-dpt kt-rue" onClick={vueDeRue} title={`Street View : ${c.adresseComplete || c.ville}`}>({c.dpt})</span>}
             {c.pastille && <span className={`kpast ${c.pastille.ton ?? ""}`} title={c.pastille.texte}>{c.pastille.texte}</span>}
           </div>
           {/* Un lot vendu à part : dix cartes à la même adresse ne se
@@ -264,10 +274,10 @@ export function Card({
                   <span className={`ar act${note ? " on" : ""}`} role="button" tabIndex={0}
                     title={note ? "Replier l'historique" : "Voir tout l'historique du suivi"}
                     onClick={basculer(setNote, note)} onKeyDown={touche(setNote, note)}>
-                    ▾
+                    <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
                   </span>
                 ) : (
-                  <span className="ar">▾</span>
+                  <span className="ar"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg></span>
                 )}
               </span>
               <span className="d">{c.wait.to}</span>
@@ -306,6 +316,22 @@ export function Card({
             </div>
           ) : (
             <div className="krow2"><span className="knote vide">Pas encore de suivi</span></div>
+          )}
+
+          {/* Retour #671 (MAV, 11/12) : l'historique s'ouvre juste sous la ligne
+              qui l'ouvre, plus au pied de la carte. Il est dans le lien de la
+              carte : un clic dedans ne doit pas ouvrir la fiche. */}
+          {hist && ((histComplet ?? c.historique)?.length ?? 0) > 0 && (
+            <div className="khist dedans" onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+              {histCharge && !histComplet && <div className="l"><span className="d">Chargement de tout l&apos;historique…</span></div>}
+              {(histComplet ?? c.historique ?? []).map((h, i) => (
+                <div className="l" key={i}>
+                  <span className="d">{h.date}</span>
+                  <span className="m">{h.motif}</span>
+                  <span>{h.note}</span>
+                </div>
+              ))}
+            </div>
           )}
 
           {/* Victoire Vauclair (MAV, 04/12) : confiée, ou rendue avec l'alerte. */}
@@ -484,18 +510,6 @@ export function Card({
         )}
       </div>
 
-      {hist && ((histComplet ?? c.historique)?.length ?? 0) > 0 && (
-        <div className="khist">
-          {histCharge && !histComplet && <div className="l"><span className="d">Chargement de tout l&apos;historique…</span></div>}
-          {(histComplet ?? c.historique ?? []).map((h, i) => (
-            <div className="l" key={i}>
-              <span className="d">{h.date}</span>
-              <span className="m">{h.motif}</span>
-              <span>{h.note}</span>
-            </div>
-          ))}
-        </div>
-      )}
 
       {moyen && (
         <ModaleMoyenContact onAnnuler={() => setMoyen(false)} onConfirmer={confirmerMoyen} />

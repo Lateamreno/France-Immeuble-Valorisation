@@ -10428,3 +10428,20 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 .qc-opt input { margin-right: 6px; }
 .qc-opt .mhint { font-weight: 400; }
 .qc-sir { font-size: 13px; }
+
+/* Retour #670 : l'adresse d'une carte ouvre Street View. */
+.krow1 .kt-rue { cursor: pointer; }
+.krow1 .kt-rue:hover { color: var(--gold-deep, #8a6a2e); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Retour #671 (MAV, 11/12) : des flèches qui se voient, et l'historique sous
+   la ligne qui l'ouvre. */
+.kchev { color: var(--slate); padding: 2px 4px; border-radius: 4px; }
+.kchev:hover { background: rgba(0, 0, 0, .06); }
+.kchev svg { width: 17px; height: 17px; stroke-width: 2.8; }
+.kwait .mid .ar { top: 1px; width: 20px; height: 20px; padding: 0; display: flex; align-items: center; justify-content: center;
+  background: #fff; border: 1.6px solid currentColor; border-radius: 50%; font-size: 0; }
+.kwait .mid .ar svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.kwait .mid .ar.act { top: 1px; padding: 0; }
+.kwait .mid .ar.act:hover { background: #fff3f3; }
+.kwait.soon .mid .ar.act:hover { background: #fbf6ea; }
+.khist.dedans { margin: 6px 0 2px; border: 1px solid var(--line-lt); border-radius: 6px; cursor: default; max-height: 260px; }

@@ -618,3 +618,7 @@ body:has(.dv.nu) .fadd, body:has(.dv.nu) .fchip { display: none; }
 .dc-t-ic.plein { stroke: none; }
 .dc-sources { margin: 5mm 8mm 0; font-size: 8pt; color: var(--dv-gris); line-height: 1.45; }
 .dc-sources p { margin: 0 0 1mm; }
+
+/* Retour #672 (MAV, 11/12) : une ligne de l'état locatif ne passe jamais sur
+   deux lignes. */
+.dv-tab.lots th, .dv-tab.lots td { white-space: nowrap; }

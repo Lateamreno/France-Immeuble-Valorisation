@@ -868,10 +868,13 @@ export function EcranPropositionsBien({ immeubleId, libelle, prix, resume, court
        retour, quel qu'en soit le canal, passe en tête ; les autres gardent
        leur ordre. */
     /* Une réponse par e-mail encore à traiter compte aussi (12/11). */
+    /* Retour #673 (MAV, 11/12) : « dès qu'on visite on devrait apparaître
+       dans les premiers comme si on avait rempli un retour » — la visite (ou
+       l'offre) compte comme un retour. */
     const cle = (p: PropositionLigne) => {
       const r = nouveaux.get(p.id)?.[0]?.recuLe;
-      const x = p.retourLe ?? p.noteLe ?? "";
-      return r && r > x ? r : x;
+      const x = [p.retourLe ?? p.noteLe ?? "", p.suiteLe ?? "", r ?? ""].reduce((a, b) => (b > a ? b : a), "");
+      return x;
     };
     return [...liste].sort((a, b) => cle(b).localeCompare(cle(a)));
   }, [lignes, vue, q, tri, filtreRcs, seulementNouveaux, nouveaux]);

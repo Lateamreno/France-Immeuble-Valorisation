@@ -321,6 +321,21 @@ const parChamp = (type: string, champ: string, ids: unknown[], taille = 100) =>
     fetchAll(type, [{ key: champ, constraint_type: "in", value: lot }], taille).catch(() => []),
   );
 
+/**
+ * Le point d'un bien (son adresse géocodée) et son adresse en clair — pour
+ * ouvrir Street View d'un clic depuis une carte (retour #670).
+ */
+export async function pointDuBien(id: string): Promise<{ lat?: number; lng?: number; adresse: string }> {
+  const [adr, ims] = await Promise.all([
+    parChamp("adresse", "IMMEUBLE", [id]).catch(() => []),
+    parIds("immeuble", [id], 1, ["adresse_numero_rue", "adresse_rue", "adresse_zipcode", "adresse_ville"]).catch(() => []),
+  ]);
+  const g = adr[0]?.geo as { lat?: unknown; lng?: unknown } | undefined;
+  const im = ims[0] ?? {};
+  const adresse = [im.adresse_numero_rue, im.adresse_rue, im.adresse_zipcode, im.adresse_ville].filter(Boolean).join(" ").trim();
+  return typeof g?.lat === "number" && typeof g?.lng === "number" ? { lat: g.lat, lng: g.lng, adresse } : { adresse };
+}
+
 async function count(type: string, constraints?: Constraint[]) {
   const p = await bq(type, { constraints, limit: 1 });
   return p.remaining + p.results.length;
@@ -2301,6 +2316,8 @@ export type PropositionLigne = {
   visite?: string;
   /** La visite à dire effectuée, ouverte d'un clic depuis la carte (#664). */
   visiteOuverte?: VisiteOuverte;
+  /** La date de la dernière visite ou offre, ISO : remonte la proposition (#673). */
+  suiteLe?: string;
   /* Retours #365 et #366 : la carte de la fiche contact porte ce que porte
      celle du BO — les recherches matchées, le dossier envoyé, la relance. */
   refusee: boolean;
@@ -2423,6 +2440,7 @@ export async function propositionsDuBien(immeubleId: string): Promise<Propositio
         offre: suites.get(cleSuite(String(p.ACHETEUR ?? ""), immeubleId))?.offre,
         visite: suites.get(cleSuite(String(p.ACHETEUR ?? ""), immeubleId))?.visite,
         visiteOuverte: suites.get(cleSuite(String(p.ACHETEUR ?? ""), immeubleId))?.visiteOuverte,
+        suiteLe: suites.get(cleSuite(String(p.ACHETEUR ?? ""), immeubleId))?.suiteLe,
         refusee: (st ?? "").startsWith("Refus"),
         refusLe: dmy(p.date_fin),
         stop: p.stop_relances_yn === true,

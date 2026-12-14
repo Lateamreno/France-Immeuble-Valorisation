@@ -42,10 +42,10 @@ test("offres et visites se rattachent par contact et par immeuble ; la plus réc
     ],
     "2026-11-23",
   );
-  assert.deepEqual(s.get(cleSuite("c1", "im1")), { offre: "Offre à 450 k€ le 18/11/26", visite: "Visite effectuée le 05/11/26" });
-  assert.deepEqual(s.get(cleSuite("c2", "im1")), { offre: "Offre à 450 k€ le 18/11/26" });
-  assert.deepEqual(s.get(cleSuite("c1", "im2")), { offre: "Offre à 900 k€ le 01/11/26" });
-  assert.deepEqual(s.get(cleSuite("c3", "im1")), { visite: "Visite prévue le 01/12/26" });
+  assert.deepEqual(s.get(cleSuite("c1", "im1")), { offre: "Offre à 450 k€ le 18/11/26", visite: "Visite effectuée le 05/11/26", suiteLe: "2026-11-18" });
+  assert.deepEqual(s.get(cleSuite("c2", "im1")), { offre: "Offre à 450 k€ le 18/11/26", suiteLe: "2026-11-18" });
+  assert.deepEqual(s.get(cleSuite("c1", "im2")), { offre: "Offre à 900 k€ le 01/11/26", suiteLe: "2026-11-01" });
+  assert.deepEqual(s.get(cleSuite("c3", "im1")), { visite: "Visite prévue le 01/12/26", suiteLe: "2026-12-01" });
   assert.equal(s.get(cleSuite("c9", "im1")), undefined);
 });
 
@@ -78,4 +78,14 @@ test("Retour #664 — la visite pas encore effectuée s'ouvre depuis la proposit
   assert.equal(s.get(cleSuite("c2", "im1"))?.visiteOuverte, undefined);
   // la plus récente, effectuée, l'emporte sur une ancienne restée en attente
   assert.equal(s.get(cleSuite("c3", "im1"))?.visiteOuverte, undefined);
+});
+
+test("#673 — une visite ou une offre fait remonter la proposition", () => {
+  const s = suitesDesPropositions(
+    [{ ACHETEURs: ["c2"], IMMEUBLEs: ["i1"], prix_hai: 400000, date: "2026-12-05", Statut: "En cours" }],
+    [{ _id: "v1", VISITEURs: ["c1"], IMMEUBLE: "i1", date: "2026-12-09T15:00:00", Statut: "Effectuée" }],
+    "2026-12-11",
+  );
+  assert.equal(s.get(cleSuite("c1", "i1"))?.suiteLe, "2026-12-09T15:00:00");
+  assert.equal(s.get(cleSuite("c2", "i1"))?.suiteLe, "2026-12-05");
 });

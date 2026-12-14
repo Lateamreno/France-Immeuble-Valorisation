@@ -437,7 +437,11 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
             au moins un lot la renseigne. */
         const colBail = d.lots.some((l) => nc(l.bail) !== "n.c.");
         const colEntree = d.lots.some((l) => !!l.entree);
-        const nbCols = 8 + (colBail ? 1 : 0) + (colEntree ? 1 : 0);
+        /* Retour #672 (MAV, 11/12) : la colonne « Si loué » (loyer de marché
+           d'un lot vide) ne sort que si elle dit autre chose que le loyer en
+           place ; le total donne alors les deux loyers par an. */
+        const colSiLoue = d.lots.some((l) => Math.round(l.potentiel) !== Math.round((l.loyer ?? 0) * 12));
+        const nbCols = 7 + (colSiLoue ? 1 : 0) + (colBail ? 1 : 0) + (colEntree ? 1 : 0);
         /* Autant de pages qu'il faut, pleines : 73 lots font trois pages de 23
            et une quatrième de 4 avec le total. Les pages équilibrées (19, 18,
            18, 18) laissaient un tiers de page vide partout — MAV (12/10) les
@@ -460,7 +464,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
               <th className="c">DPE</th><th className="c">Etat</th>
               {colBail && <th className="c">Bail</th>}
               {colEntree && <th className="c">Entrée</th>}
-              <th className="r">HC/mois</th><th className="r">HC/an*</th>
+              <th className="r">HC/mois</th>{colSiLoue && <th className="r">Si loué*</th>}
             </tr>
           </thead>
           <tbody>
@@ -485,7 +489,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
                 )}
                 {colEntree && <td className="c gris">{l.entree || "n.c."}</td>}
                 <td className="r">{l.loyer !== undefined ? `${group(l.loyer)} €` : "0 €"}</td>
-                <td className="r or">{group(l.potentiel)} <i>€/an</i></td>
+                {colSiLoue && <td className="r or">{group(Math.round(l.potentiel / 12))} €</td>}
               </tr>
             ))}
             {d.lots.length === 0 && (
@@ -502,16 +506,18 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
               <td className="c">{group(d.total.sol)} <i>m²</i></td>
               <td colSpan={1 + (colBail ? 1 : 0) + (colEntree ? 1 : 0)} />
               <td className="c tot">Total</td>
-              <td className="r">{group(d.total.loyerMois)} €</td>
-              <td className="r or">{group(d.total.potentiel)} <i>€/an</i></td>
+              <td className="r">{group(d.total.loyerAn)} <i>€/an</i></td>
+              {colSiLoue && <td className="r or">{group(d.total.potentiel)} <i>€/an</i></td>}
             </tr>
           </tfoot>
           )}
         </table>
         {/* Retour #464 : la règle du chiffre, dans les mots de MAV. */}
-        <p className="dv-note">
-          * Loyer actuel si le lot est loué, loyer du marché s&apos;il est vide.
-        </p>
+        {colSiLoue && (
+          <p className="dv-note">
+            * Loyer actuel si le lot est loué, loyer du marché s&apos;il est vide.
+          </p>
+        )}
       </>} />
           );
         });
