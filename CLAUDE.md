@@ -1512,10 +1512,16 @@ pur et testé, `components/dossier-commerce.tsx`) :
   **Saisie à l'état locatif** (revirement de MAV le 14/12 : « peut-être dans
   l'état locatif quand je mets les différents étages »), puis **« Composition
   de ce lot »** (MAV, 14/12 au soir : « 1 lot c'est un bail et je rajoute de
-  quoi il est composé ») : une ligne de l'état locatif = un bail ; le picto à
-  côté du type déplie **sous la ligne, en cascade décalée**, ses parties —
-  désignation, niveau, usage, relié, surface, coefficient, pondérée — **sans
-  destination** (celle du lot suffit). La première partie reprend la surface
+  quoi il est composé ») : une ligne de l'état locatif = un bail ; ses parties
+  s'affichent **en lignes du même tableau, décalées sous le lot** (MAV, 14/12 :
+  « que ça reste quasiment pareil, qu'on voie juste que c'est un sous-lot »,
+  `lignesParties`) — Étg = niveau, N° = **lots de copropriété de la partie**
+  (`lots_copro` : « 12, 13 », vide pour un sous-sol qui n'est pas un lot à
+  part), Type = désignation (l'usage réserve / vente s'en déduit, `usageDe`),
+  Au sol = surface, case du bail = coefficient, Carrez = pondérée — **sans
+  destination** (celle du lot suffit). Le picto à côté du type les plie et les
+  déplie ; **cocher un seul lot** fait paraître « Composition du lot » /
+  « Ajouter une partie » dans la barre ; « + » au bout de la dernière partie. La première partie reprend la surface
   déjà saisie à 100 % (`premierePartie`) ; un coefficient non tapé vaut celui
   de la Charte, 100 % sans niveau (`coefRetenu`). Dès qu'il y a une
   composition, la ligne prend **la somme des surfaces en « au sol »** (surface

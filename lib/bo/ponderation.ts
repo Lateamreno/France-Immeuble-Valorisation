@@ -114,7 +114,24 @@ export function niveauxEnClair(niveaux: string[]): string {
  * du dossier. Les lots de copropriété ne gardent que numéros et tantièmes.
  * ------------------------------------------------------------------------ */
 
-export type NiveauLot = LotPondere & { utilisation?: string };
+export type NiveauLot = LotPondere & {
+  utilisation?: string;
+  /** Les lots de copropriété que couvre cette partie (« 12 », « 12, 13 ») ;
+   *  vide quand la partie n'en est pas un (un sous-sol relié, par exemple). */
+  lots_copro?: string;
+};
+
+/**
+ * L'usage d'une partie se lit dans sa désignation (MAV, 14/12 : la ligne
+ * reste celle de l'état locatif, sans colonne de plus) : réserve, cave,
+ * parking, stockage, local technique → « réserves, annexes » ; le reste est
+ * ouvert au public.
+ */
+export function usageDe(designation?: string): Usage | undefined {
+  const d = (designation ?? "").trim();
+  if (!d) return undefined;
+  return /r[ée]serve|cave|parking|box|stock|annexe|technique|cellier|grenier|vestiaire/i.test(d) ? "reserve" : "vente";
+}
 
 const nombreOuRien = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 
@@ -130,8 +147,9 @@ export function niveauxDuLot(v: unknown): NiveauLot[] {
       surface: nombreOuRien(x.surface),
       ponderation: nombreOuRien(x.ponderation),
       utilisation: typeof x.utilisation === "string" && x.utilisation.trim() ? x.utilisation.trim() : undefined,
+      lots_copro: typeof x.lots_copro === "string" && x.lots_copro.trim() ? x.lots_copro.trim() : undefined,
     }))
-    .filter((x) => x.niveau || x.surface !== undefined || x.utilisation);
+    .filter((x) => x.niveau || x.surface !== undefined || x.utilisation || x.lots_copro);
 }
 
 /** Tous les niveaux saisis à l'état locatif, lignes Commerce comprises seulement. */

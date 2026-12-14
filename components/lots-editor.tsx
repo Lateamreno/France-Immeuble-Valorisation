@@ -41,8 +41,8 @@ import type { LoyerSecteur } from "@/lib/bo/loyer-secteur";
 import { usePredictionsLots } from "@/components/predictions-lots";
 import { mandatEnVigueur } from "@/lib/diffusion";
 import type { LotEvalue } from "@/lib/bo/etude-decoupe";
-import { CompositionLot, lireComposition, surfacesComposees } from "@/components/niveaux-lot";
-import { premierePartie } from "@/lib/bo/ponderation";
+import { lireComposition, surfacesComposees } from "@/components/niveaux-lot";
+import { coefPropose, premierePartie, surfacePonderee, usageDe, LIBELLE_NIVEAU, NIVEAUX, type NiveauLot } from "@/lib/bo/ponderation";
 import { niveauxDuLot } from "@/lib/bo/ponderation";
 
 /* Pictogrammes des pastilles de synthèse, comme dans le BO (retour #42). */
@@ -488,6 +488,22 @@ function CaseNombre({ value, onChange, onFocus, onBlur, placeholder }: {
       onChange={(e) => onChange(e.target.value)} />
   );
 }
+
+/** Le nombre d'une partie du lot : la saisie garde ce qui est tapé (« 64, »). */
+function PartieNombre({ valeur, onChange, placeholder, titre }: {
+  valeur?: number; onChange: (v: number | undefined) => void; placeholder?: string; titre?: string;
+}) {
+  return (
+    <input className="lcell num" inputMode="decimal" placeholder={placeholder} title={titre}
+      defaultValue={valeur !== undefined ? String(valeur).replace(".", ",") : ""}
+      onChange={(e) => {
+        const s = e.target.value;
+        const v = Number(s.replace(/\s/g, "").replace(",", "."));
+        onChange(s.trim() && Number.isFinite(v) ? v : undefined);
+      }} />
+  );
+}
+const SUGGESTIONS_PARTIE = ["Salle", "Boutique", "Réserve", "Sous-sol", "Cave", "Parking", "Bureau", "Mezzanine", "Cour", "Terrasse"];
 
 /* Les types de bail qui veulent dire « personne dedans ». */
 const BAIL_VIDE = new Set(["", "Vide", "n.c."]);
@@ -1714,6 +1730,101 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
     }
     setCompoVue((v) => ({ ...v, [r.id]: !ouverte }));
   };
+  /* MAV, 14/12 : un lot coché propose d'ajouter une partie à sa composition. */
+  const ajouterPartie = (r: Row) => {
+    const parties = lireComposition(r.niveaux);
+    const suite = parties.length
+      ? [...parties, {}]
+      : [premierePartie({ Destination: r.Destination, Type_lot: r.Type_lot, surface_sol: N(r.surface_sol), surface_carrez: N(r.surface_carrez) }), {}];
+    poserComposition(r, JSON.stringify(suite));
+    setCompoVue((v) => ({ ...v, [r.id]: true }));
+  };
+  /** Les parties d'un lot, en lignes du tableau, décalées sous lui (MAV, 14/12 :
+   *  « que ça reste quasiment pareil, qu'on voie juste que c'est un sous-lot »). */
+  const lignesParties = (r: Row) => {
+    const parties = lireComposition(r.niveaux);
+    const poser = (n: NiveauLot[]) => poserComposition(r, n.length ? JSON.stringify(n) : "");
+    const mettre = (i: number, p: Partial<NiveauLot>) => poser(parties.map((x, j) => {
+      if (j !== i) return x;
+      const y = { ...x, ...p };
+      /* L'usage se lit dans la désignation : pas de colonne de plus. */
+      if ("utilisation" in p) y.usage = usageDe(p.utilisation) ?? x.usage;
+      return y;
+    }));
+    const derniere = colonnes[colonnes.length - 1];
+    return parties.map((pt, i) => {
+      const k = `${r.id}-${i}-${parties.length}-${versionNp}`;
+      const prop = coefPropose(pt);
+      const pond = surfacePonderee(pt);
+      const cases = (c: ColKey): ReactNode => {
+        if (c === derniere) {
+          return (
+            <td key={c} className={cls(c, "lpart-act")}>
+              {i === parties.length - 1 && (
+                <button type="button" className="lpart-b" title="Ajouter une partie à ce lot" aria-label="Ajouter une partie"
+                  onClick={() => poser([...parties, {}])}>+</button>
+              )}
+              <button type="button" className="lpart-b" title="Retirer cette partie" aria-label="Retirer cette partie"
+                onClick={() => poser(parties.filter((_, j) => j !== i))}>✕</button>
+            </td>
+          );
+        }
+        switch (c) {
+          case "etg":
+            return (
+              <td key={c} className={cls(c)}>
+                <select className="lcell" aria-label="Niveau" title={pt.niveau ? LIBELLE_NIVEAU[pt.niveau as keyof typeof LIBELLE_NIVEAU] : "Niveau"}
+                  value={pt.niveau ?? ""} onChange={(e) => mettre(i, { niveau: e.target.value || undefined })}>
+                  <option value="" />{[...NIVEAUX].reverse().map((x) => <option key={x} value={x}>{x}</option>)}
+                </select>
+              </td>
+            );
+          case "num":
+            return (
+              <td key={c} className={cls(c)}>
+                <input key={k} className="lcell" aria-label="Lots de copropriété" placeholder="copro"
+                  title="N° du ou des lots de copropriété de cette partie (« 12, 13 »), vide si ce n'en est pas un"
+                  defaultValue={pt.lots_copro ?? ""} onChange={(e) => mettre(i, { lots_copro: e.target.value || undefined })} />
+              </td>
+            );
+          case "dest":
+            return <td key={c} className={cls(c, "lpart-fl")} aria-hidden="true">↳</td>;
+          case "type":
+            return (
+              <td key={c} className={cls(c)}>
+                <input key={k} className="lcell" list="parties-lot" aria-label="Désignation" placeholder="Salle, réserve, cave…" title={pt.utilisation}
+                  defaultValue={pt.utilisation ?? ""} onChange={(e) => mettre(i, { utilisation: e.target.value || undefined })} />
+              </td>
+            );
+          case "carrez":
+            return <td key={c} className={cls(c, "na", "compose")} title="Surface pondérée de cette partie">{pond !== undefined ? fmtM2(pond) : "—"}<i>pond.</i></td>;
+          case "sol":
+            return (
+              <td key={c} className={cls(c, "na")}>
+                <PartieNombre key={k} valeur={pt.surface} onChange={(v) => mettre(i, { surface: v })} titre="Surface de cette partie" />
+                <i>m²</i>
+              </td>
+            );
+          case "bail":
+            return (
+              <td key={c} className={cls(c, "na", "lpart-coef")} title={prop?.raison ?? "Sans niveau : 100 %"}>
+                <i>coef.</i>
+                <PartieNombre key={k} valeur={pt.ponderation} placeholder={String(prop?.coef ?? 100)} onChange={(v) => mettre(i, { ponderation: v })} />
+                <i>%</i>
+              </td>
+            );
+          default:
+            return <td key={c} className={cls(c)} />;
+        }
+      };
+      return (
+        <tr key={k} className={`lpart${i === parties.length - 1 ? " fin" : ""}`}>
+          <td className="brd" />
+          {colonnes.map((c) => cases(c))}
+        </tr>
+      );
+    });
+  };
   const fmtM2 = (v: number) => v.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 
   /** La cellule d'une colonne pour une ligne. */
@@ -2151,17 +2262,8 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
                 <td className="brd"><input type="checkbox" checked={sel.has(r.id)} onChange={() => toggleSel(r.id)} /></td>
                 {colonnes.map((c) => marquer(c, r, cellule(c, r)))}
               </tr>
-              {/* La composition, en cascade sous le lot (MAV, 14/12). */}
-              {compoOuverte(r) && !compteAuLot(r.Destination) && (
-                <tr className="lcompo-ligne">
-                  <td className="brd" />
-                  <td colSpan={colonnes.length}>
-                    <CompositionLot key={`${r.id}-${versionNp}`} niveaux={r.niveaux}
-                      onChange={(v) => poserComposition(r, v)}
-                      onFermer={() => setCompoVue((x) => ({ ...x, [r.id]: false }))} />
-                  </td>
-                </tr>
-              )}
+              {/* La composition, en lignes décalées sous le lot (MAV, 14/12). */}
+              {compoOuverte(r) && !compteAuLot(r.Destination) && lignesParties(r)}
               </Fragment>
             ))}
             {visibles.length === 0 && (
@@ -2185,6 +2287,7 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
           )}
         </table>
         )}
+        <datalist id="parties-lot">{SUGGESTIONS_PARTIE.map((x) => <option key={x} value={x} />)}</datalist>
       </div>
 
       {/* Ce que l'import a lu (#261). Un import muet est le pire des deux
@@ -2229,6 +2332,19 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
         <button className="ltb lbl red" type="button" onClick={() => setASupprimer(true)} disabled={sel.size === 0 || pending}>
           <svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg> Supprimer
         </button>
+        {(() => {
+          /* Un seul lot coché (hors cave et parking) : ajouter une partie à sa composition. */
+          const coche = sel.size === 1 ? rows.find((r) => sel.has(r.id)) : undefined;
+          if (!coche || compteAuLot(coche.Destination)) return null;
+          const n = lireComposition(coche.niveaux).length;
+          return (
+            <button className="ltb lbl gold" type="button" onClick={() => ajouterPartie(coche)}
+              title="Ajouter une partie (salle, sous-sol, cave ou parking compris dans le même bail) à la composition de ce lot">
+              <svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5z" /><path d="M3 13l9 5 9-5" /></svg>
+              {n ? "Ajouter une partie" : "Composition du lot"}
+            </button>
+          );
+        })()}
         <span className="sp" style={{ flex: 1 }} />
         {/* Import et export au centre, comme au BO : la place de droite est
             celle d'Annuler et d'Enregistrer (#85). Retour #261 — la matrice

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { coefPropose, coefRetenu, premierePartie, surfacesDuLot, niveauxDesLots, niveauxEnClair, surfacePonderee, totauxPonderation } from "./ponderation.ts";
+import { coefPropose, coefRetenu, premierePartie, surfacesDuLot, usageDe, niveauxDuLot, niveauxDesLots, niveauxEnClair, surfacePonderee, totauxPonderation } from "./ponderation.ts";
 import { atoutsDuDossier } from "./atouts-local.ts";
 
 test("Coefficient proposé par niveau (Charte de l'expertise)", () => {
@@ -76,4 +76,15 @@ test("composition d'un lot : totale au sol, pondérée en Carrez", () => {
   ]);
   assert.deepEqual(s, { totale: 164.45, ponderee: 105.69 });
   assert.equal(surfacesDuLot([{ utilisation: "x" }]), null);
+});
+
+test("l'usage d'une partie se lit dans sa désignation", () => {
+  assert.equal(usageDe("Réserves"), "reserve");
+  assert.equal(usageDe("Cave n° 13"), "reserve");
+  assert.equal(usageDe("Salle de restaurant"), "vente");
+  assert.equal(usageDe(""), undefined);
+});
+
+test("une partie garde ses lots de copropriété, même sans surface", () => {
+  assert.deepEqual(niveauxDuLot([{ lots_copro: " 12, 13 " }, {}]), [{ niveau: undefined, usage: undefined, relie: undefined, surface: undefined, ponderation: undefined, utilisation: undefined, lots_copro: "12, 13" }]);
 });
