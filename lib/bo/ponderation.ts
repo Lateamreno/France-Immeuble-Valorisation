@@ -100,3 +100,38 @@ export function niveauxEnClair(niveaux: string[]): string {
   const t = niveaux.map(court);
   return t.length <= 1 ? t.join("") : `${t.slice(0, -1).join(", ")} et ${t[t.length - 1]}`;
 }
+
+/* --------------------------------------------------------------------------
+ * Les niveaux d'une ligne de l'état locatif (MAV, 14/12 : « il faut que je
+ * mette quelque part la surface pondérée […] peut-être dans l'état locatif
+ * quand je mets les différents étages »). Une ligne « Commerce » porte ses
+ * niveaux (`niveaux` sur `bo_lot`) ; c'est la source de la surface pondérée
+ * du dossier. Les lots de copropriété ne gardent que numéros et tantièmes.
+ * ------------------------------------------------------------------------ */
+
+export type NiveauLot = LotPondere & { utilisation?: string };
+
+const nombreOuRien = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+
+/** Lit `niveaux` tel que la base le rend, sans se fier à sa forme. */
+export function niveauxDuLot(v: unknown): NiveauLot[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter((x): x is Record<string, unknown> => !!x && typeof x === "object")
+    .map((x) => ({
+      niveau: typeof x.niveau === "string" ? x.niveau : undefined,
+      usage: typeof x.usage === "string" ? x.usage : undefined,
+      relie: x.relie === true ? true : undefined,
+      surface: nombreOuRien(x.surface),
+      ponderation: nombreOuRien(x.ponderation),
+      utilisation: typeof x.utilisation === "string" && x.utilisation.trim() ? x.utilisation.trim() : undefined,
+    }))
+    .filter((x) => x.niveau || x.surface !== undefined || x.utilisation);
+}
+
+/** Tous les niveaux saisis à l'état locatif, lignes Commerce comprises seulement. */
+export function niveauxDesLots(lots: Record<string, unknown>[]): NiveauLot[] {
+  return lots
+    .filter((l) => String(l.Destination ?? "") === "Commerce")
+    .flatMap((l) => niveauxDuLot(l.niveaux));
+}

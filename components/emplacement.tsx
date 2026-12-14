@@ -836,6 +836,7 @@ function ParcellesTab({ b }: { b: BienData }) {
      à ce remontage, et le témoin de `useMemoireServie` fait la part des
      choses : tant que personne n'a touché à une case, c'est la fiche qui la
      remplit ; dès qu'on écrit dedans, c'est la saisie qui prime. */
+  const copropriete = im.en_copropriete === true || im.en_copropriete === "true";
   const cleMem = `plu:${immeubleId}:`;
   const [zone, setZone] = useMemoireServie(`${cleMem}zone`, S(im.plu_zone));
   const [typeZone, setTypeZone] = useMemoireServie(`${cleMem}type`, S(im.plu_Type_zone));
@@ -1085,12 +1086,12 @@ function ParcellesTab({ b }: { b: BienData }) {
           {/* La façade sur rue se saisissait ici (#241). MAV, 20/11 : « ça ne
               sert à rien et ça nous rajoute une action » — retirée. */}
           {parcs.length === 0 && (
-            <div className="terr-box manque terr-vide">
+            <div className={`terr-box terr-vide${copropriete ? "" : " manque"}`}>
               Aucune parcelle. Remplissez-les automatiquement, ou ajoutez-les à la main.
             </div>
           )}
           {parcs.map((d) => (
-            <div key={d.id} className={`terr-box${d.ref.trim() ? "" : " manque"}`}>
+            <div key={d.id} className={`terr-box${d.ref.trim() || copropriete ? "" : " manque"}`}>
               <div className="terr-saisie">
                 <span className="ic">
                   <svg viewBox="0 0 24 24"><path d="M4 5h7v7H4zM13 12h7v7h-7zM4 12h7v7H4z" /></svg>
@@ -1119,10 +1120,21 @@ function ParcellesTab({ b }: { b: BienData }) {
             deux éléments — le titre puis l'image — seraient tombés dans deux
             cases distinctes, le titre à droite et l'image sous la parcelle. */}
         <div className="terr-col">
-          <PhotoParcelle immeubleId={immeubleId} source={S(im.ter_parcelle_img)} />
+          <PhotoParcelle immeubleId={immeubleId} source={S(im.ter_parcelle_img)} facultatif={copropriete} />
         </div>
       </div>
 
+      {/* MAV, 14/12 : « il y avait encore les infos sur le PLU alors que c'est
+          un lot de copro ». Un bien en copropriété ne vend pas de
+          constructibilité : ni la complétude ni le dossier ne réclament le PLU
+          (20/11), l'écran ne le montre plus non plus. Les parcelles restent :
+          elles situent l'immeuble. */}
+      {copropriete ? (
+        <p className="mhint" style={{ marginTop: 18 }}>
+          Bien en copropriété : pas de PLU à renseigner, le dossier ne l&apos;imprime pas.
+        </p>
+      ) : (
+        <>
       <div className="fsub-l" style={{ marginTop: 18 }}>
         <span className="fsub">Plan Local d&apos;Urbanisme (PLU)</span>
         <span className="sp" style={{ flex: 1 }} />
@@ -1183,6 +1195,8 @@ function ParcellesTab({ b }: { b: BienData }) {
       <LecturePluIa immeubleId={immeubleId} im={im} localise={lat !== undefined && lon !== undefined}
         actuel={{ zone, type: typeZone, hauteur, emprise }}
         onReprendre={(c) => { setZone(c.zone); setTypeZone(c.type); setHauteur(c.hauteur); setEmprise(c.emprise); }} />
+        </>
+      )}
       <BarreEnregistrer modifie={pluModifie || parcModifie} pending={pending} onEnregistrer={savePlu} onAnnuler={annulerPlu}
         brouillon={{
           fiche: immeubleId, ecran: "plu",
@@ -1202,7 +1216,8 @@ function ParcellesTab({ b }: { b: BienData }) {
 
 /** Plan de la parcelle entourée : dépôt puis affichage (champ BO
  *  `ter_parcelle_img`). La même image sert au dossier de vente. */
-function PhotoParcelle({ immeubleId, source }: { immeubleId: string; source: string }) {
+/** `facultatif` : un bien en copropriété ne l'exige pas (MAV, 14/12) — pas de cadre rouge. */
+function PhotoParcelle({ immeubleId, source, facultatif = false }: { immeubleId: string; source: string; facultatif?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [pending, start] = useTransition();
   const { confirmer, question } = useQuestion();
@@ -1268,7 +1283,7 @@ function PhotoParcelle({ immeubleId, source }: { immeubleId: string; source: str
            dossier : il doit se voir comme tel, pas comme une ligne de texte
            grise parmi d'autres. */
         <div
-          className="carte-drop terr-drop manque"
+          className={`carte-drop terr-drop ${facultatif ? "facultatif" : "manque"}`}
           onPaste={(e) => envoyer([...e.clipboardData.files][0])}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => { e.preventDefault(); envoyer(e.dataTransfer.files[0]); }}
@@ -1946,6 +1961,10 @@ export const ONGLETS_EMPLACEMENT = [
   { key: "secteur", label: "Prix du secteur" },
 ] as const;
 
+/** Un bien en copropriété n'a pas de PLU (MAV, 14/12) : son onglet ne dit que « Parcelles ». */
+export const libelleOngletEmplacement = (cle: string, libelle: string, im: Record<string, unknown>) =>
+  cle === "parcelles" && (im.en_copropriete === true || im.en_copropriete === "true") ? "Parcelles" : libelle;
+
 export function EmplacementTabs({ b, tab: pilote, onTab }: {
   b: BienData;
   /** Onglet piloté depuis le rail (retour #12) ; sinon état interne. */
@@ -1960,7 +1979,7 @@ export function EmplacementTabs({ b, tab: pilote, onTab }: {
       <div className="ftabs">
         {ONGLETS_EMPLACEMENT.map(({ key: k, label: l }) => (
           <button key={k} type="button" className={`ftab${tab === k ? " on" : ""}`} onClick={() => setTab(k)}>
-            <PictoOnglet nom={k} className="ftab-ic" />{l}
+            <PictoOnglet nom={k} className="ftab-ic" />{libelleOngletEmplacement(k, l, b.im)}
           </button>
         ))}
       </div>

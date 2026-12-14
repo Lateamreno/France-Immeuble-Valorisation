@@ -3271,6 +3271,12 @@ select.pr-in { cursor: pointer; }
 .terr-drop.manque span { font-size: 12px; color: var(--gray-lt); }
 .terr-drop.manque:hover { background: #fbe9e9; }
 .terr-drop.manque:hover .terr-ic { opacity: 1; transform: translateY(-2px) scale(1.06); }
+/* Bien en copropriété (MAV, 14/12) : le plan est facultatif, même zone en gris. */
+.terr-drop.facultatif { flex-direction: column; gap: 6px; min-height: 132px; border: 2px dashed var(--line); cursor: pointer; }
+.terr-drop.facultatif .terr-ic { width: 40px; height: 40px; fill: none; stroke: var(--gray-txt); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+.terr-drop.facultatif b { font-size: 13.5px; color: var(--gray-txt); }
+.terr-drop.facultatif span { font-size: 12px; color: var(--gray-lt); }
+.terr-drop.facultatif:hover { background: #f3f1ec; }
 
 .terr-photo { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .terr-photo img {
@@ -10071,13 +10077,9 @@ button.rep-bloc-h { width: 100%; border: 0; background: none; cursor: pointer; t
 .dos-loc span { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--slate); }
 .dos-loc i { font-style: normal; font-size: 12px; color: var(--gray-txt); }
 .lc-tab.lots { min-width: 0; }
-.lc-tab.lots td:nth-child(1) { width: 70px; }
+.lc-tab.lots td:nth-child(1) { width: 96px; }
 .lc-tab.lots td:nth-child(2) { width: auto; }
-.lc-tab.lots td:nth-child(3) { width: 165px; }
-.lc-tab.lots td:nth-child(4) { width: 175px; }
-.lc-tab.lots td:nth-child(5) { width: 56px; }
-.lc-tab.lots td:nth-child(2) input { min-width: 170px; }
-.lc-tab.lots td:nth-child(6), .lc-tab.lots td:nth-child(7), .lc-tab.lots td:nth-child(9) { width: 96px; }
+.lc-tab.lots td:nth-child(3) { width: 110px; }
 .lc-total { display: inline-flex; align-items: center; min-height: 34px; font-family: var(--font-title); font-size: 16px; font-weight: 700; color: var(--slate); font-variant-numeric: tabular-nums; }
 
 /* --- Portails d'annonces (Leboncoin, SeLoger) : texte et première photo --- */
@@ -10343,8 +10345,6 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 .khist .l .m:empty { display: none; }
 
 /* Local commercial (MAV, 11-14/12/26) : pondération, atouts, photo du locataire. */
-.lc-tab.lots td.c { text-align: center; }
-.lc-tab.lots select.min { min-width: 0; width: 100%; }
 .lc-calc { white-space: nowrap; color: var(--slate); font-variant-numeric: tabular-nums; }
 .lc-pond { margin: 8px 0 4px; font-size: 13px; color: var(--slate); }
 .lc-atouts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
@@ -10355,4 +10355,26 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 .lc-ph { padding: 0; border: 2px solid transparent; border-radius: 5px; background: none; cursor: pointer; }
 .lc-ph img { width: 74px; height: 52px; object-fit: cover; display: block; border-radius: 3px; }
 .lc-ph.on { border-color: var(--green, #3db327); }
-.lc-tab.lots { min-width: 860px; }
+
+/* Surfaces par niveau d'un commerce, sous l'état locatif (MAV, 14/12). */
+.np { display: grid; gap: 14px; margin: 16px 0 6px; }
+.np-bloc { border: 1px solid var(--line, #e3e0d8); border-radius: 10px; padding: 14px 16px; background: #fff; }
+.np-tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 18px; margin-bottom: 10px; }
+.np-tete > b { font-size: 14px; }
+.np-tete span { font-size: 13.5px; color: var(--gray-txt); }
+.np-tete span b { color: var(--slate, #1d1e22); }
+.np-w { overflow-x: auto; }
+.np-tab { width: 100%; border-collapse: collapse; min-width: 760px; }
+.np-tab th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--gray-txt); font-weight: 600; padding: 4px 6px; }
+.np-tab td { padding: 4px 6px; border-top: 1px solid var(--line, #eee); }
+.np-tab td.c, .np-tab th.c { text-align: center; }
+.np-tab td:nth-child(1) { width: 170px; }
+.np-tab td:nth-child(3) { width: 190px; }
+.np-tab td:nth-child(4) { width: 56px; }
+.np-tab td:nth-child(5), .np-tab td:nth-child(6) { width: 100px; }
+.np-tab td:nth-child(7) { width: 96px; }
+.np-tab td:nth-child(8) { width: 36px; }
+.np-tab select.min, .np-tab input.min { width: 100%; min-width: 0; }
+.np-tab input.n { text-align: right; }
+.np-calc { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.np .fadd { margin-top: 8px; }

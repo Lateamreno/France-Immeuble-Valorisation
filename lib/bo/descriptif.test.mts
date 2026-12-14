@@ -56,4 +56,16 @@ ok(!/immeuble/i.test(local), "un local seul ne parle pas d'immeuble");
 ok(local.startsWith("Un local commercial en copropriété situé à Paris."), "« Un local commercial en copropriété situé à Paris. »");
 ok(local.includes("Le local commercial est à 4 min à pied du métro"), "accès : « Le local commercial est… »");
 
+/* MAV, 14/12 : le descriptif d'un local prend la surface totale et la pondérée, saisies par niveau à l'état locatif. */
+const localNiv = descriptifAuto({
+  im: { adresse_ville: "Paris", adresse_zipcode: "75018", en_copropriete: true },
+  lots: [{ ...lot("Commerce", "Commerce", 92, 4829, "3/6/9"), niveaux: [
+    { niveau: "RDC", usage: "vente", surface: 92 }, { niveau: "R-1", usage: "reserve", relie: true, surface: 64.45 },
+  ] }],
+  parcelles: [],
+});
+console.log(localNiv, "\n");
+ok(localNiv.includes("Le local commercial offre une surface totale d'environ 156 m², sur rez-de-chaussée et sous-sol, soit environ 105 m² pondérés."), "surface totale et pondérée");
+ok(!localNiv.includes("comporte"), "plus la phrase de la Carrez");
+
 if (ko) { console.log(`\n${ko} échec(s)`); process.exit(1); }

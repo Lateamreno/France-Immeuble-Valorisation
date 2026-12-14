@@ -41,6 +41,8 @@ import type { LoyerSecteur } from "@/lib/bo/loyer-secteur";
 import { usePredictionsLots } from "@/components/predictions-lots";
 import { mandatEnVigueur } from "@/lib/diffusion";
 import type { LotEvalue } from "@/lib/bo/etude-decoupe";
+import { SurfacesParNiveau } from "@/components/niveaux-lot";
+import { niveauxDuLot } from "@/lib/bo/ponderation";
 
 /* Pictogrammes des pastilles de synthèse, comme dans le BO (retour #42). */
 const IC = {
@@ -384,6 +386,9 @@ type Row = {
   charges: string;
   /** Bail ferme : sa durée ferme en années (MAV, 04/12 : « Ferme 12 ans »). */
   duree_ferme: string;
+  /** Surfaces par niveau d'une ligne Commerce, en JSON (MAV, 14/12) : la
+   *  source de la surface pondérée du dossier. Vide sinon. */
+  niveaux: string;
   /** #171 — l'autre lot avec lequel celui-ci est loué, sous un loyer unique. */
   lot_rattache: string;
   Etat: string; Type_dpe: string; renov_year: string;
@@ -526,6 +531,7 @@ function toRow(
        part en base au prochain enregistrement de la ligne. */
     Type_bail: (N(S(l.loyer)) ?? 0) > 0 && BAIL_VIDE.has(S(l.Type_bail)) ? "n.c." : S(l.Type_bail),
     loyer: S(l.loyer), loyer_max: S(l.loyer_max), charges: S(l.charges), duree_ferme: S(l.duree_ferme),
+    niveaux: Array.isArray(l.niveaux) && l.niveaux.length ? JSON.stringify(l.niveaux) : "",
     lot_rattache: S(l.lot_rattache),
     Etat: S(l.Etat), Type_dpe: S(l.Type_dpe), renov_year: S(l.renov_year),
     commentaire: S(l.commentaire),
@@ -564,6 +570,15 @@ function toRow(
  * ne dit ni une valeur ni un effacement, mieux vaut ne rien toucher.
  */
 const txt = (s: string) => (s.trim() === "" ? null : s);
+/** Les niveaux saisis, relus comme la base les rendra ; `null` s'il n'en reste aucun. */
+const lireNiveaux = (json: string) => {
+  try {
+    const n = niveauxDuLot(JSON.parse(json));
+    return n.length ? n : null;
+  } catch {
+    return null;
+  }
+};
 const nb = (s: string) => (s.trim() === "" ? null : N(s));
 
 /** Ce que la fenêtre du retour #254 a recueilli, prêt pour `setLotTravaux`. */
@@ -593,6 +608,9 @@ function toPatch(r: Row, avecOrdre = false): LotPatch {
     charges: nb(r.charges),
     /* La durée ferme ne survit pas au type de bail : elle n'a de sens que pour un bail ferme. */
     duree_ferme: r.Type_bail === "Ferme" ? nb(r.duree_ferme) : null,
+    /* Les niveaux n'ont de sens que pour un commerce : un lot qui change de
+       destination les perd. */
+    niveaux: r.Destination === "Commerce" && r.niveaux ? lireNiveaux(r.niveaux) : null,
     Etat: txt(r.Etat),
     Type_dpe: txt(r.Type_dpe),
     renov_year: nb(r.renov_year),
@@ -940,6 +958,9 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
   }, [touches, rows]);
 
   const [pending, start] = useTransition();
+  /* Les cases des surfaces par niveau gardent ce qu'on tape : Annuler ou une
+     saisie reprise les remonte pour qu'elles relisent la ligne. */
+  const [versionNp, setVersionNp] = useState(0);
   /* Retour #584 : tant que des lignes attendent « Enregistrer », la fiche ne
      remonte pas l'éditeur (une note enregistrée ailleurs les aurait effacées). */
   useSaisieOuverte(dirty.size > 0 || pending);
@@ -949,7 +970,7 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
   const { reprise, oublier } = useBrouillonEcran<Row[]>({
     fiche: immeubleId, ecran: "locatif",
     etat: rows, base: enregistre.current,
-    restaurer: (v) => { setRows(v); setDirty(new Set(v.map((r) => r.id))); },
+    restaurer: (v) => { setRows(v); setDirty(new Set(v.map((r) => r.id))); setVersionNp((x) => x + 1); },
   }, dirty.size > 0);
   const [destOff, setDestOff] = useState<Set<string>>(new Set());
 
@@ -1154,7 +1175,7 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
        Carrez, potentiel = actuel, et « n.c. » plutôt que « Vide » dès qu'il y
        a un loyer. */
     Destination: dest, Type_lot: type, surface_carrez: surface, surface_sol: surface,
-    Type_bail: (N(loyer) ?? 0) > 0 ? "n.c." : "Vide", loyer, loyer_max: loyer, charges: "", duree_ferme: "", lot_rattache: "", Etat: "n.c.", Type_dpe: "n.c.",
+    Type_bail: (N(loyer) ?? 0) > 0 ? "n.c." : "Vide", loyer, loyer_max: loyer, charges: "", duree_ferme: "", niveaux: "", lot_rattache: "", Etat: "n.c.", Type_dpe: "n.c.",
     renov_year: "", commentaire: "", prix_retenu: "", tantiemes: "", vente_avec: "",
     ...VIDE_BAIL_LOC,
   });
@@ -1312,6 +1333,7 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
   /* Annuler (#85) : on revient à la dernière version enregistrée, les lots
      créés et pas encore validés disparaissent. */
   const annuler = () => {
+    setVersionNp((v) => v + 1);
     oublier();
     setProposes(new Map());
     setRows(enregistre.current);
@@ -1464,7 +1486,7 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
   const nouvelleLigne = (id: string, m: Partial<Row>): Row => ({
     id, isNew: true, ordre: 0, travaux: "", travaux_objet: "", travaux_urgence: "",
     batiment: "", etage: "", numero: "", Type_lot: "", surface_carrez: "", surface_sol: "",
-    loyer: "", loyer_max: "", charges: "", duree_ferme: "", lot_rattache: "", renov_year: "", commentaire: "", prix_retenu: "", tantiemes: "", vente_avec: "",
+    loyer: "", loyer_max: "", charges: "", duree_ferme: "", niveaux: "", lot_rattache: "", renov_year: "", commentaire: "", prix_retenu: "", tantiemes: "", vente_avec: "",
     ...VIDE_BAIL_LOC,
     ...m,
     Destination: m.Destination || "Logement", Type_bail: m.Type_bail || "Vide",
@@ -2103,6 +2125,15 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
         </table>
         )}
       </div>
+
+      {/* MAV, 14/12 : la surface pondérée se saisit ici, niveau par niveau,
+          sous le tableau, pour chaque ligne « Commerce ». */}
+      <SurfacesParNiveau key={versionNp}
+        lignes={rows.filter((r) => r.Destination === "Commerce").map((r) => ({
+          id: r.id, niveaux: r.niveaux,
+          libelle: [r.numero ? `lot ${r.numero}` : "", r.Type_lot || "commerce"].filter(Boolean).join(", "),
+        }))}
+        onChange={(id, v) => edit(id, "niveaux", v)} />
 
       {/* Ce que l'import a lu (#261). Un import muet est le pire des deux
           mondes : ou bien il n'a rien lu et l'agent le découvre en cherchant

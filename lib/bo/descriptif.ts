@@ -26,6 +26,7 @@
  */
 
 import { descriptifLegal } from "../mandat";
+import { niveauxDesLots, niveauxEnClair, totauxPonderation, type LotPondere } from "./ponderation";
 
 const S = (v: unknown) => (v === undefined || v === null ? "" : String(v));
 const N = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
@@ -111,6 +112,23 @@ function enBienSeul(texte: string, b: SourceDescriptif): string {
   if (!copro) return texte;
   const commerce = b.lots.some((l) => /commerce/i.test(S(l.Destination ?? l.destination ?? l.Type)));
   const nom = commerce ? "local commercial" : "bien";
+  /* MAV, 14/12 : « tu prends dans le descriptif la surface totale et la
+     pondérée ». La phrase « comporte 1 lot pour une surface utile… » lisait la
+     Carrez de l'état locatif (92 m² à Damrémont pour 156 m² en tout) : pour un
+     local, elle laisse place aux surfaces par niveau quand elles sont saisies. */
+  if (commerce) {
+    texte = texte.replace(/vendu occupé : l'ensemble des lots est loué \(([^)]*)\)/, (_, b) => `vendu loué (bail ${b.toLowerCase()})`);
+    const niv = niveauxDesLots(b.lots);
+    const copro = (b.im.copro as { lots?: LotPondere[] } | undefined)?.lots ?? [];
+    const tp = totauxPonderation(niv.some((n) => n.surface) ? niv : copro);
+    if (tp) {
+      const env = (v: number) => Math.round(v).toLocaleString("fr-FR");
+      const ou = tp.niveaux.length > 1 ? `, sur ${niveauxEnClair(tp.niveaux).replace("RDC", "rez-de-chaussée")}` : tp.niveaux[0] === "RDC" ? ", en rez-de-chaussée" : "";
+      const phrase = `Le local commercial offre une surface totale d'environ ${env(tp.surface)} m²${ou}`
+        + (tp.ponderee !== undefined ? `, soit environ ${env(tp.ponderee)} m² pondérés.` : ".");
+      texte = texte.replace(/L'immeuble comporte [^\n]*?\.(?= |\n|$)/, phrase);
+    }
+  }
   return texte
     /* « Un immeuble de rapport commercial situé… » : la nature redirait le nom. */
     .replace(/Un immeuble de rapport(?: [a-zéè-]+)?(?= situé|[,.])/g, commerce ? "Un local commercial en copropriété" : "Un bien en copropriété")

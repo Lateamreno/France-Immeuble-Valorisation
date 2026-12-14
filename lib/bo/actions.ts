@@ -5,6 +5,7 @@
 import { colonneApres } from "./colonnes";
 import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { ecrireExclusions, lireExclusions } from "@/lib/bo/exclusions";
+import type { NiveauLot } from "@/lib/bo/ponderation";
 import { after } from "next/server";
 import {
   filtreMots, getAgentFiche, getBien, getEstimation, getPrixSecteur, motsRecherche,
@@ -606,6 +607,8 @@ export type LotPatch = Partial<{
   charges: number | null;
   /** Bail ferme : sa durée ferme, en années (MAV, 04/12 : « Ferme 12 ans »). */
   duree_ferme: number | null;
+  /** Surfaces par niveau d'une ligne Commerce (MAV, 14/12). */
+  niveaux: NiveauLot[] | null;
   Etat: string | null;
   Type_dpe: string | null;
   renov_year: number | null;
