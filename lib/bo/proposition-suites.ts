@@ -25,6 +25,9 @@ export type Suites = {
   /** La visite pas encore marquée effectuée ni annulée : la carte l'ouvre d'un
    *  clic pour la dire effectuée, avec son retour (MAV, 09/12, retour #664). */
   visiteOuverte?: VisiteOuverte;
+  /** La date de la dernière visite ou offre (ISO) : elle fait remonter la
+   *  proposition en tête, comme un retour écrit (MAV, 11/12, retour #673). */
+  suiteLe?: string;
 };
 
 export type VisiteOuverte = { id: string; immeubleId: string; date?: string };
@@ -110,8 +113,15 @@ export function suitesDesPropositions(offres: Doc[], visites: Doc[], aujourdhui?
   const parDate = (a: Doc, b: Doc) =>
     String(a.date ?? a["Created Date"] ?? "").localeCompare(String(b.date ?? b["Created Date"] ?? ""));
   // Du plus ancien au plus récent : le dernier écrit gagne.
+  const quand = (d: Doc) => texte(d.date) ?? texte(d["Created Date"]);
+  const plusTard = (cle: string, le?: string) => {
+    if (le && le > (out.get(cle)?.suiteLe ?? "")) poser(cle, "suiteLe", le);
+  };
   for (const o of [...offres].sort(parDate)) {
-    for (const c of liste(o.ACHETEURs)) for (const im of liste(o.IMMEUBLEs)) poser(cleSuite(c, im), "offre", mentionOffre(o));
+    for (const c of liste(o.ACHETEURs)) for (const im of liste(o.IMMEUBLEs)) {
+      poser(cleSuite(c, im), "offre", mentionOffre(o));
+      plusTard(cleSuite(c, im), quand(o));
+    }
   }
   for (const v of [...visites].sort(parDate)) {
     const m = mentionVisite(v, aujourdhui);
@@ -122,8 +132,10 @@ export function suitesDesPropositions(offres: Doc[], visites: Doc[], aujourdhui?
       const avant: Suites = { ...out.get(cle) };
       delete avant.visiteOuverte;
       const id = texte(v._id);
+      const le = quand(v);
       out.set(cle, {
         ...avant,
+        ...(le && le > (avant.suiteLe ?? "") ? { suiteLe: le } : {}),
         visite: m,
         ...(effectuee || !id ? {} : { visiteOuverte: { id, immeubleId: im, ...(texte(v.date) ? { date: texte(v.date) } : {}) } }),
       });

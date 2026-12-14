@@ -27,6 +27,7 @@ import { descriptifRetenu } from "./descriptif";
 import { selectionDossier } from "./photos-dossier";
 import { etagesDepuisLots } from "./etages";
 import { libelleBail, nomComposant, situationLot } from "@/lib/referentiels";
+import { etatCourt } from "./etat-lot";
 import { ventilerHai } from "@/lib/bareme";
 import { prixSecteurPrincipal } from "./prix-secteur-principal";
 import { pagesDePlans, titrePlan } from "./plans";
@@ -56,6 +57,7 @@ function libelleAnnexes(dests: string[]): string {
  *  (12/10) : « il faut que ça passe à 23 lignes par page, je pense qu'il y a
  *  la place » — les pages se remplissent, le reste va sur la dernière. */
 export const LOTS_PAR_PAGE = 23;
+
 
 const S = (v: unknown) => (v === undefined || v === null ? "" : String(v));
 const N = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
@@ -388,12 +390,18 @@ export function construireDossierVente(
       carrez: N(l.surface_carrez),
       sol: N(l.surface_sol),
       dpe: S(l.Type_dpe),
-      etat: S(l.Etat),
+      /* Retour #672 (MAV, 11/12) : « Bon », pas « Bon état » — une ligne de
+         l'état locatif ne passe jamais sur deux lignes. */
+      etat: etatCourt(S(l.Etat)),
       /* Même déduction que dans le tableau des lots (#171) : un lot qui
          encaisse un loyer n'est pas « Vide », même si le type de bail n'a pas
          encore été choisi. Le dossier ne doit pas annoncer un lot libre à un
          acheteur alors qu'il est loué. */
-      bail: (N(l.loyer) ?? 0) > 0 && ["", "Vide"].includes(S(l.Type_bail)) ? "n.c." : libelleBail(S(l.Type_bail), l.duree_ferme),
+      bail: (N(l.loyer) ?? 0) > 0 && ["", "Vide"].includes(S(l.Type_bail)) ? "n.c."
+        /* « Rattaché à un lot » tenait sur deux lignes : « Avec lot 3 », comme à l'état locatif (#631). */
+        : situationLot(l.Type_bail) === "rattache"
+          ? (() => { const cible = lots.find((x) => String(x._id) === S(l.lot_rattache)); return cible && N(cible.numero) !== undefined ? `Avec lot ${N(cible.numero)}` : "Rattaché"; })()
+          : libelleBail(S(l.Type_bail), l.duree_ferme),
       entree: bailDebut(b, String(l._id)),
       loyer: N(l.loyer),
       /* Retour #464 — MAV : « potentiel = loyer actuel si loué, ou loyer du
@@ -407,6 +415,7 @@ export function construireDossierVente(
     total: {
       carrez: surface, sol: surfaceSol,
       loyerMois: Math.round(loyers / 12),
+      loyerAn: Math.round(loyers),
       potentiel: lots.reduce((s, l) =>
         s + ((N(l.loyer) ?? 0) > 0 ? N(l.loyer)! * 12 : situationLot(l.Type_bail) === "rattache" ? 0 : (N(l.loyer_max) ?? 0) * 12), 0),
     },

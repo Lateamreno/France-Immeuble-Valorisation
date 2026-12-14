@@ -1356,6 +1356,23 @@ les suivis du bien, notes entières, dans un cadre qui défile. La carte ne
 porte que les six derniers, coupés ; le reste se lit au clic
 (`historiqueDuBien`, `lib/bo/historique-actions.ts`).
 
+**Quatre retours du 11/12 (#670 à #673), livrés le 14/12.**
+- #670 : sur une carte du tableau de bord, un clic sur la ville ouvre
+  **Street View** tourné vers la façade (`/api/vue-de-rue?bien=`, point de
+  l'adresse, prise de vue la plus proche par l'appel « metadata » gratuit,
+  cap calculé : `lib/bo/vue-de-rue.ts`, pur, testé) ; repli sur Google Maps.
+- #671 : l'historique d'une carte s'ouvre **sous la ligne de suivi** qui
+  l'ouvre, plus au pied de la carte ; flèches plus grandes, celle de la
+  frise d'attente dans un rond.
+- #672 : l'état locatif du dossier tient **sur une ligne** par lot
+  (`nowrap`) ; « Bon » au lieu de « Bon état » (`etatCourt`,
+  `lib/bo/etat-lot.ts`) ; « Avec lot 6 » au lieu de « Rattaché à un lot » ;
+  la colonne « Si loué* » (loyer de marché d'un lot vide) ne sort que si elle
+  diffère du loyer en place, et le total donne alors les deux loyers **par
+  an** ; sinon une seule colonne HC/mois, total en €/an.
+- #673 : une **visite ou une offre** fait remonter la proposition en tête,
+  comme un retour écrit (`suiteLe`, `lib/bo/proposition-suites.ts`).
+
 **Le capital d'une société au mandat s'écrit avec ses milliers espacés**
 (#669, MAV, 10/12) : « 66 425 », société mandante et société représentante
 (`milliers`, `components/mandat-fiche.tsx`) ; la saisie ôte les espaces.
