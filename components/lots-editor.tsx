@@ -12,7 +12,7 @@
 // locataire ; la vue choisie dit seulement quelles colonnes on regarde, et
 // une seule barre enregistre tout.
 import {
-  cloneElement, isValidElement, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition,
+  Fragment, cloneElement, isValidElement, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition,
   type ReactElement, type ReactNode,
 } from "react";
 import type { BienData } from "@/lib/bubble/server";
@@ -41,7 +41,8 @@ import type { LoyerSecteur } from "@/lib/bo/loyer-secteur";
 import { usePredictionsLots } from "@/components/predictions-lots";
 import { mandatEnVigueur } from "@/lib/diffusion";
 import type { LotEvalue } from "@/lib/bo/etude-decoupe";
-import { SurfacesParNiveau } from "@/components/niveaux-lot";
+import { CompositionLot, lireComposition, surfacesComposees } from "@/components/niveaux-lot";
+import { premierePartie } from "@/lib/bo/ponderation";
 import { niveauxDuLot } from "@/lib/bo/ponderation";
 
 /* Pictogrammes des pastilles de synthèse, comme dans le BO (retour #42). */
@@ -608,9 +609,9 @@ function toPatch(r: Row, avecOrdre = false): LotPatch {
     charges: nb(r.charges),
     /* La durée ferme ne survit pas au type de bail : elle n'a de sens que pour un bail ferme. */
     duree_ferme: r.Type_bail === "Ferme" ? nb(r.duree_ferme) : null,
-    /* Les niveaux n'ont de sens que pour un commerce : un lot qui change de
-       destination les perd. */
-    niveaux: r.Destination === "Commerce" && r.niveaux ? lireNiveaux(r.niveaux) : null,
+    /* La composition du lot (MAV, 14/12) : toute destination, sauf une cave
+       ou un parking, qui se comptent au lot et n'ont rien à composer. */
+    niveaux: !compteAuLot(r.Destination) && r.niveaux ? lireNiveaux(r.niveaux) : null,
     Etat: txt(r.Etat),
     Type_dpe: txt(r.Type_dpe),
     renov_year: nb(r.renov_year),
@@ -961,6 +962,9 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
   /* Les cases des surfaces par niveau gardent ce qu'on tape : Annuler ou une
      saisie reprise les remonte pour qu'elles relisent la ligne. */
   const [versionNp, setVersionNp] = useState(0);
+  /* La composition d'un lot (MAV, 14/12) : dépliée d'office quand le lot en a
+     une ; l'agent la replie ou la déplie, rien n'est effacé. */
+  const [compoVue, setCompoVue] = useState<Record<string, boolean>>({});
   /* Retour #584 : tant que des lignes attendent « Enregistrer », la fiche ne
      remonte pas l'éditeur (une note enregistrée ailleurs les aurait effacées). */
   useSaisieOuverte(dirty.size > 0 || pending);
@@ -1685,6 +1689,27 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
     });
   };
 
+  /** La composition change : la ligne prend la surface totale (au sol) et la pondérée (Carrez). */
+  const poserComposition = (r: Row, json: string) => {
+    edit(r.id, "niveaux", json);
+    const s = surfacesComposees(json);
+    if (s) {
+      edit(r.id, "surface_sol", String(s.totale));
+      edit(r.id, "surface_carrez", String(s.ponderee));
+    }
+  };
+  const compoOuverte = (r: Row) => compoVue[r.id] ?? lireComposition(r.niveaux).length > 0;
+  const basculerCompo = (r: Row) => {
+    const ouverte = compoOuverte(r);
+    /* La première partie reprend la surface déjà saisie, à 100 % (MAV, 14/12). */
+    if (!ouverte && !lireComposition(r.niveaux).length) {
+      const p = premierePartie({ Destination: r.Destination, Type_lot: r.Type_lot, surface_sol: N(r.surface_sol), surface_carrez: N(r.surface_carrez) });
+      poserComposition(r, JSON.stringify([p, {}]));
+    }
+    setCompoVue((v) => ({ ...v, [r.id]: !ouverte }));
+  };
+  const fmtM2 = (v: number) => v.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+
   /** La cellule d'une colonne pour une ligne. */
   const cellule = (c: ColKey, r: Row) => {
     switch (c) {
@@ -1719,6 +1744,17 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
           <td key={c} className={cls(c)}>
             <CelluleTypologie valeur={r.Type_lot} destination={r.Destination}
               ajouts={b.typologies} onChange={(v) => edit(r.id, "Type_lot", v)} />
+            {!compteAuLot(r.Destination) && (() => {
+              const n = lireComposition(r.niveaux).length;
+              return (
+                <button type="button" className={`lcompo-btn${n ? " on" : ""}`}
+                  title={n ? `Composition de ce lot : ${n} partie${n > 1 ? "s" : ""}` : "Composition de ce lot : salle, sous-sol, cave ou parking compris dans le même bail"}
+                  aria-label="Composition de ce lot" onClick={() => basculerCompo(r)}>
+                  <svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5z" /><path d="M3 13l9 5 9-5" /></svg>
+                  {n > 0 && <b>{n}</b>}
+                </button>
+              );
+            })()}
           </td>
         );
       case "carrez":
@@ -1729,10 +1765,16 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
            l'immeuble. Retour #305 — « à la place de zéro sur ces types de
            lots on devrait pouvoir choisir NC » : « n.c. » est une réponse,
            un tiret se lit comme un oubli. */
-        return compteAuLot(r.Destination)
-          ? <td key={c} className={cls(c, "na", "sansm2")} title="Une cave ou un parking se compte au lot, pas au m² — surface Carrez sans objet">n.c.</td>
-          : nombre(c, r, "surface_carrez", "m²");
-      case "sol": return nombre(c, r, "surface_sol", "m²");
+        if (compteAuLot(r.Destination))
+          return <td key={c} className={cls(c, "na", "sansm2")} title="Une cave ou un parking se compte au lot, pas au m² — surface Carrez sans objet">n.c.</td>;
+        /* Un lot composé : la case Carrez porte la surface pondérée, calculée (MAV, 14/12). */
+        if (surfacesComposees(r.niveaux))
+          return <td key={c} className={cls(c, "na", "compose")} title="Surface pondérée, calculée depuis la composition du lot">{fmtM2(surfacesComposees(r.niveaux)!.ponderee)}<i>pond.</i></td>;
+        return nombre(c, r, "surface_carrez", "m²");
+      case "sol":
+        if (surfacesComposees(r.niveaux) && !compteAuLot(r.Destination))
+          return <td key={c} className={cls(c, "na", "compose")} title="Surface totale, somme de la composition du lot">{fmtM2(surfacesComposees(r.niveaux)!.totale)}<i>total</i></td>;
+        return nombre(c, r, "surface_sol", "m²");
       case "bail":
         return (
           <td key={c} className={cls(c)}>
@@ -2098,10 +2140,23 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
           </thead>
           <tbody>
             {visibles.map((r) => (
-              <tr key={r.id} className={dirty.has(r.id) ? "modif" : undefined}>
+              <Fragment key={r.id}>
+              <tr className={`${dirty.has(r.id) ? "modif" : ""}${compoOuverte(r) && !compteAuLot(r.Destination) ? " acompo" : ""}` || undefined}>
                 <td className="brd"><input type="checkbox" checked={sel.has(r.id)} onChange={() => toggleSel(r.id)} /></td>
                 {colonnes.map((c) => marquer(c, r, cellule(c, r)))}
               </tr>
+              {/* La composition, en cascade sous le lot (MAV, 14/12). */}
+              {compoOuverte(r) && !compteAuLot(r.Destination) && (
+                <tr className="lcompo-ligne">
+                  <td className="brd" />
+                  <td colSpan={colonnes.length}>
+                    <CompositionLot key={`${r.id}-${versionNp}`} niveaux={r.niveaux}
+                      onChange={(v) => poserComposition(r, v)}
+                      onFermer={() => setCompoVue((x) => ({ ...x, [r.id]: false }))} />
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             ))}
             {visibles.length === 0 && (
               <tr><td colSpan={nbCols} className="fempty" style={{ padding: 22 }}>
@@ -2125,15 +2180,6 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
         </table>
         )}
       </div>
-
-      {/* MAV, 14/12 : la surface pondérée se saisit ici, niveau par niveau,
-          sous le tableau, pour chaque ligne « Commerce ». */}
-      <SurfacesParNiveau key={versionNp}
-        lignes={rows.filter((r) => r.Destination === "Commerce").map((r) => ({
-          id: r.id, niveaux: r.niveaux,
-          libelle: [r.numero ? `lot ${r.numero}` : "", r.Type_lot || "commerce"].filter(Boolean).join(", "),
-        }))}
-        onChange={(id, v) => edit(id, "niveaux", v)} />
 
       {/* Ce que l'import a lu (#261). Un import muet est le pire des deux
           mondes : ou bien il n'a rien lu et l'agent le découvre en cherchant

@@ -10405,8 +10405,9 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 .np-tab th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--gray-txt); font-weight: 600; padding: 4px 6px; }
 .np-tab td { padding: 4px 6px; border-top: 1px solid var(--line, #eee); }
 .np-tab td.c, .np-tab th.c { text-align: center; }
-.np-tab td:nth-child(1) { width: 170px; }
-.np-tab td:nth-child(3) { width: 190px; }
+.np-tab td:nth-child(1) { width: 210px; }
+.np-tab td:nth-child(2) { width: 170px; }
+.np-tab td:nth-child(3) { width: 200px; }
 .np-tab td:nth-child(4) { width: 56px; }
 .np-tab td:nth-child(5), .np-tab td:nth-child(6) { width: 100px; }
 .np-tab td:nth-child(7) { width: 96px; }
@@ -10453,3 +10454,24 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 .rc-l.meme { border-color: #a9cdb4; }
 .rc-l b { font-size: 14px; }
 .rc-l span { font-size: 12.5px; color: var(--gray-txt); }
+
+/* La composition d'un lot, en cascade sous sa ligne (MAV, 14/12/26). */
+.lcompo-btn { display: inline-flex; align-items: center; gap: 2px; border: 0; background: none; padding: 0 2px; margin-left: 2px; cursor: pointer; color: var(--gray-lt); vertical-align: middle; }
+.lcompo-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.lcompo-btn:hover { color: var(--slate, #1d1e22); }
+.lcompo-btn.on { color: #a07a2c; }
+.lcompo-btn b { font-size: 10.5px; }
+.ltable.v2 tr.acompo > td { border-bottom-color: transparent; }
+.ltable.v2 td.compose { color: var(--slate, #1d1e22); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ltable.v2 tr.lcompo-ligne > td { white-space: normal; overflow: visible; padding: 0 4px 10px; }
+.lcompo { margin-left: 28px; border-left: 3px solid #c9a96a; background: #faf8f3; border-radius: 0 8px 8px 0; padding: 8px 12px 10px; }
+.lcompo-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 4px; }
+.lcompo-t > b { font-size: 13px; }
+.lcompo-t span { font-size: 12.5px; color: var(--gray-txt); }
+.lcompo-t span b { color: var(--slate, #1d1e22); }
+.lcompo-f { margin-left: auto; border: 0; background: none; color: var(--gray-txt); font-size: 12px; text-decoration: underline; cursor: pointer; }
+.lcompo .np-tab { min-width: 700px; background: transparent; }
+.lcompo .np-tab td { border-top-color: #ece6d8; }
+.lcompo-b { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 6px; }
+.lcompo-b .fadd { margin: 0; }
+.lcompo-b .mhint { flex: 1 1 360px; margin: 0; font-size: 12px; }

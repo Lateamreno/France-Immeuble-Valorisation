@@ -52,15 +52,20 @@ export function coefPropose(e: EntreePonderation): { coef: number; raison: strin
 
 export type LotPondere = EntreePonderation & { surface?: number; ponderation?: number };
 
-/** Le coefficient retenu : celui de l'agent, à défaut celui de la Charte. */
-export function coefRetenu(l: LotPondere): number | undefined {
+/**
+ * Le coefficient retenu : celui de l'agent, à défaut celui de la Charte, à
+ * défaut 100 % — une surface sans niveau compte pour ce qu'elle mesure (MAV,
+ * 14/12 : la première ligne de la composition « devient une surface avec un
+ * coef de 1 »).
+ */
+export function coefRetenu(l: LotPondere): number {
   if (typeof l.ponderation === "number" && l.ponderation >= 0 && l.ponderation <= 100) return l.ponderation;
-  return coefPropose(l)?.coef;
+  return coefPropose(l)?.coef ?? 100;
 }
 
 export function surfacePonderee(l: LotPondere): number | undefined {
   const c = coefRetenu(l);
-  return typeof l.surface === "number" && l.surface > 0 && c !== undefined ? Math.round(l.surface * c) / 100 : undefined;
+  return typeof l.surface === "number" && l.surface > 0 ? Math.round(l.surface * c) / 100 : undefined;
 }
 
 const sousSol = (n?: string) => n === "R-1" || n === "R-2";
@@ -134,4 +139,38 @@ export function niveauxDesLots(lots: Record<string, unknown>[]): NiveauLot[] {
   return lots
     .filter((l) => String(l.Destination ?? "") === "Commerce")
     .flatMap((l) => niveauxDuLot(l.niveaux));
+}
+
+/* --------------------------------------------------------------------------
+ * La composition d'un lot (MAV, 14/12 : « 1 lot c'est un bail et je rajoute
+ * de quoi il est composé »). Une ligne de l'état locatif = un bail ; sous
+ * elle, en cascade, ce qu'il loue : la salle, le sous-sol, une cave ou un
+ * parking compris dans le même bail. Chaque partie a sa surface et son
+ * coefficient ; le lot prend la somme des surfaces (« au sol », la surface
+ * totale) et la somme pondérée (la case Carrez devient la pondérée). Deux
+ * places de parking louées par un autre bail restent une autre ligne.
+ * Même champ que les niveaux d'un commerce (`niveaux` sur `bo_lot`).
+ * ------------------------------------------------------------------------ */
+
+/** La première partie : la surface déjà saisie sur le lot, à 100 %. */
+export function premierePartie(lot: { Destination?: string; Type_lot?: string; surface_sol?: number; surface_carrez?: number }): NiveauLot {
+  const s = lot.surface_sol || lot.surface_carrez;
+  return {
+    utilisation: lot.Type_lot || lot.Destination || undefined,
+    niveau: lot.Destination === "Commerce" ? "RDC" : undefined,
+    usage: lot.Destination === "Commerce" ? "vente" : undefined,
+    surface: s && s > 0 ? s : undefined,
+    ponderation: 100,
+  };
+}
+
+/** Ce que la composition donne au lot : surface totale (au sol) et pondérée (Carrez). */
+export function surfacesDuLot(parties: NiveauLot[]): { totale: number; ponderee: number } | null {
+  const avec = parties.filter((p) => typeof p.surface === "number" && p.surface > 0);
+  if (!avec.length) return null;
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  return {
+    totale: r2(avec.reduce((s, p) => s + (p.surface ?? 0), 0)),
+    ponderee: r2(avec.reduce((s, p) => s + (surfacePonderee(p) ?? 0), 0)),
+  };
 }
