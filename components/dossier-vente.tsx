@@ -614,7 +614,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
           )}
           {d.lot.copro.lot.length > 0 && (
             <>
-              <h2 className="dv-h"><Ic d={I.cle} /> Le lot dans la copropriété</h2>
+              <h2 className="dv-h"><Ic d={I.cle} /> {d.lot.copro.immeuble ? "Les lots vendus" : "Le lot dans la copropriété"}</h2>
               <table className="dv-tab cond">
                 <tbody>{d.lot.copro.lot.map(([k, v]) => <tr key={k}><td>{k}</td><td className="r">{v}</td></tr>)}</tbody>
               </table>
@@ -625,7 +625,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
               <h2 className="dv-h"><Ic d={I.outil} /> Assemblée et travaux{d.lot.copro.assemblee ? ` · ${d.lot.copro.assemblee}` : ""}</h2>
               {d.lot.copro.travaux.length > 0 && (
                 <table className="dv-tab fin">
-                  <thead><tr><th>Travaux votés</th><th className="c">Montant</th><th className="c">Part du lot</th><th className="r">À la charge de</th></tr></thead>
+                  <thead><tr><th>Travaux votés</th><th className="c">Montant</th><th className="c">{d.lot.copro.immeuble ? "Part des lots" : "Part du lot"}</th><th className="r">À la charge de</th></tr></thead>
                   <tbody>
                     {d.lot.copro.travaux.map((t) => (
                       <tr key={t.libelle}>

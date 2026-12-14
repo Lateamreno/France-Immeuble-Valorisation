@@ -11,8 +11,8 @@ const copro = {
 test("Le bloc de la page État financier, lot comme immeuble", () => {
   const lot = blocCopro({ en_copropriete: true, copro });
   assert.deepEqual(lot.map((c) => c.cle), ["lots", "tantiemes", "appel", "coproprietaires", "syndic"]);
-  assert.equal(lot[1].valeur, "193 / 1 000");
-  assert.equal(lot[2].sous, "par trimestre, 2 840 € par an");
+  assert.equal(lot[1].valeur, "193 / 1\u00a0000");
+  assert.equal(lot[2].sous, "par trimestre, soit 2\u00a0840\u00a0€\u00a0par\u00a0an");
   const imm = blocCopro({ immeuble_copro: true, copro: { ...copro, lots: [] } });
   assert.deepEqual(imm.map((c) => c.cle), ["lots", "appel", "coproprietaires", "syndic"]);
   assert.deepEqual(blocCopro({ copro }), []); // ni lot ni immeuble en copropriété

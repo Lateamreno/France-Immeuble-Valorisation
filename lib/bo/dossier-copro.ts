@@ -8,8 +8,8 @@ import { aUneCopro, chargesAnnuelles, coproDe, tantiemesVendus } from "./lot-cop
 
 export type CaseCopro = { cle: string; libelle: string; valeur: string; sous?: string };
 
-const nb = (v: number) => v.toLocaleString("fr-FR").replace(/[  ]/g, " ");
-const eur = (v: number) => `${nb(Math.round(v))} €`;
+const nb = (v: number) => v.toLocaleString("fr-FR").replace(/\s/g, "\u00a0");
+const eur = (v: number) => `${nb(Math.round(v))}\u00a0€`;
 
 export function blocCopro(im: Record<string, unknown>): CaseCopro[] {
   if (!aUneCopro(im)) return [];
@@ -20,7 +20,7 @@ export function blocCopro(im: Record<string, unknown>): CaseCopro[] {
   const cases: (CaseCopro | null)[] = [
     c.lots_total ? { cle: "lots", libelle: "Copropriété", valeur: `${nb(c.lots_total)} lots`, sous: c.lots_principaux ? `dont ${nb(c.lots_principaux)} principaux` : undefined } : null,
     vendus ? { cle: "tantiemes", libelle: "Tantièmes", valeur: `${nb(vendus)}${c.tantiemes_base ? ` / ${nb(c.tantiemes_base)}` : ""}` } : null,
-    c.charges_trimestre ? { cle: "appel", libelle: "Appel de fonds", valeur: eur(c.charges_trimestre), sous: annee ? `par trimestre, ${eur(annee)} par an` : "par trimestre" } : null,
+    c.charges_trimestre ? { cle: "appel", libelle: "Appel de fonds", valeur: eur(c.charges_trimestre), sous: annee ? `par trimestre, soit ${eur(annee)}\u00a0par\u00a0an` : "par trimestre" } : null,
     c.coproprietaires ? { cle: "coproprietaires", libelle: "Copropriétaires", valeur: nb(c.coproprietaires) } : null,
     c.syndic ? { cle: "syndic", libelle: "Syndic", valeur: c.syndic, sous: c.immatriculation ? `immatriculée ${c.immatriculation}` : undefined } : null,
     procedure && !/^aucune?$/i.test(procedure) ? { cle: "procedure", libelle: "Procédure en cours", valeur: procedure } : null,

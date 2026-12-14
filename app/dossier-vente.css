@@ -612,6 +612,16 @@ body:has(.dv.nu) .fadd, body:has(.dv.nu) .fchip { display: none; }
 .dc-leg i.pin { width: 3.4mm; height: 4.5mm; }
 .dc-leg svg { width: 100%; height: 100%; }
 .dc-rue { margin-top: 4mm; }
+/* Le bloc « La copropriété » de l'État financier (11/12/26) : des cases
+   couchées, picto à gauche — la page porte déjà quatre tableaux. */
+.dc-g.copro { gap: 2mm; }
+.dc-g.copro .dc-t { display: grid; grid-template-columns: 6mm minmax(0, 1fr); column-gap: 2mm; row-gap: .2mm; align-items: center; text-align: left; padding: 2mm 2.5mm; }
+.dc-g.copro .dc-t > * { grid-column: 2; }
+.dc-g.copro .dc-t-ic { grid-column: 1; grid-row: 1 / span 3; width: 5.5mm; height: 5.5mm; margin: 0; }
+.dc-g.copro .dc-t-l { font-size: 7.5pt; font-weight: 600; color: var(--dv-gris); }
+.dc-g.copro .dc-t b { font-size: 10.5pt; line-height: 1.2; }
+.dc-g.copro .dc-t b.long { font-size: 8.5pt; }
+.dc-g.copro .dc-t-s { font-size: 7pt; line-height: 1.2; }
 .dc-t.estime b { color: #f0a060; }
 .dc-t.estime .dc-t-s { color: #f0a060; }
 .dc-sect { margin-top: 4mm; }

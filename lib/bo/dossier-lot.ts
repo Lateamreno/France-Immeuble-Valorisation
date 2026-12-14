@@ -29,6 +29,8 @@ export type PagesLot = {
   };
   locataire?: { nomme: boolean; lignes: Ligne[]; chiffres: { valeur: string; libelle: string }[]; lecture: Ligne[] };
   copro?: {
+    /** Un immeuble entier en copropriété : « les lots vendus », pas « le lot ». */
+    immeuble?: boolean;
     lignes: Ligne[];
     lot: Ligne[];
     travaux: { libelle: string; montant: string; part: string; appels: string; charge: string }[];
@@ -175,7 +177,7 @@ export function pagesLot(
     [lotsVendus.length > 1 ? "Tantièmes, ensemble" : "Tantièmes généraux", vendus ? sur(vendus) : ""],
     ["Charges", copro.charges_trimestre ? `${eur(copro.charges_trimestre)} par trimestre · ${eur(annee)} par an` : ""],
     ["dont récupérables", copro.charges_recuperables ? `${eur(copro.charges_recuperables)} par an` : ""],
-    ["Fonds de travaux, part du lot", copro.fonds_travaux_lot ? `${eur(copro.fonds_travaux_lot)} par an` : ""],
+    [seulementCopro ? "Fonds de travaux, part des lots" : "Fonds de travaux, part du lot", copro.fonds_travaux_lot ? `${eur(copro.fonds_travaux_lot)} par an` : ""],
     ["Usage permis", copro.usage],
   ]);
   const travaux = (copro.travaux ?? []).filter((t) => (t.libelle ?? "").trim()).map((t) => ({
@@ -200,7 +202,7 @@ export function pagesLot(
      travaux votés ou un résumé d'AG ont quelque chose à dire. */
   if (pageCopro(im)) {
     out.copro = {
-      lignes: lignesCopro, lot, travaux,
+      lignes: lignesCopro, lot, travaux, immeuble: seulementCopro,
       assemblee: enLettres(copro.ag_date) || undefined,
       resume: copro.resume?.trim() || undefined,
       aPrevoir: copro.a_prevoir?.trim() || undefined,
