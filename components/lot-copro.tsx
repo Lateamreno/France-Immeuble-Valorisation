@@ -516,10 +516,16 @@ export function CoproSection({ b }: { b: BienData }) {
           </table>
           </div>
           <button type="button" className="fadd" onClick={() => setC((p) => ({ ...p, lots: [...(p.lots ?? []), {}] }))}>+ Ajouter un lot de copropriété</button>
-          <p className="mhint">
-            Les lots du règlement de copropriété, pas les lignes de l&apos;état locatif : un seul bail peut couvrir deux lots aux tantièmes différents.
-            Les surfaces par niveau et la surface pondérée se saisissent à l&apos;état locatif, sous la ligne du commerce.
-          </p>
+          {immeubleEnCopro(b.im) ? (
+            <p className="mhint">
+              Les lots du règlement de copropriété que la vente comprend, avec leurs tantièmes : ils ne suivent pas forcément les lignes de l&apos;état locatif.
+            </p>
+          ) : (
+            <p className="mhint">
+              Les lots du règlement de copropriété, pas les lignes de l&apos;état locatif : un seul bail peut couvrir deux lots aux tantièmes différents.
+              Les surfaces par niveau et la surface pondérée se saisissent à l&apos;état locatif, sous la ligne du commerce.
+            </p>
+          )}
           <div className="lc-grille">
             <Champ libelle="Tantièmes vendus">
               <span className="lc-total">{vendus !== undefined ? vendus.toLocaleString("fr-FR") : "—"}</span>
@@ -528,7 +534,7 @@ export function CoproSection({ b }: { b: BienData }) {
             <Nombre libelle="Charges par trimestre" valeur={c.charges_trimestre} onChange={(v) => maj("charges_trimestre", v)} suffixe="€"
               aide={annee !== undefined ? `Soit ${eur(annee)} par an` : undefined} />
             <Nombre libelle="dont récupérables, par an" valeur={c.charges_recuperables} onChange={(v) => maj("charges_recuperables", v)} suffixe="€" />
-            <Nombre libelle="Fonds de travaux, part du lot" valeur={c.fonds_travaux_lot} onChange={(v) => maj("fonds_travaux_lot", v)} suffixe="€ / an" />
+            <Nombre libelle={immeubleEnCopro(b.im) ? "Fonds de travaux, part des lots vendus" : "Fonds de travaux, part du lot"} valeur={c.fonds_travaux_lot} onChange={(v) => maj("fonds_travaux_lot", v)} suffixe="€ / an" />
             <span />
             {/* La taxe foncière se saisit dans les charges de l'état locatif,
                 que la fabrication du dossier réclame déjà : pas deux fois. */}
@@ -543,7 +549,7 @@ export function CoproSection({ b }: { b: BienData }) {
         </Titre>
         <div className="lc-tab-w">
           <table className="lc-tab">
-            <thead><tr><th>Travaux votés</th><th>Montant</th><th>Part du lot</th><th>Appels de fonds</th><th>À la charge de</th><th /></tr></thead>
+            <thead><tr><th>Travaux votés</th><th>Montant</th><th>{immeubleEnCopro(b.im) ? "Part des lots" : "Part du lot"}</th><th>Appels de fonds</th><th>À la charge de</th><th /></tr></thead>
             <tbody>
               {travaux.map((t, i) => (
                 <tr key={i}>
