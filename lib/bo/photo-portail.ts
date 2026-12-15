@@ -2,7 +2,7 @@ import "server-only";
 import { createElement as h } from "react";
 import { ImageResponse } from "next/og";
 import sharp from "sharp";
-import { POPPINS_500, POPPINS_700 } from "./polices-etiquette";
+import { INTER_600, INTER_800, LOGO_FI_PNG, LOGO_FI_RATIO } from "./etiquette-medias";
 
 // La première photo d'une annonce Leboncoin ou SeLoger, avec le rendement
 // écrit dessus (MAV, 30/11/26 : « en clair, sans être trop grosse »).
@@ -18,7 +18,9 @@ const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 /** Largeur de la photo envoyée aux portails : nette en plein écran, légère à charger. */
 const LARGEUR = 1600;
 
-export type Etiquette = { libelle: string; valeur: string };
+/** `cadre` : la proportion que le portail garde de la photo (SeLoger 4:3, mesuré le
+ *  15/12 ; 1 = carré, le cas le plus serré). Logo et pastille restent dedans. */
+export type Etiquette = { libelle: string; valeur: string; cadre?: number };
 
 /**
  * Les octets d'une photo du BO, depuis l'adresse que porte la charge utile
@@ -43,35 +45,34 @@ export async function octetsPhoto(url: string): Promise<Buffer | null> {
 const police = (b64: string) => { const b = Buffer.from(b64, "base64"); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
 
 /**
- * L'étiquette seule, sur fond transparent, à la taille de la photo.
- * En bas à gauche : c'est le coin que les portails laissent libre (leurs
- * propres pastilles — « Pro », nombre de photos, cœur — sont en haut et à droite).
+ * Le calque de la première photo — choix R2 de MAV (15/12) : le logo France
+ * Immeuble en haut à gauche, à la place où SeLoger pose celui des agences, et
+ * une gélule noire « Rendement 9 % » en haut à droite, du style de « 1 / 9 ».
+ * Tout se place dans la partie que le portail garde : SeLoger recadre au
+ * centre en 4:3 sur toute la hauteur (mesuré sur une vignette Orpi) ; marges
+ * de 4,5 % du bord et 5,6 % du haut, comme le logo Orpi.
  */
 async function calque(largeur: number, hauteur: number, e: Etiquette): Promise<Buffer> {
-  /* Tout se règle sur le petit côté : l'étiquette garde la même présence sur
-     une photo en portrait que sur une photo en paysage. Sa hauteur fait
-     environ 10 % de ce côté. */
-  const u = Math.min(largeur, hauteur) / 100;
-  const marge = Math.round(u * 3.2);
+  const r = e.cadre && e.cadre > 0 ? e.cadre : 1;
+  const zw = largeur / hauteur > r ? hauteur * r : largeur;
+  const zh = largeur / hauteur > r ? hauteur : largeur / r;
+  const zx = (largeur - zw) / 2, zy = (hauteur - zh) / 2;
+  const mx = zw * 0.045, my = zh * 0.056;
+  const hLogo = zh * 0.06, hPill = zh * 0.085, fs = hPill * 0.48;
+  const abs = (style: Record<string, unknown>, ...k: ReturnType<typeof h>[]) => h("div", { style: { position: "absolute", display: "flex", ...style } }, ...k);
   const image = new ImageResponse(
-    h("div", { style: { width: "100%", height: "100%", display: "flex", alignItems: "flex-end", justifyContent: "flex-start", padding: marge } },
-      h("div", {
-        style: {
-          display: "flex", alignItems: "center", gap: Math.round(u * 1.6),
-          background: "rgba(24, 30, 38, 0.86)", borderRadius: Math.round(u * 1.3),
-          borderLeft: `${Math.max(3, Math.round(u * 0.7))}px solid #c9a646`,
-          padding: `${Math.round(u * 1.5)}px ${Math.round(u * 2.4)}px ${Math.round(u * 1.5)}px ${Math.round(u * 2)}px`,
-        },
-      },
-        h("div", { style: { display: "flex", fontFamily: "Poppins", fontWeight: 500, fontSize: Math.round(u * 2.7), letterSpacing: u * 0.12, color: "#e9dfc2", textTransform: "uppercase" } }, e.libelle),
-        h("div", { style: { display: "flex", fontFamily: "Poppins", fontWeight: 700, fontSize: Math.round(u * 5.6), color: "#ffffff", lineHeight: 1 } }, e.valeur),
-      ),
+    h("div", { style: { width: largeur, height: hauteur, display: "flex", position: "relative" } },
+      abs({ left: zx + mx, top: zy + my, background: "#fff", borderRadius: zh * 0.022, padding: `${zh * 0.022}px ${zh * 0.03}px`, boxShadow: "0 1px 6px rgba(0,0,0,.25)" },
+        h("img", { src: `data:image/png;base64,${LOGO_FI_PNG}`, height: hLogo, width: hLogo * LOGO_FI_RATIO })),
+      abs({ right: largeur - (zx + zw - mx), top: zy + my, height: hPill, alignItems: "center", gap: fs * 0.35, background: "rgba(26,26,26,.88)", borderRadius: hPill / 2, padding: `0 ${hPill * 0.42}px`, boxShadow: "0 1px 6px rgba(0,0,0,.25)" },
+        h("div", { style: { display: "flex", fontFamily: "Inter", fontWeight: 600, fontSize: fs, color: "#fff" } }, e.libelle),
+        h("div", { style: { display: "flex", fontFamily: "Inter", fontWeight: 800, fontSize: fs * 1.08, color: "#fff" } }, e.valeur)),
     ),
     {
       width: largeur, height: hauteur,
       fonts: [
-        { name: "Poppins", data: police(POPPINS_500), weight: 500, style: "normal" },
-        { name: "Poppins", data: police(POPPINS_700), weight: 700, style: "normal" },
+        { name: "Inter", data: police(INTER_600), weight: 600, style: "normal" },
+        { name: "Inter", data: police(INTER_800), weight: 800, style: "normal" },
       ],
     },
   );

@@ -127,7 +127,9 @@ export function chiffresAnnonce(c: ChargeUtile): ChiffresAnnonce {
 export function etiquettePhoto(ch: ChiffresAnnonce): { libelle: string; valeur: string } | undefined {
   /* MAV, 04/12 : « toujours mettre le rendement potentiel sur les annonces,
      pas le rendement actuel ». Il est nommé comme tel. */
-  if (ch.rendementPotentiel !== undefined) return { libelle: "Rendement potentiel", valeur: pourcent(ch.rendementPotentiel) };
+  /* MAV, 15/12 (choix R2) : la photo dit « Rendement » seul — le chiffre reste
+     le rendement potentiel, que le texte de l'annonce nomme comme tel. */
+  if (ch.rendementPotentiel !== undefined) return { libelle: "Rendement", valeur: pourcent(ch.rendementPotentiel) };
   return undefined;
 }
 

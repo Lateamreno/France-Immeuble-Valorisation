@@ -1233,9 +1233,24 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   `lib/bo/portails.ts`) ; « L'essentiel » prend les mêmes puces. Plus de
   « Lot n », ni d'année de bail. Un texte retouché à la main garde l'ancien
   format ; une annonce en ligne ne change qu'au clic « Mettre à jour ».
-- **L'étiquette de la première photo dit ce qu'elle mesure** : depuis le
-  04/12, toujours « Rendement potentiel » (loyers au prix de marché ÷ prix
-  honoraires inclus, travaux compris) — voir plus bas.
+- **La première photo (MAV, 15/12, choix R2)** : logo France Immeuble en
+  haut à gauche (fond blanc), gélule noire « Rendement 9 % » en haut à droite,
+  du style de « 1 / 9 » — plus rien en bas à gauche (SeLoger y pose
+  « Nouveau », « Consulté » et le DPE). Le mot « potentiel » n'est plus sur la
+  photo (revirement du 04/12 pour la photo seulement) : le chiffre reste le
+  rendement potentiel, que le texte nomme. Placés dans la partie que le
+  portail garde : **SeLoger recadre au centre en 4:3 sur toute la hauteur**
+  (mesuré le 15/12 sur une vignette Orpi), marges de 4,5 % du bord et 5,6 % du
+  haut ; Leboncoin, non mesuré, est calé sur un carré. Une photo par portail
+  (`plan` de chaque `PortailPret`, `cadre` de l'`Etiquette`) ; le nom du
+  fichier change avec le dessin (« r2 ») : SeLoger retélécharge.
+  `lib/bo/photo-portail.ts`, polices Inter et logo embarqués
+  (`lib/bo/etiquette-medias.ts`). Le logo des autres agences est posé par
+  SeLoger lui-même (absent de leurs photos) : si SeLoger affiche un jour le
+  nôtre, retirer celui de la photo.
+- **Mettre à jour en lot** : la fenêtre « Publier ou mettre à jour en lot… »
+  (Réglages › Portails) liste aussi les annonces SeLoger en ligne, cochées ;
+  les relancer refait l'envoi sur le même identifiant (pas de doublon).
 - **Photos** : les portails les téléchargent par adresse. Des copies à
   1 600 px vont dans le seau **public** `annonces` au clic « Publier » et en
   sortent au retrait. Une **capture Street View est écartée** (§7.8). Ne
