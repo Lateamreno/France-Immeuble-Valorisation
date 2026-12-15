@@ -1498,6 +1498,15 @@ l'état locatif (« Lot 3 — T2, 34,2 m² ») ; titres et ordre s'enregistrent 
 la barre (brouillon gardé). Dossier : page « Plans » après les photos, un plan
 debout par page, deux plans couchés qui se suivent par page
 (`pagesDePlans`, `lib/bo/plans.ts`, pur, testé).
+**Revu le 15/12 (MAV)** : chaque plan se **tourne** d'un quart de tour, sens
+horaire ou anti-horaire (`tournerPlan`, `lib/bo/actions.ts` : l'image est
+tournée par sharp et redéposée sous un nouveau nom — `/api/photo` garde une
+image un jour en cache —, largeur et hauteur suivent, donc le format couché ou
+debout du dossier aussi) ; l'**ordre** se change en glissant la ligne (poignée)
+ou par de grosses flèches, avec le rang affiché ; les plans s'affichent en
+**vignettes** de 150 × 110 (l'onglet n'avait aucun style : les plans
+sortaient en pleine largeur) ; quand le titre vient du niveau ou du lot, pas
+de champ libre — « Titre imprimé : Rez-de-chaussée » et « Changer le titre ».
 
 **Tranche 2, livrée le 14/12 : le dossier d'un local commercial** (maquette
 validée par MAV, artifact « Dossier local commercial Damrémont », couverture
