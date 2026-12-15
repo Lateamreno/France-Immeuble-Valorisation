@@ -1178,6 +1178,14 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   **sans aucun nom**, le rendement, la taxe foncière, les mentions d'agence et
   l'appel à l'agent ; « Ce qui partira », la conformité, puis le suivi (statut,
   note de qualité, vues, contacts). Un texte retouché est gardé tel quel.
+- **Honoraires chez SeLoger (Livry-Gargan, 15/12)** : SeLoger recalcule prix
+  hors honoraires et honoraires à partir de `feePercentage` ; arrondi à deux
+  décimales, il affichait 1 449 976 € et 50 024 € au lieu de 1 450 000 € et
+  50 000 €. Le pourcentage part à six décimales ; pas de montant, `brokerageFee`
+  refuse la clé `amount`. Une annonce déjà en ligne se corrige par « Mettre à
+  jour ». Leboncoin reçoit les montants exacts (`negotiating_fees`,
+  `price_except_fees`).
+- **Lots du RDC vers le haut** dans le texte des annonces (MAV, 15/12).
 - **Une ligne courte par lot** (MAV, 15/12 : « trop long, plus aéré ») :
   « • R+2 - T2 - 35m² - 890 € HC/mois (meublé) - DPE G », « • RDC - Studio -
   25m² - Vide (750 € HC potentiel) - DPE C » (`ligneLot`, `etageCourt`,

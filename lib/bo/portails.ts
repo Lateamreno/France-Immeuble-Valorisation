@@ -275,7 +275,9 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
 
   /* 3. L'état locatif, que ces portails n'ont pas : ligne à ligne, sans aucun nom. */
   if (usage.length) {
-    const lignes = usage.map((l) => ligneLot(l));
+    /* Du rez-de-chaussée vers le haut (MAV, 15/12) ; un lot sans étage en dernier, l'ordre de l'état locatif départage. */
+    const parEtage = usage.map((l, i) => ({ l, i })).sort((a, b) => (a.l.etage ?? 999) - (b.l.etage ?? 999) || a.i - b.i).map((x) => x.l);
+    const lignes = parEtage.map((l) => ligneLot(l));
     const ann = annexes(c);
     P.push([o.enCopropriete && usage.length === 1 ? "SITUATION LOCATIVE" : "ÉTAT LOCATIF", ...lignes, ann ? `• Annexes : ${ann}` : undefined].filter(Boolean).join("\n"));
   }

@@ -29,6 +29,7 @@
  */
 
 import { estFacadeRue } from "./facade";
+import { aUnCommerce, enCopropriete } from "./lot-copro";
 import {
   compteAuLot, ETATS_BATI, MOTIFS_VENTE, PROFILS_CONTACT, TENSIONS_LOCATIVES,
 } from "../referentiels";
@@ -400,6 +401,22 @@ export function manquesDossier(b: SourceCompletude): Manque[] {
       ],
       detail: "Le dossier la porte au bilan de charges : sans elle, la rentabilité nette est fausse.",
     });
+  }
+
+  /* --- Le bail d'un local commercial (retour #679, MAV, 15/12) -----------
+     « il manque le type d'échéance (trimestrielle / mensuelle) et le prix de
+     l'échéance […] rendre l'info obligatoire pour la génération du dossier ».
+     Le rythme se choisit sur la page Bail et locataire ; le montant de
+     l'échéance s'en déduit (loyer annuel ÷ 4 ou ÷ 12). */
+  if (enCopropriete(im) && aUnCommerce(b.lots)) {
+    const bail = (im.bail_local && typeof im.bail_local === "object" ? im.bail_local : {}) as Record<string, unknown>;
+    if (bail.paiement !== "Mensuel" && bail.paiement !== "Trimestriel") {
+      out.push({
+        cle: "bail_paiement", titre: "Le rythme de paiement du loyer manque", bloquant: true,
+        section: "bail", champs: [],
+        detail: "Page Bail et locataire, « Paiement du loyer » : mensuel ou trimestriel. Le dossier en tire l'échéance et son montant.",
+      });
+    }
   }
 
   /* --- L'état technique : année et matériaux (retour #204) --------------- */
