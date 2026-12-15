@@ -6,6 +6,7 @@
 // reçoit que « présent / absent », jamais une valeur.
 import { useState, useTransition } from "react";
 import { Copier } from "@/components/copier";
+import { PublierSeLogerEnLot } from "@/components/seloger-lot";
 import { abonnerSeLoger, essayerLeboncoin, essayerSeLoger, releverPortailsMaintenant, retirerEssaiLbc, verifierBranchementLeboncoin, verifierSeLoger } from "@/lib/bo/portails-actions";
 
 export type EtatPortails = {
@@ -77,12 +78,16 @@ export function ReglagesPortails({ etat }: { etat: EtatPortails }) {
         )}
         <Ligne ok="info" libelle="Annonces en ligne" detail={`${sl.enLigne}`} />
       </ul>
+      {/* En production, l'essai (une annonce fictive créée puis supprimée)
+          serait public quelques secondes : il disparaît (MAV, 15/12). */}
+      {sl.env !== "production" && (
       <div className="rgl-env-act">
-        <button type="button" className="fchip" disabled={pending || !sl.branche || sl.env === "production"} onClick={() => lancer(essayerSeLoger)}>
+        <button type="button" className="fchip" disabled={pending || !sl.branche} onClick={() => lancer(essayerSeLoger)}>
           {pending ? "En cours…" : "Essayer le branchement (bac à sable)"}
         </button>
         <span className="rgl-aide">Crée une annonce fictive dans le bac à sable de SeLoger, la relit, lit ses statistiques et la supprime. Ne touche à aucun bien.</span>
       </div>
+      )}
       <div className="rgl-env-act">
         <button type="button" className="fchip" disabled={pending || !sl.branche} onClick={() => lancer(verifierSeLoger)}>
           {pending ? "En cours…" : "Vérifier l'accès"}
@@ -94,6 +99,10 @@ export function ReglagesPortails({ etat }: { etat: EtatPortails }) {
           {pending ? "En cours…" : "Abonner le BO aux retours de SeLoger"}
         </button>
         <span className="rgl-aide">Dit à SeLoger où pousser les statuts, les adresses des annonces, la note de qualité et les contacts, puis fait l&apos;init des webhooks qu&apos;ils demandent. À refaire une fois en production.</span>
+      </div>
+      <div className="rgl-env-act">
+        <PublierSeLogerEnLot env={sl.env} desactive={pending || !sl.branche} />
+        <span className="rgl-aide">Liste les biens qu&apos;on peut publier (statut 6 ou 7, mandat qui autorise la publication en ligne, annonce complète et conforme), avec ce qui manque aux autres ; vous cochez, puis lancez.</span>
       </div>
       <div className="rgl-env-act">
         <button type="button" className="fchip" disabled={pending || !sl.branche} onClick={() => lancer(releverPortailsMaintenant)}>
