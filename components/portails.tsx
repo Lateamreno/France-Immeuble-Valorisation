@@ -58,7 +58,7 @@ function DpeAnnonceBloc({ immeubleId, valeur, lots, pending, onEnregistre }: {
     <div className="ptl-dpe">
       <div className="ptl-dpe-t">
         <b>DPE de la case « DPE » des annonces</b>
-        <span>Facultatif, pour Leboncoin et SeLoger. Vide, la case reste vide et le texte donne le DPE de chaque lot. À remplir seulement avec un DPE qui vaut pour tout le bien (DPE collectif, ou un seul logement) : la lettre <i>et</i> la valeur.</span>
+        <span>Facultatif, pour Leboncoin et SeLoger. Vide, la case reste vide et le texte donne le DPE de chaque lot. Remplie, il faut la lettre <i>et</i> la valeur : un DPE collectif, celui du seul logement, ou la moyenne des logements calculée ci-dessous.</span>
       </div>
       <div className="ptl-dpe-l">
         <label>DPE <select value={v.classe} disabled={pending || enCours} onChange={(e) => setV({ ...v, classe: e.target.value })}>
