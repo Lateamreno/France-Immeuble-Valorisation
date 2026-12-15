@@ -1700,6 +1700,18 @@ pur et testé, `components/dossier-commerce.tsx`) :
   Cuisine ; … »), désignation retouchable, tantièmes saisissables là quand
   l'état locatif n'en porte pas ; le dossier (bloc, page détaillée, page du
   local) la lit aussi. Des bases différentes ne s'additionnent pas en une.
+  **#678 (15/12)** : une ligne dont les parties portent leurs tantièmes ne
+  compte plus son propre montant (c'en est la somme), et une partie sans n°
+  qui porte exactement les tantièmes d'un lot de la page Copropriété prend ce
+  numéro (Damrémont : 579 → 193/1000).
+- **Dossier d'un local, retours du 15/12** : #679, le rythme de paiement du
+  loyer (page Bail et locataire, « Paiement du loyer ») est **bloquant** pour
+  fabriquer le dossier d'un local commercial — l'échéance et son montant en
+  sortent ; les lignes du tableau du bail tiennent sur une ligne. #677,
+  l'assistant de commercialisation passe aux SMS dès le clic d'envoi des
+  e-mails. #676, le bloc « Nouvelle version, nouveau lien » de la fenêtre
+  Nouveau dossier ne déborde plus (`dos-lien` était aussi un lien doré en
+  `nowrap` : renommé `dos-lien-bloc`).
 
 ---
 

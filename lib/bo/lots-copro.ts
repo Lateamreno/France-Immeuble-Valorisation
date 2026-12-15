@@ -79,10 +79,15 @@ export function lotsCoproDuBien(im: Record<string, unknown>, lots: Record<string
       ajouter(a.designations, S(l.Type_lot) || S(l.Destination));
       ajouter(a.porteurs, libLot);
       poser(a, tLot, surLot);
-    } else if (tLot !== undefined) {
-      sansNumero.push({ designation: S(l.Type_lot) || S(l.Destination) || undefined, tantiemes: tLot, sur: surLot, porte: libLot, source: "etat" });
     }
     const parties = niveauxDuLot(l.niveaux);
+    /* Retour #678 (Damrémont, 15/12) : 193 sur la ligne, 158 et 35 sur ses
+       parties. Quand les parties portent leurs tantièmes, le montant de la
+       ligne n'en est que la somme : le compter aussi doublait le total. */
+    const partiesPortent = parties.some((p) => num(p.tantiemes) !== undefined || cleLotsCopro(p.lots_copro));
+    if (!cleLot && tLot !== undefined && !partiesPortent) {
+      sansNumero.push({ designation: S(l.Type_lot) || S(l.Destination) || undefined, tantiemes: tLot, sur: surLot, porte: libLot, source: "etat" });
+    }
     parties.forEach((p) => {
       const t = num(p.tantiemes);
       const sur = num(p.tantiemes_sur);
@@ -118,6 +123,17 @@ export function lotsCoproDuBien(im: Record<string, unknown>, lots: Record<string
       source: "etat",
     };
   });
+  /* Une partie sans n° de lot qui porte exactement les tantièmes d'un lot de
+     la page EST ce lot (#678 : RDC 158 = lot 1, sous-sol 35 = lot 13) : elle
+     prend son numéro, et le lot n'est pas compté une seconde fois. */
+  for (const e of sansNumero) {
+    const i = page.findIndex((l, j) => !vus.has(j) && num(l.tantiemes) === e.tantiemes
+      && (num(l.sur) === undefined || e.sur === undefined || num(l.sur) === e.sur));
+    if (i < 0) continue;
+    vus.add(i);
+    e.numero = cleLotsCopro(S(page[i].numero)) || undefined;
+    e.designation = S(page[i].designation) || e.designation;
+  }
   const seulsPage: LigneLotCopro[] = page
     .filter((_, j) => !vus.has(j))
     .map((l) => ({ numero: S(l.numero) || undefined, designation: S(l.designation) || undefined, tantiemes: num(l.tantiemes), sur: num(l.sur), source: "page" }));
