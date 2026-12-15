@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { annoncePortail, chiffresAnnonce, droitPortail, etiquettePhoto, euros, titreAnnonce } from "./portails.ts";
+import { annoncePortail, chiffresAnnonce, droitPortail, etageCourt, etiquettePhoto, euros, ligneLot, titreAnnonce } from "./portails.ts";
 import type { ChargeUtile } from "../diffusion.ts";
 
 const charge = (plus: Partial<ChargeUtile> = {}): ChargeUtile => ({
@@ -56,11 +56,12 @@ test("le titre porte la nature, les lots, la surface, la ville et le rendement",
 test("le texte : état locatif ligne à ligne, taxe foncière, appel, mentions", () => {
   const a = annoncePortail(charge(), "lbc");
   assert.match(a.texte, /^À vendre à Argenteuil \(95100\) : immeuble de rapport de 4 lots, 192 m², 3 lots loués sur 4\. Rendement potentiel de 4,7 %, soit 55 800 € de loyers par an au loyer de marché\./);
-  assert.match(a.texte, /- Taxe foncière : 4 200 € par an/);
-  assert.match(a.texte, /- Lot 1, T2, 1er étage, 34 m² : loué 850 €\/mois hors charges, bail d'habitation depuis 2019 - DPE D/);
-  assert.match(a.texte, /- Lot 3, Local commercial, rez-de-chaussée, 80 m² : loué 2 000 €\/mois hors charges, bail commercial 3\/6\/9/);
-  assert.match(a.texte, /- Lot 4, Studio, 3e étage, 20 m² : libre, loyer de marché estimé 650 €\/mois - DPE F/);
-  assert.match(a.texte, /- Annexes : 2 caves, 1 parking/);
+  assert.match(a.texte, /• Taxe foncière : 4 200 € par an/);
+  assert.match(a.texte, /\n• R\+1 - T2 - 34m² - 850 € HC\/mois \(nu\) - DPE D\n/);
+  assert.match(a.texte, /\n• RDC - Local commercial - 80m² - 2 000 € HC\/mois \(3\/6\/9\)\n/);
+  assert.match(a.texte, /\n• R\+3 - Studio - 20m² - Vide \(650 € HC potentiel\) - DPE F\n/);
+  assert.match(a.texte, /• Annexes : 2 caves, 1 parking/);
+  assert.equal(/Lot \d/.test(a.texte), false, "plus de « Lot n » : la ligne commence par l'étage (MAV, 15/12)");
   assert.match(a.texte, /Contactez Camille Martin, France Immeuble, au 06 12 34 56 78/);
   assert.match(a.texte, /dans le Val-d'Oise \(95\)/);
   assert.match(a.texte, /Prix : 1 200 000 € honoraires inclus, à la charge de l'acquéreur : 5 % TTC, soit 57 143 €\. Prix hors honoraires : 1 142 857 €\./);
@@ -116,4 +117,12 @@ test("le droit d'être sur un portail : mandat qui l'autorise, statut 6 ou 7 seu
   assert.equal(droitPortail("6 - Commercialisé", false).ok, false);
   assert.match(droitPortail("5 - Commercialisation A/B", true).motif ?? "", /statut 5/);
   for (const s of ["0 - Retiré", "4 - OK pour vendre", "8 - Offre acceptée", "10 - Acte programmé", "11 - Vendu", ""]) assert.equal(droitPortail(s, true).ok, false, s);
+});
+
+test("une ligne courte par lot, les exemples de MAV (15/12)", () => {
+  assert.equal(ligneLot({ designation: "x", type_lot: "habitation_t2", etage: 2, surface_m2: 35, statut: "occupe", type_bail: "meuble", loyer_mensuel_hc: 890, dpe_lot: "G" }), "• R+2 - T2 - 35m² - 890 € HC/mois (meublé) - DPE G");
+  assert.equal(ligneLot({ designation: "x", type_lot: "habitation_t1", etage: 0, surface_m2: 25, statut: "libre", loyer_marche_estime: 750, dpe_lot: "C" }), "• RDC - Studio - 25m² - Vide (750 € HC potentiel) - DPE C");
+  assert.equal(ligneLot({ designation: "x", type_lot: "habitation_t3", etage: 1, surface_m2: 50.4, statut: "occupe", type_bail: "meuble", loyer_mensuel_hc: 950 }), "• R+1 - T3 - 50,4m² - 950 € HC/mois (meublé)");
+  assert.equal(etageCourt(-1), "Sous-sol");
+  assert.equal(etageCourt(undefined), undefined);
 });
