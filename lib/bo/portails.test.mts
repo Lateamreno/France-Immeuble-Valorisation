@@ -83,7 +83,7 @@ test("honoraires à la charge du vendeur, téléphone retiré du texte, manques 
   assert.match(a.texte, /libre de toute occupation/);
   assert.equal(/ au 0\d /.test(a.texte), false);
   assert.equal(a.manques.some((m) => m.includes("Aucun agent")), true);
-  assert.equal(a.manques.some((m) => m.includes("Aucun DPE")), true);
+  assert.equal(a.manques.some((m) => m.includes("DPE")), false, "pas de DPE ne bloque pas (MAV, 15/12)");
   assert.equal(a.etiquette, undefined);
 });
 

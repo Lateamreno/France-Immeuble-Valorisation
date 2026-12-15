@@ -124,6 +124,18 @@ test("le DPE : rien dans la case de SeLoger (lettre + valeur, ou rien — 08/12)
   assert.ok(a.remarques.some((r) => /de D à F/.test(r) && /reste vide/.test(r)));
 });
 
+test("aucun DPE sur les lots ne bloque pas l'annonce (MAV, 15/12)", () => {
+  const sans = charge();
+  sans.lots = sans.lots.map(({ dpe_lot: _d, ...l }) => l) as ChargeUtile["lots"];
+  const a = construire(sans);
+  assert.equal(a.manques.some((m) => /DPE/.test(m)), false);
+  assert.equal((a.corps.data as Record<string, any>).energy, undefined);
+  assert.ok(a.remarques.some((r) => /Aucun DPE/.test(r) && /part quand même/.test(r)));
+  const p = annoncePortail(sans, "seloger", { telephoneDansTexte: false });
+  assert.equal(p.manques.some((m) => /DPE/.test(m)), false);
+  assert.equal(verifier(a.corps).conforme, true);
+});
+
 test("le DPE saisi pour l'annonce part chez SeLoger, lettre et valeur", () => {
   const a = construire(charge(), { dpe: { classe: "C", conso: 160 } });
   const e = (a.corps.data as Record<string, any>).energy.countrySpecific.fr.energyCertificate;

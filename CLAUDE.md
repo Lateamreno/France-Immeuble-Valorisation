@@ -1238,7 +1238,10 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   kg CO2/m²/an) quand un DPE vaut pour tout le bien (DPE collectif, un seul
   logement). Une paire incomplète ne part pas (`lib/bo/dpe-annonce.ts`, pur,
   testé). **Rien n'est calculé d'office à partir des lots** : une moyenne de
-  DPE n'est pas un DPE.
+  DPE n'est pas un DPE. **Un bien sans DPE sur ses lots n'est plus bloqué**
+  (MAV, 15/12 : « fais en sorte que j'en mette pas comme nous avait dit
+  SeLoger ») : la case reste vide, une remarque le dit, l'annonce part — pour
+  SeLoger et Leboncoin (`seloger.ts`, `leboncoin.ts`, `mentionsAnnonce`).
 - **SeLoger : production ouverte par SeLoger le 15/12** (annonces, contacts,
   statistiques), en attente de `SELOGER_ENV=production` posée par MAV dans
   Vercel puis d'un redéploiement. Leur consigne : « bien faire l'init pour

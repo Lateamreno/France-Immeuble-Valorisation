@@ -349,7 +349,8 @@ export function mentionsAnnonce(c: ChargeUtile, ch: ChiffresAnnonce, o: OptionsA
   }
   if (S(c.prix.honoraires_bareme_url)) mentions.push(`Barème d'honoraires : ${S(c.prix.honoraires_bareme_url)}`);
   if (ch.dpe) mentions.push(ch.dpe.meilleur === ch.dpe.pire ? `DPE : ${ch.dpe.pire}.` : `DPE : de ${ch.dpe.meilleur} à ${ch.dpe.pire} selon les lots.`);
-  else manques.push("Aucun DPE sur les lots : une annonce de vente doit afficher la classe énergie.");
+  /* Sans DPE sur les lots, rien n'est exigé (MAV, 15/12, d'après SeLoger le
+     08/12 : « lettre + valeur, soit rien ») : la case reste vide. */
   /* Mention imposée aux annonces de logements classés F ou G. */
   const excessifs = [...new Set(c.lots.filter((l) => l.type_lot.startsWith("habitation_") && (l.dpe_lot === "F" || l.dpe_lot === "G")).map((l) => l.dpe_lot as string))].sort();
   if (excessifs.length) mentions.push(`Logement à consommation énergétique excessive : classe ${excessifs.join(" et ")}.`);
