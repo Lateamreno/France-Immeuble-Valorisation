@@ -159,6 +159,23 @@ export function natureDuBien(c: ChargeUtile, ch: ChiffresAnnonce, o: OptionsAnno
   return `Local${loue}`;
 }
 
+/* L'article d'un département : « dans les Yvelines », « dans la Seine-Saint-Denis »,
+   « dans l'Essonne », « dans le Val-d'Oise ». Avant le 15/12 : « dans l'Yvelines ». */
+const DEP_PLURIEL = /^(Hauts-|Hautes-|Yvelines|Alpes-|Bouches-|Côtes-|Deux-|Landes|Ardennes|Vosges|Pyrénées-)/;
+const DEP_FEMININ = new Set([
+  "Seine-Saint-Denis", "Seine-et-Marne", "Seine-Maritime", "Somme", "Marne", "Haute-Marne", "Charente", "Charente-Maritime",
+  "Corrèze", "Creuse", "Dordogne", "Drôme", "Gironde", "Loire", "Haute-Loire", "Loire-Atlantique", "Lozère", "Manche",
+  "Mayenne", "Meuse", "Moselle", "Meurthe-et-Moselle", "Nièvre", "Sarthe", "Savoie", "Haute-Savoie", "Vendée", "Vienne",
+  "Haute-Vienne", "Haute-Garonne", "Haute-Saône", "Saône-et-Loire", "Haute-Corse", "Corse-du-Sud", "Haute-Normandie",
+  "Réunion", "Guadeloupe", "Martinique", "Guyane",
+]);
+export function dansLeDepartement(nom: string): string {
+  if (DEP_PLURIEL.test(nom)) return `dans les ${nom}`;
+  if (/^[AEIOUYHÉÈÊÎ]/i.test(nom) && !/^Haute/.test(nom)) return `dans l'${nom}`;
+  if (DEP_FEMININ.has(nom)) return `dans la ${nom}`;
+  return `dans le ${nom}`;
+}
+
 export function lieu(c: ChargeUtile): { ville: string; dep?: string; nomDep?: string } {
   const ville = S(c.bien.ville) ?? "Île-de-France";
   const cp = S(c.bien.code_postal);
@@ -293,7 +310,7 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
   P.push(
     o.enCopropriete
       ? `Un investissement locatif à ${ville}${nomDep && nomDep !== ville ? `, ${nomDep}` : ""} : murs à vendre, rendement lisible dès l'achat.`
-      : `Un immeuble de rapport à vendre à ${ville}${nomDep && nomDep !== ville ? `, dans ${/^[AEIOUYH]/i.test(nomDep) ? "l'" : "le "}${nomDep}` : ""}${dep ? ` (${dep})` : ""} : investissement locatif en bloc pour investisseur, SCI ou marchand de biens.`,
+      : `Un immeuble de rapport à vendre à ${ville}${nomDep && nomDep !== ville ? `, ${dansLeDepartement(nomDep)}` : ""}${dep ? ` (${dep})` : ""} : investissement locatif en bloc pour investisseur, SCI ou marchand de biens.`,
   );
 
   /* 6. L'appel : un nom, un numéro, et ce qu'il obtient en appelant. */
@@ -304,7 +321,9 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
     nom
       ? ` Contactez ${nom}, France Immeuble${tel ? `, au ${tel}` : ""} : réponse directe sur l'immeuble et visite sur rendez-vous.`
       : " Contactez France Immeuble pour le recevoir et organiser une visite.",
-    " France Immeuble est l'agence spécialiste de la vente d'immeubles en Île-de-France.",
+    /* MAV, 15/12 : « dire à Paris, Île-de-France et France en général […] que ce
+       soit martelé et que ça nous donne du bon SEO pour les immeubles à Paris ». */
+    " France Immeuble est l'agence spécialiste de la vente d'immeubles à Paris, en Île-de-France et partout en France.",
   ].join(""));
   if (!nom) manques.push("Aucun agent sur la fiche : l'annonce n'a pas de nom à appeler.");
   if (o.telephoneDansTexte !== false && !tel) manques.push("L'agent n'a pas de portable : l'annonce n'a pas de numéro à appeler.");

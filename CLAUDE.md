@@ -1186,6 +1186,10 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   jour ». Leboncoin reçoit les montants exacts (`negotiating_fees`,
   `price_except_fees`).
 - **Lots du RDC vers le haut** dans le texte des annonces (MAV, 15/12).
+- **La phrase de l'agence** (MAV, 15/12, pour le référencement sur Paris) :
+  « France Immeuble est l'agence spécialiste de la vente d'immeubles à Paris,
+  en Île-de-France et partout en France. » Le département prend son article
+  (`dansLeDepartement` : « dans les Yvelines », « dans la Seine-Saint-Denis »).
 - **Une ligne courte par lot** (MAV, 15/12 : « trop long, plus aéré ») :
   « • R+2 - T2 - 35m² - 890 € HC/mois (meublé) - DPE G », « • RDC - Studio -
   25m² - Vide (750 € HC potentiel) - DPE C » (`ligneLot`, `etageCourt`,

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { annoncePortail, chiffresAnnonce, droitPortail, etageCourt, etiquettePhoto, euros, ligneLot, titreAnnonce } from "./portails.ts";
+import { annoncePortail, chiffresAnnonce, dansLeDepartement, droitPortail, etageCourt, etiquettePhoto, euros, ligneLot, titreAnnonce } from "./portails.ts";
 import type { ChargeUtile } from "../diffusion.ts";
 
 const charge = (plus: Partial<ChargeUtile> = {}): ChargeUtile => ({
@@ -131,4 +131,14 @@ test("l'état locatif de l'annonce va du RDC vers le haut (MAV, 15/12)", () => {
   const t = annoncePortail(charge(), "lbc").texte;
   const etat = t.slice(t.indexOf("ÉTAT LOCATIF"), t.indexOf("• Annexes"));
   assert.ok(etat.indexOf("• RDC") < etat.indexOf("• R+1") && etat.indexOf("• R+1") < etat.indexOf("• R+3"), etat);
+});
+
+test("le département prend son article, et la phrase de l'agence nomme Paris (MAV, 15/12)", () => {
+  assert.equal(dansLeDepartement("Yvelines"), "dans les Yvelines");
+  assert.equal(dansLeDepartement("Seine-Saint-Denis"), "dans la Seine-Saint-Denis");
+  assert.equal(dansLeDepartement("Essonne"), "dans l'Essonne");
+  assert.equal(dansLeDepartement("Val-d'Oise"), "dans le Val-d'Oise");
+  assert.equal(dansLeDepartement("Hauts-de-Seine"), "dans les Hauts-de-Seine");
+  assert.equal(dansLeDepartement("Haute-Garonne"), "dans la Haute-Garonne");
+  assert.match(annoncePortail(charge(), "lbc").texte, /spécialiste de la vente d'immeubles à Paris, en Île-de-France et partout en France\./);
 });
