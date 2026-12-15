@@ -116,3 +116,18 @@ test("un commerce parmi les lots ouvre l'emplacement commercial", () => {
   ok2(libelleBail("Ferme", null) === "Ferme", "durée inconnue : Ferme");
   ok2(libelleBail("3/6/9", 12) === "3/6/9", "la durée ne vaut que pour un bail ferme");
 }
+
+test("les baux successifs : premier bail, chaque renouvellement, bail en cours", async () => {
+  const { periodesBail, libellePeriode } = await import("./lot-copro.ts");
+  const p = periodesBail("2004-04-01", ["2013-04-01", "2030-01-01", "2013-04-01", "n'importe"], "2022-04-01", "2031-03-31");
+  assert.deepEqual(p.map((x) => [x.du, x.au, x.enCours]), [
+    ["2004-04-01", "2013-03-31", false],
+    ["2013-04-01", "2022-03-31", false],
+    ["2022-04-01", "2031-03-31", true],
+  ]);
+  assert.deepEqual(p.map((x) => libellePeriode(x.rang, p.length)), ["Premier bail", "1ᵉʳ renouvellement", "2ᵉ renouvellement"]);
+  const seul = periodesBail(undefined, [], "2022-04-01", "2031-03-31");
+  assert.deepEqual(seul.map((x) => libellePeriode(x.rang, seul.length)), ["Bail en cours"]);
+  const deux = periodesBail("2013-04-01", [], "2022-04-01", "2031-03-31");
+  assert.deepEqual(deux.map((x) => libellePeriode(x.rang, deux.length)), ["Premier bail", "Renouvellement"]);
+});
