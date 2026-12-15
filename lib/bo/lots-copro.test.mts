@@ -23,7 +23,7 @@ test("deux parties du même lot de copro : un seul montant de tantièmes", () =>
   const l = lotsCoproDuBien({ en_copropriete: true }, [restaurant]);
   assert.equal(l.length, 2);
   assert.deepEqual(l[1], {
-    numero: "13", designation: "Cuisine, sous-sol et Cave, sous-sol", tantiemes: 35, sur: 1000,
+    numero: "13", designation: "Cuisine et cave (sous-sol)", tantiemes: 35, sur: 1000,
     porte: "Lot 1 — Restaurant › Cuisine ; Lot 1 — Restaurant › Cave", source: "etat",
   });
   assert.deepEqual(tantiemesDuBien(l), { total: 193, sur: 1000, bases: 1 });

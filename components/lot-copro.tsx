@@ -297,7 +297,7 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
       <div className="lc-duo">
         <div className="lc-bloc">
           <Titre>Le bail</Titre>
-          <dl className="lc-lu">
+          <dl className="lc-tlu">
             <div><dt>Type</dt><dd>{el.typeBail ? (commercial ? "Commercial 3/6/9" : el.typeBail) : <i>non saisi</i>}</dd></div>
             <div><dt>Date d&apos;effet</dt><dd>{jjmmaaaa(el.effet) || <i>non saisie</i>}</dd></div>
             <div><dt>Loyer annuel HT HC</dt><dd>{el.loyerAnnuel ? <><b>{eur(el.loyerAnnuel)}</b>{el.loyerInitial ? ` · initial ${eur(el.loyerInitial * 12)}` : ""}</> : <i>aucun</i>}</dd></div>
@@ -533,8 +533,8 @@ export function CoproSection({ b }: { b: BienData }) {
                     </td>
                     {tantEtat || !l.numero ? (
                       <>
-                        <td className="lc-lu" title="Saisi à l'état locatif (vue Copropriété)">{l.tantiemes?.toLocaleString("fr-FR") ?? "—"}</td>
-                        <td className="lc-lu">{(l.sur ?? c.tantiemes_base)?.toLocaleString("fr-FR") ?? ""}</td>
+                        <td className="lc-tlu" title="Saisi à l'état locatif (vue Copropriété)">{l.tantiemes?.toLocaleString("fr-FR") ?? "—"}</td>
+                        <td className="lc-tlu">{(l.sur ?? c.tantiemes_base)?.toLocaleString("fr-FR") ?? ""}</td>
                       </>
                     ) : (
                       <>
