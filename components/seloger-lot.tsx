@@ -6,6 +6,11 @@
  * statut 6 ou 7, annonce complète et conforme. MAV coche, puis lance : les
  * biens partent un par un (même envoi qu'un clic sur la fiche), la fenêtre dit
  * le sort de chacun. Un bien « sous offre » arrive décoché.
+ *
+ * MAV, 15/12 (nouvelle première photo, R2) : « tu mets à jour toutes les
+ * annonces ». Les annonces déjà en ligne sont listées, cochées : les relancer
+ * refait l'envoi sur le même identifiant SeLoger (pas de doublon), avec la
+ * nouvelle photo et le texte du jour.
  */
 import { useState } from "react";
 import Link from "next/link";
@@ -29,7 +34,7 @@ export function PublierSeLogerEnLot({ env, desactive }: { env: "sandbox" | "prod
     setCharge(false);
     if (!r.ok) { setErr(r.message); return; }
     setBiens(r.biens);
-    setCoches(new Set(r.biens.filter((b) => b.pret && !b.enLigne && b.statut.startsWith("6")).map((b) => b.id)));
+    setCoches(new Set(r.biens.filter((b) => (b.pret && !b.enLigne && b.statut.startsWith("6")) || b.enLigne).map((b) => b.id)));
   };
 
   const lancer = async () => {
@@ -46,18 +51,20 @@ export function PublierSeLogerEnLot({ env, desactive }: { env: "sandbox" | "prod
   const prets = biens?.filter((b) => b.pret && !b.enLigne) ?? [];
   const deja = biens?.filter((b) => b.enLigne) ?? [];
   const pasPrets = biens?.filter((b) => !b.pret && !b.enLigne) ?? [];
+  const nPub = prets.filter((b) => coches.has(b.id)).length, nMaj = deja.filter((b) => coches.has(b.id)).length;
+  const libelle = [nPub ? `publier ${nPub} annonce${nPub > 1 ? "s" : ""}` : "", nMaj ? `mettre à jour ${nMaj}` : ""].filter(Boolean).join(" et ");
   const ou = env === "production" ? "en production — les annonces seront publiques" : "dans le bac à sable — rien de public";
 
   return (
     <>
-      <button type="button" className="fchip" disabled={desactive} onClick={ouvrir}>Publier les biens prêts…</button>
+      <button type="button" className="fchip" disabled={desactive} onClick={ouvrir}>Publier ou mettre à jour en lot…</button>
       {ouvert && (
-        <Modale titre={<b>Publier sur SeLoger les biens prêts</b>} onFermer={() => !enCours && setOuvert(false)} largeur={760} fermeDehors={false}
+        <Modale titre={<b>SeLoger : publier les biens prêts, mettre à jour les annonces en ligne</b>} onFermer={() => !enCours && setOuvert(false)} largeur={760} fermeDehors={false}
           pied={<>
             <span style={{ flex: 1 }} className="mhint">SeLoger {ou}.</span>
             <button type="button" className="fadd" disabled={enCours} onClick={() => setOuvert(false)}>Fermer</button>
             <button type="button" className="kgo" disabled={enCours || coches.size === 0} onClick={lancer}>
-              {enCours ? "Publication en cours…" : `Publier ${coches.size} annonce${coches.size > 1 ? "s" : ""}`}
+              {enCours ? "Envoi en cours…" : libelle ? libelle.charAt(0).toUpperCase() + libelle.slice(1) : "Rien de coché"}
             </button>
           </>}>
           {charge && <p className="mhint"><i className="asst-spin" aria-hidden /> Contrôle de chaque bien (mandat, informations, format SeLoger)…</p>}
@@ -86,7 +93,20 @@ export function PublierSeLogerEnLot({ env, desactive }: { env: "sandbox" | "prod
               })}
               {deja.length > 0 && (<>
                 <h4>Déjà en ligne ({deja.length})</h4>
-                {deja.map((b) => <div key={b.id} className="sll-l lu"><span /><span className="sll-v">{b.ville}</span><span className="sll-p">{b.prix.replace(" honoraires inclus", "")}</span><span /><span /></div>)}
+                <p className="mhint">Cochées : elles repartent avec la nouvelle première photo et le texte du jour, sur la même annonce SeLoger.</p>
+                {deja.map((b) => {
+                  const s = sorts[b.id];
+                  return (
+                    <label key={b.id} className="sll-l">
+                      <input type="checkbox" checked={coches.has(b.id)} disabled={enCours || (typeof s === "object" && s.ok)}
+                        onChange={(e) => setCoches((c) => { const n = new Set(c); if (e.target.checked) n.add(b.id); else n.delete(b.id); return n; })} />
+                      <span className="sll-v"><Link href={`/bien/${b.id}?ecran=diffusion`} target="_blank">{b.ville}{b.cp ? ` (${b.cp})` : ""}</Link></span>
+                      <span className="sll-p">{b.prix.replace(" honoraires inclus", "")}</span>
+                      <span className="sll-s">en ligne</span>
+                      <span className="sll-r">{s === "en cours" ? <i className="asst-spin" aria-hidden /> : s ? <span className={s.ok ? "ok" : "ko"}>{s.ok ? "mise à jour" : s.message}</span> : null}</span>
+                    </label>
+                  );
+                })}
               </>)}
               {pasPrets.length > 0 && (
                 <details className="sll-non">

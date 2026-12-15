@@ -37,7 +37,10 @@ export function planPhotos(immeubleId: string, charge: ChargeUtile, etiquette?: 
   const retenues = charge.photos.filter((p) => !estFacadeRue(p.url));
   const photos = retenues.map((p, i) => {
     const e = i === 0 ? etiquette : undefined;
-    const marque = e ? `-${createHash("sha256").update(`${e.libelle}|${e.valeur}`).digest("hex").slice(0, 8)}` : "";
+    /* « r2 » : le dessin retenu par MAV le 15/12 ; changer de dessin change
+       l'adresse, et SeLoger retélécharge la photo. Le cadre aussi (une photo
+       par portail). */
+    const marque = e ? `-${createHash("sha256").update(`r2|${e.libelle}|${e.valeur}|${e.cadre ?? 1}`).digest("hex").slice(0, 8)}` : "";
     const chemin = `${propre(immeubleId)}/${i}-${p.empreinte}${marque}.jpg`;
     return { source: p.url, chemin, url: `${SB_URL}/storage/v1/object/public/${SEAU}/${chemin}`, etiquette: e };
   });

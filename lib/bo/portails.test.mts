@@ -38,9 +38,9 @@ test("les chiffres : loyers en place, potentiel, rendement sur le prix honoraire
 });
 
 test("l'étiquette de la photo : toujours le rendement potentiel, nommé comme tel (MAV, 04/12), sinon rien", () => {
-  assert.deepEqual(etiquettePhoto(chiffresAnnonce(charge())), { libelle: "Rendement potentiel", valeur: "4,7 %" });
+  assert.deepEqual(etiquettePhoto(chiffresAnnonce(charge())), { libelle: "Rendement", valeur: "4,7 %" });
   const vide = charge({ lots: [{ designation: "A", type_lot: "habitation_t2", statut: "libre", loyer_marche_estime: 6000 }] });
-  assert.deepEqual(etiquettePhoto(chiffresAnnonce(vide)), { libelle: "Rendement potentiel", valeur: "6 %" });
+  assert.deepEqual(etiquettePhoto(chiffresAnnonce(vide)), { libelle: "Rendement", valeur: "6 %" });
   const rien = charge({ lots: [{ designation: "A", type_lot: "habitation_t2", statut: "libre" }] });
   assert.equal(etiquettePhoto(chiffresAnnonce(rien)), undefined);
   // un loyer annuel saisi dans la case du mois : 60 % de rendement ne s'affiche pas

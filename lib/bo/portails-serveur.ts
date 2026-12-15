@@ -127,6 +127,8 @@ export type PortailPret = {
   corps: Record<string, unknown>;
   /** Notre identifiant chez le portail. */
   identifiant: string;
+  /** Les photos de CE portail : la première est étiquetée pour son recadrage (MAV, 15/12, R2). */
+  plan: PhotoPrevue[];
 };
 
 export type Preparation = {
@@ -177,7 +179,9 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
     const memoire: Memoire = { ...brute, publie: ici(brute, portail) };
     const ailleurs = brute.publie && !memoire.publie ? brute.publie : undefined;
     const texte = { titre: memoire.titre ?? auto.titre, texte: memoire.texte ?? auto.texte };
-    const photos = planPhotos(immeubleId, charge, auto.etiquette);
+    /* SeLoger garde la photo au centre en 4:3 (mesuré le 15/12 sur une vignette) ;
+       Leboncoin, faute de mesure, est calé sur un carré, le cas le plus serré. */
+    const photos = planPhotos(immeubleId, charge, auto.etiquette ? { ...auto.etiquette, cadre: portail === "seloger" ? 4 / 3 : 1 } : undefined);
     plan = photos.photos;
     const urls = photos.photos.map((p) => p.url);
     const contact = [charge.contact.nom, charge.contact.telephone].filter(Boolean).join(" · ") || "—";
@@ -187,7 +191,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
       const v = verifierAnnonce(a.corps);
       const data = a.corps.data as Champs;
       return {
-        portail, auto, memoire, ailleurs, corps: a.corps, identifiant: a.identifiant,
+        portail, auto, memoire, ailleurs, corps: a.corps, identifiant: a.identifiant, plan: photos.photos,
         branche: cfgSl.branche, env: cfgSl.env,
         blocage: cfgSl.branche ? undefined : `Identifiants SeLoger absents (${cfgSl.manque.join(", ")}).`,
         envoi: {
@@ -216,7 +220,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
         ? `${euros(re.outgoings.negotiating_fees)} à la charge de l'acquéreur, soit ${String(re.outgoings.fees_ratio).replace(".", ",")} % — prix hors honoraires ${euros(re.price_details.price_except_fees)}`
         : re.outgoings.negotiating_fees ? `${euros(re.outgoings.negotiating_fees)} à la charge de l'acquéreur` : "—";
     return {
-      portail, auto, memoire, ailleurs, corps: a.corps, identifiant: a.reference,
+      portail, auto, memoire, ailleurs, corps: a.corps, identifiant: a.reference, plan: photos.photos,
       branche: cfgLbc.branche, blocage: cfgLbc.blocage, env: cfgLbc.env === "production" ? "production" : "sandbox",
       envoi: {
         type: a.type.libelle, conforme: v.conforme, erreurs: v.erreurs, manques: a.manques, remarques: a.remarques,
@@ -267,7 +271,7 @@ export async function publier(immeubleId: string, portail: Portail, par: string 
   }
 
   /* Les photos d'abord : un portail qui ne peut pas les télécharger met l'annonce en erreur. */
-  const depot = await deposerPhotos(prep.plan);
+  const depot = await deposerPhotos(p.plan);
   if (!depot.urls.length) return { ok: false, message: "Aucune photo n'a pu être préparée pour le portail : rien n'a été envoyé." };
   if (depot.echecs) {
     return { ok: false, message: `${depot.echecs} photo${depot.echecs > 1 ? "s n'ont" : " n'a"} pas pu être préparée${depot.echecs > 1 ? "s" : ""} : rien n'a été envoyé. Réessayez, ou retirez-la des photos du dossier.` };
