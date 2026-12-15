@@ -41,3 +41,18 @@ test("tout porté par le lot (le bail), et la page complète ce qu'elle seule co
 test("des bases différentes ne s'additionnent pas en une base", () => {
   assert.equal(tantiemesDuBien([{ tantiemes: 10, sur: 1000, source: "etat" }, { tantiemes: 5, sur: 10000, source: "etat" }]).sur, undefined);
 });
+
+test("#678 Damrémont : 193 sur la ligne, 158 et 35 sur les parties, lots 1 et 13 sur la page → 193, pas 579", () => {
+  const im = { copro: { tantiemes_base: 1000, lots: [{ numero: "13", tantiemes: 35, designation: "Cave" }, { numero: "1", tantiemes: 158, designation: "Local Commercial" }] } };
+  const lots = [{ Destination: "Commerce", tantiemes: "193", tantiemes_sur: "1000", niveaux: [
+    { niveau: "RDC", surface: 50, tantiemes: 158, ponderation: 100, utilisation: "Salle et réception", tantiemes_sur: 1000 },
+    { niveau: "R-1", surface: 50, tantiemes: 35, ponderation: 50, utilisation: "Cuisine et réserve", tantiemes_sur: 1000 }] }];
+  const l = lotsCoproDuBien(im, lots);
+  assert.deepEqual(l.map((x) => [x.numero, x.designation, x.tantiemes]), [["1", "Local Commercial", 158], ["13", "Cave", 35]]);
+  assert.deepEqual(tantiemesDuBien(l, 1000), { total: 193, sur: 1000, bases: 1 });
+});
+
+test("une ligne qui porte seule ses tantièmes compte toujours", () => {
+  const l = lotsCoproDuBien({}, [{ Destination: "Commerce", tantiemes: 120, niveaux: [{ niveau: "RDC", surface: 40, ponderation: 100 }] }]);
+  assert.deepEqual(tantiemesDuBien(l, 1000).total, 120);
+});

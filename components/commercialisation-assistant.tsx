@@ -1083,6 +1083,10 @@ export function AssistantCommercialisation({
                     else setEnvoi(`Les RCS n'ont pas été programmés : ${r.message}`);
                   }
                   void envoyerParLots(id, restantes, differe ? d!.toISOString() : undefined);
+                  /* Retour #677 (MAV, 15/12) : « dès qu'on appuie sur le bouton »,
+                     on passe aux SMS ; l'envoi continue, sa progression reste
+                     affichée en tête de l'assistant. */
+                  setEtape("SMS");
                 });
               }}
             >

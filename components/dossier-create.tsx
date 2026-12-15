@@ -377,8 +377,10 @@ export function AddDossierButton({ b }: { b: BienData }) {
                   nouveau lien transfer.it et sa date de validité ». Le formulaire
                   s'ouvre de lui-même ; il se ferme sans rien si on n'a pas encore
                   le lien — il reste sur la fiche, section Dossiers. */}
-              <div className="dos-lien">
-                <b>Nouvelle version, nouveau lien.</b> Déposez le PDF, les photos et les plans sur transfer.it,
+              {/* #676 : « dos-lien » était déjà un lien doré sur une ligne
+                  (white-space: nowrap) — le texte débordait de la fenêtre. */}
+              <div className="dos-lien-bloc">
+                <b>Nouvelle version, nouveau lien.</b>{" "}Déposez le PDF, les photos et les plans sur transfer.it,
                 puis collez ici le lien et sa date de fin : c&apos;est lui que la commercialisation et les
                 relances enverront.
                 <LienDossier immeubleId={immeubleId} dossier={{ _id: createdId, version }} ouvert />
