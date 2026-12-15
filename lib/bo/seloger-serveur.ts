@@ -360,5 +360,19 @@ export function adresseWebhook(): string | undefined {
 export async function abonnerWebhook() {
   const url = adresseWebhook();
   if (!url) return { ok: false as const, status: 0, message: "SELOGER_WEBHOOK_SECRET n'est pas posé.", erreurs: [] as string[] };
-  return appeler<unknown>("caas/v4", "PUT", "/webhooks", { url, subscriptionTypes: ["STATUSES", "CALLBACK_URL", "QUALITY_SCORE"] });
+  const types = ["STATUSES", "CALLBACK_URL", "QUALITY_SCORE"];
+  const abonnement = await appeler<unknown>("caas/v4", "PUT", "/webhooks", { url, subscriptionTypes: types });
+  if (!abonnement.ok) return abonnement;
+  /* L'init (schéma WebhookInit) : SeLoger l'a rappelée en ouvrant la
+     production le 15/12 — « attention à bien faire l'init pour les
+     webhooks ». Sans elle, l'abonnement existe mais rien n'est poussé. */
+  const init = await appeler<unknown>("caas/v4", "POST", "/webhooks/init", { subscriptionTypes: types });
+  return init.ok ? init : { ...init, message: `Abonnement fait, mais l'init a été refusée : ${init.message ?? init.status}` };
+}
+
+/** L'accès, éprouvé par une lecture qui ne change rien : jeton, puis la liste des annonces. */
+export async function verifierAccesSeLoger(): Promise<{ ok: boolean; status: number; message?: string; annonces?: number }> {
+  const r = await appeler<{ items?: unknown[]; totalCount?: number; total?: number }>("caas/v4", "GET", "/classifieds?limit=50");
+  if (!r.ok) return { ok: false, status: r.status, message: r.message };
+  return { ok: true, status: r.status, annonces: r.corps.totalCount ?? r.corps.total ?? r.corps.items?.length };
 }

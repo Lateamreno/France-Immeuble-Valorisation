@@ -12,6 +12,7 @@ import { PORTAILS, type AnnoncePortail, type Portail } from "./portails";
 import { enLigne, lectureNote, libelleStatut, tauxContact, type PublicationPortail, type TonEtat } from "./portails-etat";
 import type { DpeAnnonce } from "./dpe-annonce";
 import { actualiser, ecrireDpeAnnonce, ecrireMemoire, preparerPortails, publier, releverPortails, retirer, type Envoi, type ResultatPortail } from "./portails-serveur";
+import { configSeLoger, verifierAccesSeLoger } from "./seloger-serveur";
 import { abonnerRetoursSeLoger, essaiLeboncoin, essaiSeLoger, retirerEssaiLeboncoin, verifierLeboncoin } from "./portails-essai";
 
 export type ApercuPortail = {
@@ -190,6 +191,25 @@ export async function essayerSeLoger(): Promise<Retour> {
     ] : []),
   ];
   return { ok: r.ok, message: r.ok ? "Le branchement SeLoger fonctionne : annonce d'essai créée, relue et supprimée dans le bac à sable." : "L'essai n'est pas allé au bout.", details };
+}
+
+/**
+ * Vérifier le branchement SANS rien publier — ce qui reste possible en
+ * production, où l'essai (créer puis supprimer une annonce) est refusé.
+ */
+export async function verifierSeLoger(): Promise<Retour> {
+  if (!(await estDirection())) return { ok: false, message: "Réservé à la direction." };
+  const cfg = configSeLoger();
+  if (!cfg.branche) return { ok: false, message: `SeLoger n'est pas branché : ${cfg.manque.join(", ")}.` };
+  const r = await verifierAccesSeLoger();
+  const ou = cfg.env === "production" ? "en production" : "dans le bac à sable";
+  return {
+    ok: r.ok,
+    message: r.ok ? `L'accès à SeLoger fonctionne ${ou}.` : `SeLoger refuse l'accès ${ou}.`,
+    details: r.ok
+      ? [`Annonces lues chez SeLoger pour notre compte : ${r.annonces ?? "nombre non donné"}.`, "Rien n'a été publié ni modifié."]
+      : [`Réponse ${r.status} : ${r.message ?? "sans message"}.`, "Si la production vient d'être ouverte, vérifier que SELOGER_ENV=production est posée et que le BO a été redéployé depuis."],
+  };
 }
 
 /** À faire une fois après le branchement : SeLoger saura où pousser statuts, adresses, note et contacts. */

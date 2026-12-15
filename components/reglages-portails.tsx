@@ -6,7 +6,7 @@
 // reçoit que « présent / absent », jamais une valeur.
 import { useState, useTransition } from "react";
 import { Copier } from "@/components/copier";
-import { abonnerSeLoger, essayerLeboncoin, essayerSeLoger, releverPortailsMaintenant, retirerEssaiLbc, verifierBranchementLeboncoin } from "@/lib/bo/portails-actions";
+import { abonnerSeLoger, essayerLeboncoin, essayerSeLoger, releverPortailsMaintenant, retirerEssaiLbc, verifierBranchementLeboncoin, verifierSeLoger } from "@/lib/bo/portails-actions";
 
 export type EtatPortails = {
   seloger: {
@@ -84,10 +84,16 @@ export function ReglagesPortails({ etat }: { etat: EtatPortails }) {
         <span className="rgl-aide">Crée une annonce fictive dans le bac à sable de SeLoger, la relit, lit ses statistiques et la supprime. Ne touche à aucun bien.</span>
       </div>
       <div className="rgl-env-act">
+        <button type="button" className="fchip" disabled={pending || !sl.branche} onClick={() => lancer(verifierSeLoger)}>
+          {pending ? "En cours…" : "Vérifier l'accès"}
+        </button>
+        <span className="rgl-aide">Demande un jeton et lit nos annonces chez SeLoger, sans rien publier ni modifier. Marche aussi en production.</span>
+      </div>
+      <div className="rgl-env-act">
         <button type="button" className="fchip" disabled={pending || !sl.branche || (!sl.retours && !sl.contacts)} onClick={() => lancer(abonnerSeLoger)}>
           {pending ? "En cours…" : "Abonner le BO aux retours de SeLoger"}
         </button>
-        <span className="rgl-aide">Dit à SeLoger où pousser les statuts, les adresses des annonces, la note de qualité et les contacts. À faire une fois, depuis la version en ligne.</span>
+        <span className="rgl-aide">Dit à SeLoger où pousser les statuts, les adresses des annonces, la note de qualité et les contacts, puis fait l&apos;init des webhooks qu&apos;ils demandent. À refaire une fois en production.</span>
       </div>
       <div className="rgl-env-act">
         <button type="button" className="fchip" disabled={pending || !sl.branche} onClick={() => lancer(releverPortailsMaintenant)}>

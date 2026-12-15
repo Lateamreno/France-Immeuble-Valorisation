@@ -22,10 +22,11 @@ import { verificateur } from "../lib/bo/seloger-schema.ts";
 const port = Number(process.argv[2] ?? 4010);
 const schemas = JSON.parse(readFileSync(new URL("../lib/bo/seloger-caas-v4.schemas.json", import.meta.url), "utf8")).components.schemas;
 const verifier = verificateur(schemas);
+const verifierInit = verificateur(schemas, "WebhookInit");
 
 const JETON = "jeton-d-essai";
 const annonces = new Map<string, { corps: any; statut: string }>();
-const compteurs = { jetons: 0, appels: 0, refus: 0 };
+const compteurs: Record<string, number> = { jetons: 0, appels: 0, refus: 0, inits: 0 };
 const abonnements: { subscriptionId: string; url: string; status: string; createdAt: string; updatedAt: string }[] = [];
 /* Trois contacts fictifs. Le bien visé se donne par FAUX_BIEN (l'identifiant d'une fiche d'essai). */
 const BIEN = `FI:${process.env.FAUX_BIEN ?? "fiche-inconnue-000"}`;
@@ -97,6 +98,12 @@ createServer(async (req, res) => {
     if (req.method === "GET") return rendre(res, 200, { classifiedId: un[1], ...a.corps });
   }
   if (caas === "/webhooks" && req.method === "PUT") return rendre(res, 200, {});
+  /* L'init que SeLoger demande après l'abonnement (schéma WebhookInit). */
+  if (caas === "/webhooks/init" && req.method === "POST") {
+    const v = verifierInit(JSON.parse(corps || "{}"));
+    compteurs.inits += 1;
+    return v.conforme ? rendre(res, 200, {}) : probleme(res, 400, "Bad Request", v.erreurs.map((e) => ({ name: e, reason: e })));
+  }
 
   if (chemin === "/sandbox/supply-statistics/v1/statistics/offererEstateIds" && req.method === "POST") {
     const b = JSON.parse(corps);
