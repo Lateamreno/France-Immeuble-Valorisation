@@ -1178,6 +1178,12 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   **sans aucun nom**, le rendement, la taxe foncière, les mentions d'agence et
   l'appel à l'agent ; « Ce qui partira », la conformité, puis le suivi (statut,
   note de qualité, vues, contacts). Un texte retouché est gardé tel quel.
+- **Une ligne courte par lot** (MAV, 15/12 : « trop long, plus aéré ») :
+  « • R+2 - T2 - 35m² - 890 € HC/mois (meublé) - DPE G », « • RDC - Studio -
+  25m² - Vide (750 € HC potentiel) - DPE C » (`ligneLot`, `etageCourt`,
+  `lib/bo/portails.ts`) ; « L'essentiel » prend les mêmes puces. Plus de
+  « Lot n », ni d'année de bail. Un texte retouché à la main garde l'ancien
+  format ; une annonce en ligne ne change qu'au clic « Mettre à jour ».
 - **L'étiquette de la première photo dit ce qu'elle mesure** : depuis le
   04/12, toujours « Rendement potentiel » (loyers au prix de marché ÷ prix
   honoraires inclus, travaux compris) — voir plus bas.

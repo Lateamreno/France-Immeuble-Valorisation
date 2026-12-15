@@ -67,19 +67,6 @@ const TYPE_LOT: Record<string, string> = {
   parking_ss: "Parking en sous-sol", box: "Box", box_ss: "Box en sous-sol", autre: "Local",
 };
 
-const BAIL: Record<string, string> = {
-  nu_89: "bail d'habitation", nu_48: "bail loi de 1948", meuble: "bail meublé", mobilite: "bail mobilité",
-  commercial_369: "bail commercial 3/6/9", professionnel: "bail professionnel", derogatoire: "bail dérogatoire",
-  civil: "bail civil", precaire: "convention précaire",
-};
-
-function etage(n: number | undefined): string | undefined {
-  if (n === undefined) return undefined;
-  if (n < 0) return "sous-sol";
-  if (n === 0) return "rez-de-chaussée";
-  return n === 1 ? "1er étage" : `${n}e étage`;
-}
-
 export type ChiffresAnnonce = {
   prix?: number;
   /** Lots d'usage (logements, commerces, bureaux) : les caves et parkings à part. */
@@ -193,21 +180,35 @@ export function titreAnnonce(c: ChargeUtile, ch: ChiffresAnnonce, portail: Porta
   return couper(bouts.join(" - "), PORTAILS[portail].titreMax);
 }
 
-function ligneLot(l: LotAnnonce, rang: number): string {
-  const bouts = [
-    `Lot ${rang}`,
-    TYPE_LOT[l.type_lot] ?? "Local",
-    etage(l.etage),
-    l.surface_carrez ?? l.surface_m2 ? `${String(Math.round((l.surface_carrez ?? l.surface_m2 ?? 0) * 10) / 10).replace(".", ",")} m²` : undefined,
-  ].filter(Boolean).join(", ");
-  const annee = l.date_signature_bail ? l.date_signature_bail.slice(0, 4) : undefined;
+/* Une ligne courte par lot (MAV, 15/12 : « plus aéré ») :
+   « • R+2 - T2 - 35m² - 890 € HC/mois (meublé) - DPE G »
+   « • RDC - Studio - 25m² - Vide (750 € HC potentiel) - DPE C ». */
+const BAIL_COURT: Record<string, string> = {
+  nu_89: "nu", nu_48: "loi de 1948", meuble: "meublé", mobilite: "bail mobilité",
+  commercial_369: "3/6/9", professionnel: "bail pro", derogatoire: "dérogatoire",
+  civil: "bail civil", precaire: "précaire",
+};
+
+export function etageCourt(n: number | undefined): string | undefined {
+  if (n === undefined || n === null || Number.isNaN(n)) return undefined;
+  if (n === 0) return "RDC";
+  if (n === -1) return "Sous-sol";
+  return n < 0 ? `R${n}` : `R+${n}`;
+}
+
+export function ligneLot(l: LotAnnonce): string {
+  const surface = l.surface_carrez ?? l.surface_m2;
+  const bail = l.type_bail ? BAIL_COURT[l.type_bail] : undefined;
   const situation = l.statut === "occupe"
-    ? [
-        l.loyer_mensuel_hc ? `loué ${euros(l.loyer_mensuel_hc)}/mois hors charges` : "loué",
-        l.type_bail && BAIL[l.type_bail] ? `${BAIL[l.type_bail]}${annee ? ` depuis ${annee}` : ""}` : undefined,
-      ].filter(Boolean).join(", ")
-    : l.loyer_marche_estime ? `libre, loyer de marché estimé ${euros(l.loyer_marche_estime)}/mois` : "libre";
-  return `- ${bouts} : ${situation}${l.dpe_lot ? ` - DPE ${l.dpe_lot}` : ""}`;
+    ? `${l.loyer_mensuel_hc ? `${euros(l.loyer_mensuel_hc)} HC/mois` : "Loué"}${bail ? ` (${bail})` : ""}`
+    : l.loyer_marche_estime ? `Vide (${euros(l.loyer_marche_estime)} HC potentiel)` : "Vide";
+  return "• " + [
+    etageCourt(l.etage),
+    TYPE_LOT[l.type_lot] ?? "Local",
+    surface ? `${String(Math.round(surface * 10) / 10).replace(".", ",")}m²` : undefined,
+    situation,
+    l.dpe_lot ? `DPE ${l.dpe_lot}` : undefined,
+  ].filter(Boolean).join(" - ");
 }
 
 function annexes(c: ChargeUtile): string | undefined {
@@ -270,13 +271,13 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
     N(c.bien.annee_construction) ? `Construction : ${N(c.bien.annee_construction)}` : undefined,
     !o.enCopropriete ? "Immeuble entier, hors copropriété : ni syndic, ni charges de copropriété" : undefined,
   ].filter(Boolean) as string[];
-  if (cles.length) P.push(["L'ESSENTIEL", ...cles.map((x) => `- ${x}`)].join("\n"));
+  if (cles.length) P.push(["L'ESSENTIEL", ...cles.map((x) => `• ${x}`)].join("\n"));
 
   /* 3. L'état locatif, que ces portails n'ont pas : ligne à ligne, sans aucun nom. */
   if (usage.length) {
-    const lignes = usage.map((l, i) => ligneLot(l, i + 1));
+    const lignes = usage.map((l) => ligneLot(l));
     const ann = annexes(c);
-    P.push([o.enCopropriete && usage.length === 1 ? "SITUATION LOCATIVE" : "ÉTAT LOCATIF", ...lignes, ann ? `- Annexes : ${ann}` : undefined].filter(Boolean).join("\n"));
+    P.push([o.enCopropriete && usage.length === 1 ? "SITUATION LOCATIVE" : "ÉTAT LOCATIF", ...lignes, ann ? `• Annexes : ${ann}` : undefined].filter(Boolean).join("\n"));
   }
 
   /* 4. Les travaux, s'il y en a : les taire ferait perdre l'appel suivant. */
