@@ -276,7 +276,10 @@ export function annonceSeLoger(
         : `DPE ${ch.dpe.meilleur} : la case DPE de SeLoger reste vide (elle veut la lettre et la consommation) ; le texte le donne.`,
     );
   } else if (hab.length) {
-    manques.push("La classe énergie (DPE) des logements.");
+    /* MAV, 15/12 : pas de DPE sur les lots ne bloque plus l'annonce — la case
+       reste vide, comme SeLoger l'a dit le 08/12 (« lettre + valeur, soit
+       rien »). */
+    remarques.push("Aucun DPE saisi sur les lots : la case DPE de SeLoger reste vide, l'annonce part quand même.");
   }
 
   /* ------------------------------------------------------- Usage, location */
