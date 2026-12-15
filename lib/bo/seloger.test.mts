@@ -102,7 +102,7 @@ test("honoraires charge acquéreur : pourcentage sur le net vendeur et prix hors
   const f = (construire(charge()).corps.data as Record<string, any>).prices.brokerageFee;
   assert.equal(f.feeFor, "BUYER_OR_TENANT");
   assert.equal(f.isFeeIncluded, true);
-  assert.equal(f.feePercentage, 5);
+  assert.equal(f.feePercentage, 5.000013);
   assert.equal(f.feeNote.fr, "Honoraires de 5 % TTC à la charge de l'acquéreur, inclus dans le prix affiché. Prix hors honoraires : 1 142 857 €.");
   assert.equal(f.countrySpecific.fr.feeScheduleLink, "https://exemple.fr/bareme.pdf");
   assert.equal(f.amount, undefined);
@@ -211,4 +211,17 @@ test("le téléphone part au format international", () => {
   assert.equal(telephoneInternational("0033612345678"), "+33612345678");
   assert.equal(telephoneInternational("12 34"), undefined);
   assert.equal(telephoneInternational(undefined), undefined);
+});
+
+test("honoraires charge acquéreur : le montant exact part, et le pourcentage retombe au centime (Livry-Gargan, 15/12)", () => {
+  const a = construire(charge({ prix: { prix_eur: 1_500_000, honoraires_charge: "acquereur", honoraires_eur: 50_000, honoraires_bareme_url: "https://exemple.fr/bareme.pdf", mandat_numero: "2110" } }));
+  const f = (a.corps.data as Record<string, any>).prices.brokerageFee;
+  assert.equal(f.amount, undefined, "brokerageFee refuse amount");
+  assert.equal(Math.round(1_500_000 / (1 + f.feePercentage / 100)), 1_450_000);
+  for (const [hai, h] of [[9_010_000, 410_000], [2_384_000, 114_000], [763_200, 36_343]]) {
+    const g = (construire(charge({ prix: { prix_eur: hai, honoraires_charge: "acquereur", honoraires_eur: h, honoraires_bareme_url: "https://exemple.fr/b.pdf", mandat_numero: "1" } })).corps.data as Record<string, any>).prices.brokerageFee;
+    assert.equal(Math.round(hai / (1 + g.feePercentage / 100)), hai - h, `${hai}`);
+  }
+  assert.match(f.feeNote.fr, /1 450 000 €/);
+  assert.equal(verifier(a.corps).conforme, true);
 });

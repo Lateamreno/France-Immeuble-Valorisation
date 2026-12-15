@@ -126,3 +126,9 @@ test("une ligne courte par lot, les exemples de MAV (15/12)", () => {
   assert.equal(etageCourt(-1), "Sous-sol");
   assert.equal(etageCourt(undefined), undefined);
 });
+
+test("l'état locatif de l'annonce va du RDC vers le haut (MAV, 15/12)", () => {
+  const t = annoncePortail(charge(), "lbc").texte;
+  const etat = t.slice(t.indexOf("ÉTAT LOCATIF"), t.indexOf("• Annexes"));
+  assert.ok(etat.indexOf("• RDC") < etat.indexOf("• R+1") && etat.indexOf("• R+1") < etat.indexOf("• R+3"), etat);
+});

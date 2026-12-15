@@ -594,8 +594,10 @@ body:has(.dv.nu) .fadd, body:has(.dv.nu) .fchip { display: none; }
 .dc-frise s em { position: absolute; top: 9.4mm; right: 1mm; font-style: normal; font-size: 8.5pt; color: #e8913a; white-space: nowrap; font-weight: 700; }
 
 /* L'état locatif d'un local : une seule ligne d'en-tête (MAV, 14/12). */
-.dc-el th, .dc-el td { white-space: nowrap; font-size: 10pt !important; padding: 3mm 2mm !important; }
-.dc-el td small { display: block; font-size: 6.5pt; color: var(--dv-gris); font-weight: 600; letter-spacing: .04em; }
+/* Retour #679 (MAV, 15/12) : « lignes trop hautes ». Une seule ligne par cellule,
+   la mention « HT HC » à côté du montant et non plus dessous. */
+.dc-el th, .dc-el td { white-space: nowrap; font-size: 10pt !important; padding: 1.8mm 2mm !important; line-height: 1.25; }
+.dc-el td small { display: inline; margin-left: 1mm; font-size: 6.5pt; color: var(--dv-gris); font-weight: 600; letter-spacing: .04em; }
 .dc-src { margin-top: 4mm !important; position: static !important; }
 
 /* -------------------- Local commercial : carte, rue, secteur (lot 2, 14/12) */

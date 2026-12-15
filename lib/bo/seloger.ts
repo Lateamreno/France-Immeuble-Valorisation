@@ -230,7 +230,14 @@ export function annonceSeLoger(
        honoraires rapporté au prix hors honoraires, et ce prix hors honoraires. */
     const net = prix - honos;
     const pct = arrondi2((honos / net) * 100);
-    brokerageFee.feePercentage = pct;
+    /* Livry-Gargan (MAV, 15/12) : 1 500 000 € HAI, 50 000 € d'honoraires, et
+       SeLoger affichait 1 449 976 € hors honoraires et 50 024 € d'honoraires —
+       il refait les montants à partir du pourcentage, qui partait arrondi à
+       3,45 %. Pas de champ pour le montant : `brokerageFee` refuse toute clé
+       hors de sa liste (`additionalProperties: false`, `amount` n'y est pas).
+       Le pourcentage part donc à six décimales : SeLoger retombe sur le
+       montant exact, à l'euro, jusqu'à des prix de plusieurs dizaines de M€. */
+    brokerageFee.feePercentage = Math.round((honos / net) * 1e8) / 1e6;
     brokerageFee.feeNote = {
       fr: `Honoraires de ${String(pct).replace(".", ",")} % TTC à la charge de l'acquéreur, inclus dans le prix affiché. Prix hors honoraires : ${Math.round(net).toLocaleString("fr-FR").replace(/[  ]/g, " ")} €.`,
     };
