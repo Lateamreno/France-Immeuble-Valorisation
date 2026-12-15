@@ -13,7 +13,7 @@
  */
 import { useMemo, useRef, useState, useTransition } from "react";
 import type { BienData } from "@/lib/bubble/server";
-import { deletePhoto, deposerPlan, enregistrerPlans, rafraichirFiche, type MetaPlan } from "@/lib/bo/actions";
+import { deletePhoto, deposerPlan, enregistrerPlans, rafraichirFiche, tournerPlan, type MetaPlan } from "@/lib/bo/actions";
 import { NIVEAUX, pagesDePlans, titreDuLot, titrePlan, type GenrePlan, type LotPourPlan } from "@/lib/bo/plans";
 import { reduireImage } from "@/lib/reduire-image";
 import { BarreEnregistrer } from "@/components/barre-enregistrer";
@@ -108,13 +108,33 @@ export function PlansEcran({ b }: { b: BienData }) {
   });
 
   const maj = (id: string, patch: Partial<Ligne>) => setLignes((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)));
-  const bouger = (i: number, d: -1 | 1) => setLignes((ls) => {
-    const j = i + d;
-    if (j < 0 || j >= ls.length) return ls;
+  /* L'ordre (MAV, 15/12 : « quelque chose de plus gros pour changer
+     l'ordre ») : de grosses flèches, et la ligne se glisse à sa place. */
+  const deplacer = (de: number, vers: number) => setLignes((ls) => {
+    if (de === vers || vers < 0 || vers >= ls.length) return ls;
     const n = [...ls];
-    [n[i], n[j]] = [n[j], n[i]];
+    const [x] = n.splice(de, 1);
+    n.splice(vers, 0, x);
     return n;
   });
+  const bouger = (i: number, d: -1 | 1) => deplacer(i, i + d);
+  const [glisse, setGlisse] = useState<number | null>(null);
+  const [survol, setSurvol] = useState<number | null>(null);
+  /* Tourner : l'image est tournée et redéposée tout de suite, comme un dépôt. */
+  const [tourne, setTourne] = useState<string | null>(null);
+  const tourner = (id: string, sens: 1 | -1) => {
+    setErr(null);
+    setTourne(id);
+    start(async () => {
+      const r = await tournerPlan(immeubleId, id, sens).catch((e) => ({ ok: false, message: e instanceof Error ? e.message : String(e) }));
+      if (!r.ok) setErr(`Le plan n'a pas pu être tourné : ${r.message ?? "erreur"}`);
+      setTourne(null);
+    });
+  };
+  /* Le titre vient du niveau ou du lot : pas de champ libre à remplir, sauf
+     à vouloir en changer (MAV, 15/12 : « j'ai sélectionné RDC et il me
+     propose quand même de rajouter du texte »). */
+  const [titreLibre, setTitreLibre] = useState<Set<string>>(new Set());
   const supprimer = async (id: string) => {
     if (!(await confirmer("Supprimer ce plan ? Il sortira du dossier.", { oui: "Supprimer", danger: true }))) return;
     start(() => deletePhoto(immeubleId, id));
@@ -157,13 +177,40 @@ export function PlansEcran({ b }: { b: BienData }) {
               const p = parId.get(l.id);
               const titre = titrePlan(l, lots);
               return (
-                <div key={l.id} className="pln-l">
-                  <a className="pln-img" href={p?.urlPleine ?? p?.url} target="_blank" rel="noreferrer" title="Voir le plan en grand">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {p?.url ? <img src={p.url} alt={titre || "Plan"} loading="lazy" /> : null}
-                  </a>
+                <div key={l.id} className={`pln-l${glisse === i ? " glisse" : ""}${survol === i && glisse !== null && glisse !== i ? " cible" : ""}`}
+                  draggable onDragStart={(ev) => { setGlisse(i); ev.dataTransfer.effectAllowed = "move"; }}
+                  onDragOver={(ev) => { if (glisse === null) return; ev.preventDefault(); setSurvol(i); }}
+                  onDragLeave={() => setSurvol((v) => (v === i ? null : v))}
+                  onDrop={(ev) => { ev.preventDefault(); if (glisse !== null) deplacer(glisse, i); setGlisse(null); setSurvol(null); }}
+                  onDragEnd={() => { setGlisse(null); setSurvol(null); }}>
+                  <div className="pln-ordre">
+                    <span className="pln-poignee" title="Glisser pour changer l'ordre" aria-hidden>
+                      <svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
+                    </span>
+                    <button type="button" className="pln-fl" disabled={i === 0} onClick={() => bouger(i, -1)} title="Monter d'un rang" aria-label="Monter">
+                      <svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" /></svg>
+                    </button>
+                    <b className="pln-rang">{i + 1}</b>
+                    <button type="button" className="pln-fl" disabled={i === lignes.length - 1} onClick={() => bouger(i, 1)} title="Descendre d'un rang" aria-label="Descendre">
+                      <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
+                    </button>
+                  </div>
+                  <div className="pln-vue">
+                    <a className="pln-img" href={p?.urlPleine ?? p?.url} target="_blank" rel="noreferrer" title="Voir le plan en grand" draggable={false}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {p?.url ? <img src={p.url} alt={titre || "Plan"} loading="lazy" draggable={false} /> : null}
+                      {tourne === l.id && <span className="pln-tourne"><i className="asst-spin" aria-hidden /></span>}
+                    </a>
+                    <div className="pln-rot">
+                      <button type="button" className="pln-b" disabled={pending} onClick={() => tourner(l.id, -1)} title="Tourner d'un quart de tour vers la gauche (sens anti-horaire)" aria-label="Tourner à gauche">
+                        <svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 1 1 1.5 8" /><path d="M4 4v5h5" /></svg>
+                      </button>
+                      <button type="button" className="pln-b" disabled={pending} onClick={() => tourner(l.id, 1)} title="Tourner d'un quart de tour vers la droite (sens horaire)" aria-label="Tourner à droite">
+                        <svg viewBox="0 0 24 24"><path d="M20 9a8 8 0 1 0-1.5 8" /><path d="M20 4v5h-5" /></svg>
+                      </button>
+                    </div>
+                  </div>
                   <div className="pln-champs">
-                    <div className="pln-titre">{titre || <span className="pln-manque">Sans titre : il ne s&apos;imprimera pas de titre</span>}</div>
                     <div className="pln-ligne">
                       <select className="min" value={l.genre ?? ""} aria-label="Ce que montre le plan"
                         onChange={(e) => maj(l.id, { genre: (e.target.value || undefined) as GenrePlan | undefined })}>
@@ -185,13 +232,30 @@ export function PlansEcran({ b }: { b: BienData }) {
                         </select>
                       )}
                     </div>
-                    <input className="min" value={l.legende ?? ""} maxLength={140}
-                      placeholder={titrePlan({ ...l, legende: "" }, lots) || "Titre libre, ex. : Appartement 3 — F3, 22 m²"}
-                      aria-label="Titre imprimé au-dessus du plan" onChange={(e) => maj(l.id, { legende: e.target.value })} />
+                    {(() => {
+                      const propose = titrePlan({ ...l, legende: "" }, lots);
+                      const libre = !propose || !!(l.legende ?? "").trim() || titreLibre.has(l.id);
+                      return libre ? (
+                        <div className="pln-ligne">
+                          <input className="min" value={l.legende ?? ""} maxLength={140} autoFocus={titreLibre.has(l.id) && !(l.legende ?? "")}
+                            placeholder={propose || "Titre libre, ex. : Appartement 3 — F3, 22 m²"}
+                            aria-label="Titre imprimé au-dessus du plan" onChange={(e) => maj(l.id, { legende: e.target.value })} />
+                          {propose && (
+                            <button type="button" className="pln-lien" onClick={() => { maj(l.id, { legende: "" }); setTitreLibre((s) => { const n = new Set(s); n.delete(l.id); return n; }); }}>
+                              Reprendre « {propose} »
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="pln-titre">
+                          <span>Titre imprimé : <b>{propose}</b></span>
+                          <button type="button" className="pln-lien" onClick={() => setTitreLibre((s) => new Set(s).add(l.id))}>Changer le titre</button>
+                        </div>
+                      );
+                    })()}
+                    {!titre && <div className="pln-manque">Sans titre : il ne s&apos;imprimera pas de titre</div>}
                   </div>
                   <div className="pln-gestes">
-                    <button type="button" className="pln-b" disabled={i === 0} onClick={() => bouger(i, -1)} title="Monter">↑</button>
-                    <button type="button" className="pln-b" disabled={i === lignes.length - 1} onClick={() => bouger(i, 1)} title="Descendre">↓</button>
                     <button type="button" className="xdel" disabled={pending} onClick={() => supprimer(l.id)} title="Supprimer le plan">✕</button>
                   </div>
                 </div>

@@ -10463,3 +10463,51 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 .khist.dedans .l { flex-wrap: wrap; gap: 1px 8px; padding: 5px 0; }
 .khist.dedans .l + .l { border-top: 1px solid var(--line-lt); }
 .khist.dedans .l > span:last-child { flex: 1 0 100%; }
+
+/* L'onglet Plans (11/12, revu le 15/12) : des vignettes compactes, l'ordre en
+   gros (poignée à glisser, flèches, rang), la rotation sous la vignette. */
+.pln { display: grid; gap: 12px; }
+.pln-depot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.pln-aide { font-size: 13px; color: var(--gray-txt); margin: 0; }
+.pln-coffre { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+.pln-err { white-space: pre-line; color: var(--red, #c0392b); font-size: 13px; margin: 0; }
+.pln-envoi { font-size: 13px; color: var(--gray-txt); margin: 0; }
+.pln-vide { padding: 18px; border: 1px dashed var(--line); border-radius: 8px; color: var(--gray-txt); font-size: 13.5px; }
+.pln-liste { display: grid; gap: 8px; }
+.pln-l { display: grid; grid-template-columns: 54px 150px minmax(0, 1fr) 34px; gap: 14px; align-items: center;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.pln-l.glisse { opacity: .45; }
+.pln-l.cible { border-color: var(--gold-bo, #b08d47); box-shadow: 0 0 0 2px rgba(176, 141, 71, .25); }
+.pln-ordre { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pln-poignee { cursor: grab; color: var(--gray-lt); display: flex; }
+.pln-poignee svg { width: 22px; height: 22px; fill: currentColor; }
+.pln-l:active .pln-poignee { cursor: grabbing; }
+.pln-fl { width: 38px; height: 30px; border: 1px solid var(--line); border-radius: 7px; background: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--slate, #1d1e22); }
+.pln-fl:hover:not(:disabled) { background: #f4f1ea; border-color: var(--gold-bo, #b08d47); }
+.pln-fl:disabled { opacity: .3; cursor: default; }
+.pln-fl svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.pln-rang { font-size: 13px; color: var(--gray-txt); line-height: 1.2; }
+.pln-vue { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.pln-img { position: relative; display: flex; align-items: center; justify-content: center; width: 150px; height: 110px;
+  border: 1px solid var(--line); border-radius: 6px; background: #fafafa; overflow: hidden; }
+.pln-img img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.pln-tourne { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, .7); }
+.pln-rot { display: flex; gap: 6px; }
+.pln-b { width: 34px; height: 28px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--slate, #1d1e22); }
+.pln-b:hover:not(:disabled) { background: #f4f1ea; }
+.pln-b:disabled { opacity: .4; cursor: default; }
+.pln-b svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.pln-champs { display: grid; gap: 8px; align-content: center; }
+.pln-ligne { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pln-ligne select.min { width: auto; min-width: 180px; }
+.pln-ligne input.min { flex: 1 1 260px; }
+.pln-titre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 13.5px; color: var(--gray-txt); }
+.pln-titre b { color: var(--slate, #1d1e22); }
+.pln-lien { border: 0; background: none; padding: 0; color: var(--gray-txt); text-decoration: underline; font-size: 12.5px; cursor: pointer; }
+.pln-manque { font-size: 12.5px; color: #c87a1a; }
+.pln-gestes { display: flex; justify-content: flex-end; }
+@media (max-width: 700px) {
+  .pln-l { grid-template-columns: 46px 110px minmax(0, 1fr); }
+  .pln-img { width: 110px; height: 84px; }
+  .pln-gestes { grid-column: 1 / -1; }
+}

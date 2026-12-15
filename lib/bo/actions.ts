@@ -2645,6 +2645,37 @@ export async function enregistrerPlans(immeubleId: string, plans: (MetaPlan & { 
   refresh(immeubleId);
 }
 
+/**
+ * Tourner un plan d'un quart de tour (MAV, 15/12 : « choisir l'orientation
+ * des plans, rotation horaire ou anti-horaire »). L'image elle-même est
+ * tournée et redéposée — vignette, dossier et format couché / debout suivent
+ * sans rien d'autre. Nouveau chemin à chaque fois : `/api/photo` garde une
+ * image un jour en cache sous son adresse.
+ */
+export async function tournerPlan(immeubleId: string, photoId: string, sens: 1 | -1): Promise<{ ok: boolean; message?: string }> {
+  if (!SB_KEY) return { ok: false, message: "Stockage indisponible." };
+  const cible = (await photosDe(immeubleId)).find((p) => p._id === photoId && p.Type === "Plan");
+  const image = typeof cible?.image === "string" ? cible.image.replace(/^storage:/, "") : "";
+  if (!cible || !image || image.includes("..")) return { ok: false, message: "Plan introuvable." };
+  const r = await fetch(`${SB_URL}/storage/v1/object/bo-files/${image}`, { headers: { Authorization: `Bearer ${SB_KEY}` }, cache: "no-store" });
+  if (!r.ok) return { ok: false, message: `Image illisible (${r.status}).` };
+  const sharp = (await import("sharp")).default;
+  const source = sharp(Buffer.from(await r.arrayBuffer()), { failOn: "none" }).rotate(sens === 1 ? 90 : 270);
+  const [pleine, vignette] = await Promise.all([
+    source.clone().jpeg({ quality: 88, optimiseCoding: true }).toBuffer({ resolveWithObject: true }),
+    source.clone().resize({ width: 600, height: 600, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 72 }).toBuffer(),
+  ]);
+  const base = `${image.replace(/(-r\d+)?\.jpg$/i, "")}-r${Date.now()}`;
+  await Promise.all([deposer(`${base}.jpg`, pleine.data, "image/jpeg"), deposer(`${base}-min.jpg`, vignette, "image/jpeg")]);
+  await patchPhoto(photoId, {
+    image: `storage:${base}.jpg`, compressed: `storage:${base}-min.jpg`,
+    largeur: pleine.info.width, hauteur: pleine.info.height,
+    size_kB: Math.round(pleine.data.length / 1024), "Modified Date": new Date().toISOString(),
+  });
+  refresh(immeubleId);
+  return { ok: true };
+}
+
 /** Revalide la fiche une fois la rafale d'imports terminée. */
 export async function rafraichirFiche(immeubleId: string) {
   refresh(immeubleId);
