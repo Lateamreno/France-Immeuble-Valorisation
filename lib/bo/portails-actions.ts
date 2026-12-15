@@ -255,3 +255,72 @@ export async function retirerEssaiLbc(): Promise<Retour> {
   if (!(await estDirection())) return { ok: false, message: "Réservé à la direction." };
   return retirerEssaiLeboncoin();
 }
+
+/* ------------------------------------------------------------------------
+ * Publier en lot sur SeLoger (MAV, 15/12 : « mets sur SeLoger tous les
+ * immeubles qui sont potentiellement mettables — mandat qui nous autorise et
+ * toutes les infos »). La liste se calcule avec les mêmes contrôles que le
+ * bouton de la fiche ; c'est MAV qui coche et lance, un bien après l'autre
+ * (chaque envoi passe par `publier`, comme d'un clic sur la fiche).
+ * ---------------------------------------------------------------------- */
+
+export type BienPretSeLoger = {
+  id: string; ville: string; cp: string; prix: string; statut: string;
+  pret: boolean; raisons: string[];
+  /** Déjà en ligne chez SeLoger dans cet environnement. */
+  enLigne: boolean;
+};
+
+export async function biensPretsSeLoger(): Promise<{ ok: false; message: string } | { ok: true; env: "sandbox" | "production"; biens: BienPretSeLoger[] }> {
+  if (!(await estDirection())) return { ok: false, message: "Réservé à la direction." };
+  const cfg = configSeLoger();
+  if (!cfg.branche) return { ok: false, message: `SeLoger n'est pas branché : ${cfg.manque.join(", ")}.` };
+  const SB_URL = process.env.SUPABASE_URL ?? "https://sojtmhdrzmdbtqborxsi.supabase.co";
+  const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  const r = await fetch(
+    `${SB_URL}/rest/v1/bo_immeuble?select=id,ville:data->>adresse_ville,cp:data->>adresse_zipcode,statut:data->>Statut,archived:data->>archived`
+    + `&or=(data->>Statut.like.6*,data->>Statut.like.7*)&limit=200`,
+    { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` }, cache: "no-store" },
+  );
+  if (!r.ok) return { ok: false, message: `Lecture des fiches impossible (${r.status}).` };
+  const fiches = ((await r.json()) as { id: string; ville?: string; cp?: string; statut?: string; archived?: string }[])
+    .filter((f) => f.archived !== "true");
+  const biens: BienPretSeLoger[] = [];
+  /* Quatre à la fois : chaque préparation relit la fiche, ses lots et ses photos. */
+  for (let i = 0; i < fiches.length; i += 4) {
+    const lot = await Promise.all(fiches.slice(i, i + 4).map(async (f) => {
+      const prep = await preparerPortails(f.id).catch(() => null);
+      const p = prep?.portails.find((x) => x.portail === "seloger");
+      if (!prep || !p) return null;
+      const raisons = [
+        ...(prep.droit.ok ? [] : [prep.droit.motif ?? "Pas de droit de publication en ligne."]),
+        ...prep.blocages.map((b) => b.label),
+        ...p.envoi.manques,
+        ...(p.envoi.conforme ? [] : p.envoi.erreurs.slice(0, 2)),
+      ];
+      const publie = p.memoire.publie;
+      return {
+        id: f.id, ville: f.ville ?? "", cp: f.cp ?? "",
+        prix: String(p.envoi.resume.find((x) => x.label === "Prix affiché")?.valeur ?? ""),
+        statut: f.statut ?? "",
+        pret: raisons.length === 0,
+        raisons,
+        enLigne: !!publie?.id && !publie.retireLe && publie.env === p.env,
+      } satisfies BienPretSeLoger;
+    }));
+    biens.push(...lot.filter((x): x is BienPretSeLoger => !!x));
+  }
+  biens.sort((a, b) => Number(b.pret) - Number(a.pret) || a.statut.localeCompare(b.statut) || a.ville.localeCompare(b.ville));
+  return { ok: true, env: cfg.env, biens };
+}
+
+/** Un bien de la liste : la case SeLoger cochée (c'est le choix de MAV), puis le même envoi qu'un clic sur la fiche. */
+export async function publierSeLogerEnLot(immeubleId: string): Promise<ResultatPortail> {
+  if (!(await estDirection())) return { ok: false, message: "Réservé à la direction." };
+  const q = await qui();
+  if (!q.ok) return q;
+  await ecrireMemoire(immeubleId, "seloger", (m) => ({ ...m, coche: true }), { par: q.nom, texte: "case cochée (publication en lot)" });
+  const r = await publier(immeubleId, "seloger", q.nom);
+  revalidatePath(`/bien/${immeubleId}`);
+  return r;
+}

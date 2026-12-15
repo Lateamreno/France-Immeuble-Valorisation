@@ -1249,6 +1249,17 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   jeton par une lecture, sans rien publier, en production aussi. Prévenir leur
   contact au premier envoi (il vérifie les erreurs) ; leur service est fermé
   du 24/12 au 03/01.
+  **Publier en lot (MAV, 15/12 : « mets sur SeLoger tous les immeubles
+  potentiellement mettables »)** : Réglages › Portails › « Publier les biens
+  prêts… » (`components/seloger-lot.tsx`, `biensPretsSeLoger`,
+  `publierSeLogerEnLot`) — la liste des fiches au statut 6 ou 7 passées aux
+  mêmes contrôles que le bouton de la fiche, ce qui manque aux autres ; un
+  bien « sous offre » arrive décoché ; MAV coche et lance, les biens partent
+  un par un par `publier` (la case SeLoger de la fiche est cochée au passage,
+  journal « case cochée (publication en lot) »). Claude ne publie pas : la
+  session n'a ni les identifiants ni la clé du BO en ligne, et rien ne part
+  sans le clic d'une personne connectée. L'essai « bac à sable » disparaît de
+  l'écran en production.
 - **SeLoger** : bac à sable tant que `SELOGER_ENV` ne vaut pas `production` —
   c'est MAV qui bascule. Le jeton dure 24 h et doit être réutilisé : gardé
   chiffré dans `fi_portail_etat`. **Types confirmés par SeLoger le 04/12** :
