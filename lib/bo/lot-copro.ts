@@ -68,6 +68,11 @@ export type BailLocal = Partial<{
   paiement: "Mensuel" | "Trimestriel";
   /** Le dépôt de garantie suit-il le loyer à chaque révision ? (MAV, 14/12) */
   dg_revisable: boolean;
+  /** Les dates d'effet des renouvellements passés, entre le premier bail et
+   *  le bail en cours (cadrage du 11/12 : « premier bail puis chaque
+   *  renouvellement, autant qu'il y en a »). Le bail en cours, lui, a sa date
+   *  d'effet à l'état locatif. */
+  renouvellements: string[];
 }>;
 
 /** La société qui exploite le local. Ne sort jamais du BO sans le choix de l'agent. */
@@ -227,6 +232,36 @@ const date = (v: unknown) => {
   const d = new Date(`${s}T00:00:00Z`);
   return Number.isNaN(d.getTime()) ? undefined : d;
 };
+/**
+ * Les baux successifs, du premier (entrée dans les lieux) au bail en cours
+ * (date d'effet de l'état locatif) : chaque période court jusqu'à la veille de
+ * la suivante. Un renouvellement hors de cet intervalle, ou en double, est
+ * ignoré. Pur et testé.
+ */
+export function periodesBail(entree: string | undefined, renouvellements: string[] | undefined, effet: string | undefined, fin: string | undefined):
+  { du: string; au: string; rang: number; enCours: boolean }[] {
+  const e = date(effet), f = date(fin);
+  if (!e || !f) return [];
+  const d0 = date(entree) && date(entree)!.getTime() < e.getTime() ? date(entree)! : e;
+  const milieux = [...new Set((renouvellements ?? []).map((x) => date(x)).filter((x): x is Date => !!x && x.getTime() > d0.getTime() && x.getTime() < e.getTime()).map(jour))].sort();
+  const debuts = [jour(d0), ...milieux, ...(jour(d0) === jour(e) ? [] : [jour(e)])];
+  return debuts.map((du, i) => ({
+    du,
+    au: i < debuts.length - 1 ? jour(new Date(date(debuts[i + 1])!.getTime() - 86_400_000)) : jour(f),
+    rang: i + 1,
+    enCours: i === debuts.length - 1,
+  }));
+}
+
+/** « Premier bail », « 1ᵉʳ renouvellement »… ; un seul renouvellement se dit « Renouvellement ». */
+export function libellePeriode(rang: number, total: number): string {
+  if (total === 1) return "Bail en cours";
+  if (rang === 1) return "Premier bail";
+  if (total === 2) return "Renouvellement";
+  const n = rang - 1;
+  return `${n === 1 ? "1ᵉʳ" : `${n}ᵉ`} renouvellement`;
+}
+
 const ajouterAnnees = (d: Date, n: number) => {
   const x = new Date(d);
   x.setUTCFullYear(x.getUTCFullYear() + n);

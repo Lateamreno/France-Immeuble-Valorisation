@@ -10548,3 +10548,10 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
   .pln-img { width: 110px; height: 84px; }
   .pln-gestes { grid-column: 1 / -1; }
 }
+
+/* Les baux successifs (cadrage du 11/12, codé le 15/12). */
+.lc-baux { margin: 10px 0 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 6px; }
+.lc-baux-t { font-size: 13px; }
+.lc-baux-l { display: grid; grid-template-columns: 170px minmax(0, 220px) 30px; gap: 8px; align-items: center; font-size: 13px; }
+.lc-baux-l > span:first-child { color: var(--gray-txt); }
+.lc-baux .fadd { justify-self: start; }

@@ -12,7 +12,7 @@
  */
 import {
   aUnCommerce, bailLocalDe, coproDe, dureeEnClair, emplacementCommerceDe, enCopropriete, etatLocatifDuLot, locataireLocalDe,
-  reperesBail,
+  libellePeriode, periodesBail, reperesBail,
 } from "./lot-copro";
 import { lotsCoproDuBien, tantiemesDuBien } from "./lots-copro";
 import {
@@ -185,9 +185,11 @@ export function dossierCommerce(
     if (entree && finBail && effet) {
       const t0 = dateDe(entree)!.getTime(), t1 = dateDe(finBail)!.getTime();
       const x = (iso: string) => Math.max(0, Math.min(1, (dateDe(iso)!.getTime() - t0) / (t1 - t0)));
-      const segments: Frise["segments"] = [];
-      if (entree < effet) segments.push({ libelle: "Premier bail", du: jma(entree), au: jma(jourIso(new Date(dateDe(effet)!.getTime() - 86_400_000))), de: 0, a: x(effet), or: false });
-      segments.push({ libelle: entree < effet ? "Renouvellement" : "Bail en cours", du: jma(effet), au: jma(finBail), de: x(effet), a: 1, or: true });
+      /* Premier bail, chaque renouvellement, bail en cours (cadrage du 11/12). */
+      const periodes = periodesBail(entree, bail.renouvellements, effet, finBail);
+      const segments: Frise["segments"] = periodes.map((p) => ({
+        libelle: libellePeriode(p.rang, periodes.length), du: jma(p.du), au: jma(p.au), de: x(p.du), a: p.enCours ? 1 : x(jourIso(new Date(dateDe(p.au)!.getTime() + 86_400_000))), or: p.enCours,
+      }));
       const a0 = Number(entree.slice(0, 4)), a1 = Number(finBail.slice(0, 4));
       const pas = a1 - a0 > 12 ? 3 : a1 - a0 > 6 ? 2 : 1;
       const reperes: Frise["reperes"] = [];

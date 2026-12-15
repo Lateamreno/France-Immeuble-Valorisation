@@ -320,6 +320,32 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
             <Texte libelle="Cession, sous-location" valeur={bail.cession} onChange={(v) => majBail("cession", v)} />
             <Texte libelle="Impayés, procédure" valeur={bail.impayes} onChange={(v) => majBail("impayes", v)} aide="« Aucun » s'imprime dans le dossier" />
           </div>
+          {/* Le premier bail et chaque renouvellement (cadrage du 11/12) : le
+              dossier les met bout à bout sur la frise des échéances. */}
+          {commercial && (
+            <div className="lc-baux">
+              <b className="lc-baux-t">Les baux successifs</b>
+              <div className="lc-baux-l">
+                <span>Premier bail</span>
+                <span>{loc.entree ? `depuis le ${jjmmaaaa(loc.entree)}` : <i>entrée dans les lieux à saisir (Le locataire)</i>}</span>
+              </div>
+              {(bail.renouvellements ?? []).map((d, i) => (
+                <div key={i} className="lc-baux-l">
+                  <span>{(bail.renouvellements ?? []).length > 1 || el.effet ? `${i === 0 ? "1ᵉʳ" : `${i + 1}ᵉ`} renouvellement` : "Renouvellement"}</span>
+                  <input className="min" type="date" aria-label="Date d'effet du renouvellement" value={d}
+                    onChange={(e) => majBail("renouvellements", (bail.renouvellements ?? []).map((x, j) => (j === i ? e.target.value : x)))} />
+                  <button type="button" className="lc-x" title="Retirer ce renouvellement" aria-label="Retirer ce renouvellement"
+                    onClick={() => majBail("renouvellements", (bail.renouvellements ?? []).filter((_, j) => j !== i))}>✕</button>
+                </div>
+              ))}
+              <div className="lc-baux-l">
+                <span>Bail en cours</span>
+                <span>{el.effet ? `depuis le ${jjmmaaaa(el.effet)} (état locatif)` : <i>date d&apos;effet à saisir à l&apos;état locatif</i>}</span>
+              </div>
+              <button type="button" className="fadd" onClick={() => majBail("renouvellements", [...(bail.renouvellements ?? []), ""])}>+ Ajouter un renouvellement passé</button>
+              <p className="mhint">Les renouvellements entre le premier bail et le bail en cours, par leur date d&apos;effet. Le dossier les met bout à bout sur la frise des échéances.</p>
+            </div>
+          )}
           <label className="lc-case">
             <input type="checkbox" checked={bail.tva === true} onChange={(e) => majBail("tva", e.target.checked || undefined)} />
             Loyer soumis à la TVA
