@@ -10,7 +10,7 @@ import type { Blocage } from "@/lib/diffusion";
 import { authActive, compteCourant, estDirection } from "@/lib/auth/comptes";
 import { PORTAILS, type AnnoncePortail, type Portail } from "./portails";
 import { enLigne, lectureNote, libelleStatut, tauxContact, type PublicationPortail, type TonEtat } from "./portails-etat";
-import type { DpeAnnonce } from "./dpe-annonce";
+import type { DpeAnnonce, LotPourDpe } from "./dpe-annonce";
 import { actualiser, ecrireDpeAnnonce, ecrireMemoire, preparerPortails, publier, releverPortails, retirer, type Envoi, type ResultatPortail } from "./portails-serveur";
 import { configSeLoger, verifierAccesSeLoger } from "./seloger-serveur";
 import { abonnerRetoursSeLoger, essaiLeboncoin, essaiSeLoger, retirerEssaiLeboncoin, verifierLeboncoin } from "./portails-essai";
@@ -47,7 +47,9 @@ export type ApercuPortail = {
 
 export type ApercuPortails =
   | { ok: false; message: string }
-  | { ok: true; blocages: Blocage[]; droit: { ok: boolean; motif?: string }; photo: boolean; portails: ApercuPortail[]; dpe: DpeAnnonce | null };
+  | { ok: true; blocages: Blocage[]; droit: { ok: boolean; motif?: string }; photo: boolean; portails: ApercuPortail[]; dpe: DpeAnnonce | null;
+      /** Ce qu'il faut des lots pour proposer le DPE moyen (MAV, 15/12) : type, lettre, surfaces — rien d'autre. */
+      lotsDpe: LotPourDpe[] };
 
 export async function apercuPortails(immeubleId: string): Promise<ApercuPortails> {
   const prep = await preparerPortails(immeubleId);
@@ -56,6 +58,7 @@ export async function apercuPortails(immeubleId: string): Promise<ApercuPortails
     ok: true,
     blocages: prep.blocages,
     dpe: prep.dpe,
+    lotsDpe: prep.charge.lots.map((l) => ({ type_lot: l.type_lot, dpe_lot: l.dpe_lot, surface_m2: l.surface_m2, surface_carrez: l.surface_carrez })),
     droit: prep.droit,
     photo: prep.photo,
     portails: prep.portails.map((p) => {

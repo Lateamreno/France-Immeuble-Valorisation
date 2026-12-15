@@ -94,3 +94,63 @@ export function resumeDpe(d: DpeLu): string {
   if (!d.energie) return "Case vide (le texte détaille le DPE de chaque lot)";
   return `${d.energie.classe} (${d.energie.conso} kWh/m²/an)${d.ges ? ` · GES ${d.ges.classe} (${d.ges.valeur} kg CO2/m²/an)` : ""}`;
 }
+
+/* ------------------------------------------------- Moyenne des logements */
+/* MAV, 15/12 : « quand j'ai les DPE des logements tu fais une moyenne […] et
+   un kWh/m²/an moyen ; si tu veux pas me mettre direct ce truc là tu me mets
+   directement le calcul juste en dessous ». Le calcul est PROPOSÉ sous la case,
+   un clic le reprend : rien n'est écrit d'office (la lettre d'une annonce
+   engage l'agence).
+   Le BO n'a que la LETTRE de chaque logement, pas sa consommation : chaque
+   lettre vaut le milieu de sa classe (seuils d'énergie primaire du DPE 2021),
+   pondéré par la surface. La lettre de l'immeuble se relit sur la moyenne. */
+
+/** Bornes hautes des classes, kWh/m²/an (énergie primaire, DPE 2021). */
+const SEUILS: [string, number][] = [["A", 70], ["B", 110], ["C", 180], ["D", 250], ["E", 330], ["F", 420]];
+/** La valeur retenue pour une lettre : le milieu de sa classe ; G (420 et plus) vaut 470. */
+export const MILIEU_CLASSE: Record<string, number> = { A: 35, B: 90, C: 145, D: 215, E: 290, F: 375, G: 470 };
+
+export function classeDeConso(kwh: number): string {
+  for (const [l, max] of SEUILS) if (kwh <= max) return l;
+  return "G";
+}
+
+export type LotPourDpe = { type_lot: string; dpe_lot?: string; surface_m2?: number; surface_carrez?: number };
+
+export type DpeMoyen = {
+  classe: string;
+  conso: number;
+  /** Logements comptés (lettre et surface connues). */
+  logements: number;
+  surface: number;
+  /** Par lettre : nombre de logements et surface. */
+  detail: { lettre: string; n: number; surface: number }[];
+  /** Logements écartés : sans lettre, ou sans surface. */
+  sansLettre: number;
+  sansSurface: number;
+};
+
+/** La moyenne des DPE des logements, pondérée par la surface ; rien sans logement noté. */
+export function dpeMoyenDesLots(lots: LotPourDpe[]): DpeMoyen | undefined {
+  const logements = lots.filter((l) => l.type_lot.startsWith("habitation_"));
+  const detail = new Map<string, { n: number; surface: number }>();
+  let sansLettre = 0, sansSurface = 0, surface = 0, energie = 0;
+  for (const l of logements) {
+    const c = lettre(l.dpe_lot);
+    if (!c) { sansLettre++; continue; }
+    const s = l.surface_carrez ?? l.surface_m2;
+    if (!s || !(s > 0)) { sansSurface++; continue; }
+    surface += s; energie += s * MILIEU_CLASSE[c];
+    const d = detail.get(c) ?? { n: 0, surface: 0 };
+    d.n++; d.surface += s; detail.set(c, d);
+  }
+  if (!surface) return undefined;
+  const conso = Math.round(energie / surface);
+  return {
+    classe: classeDeConso(conso), conso,
+    logements: [...detail.values()].reduce((t, d) => t + d.n, 0),
+    surface: Math.round(surface * 10) / 10,
+    detail: [...detail.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([l, d]) => ({ lettre: l, n: d.n, surface: Math.round(d.surface * 10) / 10 })),
+    sansLettre, sansSurface,
+  };
+}

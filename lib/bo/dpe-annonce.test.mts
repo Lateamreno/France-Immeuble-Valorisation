@@ -1,4 +1,4 @@
-import { energieLeboncoin, energieSeLoger, lireDpeAnnonce, resumeDpe } from "./dpe-annonce.ts";
+import { classeDeConso, dpeMoyenDesLots, energieLeboncoin, energieSeLoger, lireDpeAnnonce, resumeDpe } from "./dpe-annonce.ts";
 
 let ko = 0;
 const ok = (c: boolean, q: string) => { if (!c) ko++; console.log(`${c ? "✓" : "✗"} ${q}`); };
@@ -21,5 +21,20 @@ ok(!gesSansDpe.ges && gesSansDpe.incomplet.some((x) => x.includes("GES ne part p
 const sansGes = lireDpeAnnonce({ classe: "C", conso: 150, ges_classe: "B" });
 ok(!!sansGes.energie && !sansGes.ges && !("GHGEmissionClass" in (energieSeLoger(sansGes) as any).countrySpecific.fr.energyCertificate), "un GES incomplet ne part pas, le DPE si");
 ok(!lireDpeAnnonce({ classe: "H", conso: 100 }).energie, "lettre hors A–G refusée");
+
+/* Moyenne des logements (MAV, 15/12) : milieu de chaque classe, pondéré par la surface. */
+const moy = dpeMoyenDesLots([
+  { type_lot: "habitation_t2", dpe_lot: "C", surface_m2: 40 },  // 145
+  { type_lot: "habitation_t1", dpe_lot: "G", surface_m2: 20 },  // 470
+  { type_lot: "habitation_t3", dpe_lot: "F", surface_carrez: 60, surface_m2: 70 }, // 375 (Carrez d'abord)
+  { type_lot: "commerce", dpe_lot: "D", surface_m2: 120 },       // pas un logement
+  { type_lot: "habitation_t1", surface_m2: 18 },                 // sans lettre
+  { type_lot: "habitation_t1", dpe_lot: "E" },                   // sans surface
+]);
+ok(!!moy && moy.conso === Math.round((40 * 145 + 20 * 470 + 60 * 375) / 120) && moy.classe === "E", `moyenne pondérée : ${moy?.conso} kWh → ${moy?.classe}`);
+ok(!!moy && moy.logements === 3 && moy.surface === 120 && moy.sansLettre === 1 && moy.sansSurface === 1, "logements comptés et écartés");
+ok(!!moy && moy.detail.map((d) => d.lettre).join("") === "CFG", "détail par lettre, dans l'ordre");
+ok(dpeMoyenDesLots([{ type_lot: "habitation_t2", surface_m2: 30 }]) === undefined, "aucune lettre : pas de calcul");
+ok(classeDeConso(70) === "A" && classeDeConso(71) === "B" && classeDeConso(250) === "D" && classeDeConso(421) === "G", "seuils du DPE 2021");
 
 if (ko) { console.log(`\n${ko} échec(s)`); process.exit(1); }
