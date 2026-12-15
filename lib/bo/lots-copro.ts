@@ -48,13 +48,21 @@ const ajouter = (liste: string[], x?: string) => {
   if (v && !liste.some((y) => y.toLowerCase() === v.toLowerCase())) liste.push(v);
 };
 
+/** « Cuisine et cave (sous-sol) » : les usages réunis, puis les niveaux hors rez-de-chaussée. */
+function designationDe(noms: string[], niveaux: string[]): string | undefined {
+  if (!noms.length) return undefined;
+  const n = noms.map((x, i) => (i === 0 ? x : x.charAt(0).toLowerCase() + x.slice(1)));
+  const liste = n.length > 1 ? `${n.slice(0, -1).join(", ")} et ${n[n.length - 1]}` : n[0];
+  return niveaux.length ? `${liste} (${niveaux.join(", ")})` : liste;
+}
+
 export function lotsCoproDuBien(im: Record<string, unknown>, lots: Record<string, unknown>[]): LigneLotCopro[] {
-  type Acc = { cle: string; designations: string[]; porteurs: string[]; tantiemes?: number; sur?: number };
+  type Acc = { cle: string; designations: string[]; niveaux: string[]; porteurs: string[]; tantiemes?: number; sur?: number };
   const parCle = new Map<string, Acc>();
   const sansNumero: LigneLotCopro[] = [];
   const acc = (cle: string) => {
     let a = parCle.get(cle);
-    if (!a) { a = { cle, designations: [], porteurs: [] }; parCle.set(cle, a); }
+    if (!a) { a = { cle, designations: [], niveaux: [], porteurs: [] }; parCle.set(cle, a); }
     return a;
   };
   const poser = (a: Acc, t?: number, sur?: number) => {
@@ -82,7 +90,8 @@ export function lotsCoproDuBien(im: Record<string, unknown>, lots: Record<string
       const cle = cleLotsCopro(p.lots_copro);
       if (cle) {
         const a = acc(cle);
-        ajouter(a.designations, [p.utilisation, p.niveau && p.niveau !== "RDC" ? LIBELLE_NIVEAU[p.niveau as Niveau]?.toLowerCase() : ""].filter(Boolean).join(", "));
+        ajouter(a.designations, p.utilisation);
+        if (p.niveau && p.niveau !== "RDC") ajouter(a.niveaux, LIBELLE_NIVEAU[p.niveau as Niveau]?.toLowerCase());
         ajouter(a.porteurs, `${libLot} › ${nom}`);
         poser(a, t, sur);
       } else if (t !== undefined) {
@@ -102,7 +111,7 @@ export function lotsCoproDuBien(im: Record<string, unknown>, lots: Record<string
     const tantiemes = a.tantiemes ?? num(p?.tantiemes);
     return {
       numero: a.cle,
-      designation: S(p?.designation) || a.designations.join(" et ") || undefined,
+      designation: S(p?.designation) || designationDe(a.designations, a.niveaux),
       tantiemes,
       sur: a.tantiemes !== undefined ? a.sur : num(p?.sur),
       porte: a.porteurs.join(" ; "),
