@@ -1248,6 +1248,13 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   (MAV, 15/12 : « fais en sorte que j'en mette pas comme nous avait dit
   SeLoger ») : la case reste vide, une remarque le dit, l'annonce part — pour
   SeLoger et Leboncoin (`seloger.ts`, `leboncoin.ts`, `mentionsAnnonce`).
+  **DPE moyen des logements (MAV, 15/12)** : sous la case, le BO propose la
+  moyenne — chaque lettre au milieu de sa classe (seuils du DPE 2021 ; G vaut
+  470), pondérée par la surface (Carrez d'abord), la lettre relue sur la
+  moyenne — avec le détail du calcul et « Reprendre ce calcul », qui remplit
+  la case ; l'agent enregistre (`dpeMoyenDesLots`, `lib/bo/dpe-annonce.ts`).
+  Le BO n'a pas la consommation de chaque logement : c'est une estimation,
+  jamais écrite d'office.
 - **SeLoger : production ouverte par SeLoger le 15/12** (annonces, contacts,
   statistiques), en attente de `SELOGER_ENV=production` posée par MAV dans
   Vercel puis d'un redéploiement. Leur consigne : « bien faire l'init pour

@@ -6,7 +6,8 @@
 // MAV, 30/11/26 : « cliquer sur un bouton pour choisir celui sur lequel on veut
 // publier », « un texte spécifique pour SeLoger et Leboncoin », « que la
 // première photo affiche le rendement ».
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { dpeMoyenDesLots, MILIEU_CLASSE, type LotPourDpe } from "@/lib/bo/dpe-annonce";
 import type { Portail } from "@/lib/bo/portails";
 import {
   actualiserPortail, apercuPortails, cocherPortail, enregistrerDpeAnnonce, enregistrerTextePortail, publierPortail, retirerPortail,
@@ -29,8 +30,9 @@ const LETTRES_DPE = ["A", "B", "C", "D", "E", "F", "G"];
  * le bien (DPE collectif, ou un seul logement). Le texte de l'annonce donne
  * toujours le DPE de chaque lot.
  */
-function DpeAnnonceBloc({ immeubleId, valeur, pending, onEnregistre }: {
+function DpeAnnonceBloc({ immeubleId, valeur, lots, pending, onEnregistre }: {
   immeubleId: string;
+  lots: LotPourDpe[];
   valeur: { classe?: string; conso?: number; ges_classe?: string; ges?: number } | null;
   pending: boolean;
   onEnregistre: (message: string) => void;
@@ -40,6 +42,7 @@ function DpeAnnonceBloc({ immeubleId, valeur, pending, onEnregistre }: {
     ges_classe: valeur?.ges_classe ?? "", ges: valeur?.ges !== undefined ? String(valeur.ges) : "",
   };
   const [v, setV] = useState(depart);
+  const moyen = useMemo(() => dpeMoyenDesLots(lots), [lots]);
   const [enCours, start] = useTransition();
   const nb = (x: string) => (x.trim() ? Number(x.replace(",", ".")) : undefined);
   const change = JSON.stringify(v) !== JSON.stringify(depart);
@@ -77,6 +80,31 @@ function DpeAnnonceBloc({ immeubleId, valeur, pending, onEnregistre }: {
         )}
       </div>
       {incomplet && <p className="rm-avert">Il faut la lettre ET la valeur (et le DPE avant le GES) : une paire incomplète ne part pas.</p>}
+      {moyen && (
+        <div className="ptl-dpe-calc">
+          <div>
+            <b>Moyenne des logements : {moyen.classe} — {moyen.conso} kWh/m²/an</b>
+            {" "}({moyen.logements} logement{moyen.logements > 1 ? "s" : ""}, {String(moyen.surface).replace(".", ",")} m²)
+          </div>
+          <div className="ptl-dpe-det">
+            {moyen.detail.map((d) => `${d.n} × ${d.lettre} (${String(d.surface).replace(".", ",")} m² × ${MILIEU_CLASSE[d.lettre]})`).join(" + ")}
+            {" "}÷ {String(moyen.surface).replace(".", ",")} m² = {moyen.conso} kWh/m²/an, classe {moyen.classe}.
+          </div>
+          <div className="ptl-dpe-det">
+            Estimation : le BO n&apos;a que la lettre de chaque logement, chacune compte pour le milieu de sa classe (seuils du DPE 2021), pondéré par la surface.
+            {moyen.sansLettre + moyen.sansSurface > 0 && <> Pas comptés : {[
+              moyen.sansLettre ? `${moyen.sansLettre} logement${moyen.sansLettre > 1 ? "s" : ""} sans lettre` : "",
+              moyen.sansSurface ? `${moyen.sansSurface} sans surface` : "",
+            ].filter(Boolean).join(", ")}.</>}
+          </div>
+          {(v.classe !== moyen.classe || nb(v.conso) !== moyen.conso) && (
+            <button type="button" className="fadd" disabled={pending || enCours}
+              onClick={() => setV({ ...v, classe: moyen.classe, conso: String(moyen.conso) })}>
+              Reprendre ce calcul
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -182,7 +210,7 @@ export function PanneauPortails({ immeubleId }: { immeubleId: string }) {
         ))}
       </div>
 
-      <DpeAnnonceBloc key={JSON.stringify(a.dpe)} immeubleId={immeubleId} valeur={a.dpe} pending={pending}
+      <DpeAnnonceBloc key={JSON.stringify(a.dpe)} immeubleId={immeubleId} valeur={a.dpe} lots={a.lotsDpe} pending={pending}
         onEnregistre={(m) => { setMsg(m); void relire(); }} />
 
       <div className="ptl-onglets" role="tablist">
