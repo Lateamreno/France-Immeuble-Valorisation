@@ -101,6 +101,8 @@ export type LocataireLocal = Partial<{
 /** Un lot de copropriété vendu : son numéro au règlement, ce que c'est, ses tantièmes. */
 export type LotCopro = {
   numero?: string; designation?: string; tantiemes?: number;
+  /** « Sur combien » (MAV, 15/12) : la base de ces tantièmes, à défaut celle de la copropriété. */
+  sur?: number;
   /** Pour la surface pondérée, niveau par niveau (MAV, 11/12) : lib/bo/ponderation.ts. */
   niveau?: string; usage?: string; relie?: boolean; surface?: number;
   /** Coefficient en %, quand l'agent corrige celui de la Charte. */

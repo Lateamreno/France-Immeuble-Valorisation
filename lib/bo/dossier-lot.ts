@@ -12,9 +12,10 @@
  */
 import {
   aUneCopro, bailLocalDe, chargesAnnuelles, coproDe, emplacementCommerceDe, enCopropriete, estBailCommercial,
-  etatLocatifDuLot, locataireLocalDe, reperesBail, tantiemesVendus, type Echeance,
+  etatLocatifDuLot, locataireLocalDe, reperesBail, type Echeance,
 } from "./lot-copro";
 import { pageCopro } from "./dossier-copro";
+import { lotsCoproDuBien, tantiemesDuBien } from "./lots-copro";
 
 export type Ligne = [string, string];
 
@@ -165,12 +166,14 @@ export function pagesLot(
   /* Une ligne par lot de copropriété : deux lots sous un même bail gardent
      chacun leurs tantièmes (MAV, 20/11). */
   const nb = (n: number) => n.toLocaleString("fr-FR").replace(/\s/g, " ");
-  const sur = (t: number) => `${nb(t)}${copro.tantiemes_base ? ` / ${nb(copro.tantiemes_base)}` : ""}`;
-  const lotsCopro = (copro.lots ?? []).filter((l) => (l.numero ?? "").trim() || (l.designation ?? "").trim() || l.tantiemes);
-  const vendus = tantiemesVendus(copro);
+  /* Lots de copro et tantièmes : ceux de l'état locatif (lot ou parties), complétés par la page (#675). */
+  const lotsCopro = lotsCoproDuBien(im, b.lots);
+  const td = tantiemesDuBien(lotsCopro, copro.tantiemes_base);
+  const sur = (t: number, base?: number) => `${nb(t)}${(base ?? td.sur) ? ` / ${nb((base ?? td.sur)!)}` : ""}`;
+  const vendus = td.total;
   const lotsVendus: [string, string][] = lotsCopro.map((l) => [
-    [l.numero?.trim() ? `Lot n° ${l.numero.trim()}` : "Lot", l.designation?.trim()].filter(Boolean).join(" — "),
-    lotsCopro.length > 1 && l.tantiemes ? `${sur(l.tantiemes)} tantièmes` : "compris dans la vente",
+    [l.numero ? `Lot n° ${l.numero}` : "Lot", l.designation].filter(Boolean).join(" — "),
+    lotsCopro.length > 1 && l.tantiemes ? `${sur(l.tantiemes, l.sur ?? copro.tantiemes_base)} tantièmes` : "compris dans la vente",
   ]);
   const lot = garder([
     ...lotsVendus,

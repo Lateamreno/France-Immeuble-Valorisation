@@ -102,7 +102,7 @@ export function construireDossierVente(
 ) {
   const im = b.im;
   const lots = b.lots;
-  const copro_bloc = estLocalCommercial(b) ? [] : blocCopro(im);
+  const copro_bloc = estLocalCommercial(b) ? [] : blocCopro(im, lots);
 
   /* --- Le prix, figé dans le dossier --- */
   const hai = N(d.prix_hai) ?? N(im.prix_hai) ?? 0;

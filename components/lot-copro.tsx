@@ -18,9 +18,10 @@ import { coproprietesAutour, societeDuSiren, updateLotCopro } from "@/lib/bo/act
 import type { CoproRegistre } from "@/lib/bo/registre-copro";
 import {
   QUALITES_EMPLACEMENT, QUI_PAIE, bailLocalDe, chargesAnnuelles, coproDe, emplacementCommerceDe,
-  enCopropriete, immeubleEnCopro, estBailCommercial, etatLocatifDuLot, locataireLocalDe, reperesBail, tantiemesVendus, tonTauxEffort,
+  enCopropriete, immeubleEnCopro, estBailCommercial, etatLocatifDuLot, locataireLocalDe, reperesBail, tonTauxEffort,
   type BailLocal, type Copro, type EmplacementCommerce, type LocataireLocal, type LotCopro, type TravauxVotes,
 } from "@/lib/bo/lot-copro";
+import { cleLotsCopro, lotsCoproDuBien, tantiemesDuBien } from "@/lib/bo/lots-copro";
 import { INDICES_BAIL } from "@/lib/referentiels";
 import { ATOUTS } from "@/lib/bo/atouts-local";
 import { BlocQuartier } from "@/components/quartier-commerce";
@@ -451,14 +452,27 @@ export function CoproSection({ b }: { b: BienData }) {
   if (courant.lots && courant.lots.length === 0) delete courant.lots;
   const majLot = (i: number, patch: Partial<LotCopro>) =>
     setC((p) => ({ ...p, lots: (p.lots ?? []).map((l, j) => (j === i ? { ...l, ...patch } : l)) }));
-  const vendus = tantiemesVendus(c);
+  /* Les lots de copro : ceux que l'état locatif porte (au bail ou à ses
+     parties, MAV 15/12, #675), puis ceux saisis ici seulement. */
+  const lignes = lotsCoproDuBien({ ...b.im, copro: { ...c, lots } }, b.lots);
+  const parEtat = new Map(lotsCoproDuBien({ ...b.im, copro: {} }, b.lots).map((l) => [l.numero ?? "", l]));
+  const td = tantiemesDuBien(lignes, c.tantiemes_base);
+  const vendus = td.total;
+  /** La ligne de la page qui complète un lot tiré de l'état locatif (créée au besoin). */
+  const majParNumero = (numero: string, patch: Partial<LotCopro>) => setC((p) => {
+    const ls = p.lots ?? [];
+    const i = ls.findIndex((l) => cleLotsCopro(l.numero) === numero);
+    return { ...p, lots: i >= 0 ? ls.map((l, j) => (j === i ? { ...l, ...patch } : l)) : [...ls, { numero, ...patch }] };
+  });
+  const clesEtat = new Set(lignes.filter((l) => l.source === "etat" && l.numero).map((l) => l.numero));
   const { modifie, avant, poser } = useBaseSaisie(courant);
   const [pending, start] = useTransition();
   const maj = <K extends keyof Copro>(k: K, v: Copro[K]) => setC((p) => ({ ...p, [k]: v }));
   const majTravaux = (i: number, patch: Partial<TravauxVotes>) =>
     setC((p) => ({ ...p, travaux: (p.travaux ?? []).map((t, j) => (j === i ? { ...t, ...patch } : t)) }));
   const annee = chargesAnnuelles(c);
-  const quote = vendus && c.tantiemes_base && c.tantiemes_base > 0 ? vendus / c.tantiemes_base : undefined;
+  const baseVendus = td.sur ?? c.tantiemes_base;
+  const quote = vendus && baseVendus && baseVendus > 0 ? vendus / baseVendus : undefined;
 
   const enregistrer = () => start(async () => {
     await updateLotCopro(id, { copro: courant });
@@ -498,20 +512,53 @@ export function CoproSection({ b }: { b: BienData }) {
           <Titre>{immeubleEnCopro(b.im) ? "Les lots de copropriété" : "Les lots de copropriété vendus"}</Titre>
           <div className="lc-tab-w">
           <table className="lc-tab lots">
-            <thead><tr><th>N° de lot</th><th>Désignation</th><th>Tantièmes</th><th /></tr></thead>
+            <thead><tr><th>N° de lot</th><th>Désignation</th><th>Tantièmes</th><th>Sur</th><th /></tr></thead>
             <tbody>
-              {lots.map((l, i) => (
+              {/* Tirés de l'état locatif : le n° et ce qui les porte s'y corrigent ;
+                  la désignation se retouche ici, les tantièmes aussi tant que
+                  l'état locatif n'en porte pas. */}
+              {lignes.filter((l) => l.source === "etat").map((l, k) => {
+                const e = parEtat.get(l.numero ?? "");
+                const tantEtat = e?.tantiemes !== undefined;
+                const page = lots.find((x) => cleLotsCopro(x.numero) === l.numero);
+                return (
+                  <tr key={`e${k}`} className="lc-etat">
+                    <td><b>{l.numero || "—"}</b></td>
+                    <td>
+                      {l.numero ? (
+                        <input className="min" aria-label="Désignation" value={page?.designation ?? l.designation ?? ""}
+                          onChange={(ev) => majParNumero(l.numero!, { designation: ev.target.value })} />
+                      ) : <span>{l.designation}</span>}
+                      <span className="lc-porte">Porté par {l.porte}</span>
+                    </td>
+                    {tantEtat || !l.numero ? (
+                      <>
+                        <td className="lc-lu" title="Saisi à l'état locatif (vue Copropriété)">{l.tantiemes?.toLocaleString("fr-FR") ?? "—"}</td>
+                        <td className="lc-lu">{(l.sur ?? c.tantiemes_base)?.toLocaleString("fr-FR") ?? ""}</td>
+                      </>
+                    ) : (
+                      <>
+                        <td><SaisieNombre className="min n" aria-label="Tantièmes" valeur={page?.tantiemes} onChange={(v) => majParNumero(l.numero!, { tantiemes: v })} /></td>
+                        <td><SaisieNombre className="min n" aria-label="Sur combien" placeholder={c.tantiemes_base ? String(c.tantiemes_base) : "1 000"} valeur={page?.sur} onChange={(v) => majParNumero(l.numero!, { sur: v })} /></td>
+                      </>
+                    )}
+                    <td />
+                  </tr>
+                );
+              })}
+              {lots.map((l, i) => (cleLotsCopro(l.numero) && clesEtat.has(cleLotsCopro(l.numero))) ? null : (
                 <tr key={i}>
                   <td><input className="min" aria-label="Numéro de lot" value={l.numero ?? ""} onChange={(e) => majLot(i, { numero: e.target.value })} /></td>
                   <td><input className="min" aria-label="Désignation" placeholder="Boutique, réserves, cave…" value={l.designation ?? ""} onChange={(e) => majLot(i, { designation: e.target.value })} /></td>
                   <td><SaisieNombre className="min n" aria-label="Tantièmes" valeur={l.tantiemes} onChange={(v) => majLot(i, { tantiemes: v })} /></td>
+                  <td><SaisieNombre className="min n" aria-label="Sur combien" placeholder={c.tantiemes_base ? String(c.tantiemes_base) : "1 000"} valeur={l.sur} onChange={(v) => majLot(i, { sur: v })} /></td>
                   <td>
                     <button type="button" className="lc-x" title="Retirer ce lot" aria-label="Retirer ce lot"
                       onClick={() => setC((p) => ({ ...p, lots: (p.lots ?? []).filter((_, j) => j !== i) }))}>✕</button>
                   </td>
                 </tr>
               ))}
-              {lots.length === 0 && <tr><td colSpan={4} className="lc-rien">Aucun lot saisi.</td></tr>}
+              {lignes.length === 0 && lots.length === 0 && <tr><td colSpan={5} className="lc-rien">Aucun lot saisi.</td></tr>}
             </tbody>
           </table>
           </div>
@@ -519,16 +566,19 @@ export function CoproSection({ b }: { b: BienData }) {
           {immeubleEnCopro(b.im) ? (
             <p className="mhint">
               Les lots du règlement de copropriété que la vente comprend, avec leurs tantièmes : ils ne suivent pas forcément les lignes de l&apos;état locatif.
+              Un n° de copro posé à l&apos;état locatif (vue Copropriété), sur un lot ou sur une de ses parties, apparaît ici d&apos;office.
             </p>
           ) : (
             <p className="mhint">
-              Les lots du règlement de copropriété, pas les lignes de l&apos;état locatif : un seul bail peut couvrir deux lots aux tantièmes différents.
-              Les surfaces par niveau et la surface pondérée se saisissent à l&apos;état locatif, sous la ligne du commerce.
+              Un n° de copro posé à l&apos;état locatif (vue Copropriété), sur le bail ou sur une de ses parties, apparaît ici d&apos;office, avec ce qui le
+              porte ; ses tantièmes se saisissent là-bas (« sur combien » compris) ou ici. Deux parties du même lot de copro n&apos;ont qu&apos;un montant.
+              Ajoutez ici les lots que l&apos;état locatif ne connaît pas.
             </p>
           )}
           <div className="lc-grille">
             <Champ libelle="Tantièmes vendus">
-              <span className="lc-total">{vendus !== undefined ? vendus.toLocaleString("fr-FR") : "—"}</span>
+              <span className="lc-total">{vendus !== undefined ? `${vendus.toLocaleString("fr-FR")}${td.sur && td.sur !== c.tantiemes_base ? ` / ${td.sur.toLocaleString("fr-FR")}` : ""}` : "—"}</span>
+              {td.bases > 1 && <span className="mhint">Bases différentes d&apos;un lot à l&apos;autre : le total ne se lit pas sur une seule.</span>}
             </Champ>
             <Nombre libelle="sur" valeur={c.tantiemes_base} onChange={(v) => maj("tantiemes_base", v)} aide={quote !== undefined ? `Soit ${pct(quote * 100)} de l'immeuble` : "1 000, 10 000…"} />
             <Nombre libelle="Charges par trimestre" valeur={c.charges_trimestre} onChange={(v) => maj("charges_trimestre", v)} suffixe="€"

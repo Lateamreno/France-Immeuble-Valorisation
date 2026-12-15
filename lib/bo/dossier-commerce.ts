@@ -12,8 +12,9 @@
  */
 import {
   aUnCommerce, bailLocalDe, coproDe, dureeEnClair, emplacementCommerceDe, enCopropriete, etatLocatifDuLot, locataireLocalDe,
-  reperesBail, tantiemesVendus,
+  reperesBail,
 } from "./lot-copro";
+import { lotsCoproDuBien, tantiemesDuBien } from "./lots-copro";
 import {
   entreesEnClair, placer, releveDe, stationProche, CADRE_QUARTIER, RAYON_SECTEUR, SORTES_QUARTIER, SORTES_SECTEUR,
   type CadreCarte, type SortePoint,
@@ -129,13 +130,14 @@ export function dossierCommerce(
     ["Surface pondérée", ponderee ? `${nb(ponderee, 1)} m²` : ""],
   ] as [string, string][]).filter(([, v]) => v);
   const lots = parNiveaux ? niveaux.map((l) => ({
-    numero: "",
+    /* La partie porte son lot de copro et ses tantièmes, quand elle en a (#675). */
+    numero: S(l.lots_copro),
     niveau: l.niveau ?? "",
     utilisation: S(l.utilisation) || (l.niveau ? LIBELLE_NIVEAU[l.niveau as Niveau] ?? "" : ""),
     surface: N(l.surface),
     coef: N(l.surface) ? coefRetenu(l) : undefined,
     ponderee: surfacePonderee(l),
-    tantiemes: undefined as string | undefined,
+    tantiemes: l.tantiemes ? `${nb(l.tantiemes)}${(l.tantiemes_sur ?? base) ? ` / ${nb((l.tantiemes_sur ?? base)!)}` : ""}` : undefined as string | undefined,
   })) : lotsSaisis.map((l) => ({
     numero: S(l.numero),
     niveau: l.niveau ?? "",
@@ -145,11 +147,15 @@ export function dossierCommerce(
     ponderee: surfacePonderee(l),
     tantiemes: sur(N(l.tantiemes)),
   }));
-  const vendus = tantiemesVendus(copro);
-  const numeros = lotsSaisis.map((l) => S(l.numero)).filter(Boolean);
+  /* Lots de copro et tantièmes : l'état locatif (lot ou parties), complété par la page (#675). */
+  const lignesCopro = lotsCoproDuBien(b.im, b.lots);
+  const td = tantiemesDuBien(lignesCopro, base);
+  const vendus = td.total;
+  const surT = (t?: number) => (t ? `${nb(t)}${td.sur ? ` / ${nb(td.sur)}` : ""}` : undefined);
+  const numeros = lignesCopro.map((l) => S(l.numero)).filter(Boolean);
   const coproTuiles: Tuile[] = cases([
     numeros.length ? { cle: "lots", libelle: numeros.length > 1 ? "Lots" : "Lot", valeur: `n° ${numeros.length > 1 ? `${numeros.slice(0, -1).join(", ")} et ${numeros[numeros.length - 1]}` : numeros[0]}` } : null,
-    vendus ? { cle: "tantiemes", libelle: "Tantièmes", valeur: sur(vendus)! } : null,
+    vendus ? { cle: "tantiemes", libelle: "Tantièmes", valeur: surT(vendus)! } : null,
     copro.charges_trimestre ? { cle: "appel", libelle: "Appel de fonds", valeur: eurC(copro.charges_trimestre), sous: "par trimestre" } : null,
     copro.lots_total ? { cle: "copro", libelle: "Copropriété", valeur: `${nb(copro.lots_total)} lots` } : null,
   ]);
@@ -278,7 +284,7 @@ export function dossierCommerce(
     recap,
     atouts: atoutsDuDossier(emp.atouts),
     lots,
-    totalLots: tp ? { surface: tp.surface, coef: tp.coefMoyen, ponderee: tp.ponderee, tantiemes: parNiveaux ? undefined : sur(vendus) } : undefined,
+    totalLots: tp ? { surface: tp.surface, coef: tp.coefMoyen, ponderee: tp.ponderee, tantiemes: lots.some((l) => l.tantiemes) ? surT(vendus) : undefined } : undefined,
     repartition: tp?.repartition.length && tp.repartition.length > 1 ? tp.repartition : [],
     copro: coproTuiles,
     bail: bailOut,
