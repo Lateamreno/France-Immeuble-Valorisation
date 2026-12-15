@@ -10077,9 +10077,14 @@ button.rep-bloc-h { width: 100%; border: 0; background: none; cursor: pointer; t
 .dos-loc span { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--slate); }
 .dos-loc i { font-style: normal; font-size: 12px; color: var(--gray-txt); }
 .lc-tab.lots { min-width: 0; }
-.lc-tab.lots td:nth-child(1) { width: 96px; }
 .lc-tab.lots td:nth-child(2) { width: auto; }
-.lc-tab.lots td:nth-child(3) { width: 110px; }
+.lc-tab.lots td:nth-child(1) { width: 72px; }
+.lc-tab.lots td:nth-child(3), .lc-tab.lots td:nth-child(4) { width: 84px; }
+.lc-tab.lots td:nth-child(5) { width: 30px; }
+/* Les lots tirés de l'état locatif (#675) : ce qui les porte, en petit dessous. */
+.lc-tab.lots tr.lc-etat td { vertical-align: top; }
+.lc-tab.lots .lc-porte { display: block; font-size: 11.5px; color: var(--gray-txt); margin-top: 3px; line-height: 1.35; }
+.lc-tab.lots td.lc-lu { text-align: right; color: var(--slate, #1d1e22); padding-top: 9px; }
 .lc-total { display: inline-flex; align-items: center; min-height: 34px; font-family: var(--font-title); font-size: 16px; font-weight: 700; color: var(--slate); font-variant-numeric: tabular-nums; }
 
 /* ====== Constructibilité lue par l'IA (onglet Parcelles et PLU) ===   Une ligne par case du PLU : la valeur proposée, puis ce qui permet de la
@@ -10480,3 +10485,18 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 .ltable.v2 tr.lpart td.lpart-act { text-align: right; white-space: nowrap; overflow: visible; text-overflow: clip; }
 .lpart-b { border: 0; background: none; color: var(--gray-txt); cursor: pointer; font-size: 12px; padding: 0 2px; }
 .lpart-b:hover { color: var(--slate, #1d1e22); }
+
+/* Tantièmes « / sur combien », au lot ou à la partie (MAV, 15/12, #675). */
+.ltable.v2 td.lt-tant { white-space: nowrap; }
+.ltable.v2 td.lt-tant .lcell.num { width: calc(50% - 6px) !important; display: inline-block; }
+.ltable.v2 td.lt-tant > i { margin: 0 1px; }
+.ltable.v2 td.lt-herite { color: var(--gray-txt); font-style: italic; text-align: right; padding-right: 6px; }
+
+/* Retour #674 (MAV, 14/12) : une carte en attente — la flèche de l'historique
+   centrée sous la frise, sans la chevaucher ; le texte de l'historique prend
+   toute la largeur, la date et le motif au-dessus. */
+.kwait-fl { display: flex; justify-content: center; margin: 3px 0 -2px; }
+.kwait-fl .kchev { margin-left: 0; }
+.khist.dedans .l { flex-wrap: wrap; gap: 1px 8px; padding: 5px 0; }
+.khist.dedans .l + .l { border-top: 1px solid var(--line-lt); }
+.khist.dedans .l > span:last-child { flex: 1 0 100%; }

@@ -269,20 +269,22 @@ export function Card({
                   </span>
                 ) : <span className="lbl">{c.wait.motif}</span>}
                 {c.wait.pct !== undefined && <span className="bar"><i style={{ width: `${c.wait.pct}%` }} /></span>}
-                {/* La flèche déroule et replie le dernier suivi (retour #349). */}
-                {c.history ? (
-                  <span className={`ar act${note ? " on" : ""}`} role="button" tabIndex={0}
-                    title={note ? "Replier l'historique" : "Voir tout l'historique du suivi"}
-                    onClick={basculer(setNote, note)} onKeyDown={touche(setNote, note)}>
-                    <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
-                  </span>
-                ) : (
-                  <span className="ar"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg></span>
-                )}
+                {!c.history && <span className="ar"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg></span>}
               </span>
               <span className="d">{c.wait.to}</span>
             </div>
-          ) : (c.date || c.note || c.estimation) ? (
+          ) : null}
+          {/* Retour #674 (MAV, 14/12) : la flèche n'est plus posée sur la
+              barre — la même que sur les cartes sans délai, centrée dessous. */}
+          {c.wait ? (c.history ? (
+            <div className="kwait-fl">
+              <span className={`kchev${note ? " on" : ""}`} role="button" tabIndex={0}
+                title={note ? "Replier l'historique" : "Voir tout l'historique du suivi"}
+                onClick={basculer(setNote, note)} onKeyDown={touche(setNote, note)}>
+                <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
+              </span>
+            </div>
+          ) : null) : (c.date || c.note || c.estimation) ? (
             <div className="krow2">
               {c.date && <span className="kdate">{c.date}</span>}
               {c.estimation && !c.note && (

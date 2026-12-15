@@ -42,6 +42,7 @@ import { usePredictionsLots } from "@/components/predictions-lots";
 import { mandatEnVigueur } from "@/lib/diffusion";
 import type { LotEvalue } from "@/lib/bo/etude-decoupe";
 import { lireComposition, surfacesComposees } from "@/components/niveaux-lot";
+import { cleLotsCopro, lotsCoproDuBien, tantiemesDuBien } from "@/lib/bo/lots-copro";
 import { coefPropose, premierePartie, surfacePonderee, usageDe, LIBELLE_NIVEAU, NIVEAUX, type NiveauLot } from "@/lib/bo/ponderation";
 import { niveauxDuLot } from "@/lib/bo/ponderation";
 
@@ -399,6 +400,8 @@ type Row = {
   prix_retenu: string;
   /** Les tantièmes de copropriété du lot (vue Copropriété, MAV 15/11). */
   tantiemes: string;
+  tantiemes_sur: string;
+  lots_copro: string;
   /** Le lot avec lequel celui-ci se vend (une cave ou un parking rattaché à un
    *  appartement pour la vente) — au cas par cas, vide s'il se vend seul. */
   vente_avec: string;
@@ -558,7 +561,7 @@ function toRow(
     lot_rattache: S(l.lot_rattache),
     Etat: S(l.Etat), Type_dpe: S(l.Type_dpe), renov_year: S(l.renov_year),
     commentaire: S(l.commentaire),
-    prix_retenu: S(l.prix_retenu), tantiemes: S(l.tantiemes), vente_avec: S(l.vente_avec),
+    prix_retenu: S(l.prix_retenu), tantiemes: S(l.tantiemes), tantiemes_sur: S(l.tantiemes_sur), lots_copro: S(l.lots_copro), vente_avec: S(l.vente_avec),
     b_loyer: S(num(bail?.loyer_init)),
     b_dg: S(num(bail?.depot_garantie)),
     b_entree: typeof bail?.date_start === "string" ? (bail.date_start as string).slice(0, 10) : "",
@@ -640,6 +643,8 @@ function toPatch(r: Row, avecOrdre = false): LotPatch {
     commentaire: txt(r.commentaire),
     prix_retenu: nb(r.prix_retenu),
     tantiemes: nb(r.tantiemes),
+    tantiemes_sur: nb(r.tantiemes_sur),
+    lots_copro: txt(r.lots_copro),
     vente_avec: txt(r.vente_avec),
   };
 }
@@ -664,7 +669,7 @@ export type ColKey =
   | "etat" | "travaux" | "dpe" | "renov"
   | "b_loyer" | "b_dg" | "b_entree" | "b_indice" | "b_i0" | "b_i1" | "b_revise" | "b_statut" | "b_com"
   | "l_pm" | "l_civ" | "l_prenom" | "l_nom" | "l_phone" | "l_email" | "l_com"
-  | "tant" | "venteavec"
+  | "ncopro" | "tant" | "venteavec"
   | "pred" | "prix" | "honos" | "nv" | "prixm2"
   | "commentaire" | "photos";
 
@@ -696,7 +701,7 @@ const CHAMP_DE: Partial<Record<ColKey, keyof Row>> = {
   carrez: "surface_carrez", sol: "surface_sol", bail: "Type_bail", hc: "loyer", hcmax: "loyer_max", ch: "charges",
   etat: "Etat", dpe: "Type_dpe", renov: "renov_year", commentaire: "commentaire",
   b_loyer: "b_loyer", b_dg: "b_dg", b_entree: "b_entree", b_indice: "b_indice", b_i0: "b_i0", b_i1: "b_i1",
-  prix: "prix_retenu", tant: "tantiemes", venteavec: "vente_avec",
+  prix: "prix_retenu", ncopro: "lots_copro", tant: "tantiemes", venteavec: "vente_avec",
   b_statut: "b_statut", b_com: "b_com", l_pm: "l_pm", l_civ: "l_civ", l_prenom: "l_prenom", l_nom: "l_nom",
   l_phone: "l_phone", l_email: "l_email", l_com: "l_com",
 };
@@ -751,7 +756,10 @@ export const COLONNES: Record<ColKey, Colonne> = {
   nv: { label: "Net vendeur", poids: 6.6, px: 100 },
   prixm2: { label: "€/m²", menu: "€/m² HAI", poids: 6.0, px: 96 },
   /* La copropriété (MAV, 15/11) : tantièmes, et le rattachement de vente au cas par cas. */
-  tant: { label: "Tantièmes", poids: 5.6, px: 86 },
+  /* MAV, 15/12 (#675) : le n° de copro et les tantièmes « sur combien », au
+     lot (le bail) ou à ses parties. */
+  ncopro: { label: "N° copro", menu: "N° de lot de copropriété", poids: 4.4, px: 66 },
+  tant: { label: "Tantièmes", menu: "Tantièmes / sur combien", poids: 7.2, px: 120 },
   venteavec: { label: "Vendu avec", menu: "Vendu avec (rattachement de vente)", poids: 7.0, px: 120 },
   commentaire: { label: "Commentaire", menu: "Commentaire du lot", poids: 9.0 },
   photos: { label: "Photos", poids: 2.9, px: 30, large: true },
@@ -765,7 +773,7 @@ export const GROUPES: { label: string; cols: ColKey[] }[] = [
   { label: "Etat", cols: ["etat", "travaux", "dpe", "renov"] },
   { label: "Bail", cols: ["b_loyer", "b_dg", "b_entree", "b_indice", "b_i0", "b_i1", "b_revise", "b_statut", "b_com"] },
   { label: "Locataire", cols: ["l_pm", "l_civ", "l_prenom", "l_nom", "l_phone", "l_email", "l_com"] },
-  { label: "Copropriété", cols: ["tant", "venteavec"] },
+  { label: "Copropriété", cols: ["ncopro", "tant", "venteavec"] },
   { label: "Valeur", cols: ["pred", "prix", "honos", "nv", "prixm2"] },
   { label: "Autres", cols: ["commentaire", "photos"] },
 ];
@@ -791,7 +799,7 @@ export const VUES: Record<Exclude<Vue, "perso">, ColKey[]> = {
   valeurs: ["etg", "num", "dest", "type", "carrez", "bail", "hc", "etat", "dpe", "pred", "prix", "prixm2", "commentaire"],
   /* La copropriété (MAV, 15/11) : « les tantièmes, le prix estimé, puis à
      terme le prix HAI du mandat de vente », lot par lot, pour vendre les lots. */
-  copro: ["etg", "num", "dest", "type", "carrez", "bail", "tant", "venteavec", "pred", "prix", "honos", "nv", "prixm2"],
+  copro: ["etg", "num", "dest", "type", "carrez", "bail", "ncopro", "tant", "venteavec", "pred", "prix", "honos", "nv", "prixm2"],
 };
 export const VUES_LISTE = [
   { key: "base", label: "État locatif", picto: "lots" },
@@ -1202,7 +1210,7 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
        a un loyer. */
     Destination: dest, Type_lot: type, surface_carrez: surface, surface_sol: surface,
     Type_bail: (N(loyer) ?? 0) > 0 ? "n.c." : "Vide", loyer, loyer_max: loyer, charges: "", duree_ferme: "", niveaux: "", lot_rattache: "", Etat: "n.c.", Type_dpe: "n.c.",
-    renov_year: "", commentaire: "", prix_retenu: "", tantiemes: "", vente_avec: "",
+    renov_year: "", commentaire: "", prix_retenu: "", tantiemes: "", tantiemes_sur: "", lots_copro: "", vente_avec: "",
     ...VIDE_BAIL_LOC,
   });
 
@@ -1247,7 +1255,7 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
             ...src, id, isNew: true, ordre: rs.length + neuves.length, numero: String(numero++),
             travaux: "", travaux_objet: "", travaux_urgence: "", lot_rattache: "",
             /* Une copie n'hérite ni du prix, ni des tantièmes, ni du rattachement de vente. */
-            prix_retenu: "", tantiemes: "", vente_avec: "",
+            prix_retenu: "", tantiemes: "", tantiemes_sur: "", lots_copro: "", vente_avec: "",
             ...VIDE_BAIL_LOC,
           });
         }
@@ -1512,7 +1520,7 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
   const nouvelleLigne = (id: string, m: Partial<Row>): Row => ({
     id, isNew: true, ordre: 0, travaux: "", travaux_objet: "", travaux_urgence: "",
     batiment: "", etage: "", numero: "", Type_lot: "", surface_carrez: "", surface_sol: "",
-    loyer: "", loyer_max: "", charges: "", duree_ferme: "", niveaux: "", lot_rattache: "", renov_year: "", commentaire: "", prix_retenu: "", tantiemes: "", vente_avec: "",
+    loyer: "", loyer_max: "", charges: "", duree_ferme: "", niveaux: "", lot_rattache: "", renov_year: "", commentaire: "", prix_retenu: "", tantiemes: "", tantiemes_sur: "", lots_copro: "", vente_avec: "",
     ...VIDE_BAIL_LOC,
     ...m,
     Destination: m.Destination || "Logement", Type_bail: m.Type_bail || "Vide",
@@ -1675,10 +1683,12 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
         cases.push(<td key={c} className={cls(c, "ltot-dpe")} colSpan={n}>{fourchette}</td>);
         i += n - 1;
       } else if (c === "honos" || c === "nv" || c === "tant") {
+        /* Les tantièmes comptent une fois par lot de copro, qu'ils soient sur le lot ou ses parties. */
+        const td = c === "tant" ? tantiemesDuBien(lotsCoproDuBien({}, visibles.map(commeLot)), N(baseCopro)) : null;
         const v = c === "tant"
-          ? visibles.reduce((t, r) => t + (N(r.tantiemes) ?? 0), 0)
+          ? td?.total ?? 0
           : visibles.reduce((t, r) => { const x = ventiler(N(r.prix_retenu)); return t + (x ? (c === "nv" ? x.nv : x.honos) : 0); }, 0);
-        cases.push(<td key={c} className={cls(c, "na")}>{v ? (c === "tant" ? v.toLocaleString("fr-FR") : montant(v)) : ""}</td>);
+        cases.push(<td key={c} className={cls(c, "na")}>{v ? (c === "tant" ? `${v.toLocaleString("fr-FR")}${td?.sur ? ` / ${td.sur.toLocaleString("fr-FR")}` : ""}` : montant(v)) : ""}</td>);
       } else if (c === "pred" || c === "prix" || c === "prixm2") {
         /* La valeur : la somme des prédictions, celle des prix retenus, et
            combien de lots ont déjà le leur. */
@@ -1739,6 +1749,29 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
     poserComposition(r, JSON.stringify(suite));
     setCompoVue((v) => ({ ...v, [r.id]: true }));
   };
+  /* Tantièmes (MAV, 15/12, #675) : au lot (le bail) ou à ses parties, avec
+     « sur combien ». La base de la copropriété sert de rappel. */
+  const baseCopro = (() => { const v = (b.im.copro as { tantiemes_base?: number } | undefined)?.tantiemes_base; return typeof v === "number" ? String(v) : ""; })();
+  const commeLot = (r: Row) => ({
+    numero: r.numero, Type_lot: r.Type_lot, Destination: r.Destination, lots_copro: r.lots_copro,
+    tantiemes: r.tantiemes, tantiemes_sur: r.tantiemes_sur, niveaux: lireComposition(r.niveaux),
+  });
+  /** Qui porte déjà les tantièmes de ce n° de copro, s'il n'est pas cette partie-ci. */
+  const tantiemesAilleurs = (cle: string, ici: { id: string; i: number }) => {
+    if (!cle) return null;
+    for (const x of rows) {
+      if (cleLotsCopro(x.lots_copro) === cle && N(x.tantiemes)) return { t: x.tantiemes, sur: x.tantiemes_sur, ou: `lot ${x.numero || ""}`.trim() };
+      const ps = lireComposition(x.niveaux);
+      for (let j = 0; j < ps.length; j++) {
+        if (cleLotsCopro(ps[j].lots_copro) !== cle || ps[j].tantiemes === undefined) continue;
+        if (x.id === ici.id && j === ici.i) return null;
+        return { t: String(ps[j].tantiemes), sur: ps[j].tantiemes_sur !== undefined ? String(ps[j].tantiemes_sur) : "", ou: ps[j].utilisation || "une autre partie" };
+      }
+    }
+    return null;
+  };
+  const enFr = (s: string) => (N(s) !== undefined ? N(s)!.toLocaleString("fr-FR") : s);
+
   /** Les parties d'un lot, en lignes du tableau, décalées sous lui (MAV, 14/12 :
    *  « que ça reste quasiment pareil, qu'on voie juste que c'est un sous-lot »). */
   const lignesParties = (r: Row) => {
@@ -1780,6 +1813,8 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
               </td>
             );
           case "num":
+          case "ncopro":
+            if (c === "num" && colonnes.includes("ncopro")) return <td key={c} className={cls(c)} />;
             return (
               <td key={c} className={cls(c)}>
                 <input key={k} className="lcell" aria-label="Lots de copropriété" placeholder="copro"
@@ -1789,6 +1824,24 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
             );
           case "dest":
             return <td key={c} className={cls(c, "lpart-fl")} aria-hidden="true">↳</td>;
+          case "tant": {
+            /* Deux parties du même lot de copro n'ont qu'un montant (MAV, 15/12). */
+            const deja = tantiemesAilleurs(cleLotsCopro(pt.lots_copro), { id: r.id, i });
+            if (deja) {
+              return (
+                <td key={c} className={cls(c, "na", "lt-herite")} title={`Même lot de copropriété (${cleLotsCopro(pt.lots_copro)}) : un seul montant, saisi sur ${deja.ou}`}>
+                  {enFr(deja.t)}{deja.sur || baseCopro ? <i> / {enFr(deja.sur || baseCopro)}</i> : null}
+                </td>
+              );
+            }
+            return (
+              <td key={c} className={cls(c, "na", "lt-tant")}>
+                <PartieNombre key={k} valeur={pt.tantiemes} onChange={(v) => mettre(i, { tantiemes: v })} titre="Tantièmes de ce lot de copropriété" />
+                <i>/</i>
+                <PartieNombre key={`${k}-sur`} valeur={pt.tantiemes_sur} placeholder={baseCopro || "sur"} onChange={(v) => mettre(i, { tantiemes_sur: v })} titre="Sur combien (1 000, 10 000…)" />
+              </td>
+            );
+          }
           case "type":
             return (
               <td key={c} className={cls(c)}>
@@ -2087,7 +2140,15 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
           </td>
         );
       }
-      case "tant": return nombre(c, r, "tantiemes");
+      case "ncopro": return texte(c, r, "lots_copro", "—");
+      case "tant":
+        return (
+          <td key={c} className={cls(c, "na", "lt-tant")}>
+            <CaseNombre value={r.tantiemes} onFocus={() => entrer(r, "tantiemes")} onChange={(v) => edit(r.id, "tantiemes", v)} />
+            <i>/</i>
+            <CaseNombre value={r.tantiemes_sur} placeholder={baseCopro || "sur"} onFocus={() => entrer(r, "tantiemes_sur")} onChange={(v) => edit(r.id, "tantiemes_sur", v)} />
+          </td>
+        );
       case "venteavec": {
         /* Au cas par cas (MAV, 15/11) : une cave ou un parking se rattache à
            un appartement pour la vente ; un appartement montre ce qui part avec lui. */

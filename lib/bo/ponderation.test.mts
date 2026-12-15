@@ -86,5 +86,5 @@ test("l'usage d'une partie se lit dans sa désignation", () => {
 });
 
 test("une partie garde ses lots de copropriété, même sans surface", () => {
-  assert.deepEqual(niveauxDuLot([{ lots_copro: " 12, 13 " }, {}]), [{ niveau: undefined, usage: undefined, relie: undefined, surface: undefined, ponderation: undefined, utilisation: undefined, lots_copro: "12, 13" }]);
+  assert.deepEqual(niveauxDuLot([{ lots_copro: " 12, 13 " }, {}]), [{ niveau: undefined, usage: undefined, relie: undefined, surface: undefined, ponderation: undefined, utilisation: undefined, lots_copro: "12, 13", tantiemes: undefined, tantiemes_sur: undefined }]);
 });

@@ -1409,6 +1409,10 @@ porte que les six derniers, coupés ; le reste se lit au clic
   an** ; sinon une seule colonne HC/mois, total en €/an.
 - #673 : une **visite ou une offre** fait remonter la proposition en tête,
   comme un retour écrit (`suiteLe`, `lib/bo/proposition-suites.ts`).
+- #674 (15/12) : carte en attente — la flèche de l'historique n'est plus
+  posée sur la frise : celle des cartes sans délai, centrée dessous
+  (`kwait-fl`) ; dans l'historique déroulé, la date et le motif sur une ligne,
+  le texte sur toute la largeur dessous.
 
 **Le capital d'une société au mandat s'écrit avec ses milliers espacés**
 (#669, MAV, 10/12) : « 66 425 », société mandante et société représentante
@@ -1617,6 +1621,22 @@ pur et testé, `components/dossier-commerce.tsx`) :
   résumé d'AG ou des travaux à prévoir sont saisis** (`pageCopro`) — avant le
   14/12 elle sortait pour tout bien en copropriété. Un local commercial garde
   ses cases de copropriété sur sa page « Le local ».
+- **Tantièmes au lot ou aux parties (MAV, 15/12, retour #675)** : le n° de
+  lot de copropriété et les tantièmes se posent à l'état locatif, vue
+  Copropriété (colonnes « N° copro » et « Tantièmes / sur »), **soit sur la
+  ligne** (le bail porte tout : `lots_copro`, `tantiemes`, `tantiemes_sur` sur
+  `bo_lot`), **soit sur ses parties** (mêmes clés dans `niveaux`). Une partie
+  peut n'avoir aucun n° (un sous-sol qui n'est pas un lot à part) ; deux
+  parties du même n° (une cuisine et une cave au sous-sol, pondérées
+  différemment) n'ont **qu'un montant**, saisi sur la première — les autres
+  l'affichent en gris. Chaque montant dit **« sur combien »** (à défaut, la
+  base de la copropriété). `lotsCoproDuBien` / `tantiemesDuBien`
+  (`lib/bo/lots-copro.ts`, pur, testé) font la liste : l'état locatif d'abord,
+  complété par la page Copropriété, puis les lots que la page seule connaît.
+  **La page Copropriété la montre d'office** (« Porté par Lot 1 — Restaurant ›
+  Cuisine ; … »), désignation retouchable, tantièmes saisissables là quand
+  l'état locatif n'en porte pas ; le dossier (bloc, page détaillée, page du
+  local) la lit aussi. Des bases différentes ne s'additionnent pas en une.
 
 ---
 

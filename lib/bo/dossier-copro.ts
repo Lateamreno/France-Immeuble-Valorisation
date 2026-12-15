@@ -4,22 +4,24 @@
  * comme pour un immeuble »). Pur et testé. La page Copropriété détaillée ne
  * sort que si des travaux votés ou un résumé d'AG sont saisis (`pageCopro`).
  */
-import { aUneCopro, chargesAnnuelles, coproDe, tantiemesVendus } from "./lot-copro";
+import { aUneCopro, chargesAnnuelles, coproDe } from "./lot-copro";
+import { lotsCoproDuBien, tantiemesDuBien } from "./lots-copro";
 
 export type CaseCopro = { cle: string; libelle: string; valeur: string; sous?: string };
 
 const nb = (v: number) => v.toLocaleString("fr-FR").replace(/\s/g, "\u00a0");
 const eur = (v: number) => `${nb(Math.round(v))}\u00a0€`;
 
-export function blocCopro(im: Record<string, unknown>): CaseCopro[] {
+export function blocCopro(im: Record<string, unknown>, lots: Record<string, unknown>[] = []): CaseCopro[] {
   if (!aUneCopro(im)) return [];
   const c = coproDe(im);
-  const vendus = tantiemesVendus(c);
+  const td = tantiemesDuBien(lotsCoproDuBien(im, lots), c.tantiemes_base);
+  const vendus = td.total;
   const annee = chargesAnnuelles(c);
   const procedure = (c.procedure ?? "").trim();
   const cases: (CaseCopro | null)[] = [
     c.lots_total ? { cle: "lots", libelle: "Copropriété", valeur: `${nb(c.lots_total)} lots`, sous: c.lots_principaux ? `dont ${nb(c.lots_principaux)} principaux` : undefined } : null,
-    vendus ? { cle: "tantiemes", libelle: "Tantièmes", valeur: `${nb(vendus)}${c.tantiemes_base ? ` / ${nb(c.tantiemes_base)}` : ""}` } : null,
+    vendus ? { cle: "tantiemes", libelle: "Tantièmes", valeur: `${nb(vendus)}${td.sur ? ` / ${nb(td.sur)}` : ""}` } : null,
     c.charges_trimestre ? { cle: "appel", libelle: "Appel de fonds", valeur: eur(c.charges_trimestre), sous: annee ? `par trimestre, soit ${eur(annee)}\u00a0par\u00a0an` : "par trimestre" } : null,
     c.coproprietaires ? { cle: "coproprietaires", libelle: "Copropriétaires", valeur: nb(c.coproprietaires) } : null,
     c.syndic ? { cle: "syndic", libelle: "Syndic", valeur: c.syndic, sous: c.immatriculation ? `immatriculée ${c.immatriculation}` : undefined } : null,

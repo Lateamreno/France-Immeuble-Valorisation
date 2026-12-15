@@ -119,6 +119,10 @@ export type NiveauLot = LotPondere & {
   /** Les lots de copropriété que couvre cette partie (« 12 », « 12, 13 ») ;
    *  vide quand la partie n'en est pas un (un sous-sol relié, par exemple). */
   lots_copro?: string;
+  /** Les tantièmes de ce lot de copro, et sur combien (MAV, 15/12) : posés sur
+   *  une seule des parties qui partagent un n°. */
+  tantiemes?: number;
+  tantiemes_sur?: number;
 };
 
 /**
@@ -148,8 +152,10 @@ export function niveauxDuLot(v: unknown): NiveauLot[] {
       ponderation: nombreOuRien(x.ponderation),
       utilisation: typeof x.utilisation === "string" && x.utilisation.trim() ? x.utilisation.trim() : undefined,
       lots_copro: typeof x.lots_copro === "string" && x.lots_copro.trim() ? x.lots_copro.trim() : undefined,
+      tantiemes: nombreOuRien(x.tantiemes),
+      tantiemes_sur: nombreOuRien(x.tantiemes_sur),
     }))
-    .filter((x) => x.niveau || x.surface !== undefined || x.utilisation || x.lots_copro);
+    .filter((x) => x.niveau || x.surface !== undefined || x.utilisation || x.lots_copro || x.tantiemes !== undefined);
 }
 
 /** Tous les niveaux saisis à l'état locatif, lignes Commerce comprises seulement. */

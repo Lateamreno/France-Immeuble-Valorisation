@@ -618,6 +618,10 @@ export type LotPatch = Partial<{
   prix_retenu: number | null;
   /** Tantièmes de copropriété du lot (vue Copropriété, 15/11/26). */
   tantiemes: number | null;
+  /** « Sur combien » sont ces tantièmes, et le n° du lot de copropriété que
+   *  porte le bail tout entier (MAV, 15/12, retour #675). */
+  tantiemes_sur: number | null;
+  lots_copro: string | null;
   /** Le lot avec lequel celui-ci se vend (cave ou parking rattaché pour la vente). */
   vente_avec: string | null;
   /** Rang d'affichage du tableau des lots (#82). */
