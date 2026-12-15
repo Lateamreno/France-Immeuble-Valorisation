@@ -1239,6 +1239,16 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   logement). Une paire incomplète ne part pas (`lib/bo/dpe-annonce.ts`, pur,
   testé). **Rien n'est calculé d'office à partir des lots** : une moyenne de
   DPE n'est pas un DPE.
+- **SeLoger : production ouverte par SeLoger le 15/12** (annonces, contacts,
+  statistiques), en attente de `SELOGER_ENV=production` posée par MAV dans
+  Vercel puis d'un redéploiement. Leur consigne : « bien faire l'init pour
+  les webhooks » — l'abonnement (`abonnerWebhook`) fait désormais `PUT
+  /webhooks` **puis** `POST /webhooks/init` (schéma `WebhookInit`), à refaire
+  une fois en production (Réglages › Portails, « Abonner le BO aux retours »).
+  « Vérifier l'accès » (`verifierSeLoger` / `verifierAccesSeLoger`) éprouve le
+  jeton par une lecture, sans rien publier, en production aussi. Prévenir leur
+  contact au premier envoi (il vérifie les erreurs) ; leur service est fermé
+  du 24/12 au 03/01.
 - **SeLoger** : bac à sable tant que `SELOGER_ENV` ne vaut pas `production` —
   c'est MAV qui bascule. Le jeton dure 24 h et doit être réutilisé : gardé
   chiffré dans `fi_portail_etat`. **Types confirmés par SeLoger le 04/12** :
@@ -1464,7 +1474,12 @@ base le 11/12. Décisions :
   des travaux votés ou un résumé d'AG sont saisis.
 - **Plans** : onglet à part, PDF acceptés, un ou deux par page selon le format.
 - **Bail** : premier bail puis chaque renouvellement (autant qu'il y en a) ;
-  pas de mention plafonné / déplafonné.
+  pas de mention plafonné / déplafonné. **Codé le 15/12** : page Bail et
+  locataire › « Les baux successifs » — premier bail (entrée dans les lieux),
+  chaque renouvellement passé par sa date d'effet (`bail_local.renouvellements`),
+  bail en cours (date d'effet de l'état locatif) ; la frise du dossier les met
+  bout à bout (`periodesBail`, `libellePeriode`, `lib/bo/lot-copro.ts`, purs,
+  testés).
 - **Locataire** : nom, activité (NAF), création, établissements, dernier CA
   publié et son année, effectif (tranche INSEE) depuis le registre ; la
   société se cherche par nom ou SIREN avec propositions, comme les sociétés

@@ -25,7 +25,7 @@
 //
 // Rien ici ne publie une annonce réelle.
 import { jetonClaudeValide } from "@/lib/bo/claude-demandes";
-import { adresseWebhook, annonceParIdentifiant, configSeLoger } from "@/lib/bo/seloger-serveur";
+import { adresseWebhook, configSeLoger, verifierAccesSeLoger } from "@/lib/bo/seloger-serveur";
 import { abonnerRetoursSeLoger, essaiLeboncoin, essaiSeLoger, retirerEssaiLeboncoin, verifierLeboncoin } from "@/lib/bo/portails-essai";
 import { configLeboncoin } from "@/lib/bo/leboncoin-serveur";
 import { preparerPortails, publier, releverPortails } from "@/lib/bo/portails-serveur";
@@ -85,7 +85,7 @@ export async function GET(req: Request) {
   const cfg = configSeLoger();
   const lbc = await configLeboncoin();
   /* L'authentification s'éprouve par une lecture qui ne change rien. */
-  const auth = cfg.branche ? await annonceParIdentifiant("FI:essai-branchement").then(() => "essayée (voir le journal en cas de refus)", (e) => String(e)) : "non essayée";
+  const auth = cfg.branche ? await verifierAccesSeLoger() : "non essayée";
   return Response.json({
     ok: true,
     seloger: { branche: cfg.branche, env: cfg.env, manque: cfg.manque, reglages: cfg.reglages, webhook: adresseWebhook() ? "secret posé" : "SELOGER_WEBHOOK_SECRET absent", contacts: process.env.SELOGER_LEADS_KEY ? "clé posée" : "SELOGER_LEADS_KEY absente", authentification: auth },
