@@ -25,8 +25,11 @@ export async function GET(req: NextRequest) {
   const premiere = planPhotos(id, charge).photos[0]?.source;
   const brut = premiere ? await octetsPhoto(premiere) : null;
   if (!brut) return new Response("aucune photo retenue pour la diffusion", { status: 404 });
-  const a = annoncePortail(charge, "lbc", { enCopropriete: b.im.en_copropriete === true });
-  const jpeg = await photoEtiquetee(brut, a.etiquette);
+  /* Une photo par portail (MAV, 15/12, R2) : SeLoger garde le centre en 4:3,
+     Leboncoin et les réseaux sont calés sur un carré. */
+  const portail = req.nextUrl.searchParams.get("portail") === "seloger" ? "seloger" : "lbc";
+  const a = annoncePortail(charge, portail, { enCopropriete: b.im.en_copropriete === true });
+  const jpeg = await photoEtiquetee(brut, a.etiquette ? { ...a.etiquette, cadre: portail === "seloger" ? 4 / 3 : 1 } : undefined);
   return new Response(new Uint8Array(jpeg), {
     headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=60" },
   });

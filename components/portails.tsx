@@ -252,7 +252,7 @@ export function PanneauPortails({ immeubleId }: { immeubleId: string }) {
           <div className="ptl-l">Première photo</div>
           {a.photo ? (
             /* eslint-disable-next-line @next/next/no-img-element -- image fabriquée à la demande, hors du redimensionneur */
-            <img className="ptl-photo" src={`/api/photo-portail?im=${encodeURIComponent(immeubleId)}`} alt="Première photo de l'annonce, avec le rendement" />
+            <img className="ptl-photo" src={`/api/photo-portail?im=${encodeURIComponent(immeubleId)}&portail=${p.portail}`} alt="Première photo de l'annonce, avec le rendement" />
           ) : (
             <div className="ptl-vide">Aucune photo retenue pour la diffusion.</div>
           )}
