@@ -16,7 +16,7 @@ import { BAREME_HONORAIRES } from "@/lib/vitrine";
 import { invaliderTable } from "@/lib/bo/cache-tables";
 import { regimeDe } from "@/lib/bo/mandat-doc";
 import { annoncePortail, droitPortail, PORTAILS, type AnnoncePortail, type Portail } from "./portails";
-import { appliquerNote, appliquerRetourLeboncoin, appliquerStatut, appliquerUrls, annonceAbsente, enLigne, enTraitement, publieIci, type PublicationPortail } from "./portails-etat";
+import { appliquerNote, appliquerRetourLeboncoin, appliquerStatut, appliquerUrls, annonceAbsente, enLigne, enTraitement, publieIci, textePerime, type PublicationPortail } from "./portails-etat";
 import { annonceSeLoger } from "./seloger";
 import { lireDpeAnnonce, resumeDpe, type DpeAnnonce } from "./dpe-annonce";
 import { annonceLeboncoin } from "./leboncoin";
@@ -35,7 +35,13 @@ const BAREME = process.env.FI_BAREME_HONORAIRES_URL ?? BAREME_HONORAIRES;
 const SB_URL = process.env.SUPABASE_URL ?? "https://sojtmhdrzmdbtqborxsi.supabase.co";
 const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-export type Memoire = { coche?: boolean; titre?: string; texte?: string; publie?: PublicationPortail };
+export type Memoire = {
+  coche?: boolean; titre?: string; texte?: string;
+  /** Le texte automatique au moment de la retouche (16/12) : s'il a changé
+   *  depuis (prix, état locatif), la retouche est périmée. */
+  titreAuto?: string; texteAuto?: string;
+  publie?: PublicationPortail;
+};
 type Memoires = Partial<Record<Portail, Memoire>>;
 
 const memoires = (im: Record<string, unknown>): Memoires => (im.portails && typeof im.portails === "object" ? im.portails : {}) as Memoires;
@@ -178,7 +184,13 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
     /* L'annonce d'un autre environnement ne compte pas ici : ni « en ligne », ni à mettre à jour. */
     const memoire: Memoire = { ...brute, publie: ici(brute, portail) };
     const ailleurs = brute.publie && !memoire.publie ? brute.publie : undefined;
-    const texte = { titre: memoire.titre ?? auto.titre, texte: memoire.texte ?? auto.texte };
+    /* MAV, 16/12 : « y compris le texte si quelque chose a bougé dans l'état
+       locatif ». Une retouche faite sur un texte automatique qui a changé
+       depuis (prix, lots, loyers) est périmée : le texte automatique reprend. */
+    const retouchePerimee = textePerime(memoire, auto);
+    const texte = retouchePerimee
+      ? { titre: auto.titre, texte: auto.texte }
+      : { titre: memoire.titre ?? auto.titre, texte: memoire.texte ?? auto.texte };
     /* SeLoger garde la photo au centre en 4:3 (mesuré le 15/12 sur une vignette) ;
        Leboncoin, faute de mesure, est calé sur un carré, le cas le plus serré. */
     const photos = planPhotos(immeubleId, charge, auto.etiquette ? { ...auto.etiquette, cadre: portail === "seloger" ? 4 / 3 : 1 } : undefined);
@@ -372,10 +384,45 @@ export async function synchroniserPortails(immeubleId: string): Promise<void> {
   const b = await getBien(immeubleId);
   if (!b) return;
   const droit = droitPortail(b.im.Statut, mandatPermetLigne(mandatEnVigueur(b.mandats)), ficheArchivee(b.im));
-  if (droit.ok) return;
+  if (droit.ok) {
+    await mettreAJourSiChange(immeubleId, enCours);
+    return;
+  }
   for (const p of enCours) {
     const r = await retirer(immeubleId, p, droit.motif ?? "le bien n'est plus publiable", "retrait d'office");
     if (!r.ok) console.error("[portails] retrait d'office impossible", { immeubleId, portail: p, message: r.message });
+  }
+}
+
+/**
+ * MAV, 16/12 : « quand je modifie un prix, les annonces […] SeLoger et
+ * Leboncoin sont modifiées en fonction, y compris le texte si quelque chose a
+ * bougé dans l'état locatif ». Revirement de la règle du 30/11 (« une fiche qui
+ * change ne modifie pas l'annonce toute seule ») : après l'enregistrement d'une
+ * fiche — le geste d'une personne connectée —, une annonce en ligne dont ce qui
+ * partirait diffère de ce qui est parti (empreinte) est renvoyée sur le même
+ * identifiant. Une annonce devenue incomplète ou non conforme n'est pas
+ * renvoyée : l'écran le dit, comme avant.
+ */
+async function mettreAJourSiChange(immeubleId: string, enCours: Portail[]) {
+  const prep = await preparerPortails(immeubleId);
+  if (!prep || !prep.droit.ok || prep.blocages.length) return;
+  for (const portail of enCours) {
+    const p = prep.portails.find((x) => x.portail === portail);
+    const publie = p?.memoire.publie;
+    if (!p || !publie?.id || publie.retireLe || publie.retraitEnAttente) continue;
+    if (!publie.empreinte || publie.empreinte === p.envoi.empreinte) continue;
+    if (!p.branche || p.envoi.manques.length || !p.envoi.conforme || p.memoire.coche !== true) {
+      console.warn("[portails] mise à jour automatique retenue", { immeubleId, portail, manques: p.envoi.manques, erreurs: p.envoi.erreurs });
+      continue;
+    }
+    /* La retouche périmée part avec : le texte automatique la remplace. */
+    if (textePerime(p.memoire, p.auto)) {
+      await ecrireMemoire(immeubleId, portail, (m) => ({ ...m, titre: undefined, texte: undefined, titreAuto: undefined, texteAuto: undefined }),
+        { par: "mise à jour automatique", texte: "texte retouché remplacé par le texte automatique : le prix ou l'état locatif a changé" });
+    }
+    const r = await publier(immeubleId, portail, "mise à jour automatique (fiche modifiée)");
+    if (!r.ok) console.warn("[portails] mise à jour automatique refusée", { immeubleId, portail, message: r.message });
   }
 }
 

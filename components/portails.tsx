@@ -243,8 +243,10 @@ export function PanneauPortails({ immeubleId }: { immeubleId: string }) {
             {msg && <span className="ptl-msg">{msg}</span>}
           </div>
           <p className="ptl-note">
-            Le texte automatique suit la fiche : loyers, taxe foncière, prix et agent s&apos;y mettent à jour seuls.
-            Un texte retouché reste tel que vous l&apos;avez écrit.
+            Le texte automatique suit la fiche : loyers, taxe foncière, prix et agent s&apos;y mettent à jour seuls,
+            et une annonce en ligne est renvoyée au portail à chaque enregistrement de la fiche qui la change.
+            Un texte retouché reste tel que vous l&apos;avez écrit, tant que le prix et l&apos;état locatif ne bougent pas ;
+            s&apos;ils bougent, le texte automatique le remplace.
           </p>
         </div>
 

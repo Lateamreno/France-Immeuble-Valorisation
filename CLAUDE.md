@@ -1170,8 +1170,23 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   sans le clic d'une personne connectée, sur un bien au statut 6 ou 7 sous
   mandat qui autorise la publication en ligne, portail coché, annonce complète
   et conforme ; un bien qui perd ce droit est **retiré d'office** (une
-  protection, pas un envoi) ; une fiche qui change ne modifie pas l'annonce en
-  ligne toute seule — l'écran le dit, l'agent met à jour.
+  protection, pas un envoi) ; ~~une fiche qui change ne modifie pas l'annonce
+  en ligne toute seule~~ — **revirement de MAV le 16/12** : « quand je modifie
+  un prix, les annonces sur notre site, Plein Bail, SeLoger et Leboncoin sont
+  modifiées en fonction, y compris le texte si quelque chose a bougé dans
+  l'état locatif ». Le site et Plein Bail le faisaient déjà (`refresh`) ; pour
+  SeLoger et Leboncoin, chaque enregistrement d'une fiche (le geste d'une
+  personne connectée : prix, avenant signé, état locatif…) renvoie l'annonce en
+  ligne dont l'empreinte a changé, sur le même identifiant
+  (`mettreAJourSiChange`, `lib/bo/portails-serveur.ts`). Une annonce devenue
+  incomplète ou non conforme n'est pas renvoyée. Un texte retouché garde le
+  texte automatique de son moment (`texteAuto`) : si celui-ci a changé, la
+  retouche est périmée et le texte automatique la remplace (`textePerime`,
+  `lib/bo/portails-etat.ts`, journal « texte retouché remplacé »).
+- **Aucun lien dans le texte SeLoger** (MAV, 16/12 : « SeLoger supprime tous
+  les liens ») : ni le barème d'honoraires, ni l'adresse de Géorisques ; la
+  mention Géorisques, obligatoire, nomme le site sans son adresse
+  (`sansLien`, `mentionsAnnonce`). Leboncoin et les réseaux gardent les liens.
 - Écran Diffusion de la fiche, bloc « Portails d'annonces »
   (`components/portails.tsx`) : une case par portail, **décochée au départ** ;
   le texte (`lib/bo/portails.ts`, pur, testé) avec l'état locatif ligne à ligne

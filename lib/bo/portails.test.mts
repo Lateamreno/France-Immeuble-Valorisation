@@ -74,6 +74,17 @@ test("le texte : état locatif ligne à ligne, taxe foncière, appel, mentions",
   assert.equal(/[  ]/.test(a.texte + a.titre), false);
 });
 
+test("SeLoger : aucun lien dans le texte, la mention Géorisques sans adresse (MAV, 16/12)", () => {
+  const c = charge();
+  c.prix.honoraires_bareme_url = "https://www.france-immeuble.fr/honoraires";
+  const sl = annoncePortail(c, "seloger");
+  assert.equal(/https?:|www\.|\.fr\b|\.gouv/.test(sl.texte), false, sl.texte);
+  assert.match(sl.texte, /disponibles sur le site Géorisques\./);
+  const lbc = annoncePortail(c, "lbc");
+  assert.match(lbc.texte, /georisques\.gouv\.fr/);
+  assert.match(lbc.texte, /Barème d'honoraires : https:\/\/www\.france-immeuble\.fr\/honoraires/);
+});
+
 test("honoraires à la charge du vendeur, téléphone retiré du texte, manques signalés", () => {
   const a = annoncePortail(charge({
     prix: { prix_eur: 900_000, honoraires_charge: "vendeur" },

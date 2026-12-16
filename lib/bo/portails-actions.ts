@@ -136,7 +136,13 @@ export async function enregistrerTextePortail(immeubleId: string, portail: Porta
   const texte = (v.texte ?? "").trim();
   if (titre.length > titreMax) return { ok: false as const, message: `Le titre dépasse ${titreMax} caractères.` };
   if (texte.length > texteMax) return { ok: false as const, message: `Le texte dépasse ${texteMax} caractères.` };
-  await ecrireMemoire(immeubleId, portail, (m) => ({ ...m, titre: titre || undefined, texte: texte || undefined }));
+  /* Le texte automatique du moment est gardé avec la retouche : s'il change
+     ensuite (prix, état locatif), la retouche est périmée (MAV, 16/12). */
+  const auto = (await preparerPortails(immeubleId))?.portails.find((x) => x.portail === portail)?.auto;
+  await ecrireMemoire(immeubleId, portail, (m) => ({
+    ...m, titre: titre || undefined, texte: texte || undefined,
+    titreAuto: titre ? auto?.titre : undefined, texteAuto: texte ? auto?.texte : undefined,
+  }));
   revalidatePath(`/bien/${immeubleId}`);
   return { ok: true as const };
 }

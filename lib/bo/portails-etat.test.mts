@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appliquerNote, appliquerStatut, appliquerUrls, enLigne, lectureNote, libelleStatut, tauxContact, appliquerRetourLeboncoin, publieIci, enTraitement, annonceAbsente } from "./portails-etat.ts";
+import { appliquerNote, appliquerStatut, appliquerUrls, enLigne, lectureNote, libelleStatut, tauxContact, appliquerRetourLeboncoin, publieIci, enTraitement, annonceAbsente, textePerime } from "./portails-etat.ts";
 
 test("le statut en français : jamais « en ligne » par défaut", () => {
   assert.deepEqual(libelleStatut(undefined), { libelle: "Pas encore envoyée", ton: "neutre" });
@@ -125,4 +125,14 @@ test("une annonce que Leboncoin ne connaît plus est déjà retirée", () => {
   assert.ok(annonceAbsente("Deleting a nonexistent ad refused"));
   assert.ok(!annonceAbsente("Action on progressing ad refused"));
   assert.ok(!annonceAbsente(undefined));
+});
+
+test("Retouche périmée : le prix ou l'état locatif a bougé depuis (MAV, 16/12)", () => {
+  const auto = { titre: "Immeuble 4 lots", texte: "Prix : 1 000 000 €" };
+  assert.equal(textePerime({ texte: "mon texte", texteAuto: "Prix : 1 000 000 €" }, auto), false);
+  assert.equal(textePerime({ texte: "mon texte", texteAuto: "Prix : 1 100 000 €" }, auto), true);
+  assert.equal(textePerime({ titre: "mon titre", titreAuto: "Immeuble 3 lots" }, auto), true);
+  /* Une retouche d'avant le 16/12 n'a pas de repère : on la garde. */
+  assert.equal(textePerime({ texte: "mon texte" }, auto), false);
+  assert.equal(textePerime({}, auto), false);
 });
