@@ -34,6 +34,9 @@ const jourIso = (d: Date) => d.toISOString().slice(0, 10);
 const dateDe = (iso?: string) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? new Date(`${iso.slice(0, 10)}T00:00:00Z`) : undefined);
 const plusAns = (d: Date, n: number, j = 0) => { const x = new Date(d); x.setUTCFullYear(x.getUTCFullYear() + n); return new Date(x.getTime() + j * 86_400_000); };
 
+/** « 1 an écoulé », « 4 ans et 8 mois écoulés ». */
+const accorde = (duree: string, mot: string) => `${duree} ${/^(1 an|1 mois|moins d'un mois)$/.test(duree) ? mot : `${mot}s`}`;
+
 export type Frise = {
   /** Bornes en ISO, et la position de chaque repère de 0 à 1. */
   debut: string; fin: string;
@@ -45,6 +48,19 @@ export type Frise = {
   reperes: { annee: string; x: number }[];
   aujourdHui?: number;
   conge?: { date: string; x: number };
+  /** La frise imprimée (MAV, 16/12, « C1 ») : le bail en cours seul, en une
+   *  jauge — le temps écoulé en or, le temps restant en gris, la durée écrite
+   *  dans chaque couleur ; ses triennales en coupures, la limite du congé en
+   *  tiret ; sous la barre, chaque date avec ce qu'elle est. Les positions vont
+   *  de 0 (début du bail en cours) à 1 (sa fin). */
+  jauge: {
+    du: string; au: string;
+    aujourdHui?: number; ecoule?: string; reste?: string;
+    triennales: { date: string; x: number; prochaine: boolean }[];
+    conge?: { date: string; x: number };
+    /** La phrase sous la frise : le renouvellement et le premier bail. */
+    avant?: string;
+  };
 };
 
 export type Tuile = { cle: string; libelle: string; valeur: string; sous?: string; vide?: boolean;
@@ -85,7 +101,15 @@ export type DossierCommerce = {
   rue: Tuile[];
   /** La page « Le secteur », si l'agent l'a cochée. */
   secteur?: { points: PointPlace[]; comptes: { t: SortePoint; n: number }[]; tuiles: Tuile[]; sources: string[] };
+  /** La page « L'essentiel » (MAV, 16/12) : la liste du bail, libellés courts
+   *  pour que rien ne passe sur deux lignes, et le détail des surfaces sur une
+   *  page à lui quand tout ne tient pas. */
+  essentiel: { bail: Tuile[]; surfacesAPart: boolean };
 };
+
+/** Rangées que la page « L'essentiel » tient à la hauteur de ligne normale
+ *  (mesuré le 16/12 sur Damrémont : 18 rangées et 62 mm libres, 9 mm par rangée). */
+export const RANGEES_ESSENTIEL = 24;
 
 export type PointPlace = { t: SortePoint; nom?: string; x: number; y: number };
 
@@ -128,7 +152,7 @@ export function dossierCommerce(
   const recap: [string, string][] = ([
     ["Destination", destination],
     ["Niveaux", tp?.niveaux.length ? niveauxEnClair(tp.niveaux) : ""],
-    ["Surface totale", surface ? `${nb(surface, 2)} m²` : ""],
+    ["Surface totale", surface ? `${nb(surface, 1)} m²` : ""],
     ["Surface pondérée", ponderee ? `${nb(ponderee, 1)} m²` : ""],
   ] as [string, string][]).filter(([, v]) => v);
   const lots = parNiveaux ? niveaux.map((l) => ({
@@ -203,7 +227,26 @@ export function dossierCommerce(
       for (let a = a0; a <= a1; a += pas) reperes.push({ annee: String(a), x: x(`${a}${entree.slice(4, 10)}`) });
       if (reperes[reperes.length - 1]?.annee !== String(a1)) reperes.push({ annee: String(a1), x: 1 });
       const auj = jourIso(o.aujourdHui);
+      /* La jauge du bail en cours (C1). */
+      const e0 = dateDe(effet)!.getTime(), e1 = dateDe(finBail)!.getTime();
+      const xe = (iso: string) => Math.max(0, Math.min(1, (dateDe(iso)!.getTime() - e0) / (e1 - e0)));
+      const dedans = auj > effet && auj < finBail;
+      const premier = periodes[0];
+      const typeBail = el.typeBail && !["Vide", "n.c."].includes(el.typeBail) ? ` (${el.typeBail})` : "";
+      const avant = periodes.length > 1
+        ? `Bail renouvelé le ${jma(effet)}${typeBail} · premier bail du ${jma(premier.du)} au ${jma(premier.au)}${periodes.length > 2 ? `, ${periodes.length - 2} renouvellement${periodes.length > 3 ? "s" : ""} avant celui-ci` : ""}.`
+        : undefined;
+      const jauge: Frise["jauge"] = {
+        du: jma(effet), au: jma(finBail),
+        aujourdHui: dedans ? xe(auj) : undefined,
+        ecoule: dedans ? accorde(dureeEnClair(dateDe(effet)!, o.aujourdHui), "écoulé") : undefined,
+        reste: dedans ? accorde(dureeEnClair(o.aujourdHui, lendemain(finBail)), "restant") : undefined,
+        triennales: triennales.map((t) => ({ ...t, x: xe(`${t.date.slice(6)}-${t.date.slice(3, 5)}-${t.date.slice(0, 2)}`) })),
+        conge: r.congeAvant && r.congeAvant > auj ? { date: jma(r.congeAvant), x: xe(r.congeAvant) } : undefined,
+        avant,
+      };
       frise = {
+        jauge,
         debut: entree, fin: finBail, segments, triennales, reperes,
         aujourdHui: auj > entree && auj < finBail ? x(auj) : undefined,
         conge: r.congeAvant && r.congeAvant > auj ? { date: jma(r.congeAvant), x: x(r.congeAvant) } : undefined,
@@ -230,7 +273,7 @@ export function dossierCommerce(
     bailOut = {
       tuiles, frise, charges, clauses,
       ligne: {
-        surface: surface ? `${nb(surface, 0)} m²` : undefined,
+        surface: surface ? `${nb(surface, 1)} m²` : undefined,
         bail: el.typeBail && !["Vide", "n.c."].includes(el.typeBail) ? el.typeBail : undefined,
         signe: jma(bail.signe_le) || jma(effet) || undefined,
         dg: el.depot ? eurC(el.depot) : undefined,
@@ -263,7 +306,39 @@ export function dossierCommerce(
     if (tuiles.length) locOut = { tuiles };
   }
 
+  /* --- L'essentiel : une ligne par information, rien sur deux lignes (MAV, 16/12) --- */
+  const essBail: Tuile[] = [];
+  if (bailOut) {
+    const t = (k: string) => bailOut!.tuiles.find((x) => x.cle === k);
+    const c = (k: string) => bailOut!.clauses.find((x) => x.cle === k);
+    const loyerT = t("loyer"), echT = t("echeance"), finT = t("fin");
+    if (loyerT) essBail.push({ cle: "loyer", libelle: "Loyer annuel", valeur: loyerT.valeur, sous: "HT HC" });
+    if (echT) essBail.push({ cle: "echeance", libelle: "Prochaine échéance", valeur: echT.valeur, sous: echT.sous });
+    if (finT) essBail.push({ cle: "fin", libelle: "Fin du bail", valeur: finT.valeur, sous: finT.sous?.replace(/ restants?$/, "").replace(" et ", " ") });
+    const rev = c("revision"), ind = el.indice;
+    if (rev) essBail.push({ cle: "revision", libelle: "Révision", valeur: `${rev.valeur}${ind ? ` ${ind}` : ""}`, sous: rev.sous?.replace(/^au /, "") });
+    else if (ind) essBail.push({ cle: "indice", libelle: "Indice", valeur: ind });
+    const dg = c("dg");
+    if (dg || bailOut.ligne.dg) {
+      const nature = dg ? dg.valeur.toLowerCase() : undefined;
+      essBail.push(bailOut.ligne.dg
+        ? { cle: "dg", libelle: "Dépôt de garantie", valeur: bailOut.ligne.dg, sous: nature }
+        : { cle: "dg", libelle: "Dépôt de garantie", valeur: dg!.valeur });
+    }
+    const tva = c("tva");
+    if (tva) essBail.push({ cle: "tva", libelle: "TVA sur les loyers", valeur: tva.valeur });
+    for (const ch of bailOut.charges) {
+      essBail.push({ cle: ch.libelle, libelle: ch.libelle === "Charges de copropriété" ? "Charges de copro" : ch.libelle, valeur: ch.qui });
+    }
+  }
+  const atoutsEss = atoutsDuDossier(emp.atouts);
+  const rangees = Math.max(recap.filter(([, v]) => v).length + atoutsEss.length, essBail.length)
+    + (bailOut ? 2 : 0)
+    + (lots.length > 1 ? lots.length + 2 : 0)
+    + Math.max(coproTuiles.length, locOut?.tuiles.length ?? 0);
+
   return {
+    essentiel: { bail: essBail, surfacesAPart: lots.length > 1 && rangees > RANGEES_ESSENTIEL },
     adresse: o.adresse,
     chiffres: {
       surface, ponderee, loyerAnnuel: loyer,

@@ -10534,3 +10534,7 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 .sll-non summary { cursor: pointer; font-size: 13px; margin-top: 8px; }
 .sll-n { font-size: 12.5px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .sll-n span { display: block; color: var(--gray-txt); }
+/* Lien « Aperçu de l’avenant » tant que le prix n’est pas prêt (16/12). */
+.fadd.off { opacity: .45; pointer-events: none; }
+/* Avenants en cascade sous leur mandat, onglet Mandats de la fiche (16/12). */
+.mdts-avenants { margin: -4px 0 10px 28px; padding-left: 12px; border-left: 2px solid var(--line, #e3ded5); }

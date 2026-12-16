@@ -314,49 +314,52 @@ export function PageLocal({ d, pied }: { d: DossierVente; pied: string }) {
   );
 }
 
-/* ------------------------------------ La frise du bail (MAV, 16/12) */
-/* Sur le modèle de la frise des mandats : une ligne par bail (libellé à
-   gauche, barre en pilule qui porte la durée, fin du bail à droite), puis les
-   échéances triennales du bail en cours. Or et gris seulement — « vert et
-   orange c'est bizarre dans le dossier ». */
+/* ------------------------------------ La frise du bail (MAV, 16/12, « C1 ») */
+/* Le bail en cours en une jauge : le temps écoulé en or, le temps restant en
+   gris, la durée écrite dans chaque couleur. Les échéances triennales coupent
+   la barre, la limite du congé est un tiret or. Au-dessus : aujourd'hui et le
+   congé ; dessous : chaque date avec ce qu'elle est. Or et gris seulement. */
 function FriseBail({ f }: { f: NonNullable<NonNullable<C["bail"]>["frise"]> }) {
+  const j = f.jauge;
   const pc = (x: number) => `${(x * 100).toFixed(2)}%`;
+  const auj = j.aujourdHui;
+  /* Une durée ne s'écrit dans sa couleur que si elle y tient (un quart de la barre). */
+  const dansOr = auj !== undefined && auj >= 0.25;
+  const dansGris = auj !== undefined && 1 - auj >= 0.25;
+  const notes = [
+    auj !== undefined && !dansOr ? j.ecoule : undefined,
+    auj !== undefined && !dansGris ? j.reste : undefined,
+  ].filter(Boolean);
   return (
-    <div className="dc-fb">
-      {/* Aujourd'hui : un trait fin à travers toutes les lignes (la piste va de
-          33 mm du bord gauche à 23 mm du bord droit). */}
-      {f.aujourdHui !== undefined && <u style={{ left: `calc(33mm + (100% - 56mm) * ${f.aujourdHui.toFixed(4)})` }}><em>aujourd&apos;hui</em></u>}
-      {f.segments.map((s) => (
-        <div key={s.libelle + s.du} className="dc-fb-l">
-          <span className="dc-fb-n">{s.libelle}</span>
-          <div className="dc-fb-t">
-            <i className={s.or ? "or" : undefined} style={{ left: pc(s.de), width: pc(Math.max(0.04, s.a - s.de)) }}><em>{s.duree}</em></i>
-          </div>
-          <span className="dc-fb-e">{s.au}</span>
-        </div>
-      ))}
-      {f.triennales.length > 0 && (
-        <div className="dc-fb-l tri">
-          <span className="dc-fb-n">Échéances triennales</span>
-          <div className="dc-fb-t nu">
-            {f.triennales.map((t) => (
-              <b key={t.date} className={t.prochaine ? "proch" : undefined} style={{ left: pc(t.x) }}><em>{t.date}</em></b>
-            ))}
-          </div>
-          <span className="dc-fb-e">{f.triennales.find((t) => t.prochaine)?.date ?? ""}</span>
-        </div>
-      )}
-      <div className="dc-fb-l axe">
-        <span className="dc-fb-n" />
-        <div className="dc-fb-t nu">
-          {f.reperes.map((r) => <s key={r.annee} style={{ left: pc(r.x) }}><em>{r.annee}</em></s>)}
-        </div>
-        <span className="dc-fb-e" />
+    <div className="dc-c1">
+      <div className="dc-c1-haut">
+        {auj !== undefined && <span className="auj" style={{ left: pc(auj) }}>aujourd&apos;hui</span>}
+        {j.conge && <span className="cg" style={{ left: pc(j.conge.x) }}>congé possible jusqu&apos;au <b>{j.conge.date}</b></span>}
       </div>
-      {f.conge && (
-        <p className="dc-fb-note">
-          {f.conge && <>Congé possible, pour le locataire, jusqu&apos;au <b>{f.conge.date}</b> (six mois avant l&apos;échéance).</>}
-        </p>
+      <div className="dc-c1-bar">
+        {auj !== undefined ? (
+          <>
+            <i className="or" style={{ left: 0, width: pc(auj) }}>{dansOr && <span>{j.ecoule}</span>}</i>
+            <i className="gr" style={{ left: pc(auj), width: pc(1 - auj) }}>{dansGris && <span>{j.reste}</span>}</i>
+          </>
+        ) : (
+          <i className="gr tout" style={{ left: 0, width: "100%" }} />
+        )}
+        {j.triennales.map((t) => <s key={t.date} style={{ left: pc(t.x) }} />)}
+        {auj !== undefined && <u style={{ left: pc(auj) }} />}
+        {j.conge && <em style={{ left: pc(j.conge.x) }} />}
+      </div>
+      <div className="dc-c1-dates">
+        <span className="g"><small>Début du bail</small>{j.du}</span>
+        {j.triennales.map((t) => (
+          <span key={t.date} className={t.prochaine ? "p" : undefined} style={{ left: pc(t.x) }}>
+            <small>{t.prochaine ? "Prochaine échéance" : "Triennale"}</small>{t.date}
+          </span>
+        ))}
+        <span className="d"><small>Fin du bail</small>{j.au}</span>
+      </div>
+      {(j.avant || notes.length > 0) && (
+        <p className="dc-c1-note">{[notes.length ? `Bail en cours : ${notes.join(", ")}.` : "", j.avant ?? ""].filter(Boolean).join(" ")}</p>
       )}
     </div>
   );
@@ -435,7 +438,11 @@ function Liste({ l }: { l: Ligne[] }) {
   return (
     <table className="dv-tab cond dc-liste">
       <tbody>{l.map(([k, v, sous], i) => (
-        <tr key={k + i}><td>{k}</td><td className="r">{v}{sous && <i> · {sous}</i>}</td></tr>
+        /* MAV, 16/12 : jamais deux lignes. Une valeur longue (« Au sous-sol
+           avec monte-charge ») passe en corps plus petit plutôt qu'à la ligne. */
+        <tr key={k + i} className={k.length * 0.9 + v.length * 1.05 + (sous?.length ?? 0) * 0.75 > 35 ? "long" : undefined}>
+          <td>{k}</td><td className="r">{v}{sous && <i> · {sous}</i>}</td>
+        </tr>
       ))}</tbody>
     </table>
   );
@@ -444,31 +451,38 @@ const lignesDe = (t: Tuile[]): Ligne[] => t.map((x) => [x.libelle, String(x.vale
 
 export function PageEssentiel({ c, pied }: { c: C; pied: string }) {
   const local: Ligne[] = [
-    ...c.recap.map(([k, v]) => [k, v] as Ligne),
+    ...c.recap.filter(([, v]) => v).map(([k, v]) => [k, v] as Ligne),
     /* Un atout sans valeur propre (« Extraction ») se lit « oui ». */
     ...c.atouts.map((a) => [a.libelle, a.valeur && a.valeur !== a.libelle ? a.valeur : "oui"] as Ligne),
   ];
-  const bail: Ligne[] = c.bail ? [
-    ...lignesDe(c.bail.tuiles),
-    /* La destination est déjà dans la liste du local. */
-    ...lignesDe(c.bail.clauses.filter((x) => x.cle !== "destination")),
-    ...c.bail.charges.map((x) => [x.libelle, `à la charge du ${x.qui.toLowerCase()}`] as Ligne),
-  ] : [];
+  /* MAV, 16/12 : des libellés courts pour que rien ne passe sur deux lignes ;
+     la révision porte son indice, le dépôt de garantie dit s'il est révisable. */
+  const bail = lignesDe(c.essentiel.bail);
+  const aPart = c.essentiel.surfacesAPart;
   return (
-    <Page titre="L'essentiel" picto={I.doc} pied={pied} compact enfants={<>
-      <div className="dc-ess">
-        <div className="dc-duo">
-          <div><h2 className="dv-h"><Ic d={I.boutique} /> Le local</h2><Liste l={local} /></div>
-          <div><h2 className="dv-h"><Ic d={I.cal} /> Le bail</h2><Liste l={bail} /></div>
+    <>
+      <Page titre="L'essentiel" picto={I.doc} pied={pied} compact enfants={<>
+        <div className="dc-ess">
+          <div className="dc-duo">
+            <div><h2 className="dv-h"><Ic d={I.boutique} /> Le local</h2><Liste l={local} /></div>
+            {bail.length > 0 && <div><h2 className="dv-h"><Ic d={I.cal} /> Le bail</h2><Liste l={bail} /></div>}
+          </div>
+          {c.bail && (<><h2 className="dv-h"><Ic d={I.cle} /> L&apos;état locatif</h2><TableEtatLocatif b={c.bail} /></>)}
+          {c.lots.length > 1 && !aPart && (<><h2 className="dv-h"><Ic d={I.plans} /> Le détail des surfaces</h2><TableSurfaces c={c} /></>)}
+          <div className="dc-duo">
+            <div>{c.copro.length > 0 && <><h2 className="dv-h"><Ic d={I.brique} /> La copropriété</h2><Liste l={lignesDe(c.copro)} /></>}</div>
+            <div>{c.locataire && <><h2 className="dv-h"><Ic d={I.perso} /> Le locataire</h2><Liste l={lignesDe(c.locataire.tuiles)} /></>}</div>
+          </div>
         </div>
-        {c.bail && (<><h2 className="dv-h"><Ic d={I.cle} /> L&apos;état locatif</h2><TableEtatLocatif b={c.bail} /></>)}
-        {c.lots.length > 1 && (<><h2 className="dv-h"><Ic d={I.plans} /> Le détail des surfaces</h2><TableSurfaces c={c} /></>)}
-        <div className="dc-duo">
-          <div>{c.copro.length > 0 && <><h2 className="dv-h"><Ic d={I.brique} /> La copropriété</h2><Liste l={lignesDe(c.copro)} /></>}</div>
-          <div>{c.locataire && <><h2 className="dv-h"><Ic d={I.perso} /> Le locataire</h2><Liste l={lignesDe(c.locataire.tuiles)} /></>}</div>
-        </div>
-      </div>
-    </>} />
+      </>} />
+      {/* MAV, 16/12 : « si ça déborde on passe sur deux pages en mettant le
+          détail des surfaces seul sur la page d'après ». */}
+      {aPart && (
+        <Page titre="Le détail des surfaces" picto={I.plans} pied={pied} compact enfants={<>
+          <div className="dc-ess"><TableSurfaces c={c} /></div>
+        </>} />
+      )}
+    </>
   );
 }
 

@@ -1606,6 +1606,22 @@ pur et testé, `components/dossier-commerce.tsx`) :
   dans le dossier »). Nouvelle page **« L'essentiel »** (L1), après
   l'emplacement : le même contenu **en listes** libellé | valeur, comme l'état
   financier (`PageEssentiel`, `components/dossier-commerce.tsx`).
+- **Revu le 16/12 au soir (MAV, tours 4 et 5 des maquettes)** : la frise est
+  la **« C1 »** — le bail en cours seul, en une jauge : le temps écoulé en or,
+  le temps restant en gris, la durée écrite dans chaque couleur ; les
+  triennales coupent la barre, la **limite du congé** (six mois avant
+  l'échéance) est un tiret or ; sous la barre, chaque date avec ce qu'elle est
+  (début du bail, triennale, prochaine échéance, fin du bail) ; le premier
+  bail et les renouvellements dans la phrase dessous (`Frise.jauge`,
+  `lib/bo/dossier-commerce.ts`). **« L'essentiel »** : rangées à la hauteur
+  normale, **aucune ligne sur deux lignes** — libellés courts (« Loyer annuel |
+  57 949 € · HT HC », « Révision | Annuelle ILC · 1er avril », « Dépôt de
+  garantie | 12 300 € · révisable », « Charges de copro »), libellé gris et
+  valeur blanche, une valeur trop longue passe en corps plus petit
+  (`essentiel.bail`). Quand tout ne tient pas (plus de
+  `RANGEES_ESSENTIEL` = 24 rangées), le **détail des surfaces part seul sur
+  la page suivante** (`essentiel.surfacesAPart`, MAV : « on passe sur deux
+  pages »). La surface s'écrit partout à une décimale (156,5 m²).
 - **Le locataire** (avant le 16/12) : photo choisie (logo, devanture), exploitant (NAF,
   création, capital, effectif — préremplis du registre), chiffres, taux
   d'effort. Nommé seulement si la case de la fabrication est cochée.
@@ -1885,6 +1901,28 @@ fermé tant qu'aucun contact n'est rattaché, et `enregistrerRecherche` refuse
 une création sans `contactId`. Une ancienne recherche orpheline se modifie
 encore (et se rattache par « Rattacher »). Celle du 16/12 a été rattachée à
 son contact (`rattachee_apres_coup_le`).
+
+**Baisser le prix sous mandat signé = un avenant (MAV, 16/12).** « On change
+le prix, il nous génère l'avenant, il nous demande de le déposer signé ; si on
+ne l'a pas, on est obligé d'annuler, mais l'avenant reste dans la partie
+mandat, juste en dessous, en cascade, avec la possibilité de l'envoyer par
+Docusign et de le déposer. » Fenêtre « Nouveau prix » de la fiche, sous un
+mandat de vente signé (pas une délégation) : un prix différent du mandat
+n'offre plus que **« Générer l'avenant »** (`avenantDepuisPrix`,
+`lib/bo/actions.ts` : `creerAvenantPrix` puis `genererAvenant`, un avenant non
+signé au même prix est repris). La fenêtre montre alors l'avenant
+(`LigneAvenant`, `components/mandat-fiche.tsx`, partagée) : PDF, « Marquer
+comme envoyé par Docusign », date et dépôt de l'exemplaire signé —
+`marquerAvenantSigne` réécrit **alors seulement** le prix du mandat et de la
+fiche ; sinon « Annuler — le prix ne change pas ». **Revirement du #612** :
+plus de case « changer le prix sans avenant » sous un mandat (elle reste pour
+une délégation, dont l'avenant se fait chez l'agence mandante). Onglet Mandats
+de la fiche : bouton **« Avenant de baisse de prix »** sur un mandat signé en
+cours (ouvre la page du mandat, onglet Prix, fenêtre ouverte : `?avenant=1`),
+et les avenants **en cascade** sous leur mandat avec leurs gestes. « Aperçu
+de l'avenant » (`/avenant/apercu/imprimer?hai=…`) compose l'avenant en
+mémoire, rien n'est écrit. **Docusign n'est pas branché** : le PDF part de
+Docusign à la main, le BO trace l'envoi.
 
 ## 10 quinquies. Propositions : ce qu'elles deviennent (23/11/26)
 
