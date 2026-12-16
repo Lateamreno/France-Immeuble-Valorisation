@@ -58,6 +58,10 @@ Règles non négociables :
   la ligne du relevé porte la mention, et la capture « après » est refaite.
 - Le document se **met à jour à la même adresse** quand un retour arrive après
   coup — jamais un second lien.
+- **Il ne montre que le dernier lot** (MAV, 16/12 : « montre-moi que ce que
+  t'as modifié dans notre dernière conversation, pas tout l'historique, c'est
+  compliqué à lire ») : à chaque lot, la page est réécrite avec ce lot seul,
+  à la même adresse. L'historique reste dans les commits et dans ce fichier.
 
 **Après chaque fusion dans `main` : attendre que le déploiement Vercel soit
 « Ready » et le dire dans le récap.** Le 16/10, deux déploiements ont échoué
@@ -1221,9 +1225,11 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   retouche est périmée et le texte automatique la remplace (`textePerime`,
   `lib/bo/portails-etat.ts`, journal « texte retouché remplacé »).
 - **Aucun lien dans le texte SeLoger** (MAV, 16/12 : « SeLoger supprime tous
-  les liens ») : ni le barème d'honoraires, ni l'adresse de Géorisques ; la
-  mention Géorisques, obligatoire, nomme le site sans son adresse
-  (`sansLien`, `mentionsAnnonce`). Leboncoin et les réseaux gardent les liens.
+  les liens ») : ni le barème d'honoraires, ni la phrase Géorisques (MAV,
+  16/12 au soir : « enlève aussi la phrase Géorisques chez SeLoger », malgré
+  le décret 2022-1289 qui la demande dans toute annonce de vente — arbitrage
+  de MAV) (`sansLien`, `mentionsAnnonce`). Leboncoin et les réseaux gardent
+  la phrase et les liens.
 - Écran Diffusion de la fiche, bloc « Portails d'annonces »
   (`components/portails.tsx`) : une case par portail, **décochée au départ** ;
   le texte (`lib/bo/portails.ts`, pur, testé) avec l'état locatif ligne à ligne

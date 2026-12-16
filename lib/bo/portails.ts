@@ -383,11 +383,9 @@ export function mentionsAnnonce(c: ChargeUtile, ch: ChiffresAnnonce, o: OptionsA
   const excessifs = [...new Set(c.lots.filter((l) => l.type_lot.startsWith("habitation_") && (l.dpe_lot === "F" || l.dpe_lot === "G")).map((l) => l.dpe_lot as string))].sort();
   if (excessifs.length) mentions.push(`Logement à consommation énergétique excessive : classe ${excessifs.join(" et ")}.`);
   if (o.enCopropriete) manques.push("Bien en copropriété : l'annonce doit donner le nombre de lots de la copropriété, les charges annuelles du lot et les procédures en cours.");
-  /* La mention Géorisques est une obligation de toute annonce (décret
-     2022-1289) : sans lien, elle nomme le site sans son adresse. */
-  mentions.push(o.sansLien
-    ? "Les informations sur les risques auxquels ce bien est exposé sont disponibles sur le site Géorisques."
-    : "Les informations sur les risques auxquels ce bien est exposé sont disponibles sur le site Géorisques : www.georisques.gouv.fr");
+  /* SeLoger : ni lien, ni phrase Géorisques (MAV, 16/12 : « enlève aussi la
+     phrase Géorisques chez SeLoger »). Les autres la gardent, avec l'adresse. */
+  if (!o.sansLien) mentions.push("Les informations sur les risques auxquels ce bien est exposé sont disponibles sur le site Géorisques : www.georisques.gouv.fr");
   if (S(c.prix.mandat_numero)) mentions.push(`Mandat n° ${S(c.prix.mandat_numero)}.`);
   return { mentions, manques };
 }
