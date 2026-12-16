@@ -273,6 +273,8 @@ export function manquesDossier(b: SourceCompletude): Manque[] {
     if (local && p.cle === "school") continue;
     /* MAV, 16/12 : plus d'axes routiers dans le dossier, local ou immeuble. */
     if (p.cle === "route") continue;
+    /* MAV, 16/12 : une case retirée du dossier dans l'onglet ne se réclame plus. */
+    if (Array.isArray(im.emp_hors_dossier) && im.emp_hors_dossier.includes(p.cle)) continue;
     const moyen = S(im[`emp_${p.cle}_moyen`]) || "à pied";
     const lien: LienSource = {
       href: itineraireGoogle(im, S(im[`emp_${p.cle}_name`]) || p.cherche, {

@@ -1884,6 +1884,32 @@ local, I2 pour l'immeuble ; artifact « Emplacement et annonces »).**
   bloqué) : vérifié avec un fond OpenStreetMap et un relevé reconstitué, posés
   par un correctif local jamais commité.
 
+**Lot 3, l'onglet Emplacement › Adresse (MAV, 16/12).**
+- **Parkings** : une case de plus (gare, bus, parking à gauche), et « Remplir
+  automatiquement » les cherche (`lib/overpass.ts`, parkings ouverts au public
+  à 800 m). Un parking ne s'imprime que s'il est rempli.
+- **Les pictos de la carte dans le BO** : chaque case porte le picto en couleur
+  du dossier (`components/pictos-carte.tsx`, partagé avec le dossier), la gare
+  selon son nom (`sorteDeGare`), l'école selon son niveau (`sorteEcole`).
+- **RER ou train** (MAV, 16/12 : « RER que quand c'est RER, train quand c'est
+  autre chose ») : nouvelle sorte `rer` (étiquettes OpenStreetMap `network`,
+  `route_ref`… qui disent RER, ou le nom) ; toute autre gare a le picto d'un
+  train. Un relevé fait avant classait les gares RER en « train » : le refaire.
+- **Ce qui va dans le dossier se choisit** : « Dans la liste du dossier » sur
+  chaque case (`emp_hors_dossier`, une case retirée n'est plus réclamée à la
+  fabrication) ; « Sur la carte » sur un point ajouté, avec son **picto au
+  choix** (`picto`, `CHOIX_PICTO`) — position prise dans les propositions,
+  trouvée d'après le nom parmi les lieux nommés de l'IGN à 3 km
+  (`/api/adresse?index=poi`), ou collée depuis Google Maps. Les propositions
+  s'ouvrent aussi par « n propositions », et « + » en ajoute une **en plus**
+  (un deuxième métro). La liste « À pied » : `lignesAPied`
+  (`lib/bo/carte-emplacement.ts`, pur, testé), **6 lignes au plus pour un
+  immeuble, 5 pour un local** ; l'onglet compte et prévient au-delà.
+- **Repères de la carte** : sous le relevé du quartier, chaque repère dessiné
+  en gros (transports, parkings, supermarchés, écoles d'un immeuble) se
+  décoche (`quartier.masques`, gardé d'un relevé à l'autre) ; un repère
+  retiré reste compté dans la légende d'un local.
+
 ---
 
 ## 8. Garde-fous (invariants — ne jamais contourner)

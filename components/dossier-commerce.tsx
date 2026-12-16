@@ -5,9 +5,11 @@
 /* eslint-disable @next/next/no-img-element */
 import type { DossierVente } from "@/lib/bo/dossier-vente";
 import type { DossierCommerce, PointPlace, Tuile } from "@/lib/bo/dossier-commerce";
-import { LIBELLE_SORTE, type SortePoint } from "@/lib/bo/quartier";
+import { LIBELLE_SORTE } from "@/lib/bo/quartier";
 import type { CaseCopro } from "@/lib/bo/dossier-copro";
 import { RAYON_COMPTE, type CarteEmplacement } from "@/lib/bo/carte-emplacement";
+import { COULEUR_SECTEUR, PICTO_GROUPE, PICTO_POINT, Point, PionBien, pictoPoint } from "@/components/pictos-carte";
+export { pictoPoint, PionBien, COULEUR_SECTEUR };
 import { I, Ic, Page } from "@/components/dossier-vente";
 import { group } from "@/lib/format";
 
@@ -149,58 +151,6 @@ export function RueCommerce({ c }: { c: C }) {
    parking rond bleu P, supermarchés en gros avec le caddie (rose), et le reste
    du commerce en petits points de couleur ; pharmacies en vert. Les repères
    (transports, parkings, supermarchés) en gros quelle que soit la distance. */
-const BLEU = "#1c3f94";
-export const COULEUR_POINT: Record<string, string> = {
-  resto: "#ee7d14", supermarche: "#e0457b", epicerie: "#e0457b", bouche: "#7b3fbf", boutique: "#2f6fd6",
-  pharmacie: "#2e9e4f", banque: "#0e8f99", poste: "#f2b705", ecole_prim: "#c0392b", ecole_sec: "#34495e", ecole_sup: "#111111",
-};
-export const COULEUR_SECTEUR: Record<string, string> = { restaurant: "#f08a24", cafe: "#2f7fd8", bar: "#8e44ad", rapide: "#2ea84f" };
-const Lettre = ({ fond, bord, encre, txt, taille = 12 }: { fond: string; bord?: string; encre: string; txt: string; taille?: number }) => (
-  <svg viewBox="0 0 24 24">
-    <circle cx="12" cy="12" r="10.5" fill={fond} stroke={bord ?? "#fff"} strokeWidth="1.8" />
-    <text x="12" y="12" dy=".36em" textAnchor="middle" fontSize={taille} fontWeight="800" fill={encre} fontFamily="Arial, Helvetica, sans-serif">{txt}</text>
-  </svg>
-);
-const Point = ({ fond, children }: { fond: string; children?: React.ReactNode }) => (
-  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill={fond} stroke="#fff" strokeWidth="2.6" />{children}</svg>
-);
-const CADDIE = <g fill="none" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M6.2 8h1.9l1.9 6.6h5.6l1.5-4.7h-8" /><circle cx="10.6" cy="16.8" r=".9" fill="#fff" /><circle cx="15" cy="16.8" r=".9" fill="#fff" /></g>;
-const BUS = <g><rect x="7.2" y="6.4" width="9.6" height="9.6" rx="2" fill="#fff" /><rect x="8.6" y="8" width="6.8" height="3.2" rx=".5" fill="#2f3038" /><circle cx="9.6" cy="13.6" r=".9" fill="#2f3038" /><circle cx="14.4" cy="13.6" r=".9" fill="#2f3038" /><rect x="8" y="16" width="2" height="1.8" rx=".4" fill="#fff" /><rect x="14" y="16" width="2" height="1.8" rx=".4" fill="#fff" /></g>;
-const PICTO_POINT: Record<SortePoint, React.ReactNode> = {
-  metro: <Lettre fond="#fff" bord={BLEU} encre={BLEU} txt="M" taille={14} />,
-  train: <Lettre fond="#fff" bord={BLEU} encre={BLEU} txt="RER" taille={7.5} />,
-  tram: <Lettre fond="#fff" bord={BLEU} encre={BLEU} txt="T" taille={14} />,
-  bus: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#2f3038" stroke="#fff" strokeWidth="1.8" />{BUS}</svg>,
-  parking: <Lettre fond="#1f5bb8" encre="#fff" txt="P" taille={14} />,
-  supermarche: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill={COULEUR_POINT.supermarche} stroke="#fff" strokeWidth="1.8" />{CADDIE}</svg>,
-  pharmacie: <Point fond={COULEUR_POINT.pharmacie}><path d="M12 7.6v8.8M7.6 12h8.8" stroke="#fff" strokeWidth="2.6" /></Point>,
-  banque: <Point fond={COULEUR_POINT.banque}><text x="12" y="12" dy=".36em" textAnchor="middle" fontSize="11" fontWeight="800" fill="#fff" fontFamily="Arial, Helvetica, sans-serif">€</text></Point>,
-  poste: <Point fond={COULEUR_POINT.poste}><path d="M7.8 9h8.4v6.2H7.8zM7.8 9.3l4.2 3.2 4.2-3.2" fill="none" stroke="#5a4200" strokeWidth="1.3" /></Point>,
-  restaurant: <Point fond={COULEUR_POINT.resto} />,
-  cafe: <Point fond={COULEUR_POINT.resto} />,
-  bar: <Point fond={COULEUR_POINT.resto} />,
-  rapide: <Point fond={COULEUR_POINT.resto} />,
-  epicerie: <Point fond={COULEUR_POINT.epicerie} />,
-  bouche: <Point fond={COULEUR_POINT.bouche} />,
-  boutique: <Point fond={COULEUR_POINT.boutique} />,
-  ecole_prim: <Lettre fond={COULEUR_POINT.ecole_prim} encre="#fff" txt="É" taille={12} />,
-  ecole_sec: <Lettre fond={COULEUR_POINT.ecole_sec} encre="#fff" txt="C" taille={12} />,
-  ecole_sup: <Lettre fond={COULEUR_POINT.ecole_sup} encre="#fff" txt="U" taille={12} />,
-};
-/** Le picto d'une sorte de point, pour la liste « À pied » et le BO. */
-export const pictoPoint = (t: SortePoint) => PICTO_POINT[t];
-/** Le picto d'un groupe de la légende. */
-const PICTO_GROUPE: Record<string, React.ReactNode> = {
-  resto: PICTO_POINT.restaurant, supermarche: PICTO_POINT.supermarche, epicerie: PICTO_POINT.epicerie, bouche: PICTO_POINT.bouche,
-  boutique: PICTO_POINT.boutique, pharmacie: PICTO_POINT.pharmacie, banque: PICTO_POINT.banque, poste: PICTO_POINT.poste,
-  ecole_prim: PICTO_POINT.ecole_prim, ecole_sec: PICTO_POINT.ecole_sec, ecole_sup: PICTO_POINT.ecole_sup,
-};
-const PETITS = new Set<SortePoint>(["restaurant", "cafe", "bar", "rapide", "epicerie", "bouche", "boutique", "pharmacie", "banque", "poste"]);
-/** Le pion du bien, celui des maquettes : anthracite, point or. */
-export const PionBien = () => (
-  <svg viewBox="0 0 44 54"><path d="M22 52 L4 22 A20 20 0 1 1 40 22 Z" fill="#2f3038" stroke="#fff" strokeWidth="3.5" /><circle cx="22" cy="18" r="7.5" fill="#b99b63" /></svg>
-);
-
 /** La carte de la page Emplacement (A1 / I2) : fond Google épuré, points, légende dans la carte, encart de la France pour un immeuble. */
 export function CarteEmplacementVue({ fond, carte, local, france }: {
   fond: string; carte: CarteEmplacement; local: boolean; france?: { fond: string; x: number; y: number };
@@ -214,7 +164,7 @@ export function CarteEmplacementVue({ fond, carte, local, france }: {
         </span>
       )}
       {carte.points.map((p, i) => (
-        <span key={i} className={`dc-poi${PETITS.has(p.t) ? " pt" : p.t.startsWith("ecole") ? " ec" : ""}`} style={{ left: `${p.x}%`, top: `${p.y}%` }} title={p.nom}>
+        <span key={i} className={`dc-poi${p.t.startsWith("ecole") ? " ec" : !p.gros ? " pt" : ""}`} style={{ left: `${p.x}%`, top: `${p.y}%` }} title={p.nom}>
           {PICTO_POINT[p.t]}
         </span>
       ))}

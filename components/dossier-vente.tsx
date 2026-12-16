@@ -81,21 +81,6 @@ export const Ic = ({ d, cls = "dv-ic" }: { d: React.ReactNode; cls?: string }) =
 /** Le picto de destination d'une ligne de lot : le jeu partagé du BO (#444). */
 const IC_DEST: Record<string, React.ReactNode> = PICTOS_DEST;
 
-/** Le picto de chaque repère « À pied » : celui de la carte (MAV, 16/12). */
-function piccoPoi(cle: string, nom: string, sorte?: "metro" | "train" | "tram"): React.ReactNode {
-  if (cle === "gare") return pictoPoint(sorte ?? "metro");
-  if (cle === "bus") return pictoPoint("bus");
-  if (cle === "com") return pictoPoint("supermarche");
-  if (cle === "school") return pictoPoint(/coll[eè]ge|lyc[ée]e/i.test(nom) ? "ecole_sec" : "ecole_prim");
-  return <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#6b6c76" stroke="#fff" strokeWidth="1.8" /><path d="M9 7v10M9 7.5h6.5l-1.6 2.4 1.6 2.4H9" fill="#fff" stroke="#fff" strokeWidth="1.2" strokeLinejoin="round" /></svg>;
-}
-function libellePoi(cle: string, label: string, sorte?: "metro" | "train" | "tram"): string {
-  if (cle === "gare") return sorte === "train" ? "Gare" : sorte === "tram" ? "Tramway" : sorte === "metro" ? "Métro" : "Métro, gare";
-  if (cle === "com") return "Supermarché";
-  if (cle === "school") return "École";
-  return label;
-}
-
 /**
  * Une page A4 du dossier : tranche dorée titrée, pied de page.
  *
@@ -296,12 +281,12 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
         <div className="dv-adr-bar"><span className="lbl">Adresse :</span> {d.adresse}</div>
 
         <h2 className="dv-h dv-h-pied">{d.commerce ? "À pied du local" : "À pied de l'immeuble"}</h2>
-        <table className="dv-poi">
+        <table className={`dv-poi${d.aPied.length > 4 ? " serre" : ""}`}>
           <tbody>
-            {d.poi.filter((p) => (d.commerce ? ["gare", "bus", "com"] : ["gare", "bus", "school", "com", "autre"]).includes(p.cle) && (p.cle !== "autre" || p.nom)).map((p) => (
+            {d.aPied.map((p) => (
               <tr key={p.cle}>
-                <td className="ic"><span className="dv-poi-pic">{piccoPoi(p.cle, p.nom, p.sorte)}</span></td>
-                <td className="l">{libellePoi(p.cle, p.label, p.sorte)}</td>
+                <td className="ic"><span className="dv-poi-pic">{pictoPoint(p.t)}</span></td>
+                <td className="l">{p.libelle}</td>
                 <td className="n">{nc(p.nom)}</td>
                 <td className="t">{p.minutes !== undefined ? `${p.minutes} min ${p.moyen}` : "n.c."}</td>
               </tr>

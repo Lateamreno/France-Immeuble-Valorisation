@@ -29,7 +29,7 @@ export type PoiOsm = {
 };
 
 /** Clés des vignettes de la fiche. */
-export type ClePoi = "gare" | "bus" | "route" | "school" | "com";
+export type ClePoi = "gare" | "bus" | "parking" | "route" | "school" | "com";
 
 /* Miroirs européens couvrant le monde entier. Plein Bail en interroge un
    cinquième hébergé en Russie ; ici on s'en passe : la requête porte
@@ -63,6 +63,8 @@ const RECHERCHES: { cle: ClePoi; filtre: string; rayon: number; max: number }[] 
   { cle: "gare", filtre: "[railway=station]", rayon: 10000, max: 40 },
   { cle: "gare", filtre: "[railway=halt]", rayon: 8000, max: 20 },
   { cle: "bus", filtre: "[highway=bus_stop]", rayon: 1000, max: 40 },
+  // MAV, 16/12 : « Remplir automatiquement » cherche aussi les parkings ouverts au public.
+  { cle: "parking", filtre: '[amenity=parking][access!~"private|customers|no"]', rayon: 800, max: 25 },
   { cle: "route", filtre: "[highway=motorway_junction]", rayon: 12000, max: 25 },
   { cle: "school", filtre: "[amenity=university]", rayon: 2500, max: 25 },
   { cle: "school", filtre: "[amenity=university]", rayon: 8000, max: 25 },
@@ -115,6 +117,7 @@ function categorie(t: Record<string, string>): ClePoi | null {
   if (t.railway === "station" || t.railway === "halt" || t.station === "subway") return "gare";
   if (t.highway === "bus_stop") return "bus";
   if (t.highway === "motorway_junction") return "route";
+  if (t.amenity === "parking") return "parking";
   if (t.amenity === "university" || t.amenity === "college" || t.amenity === "school") return "school";
   if (t.shop === "supermarket" || t.shop === "convenience") return "com";
   return null;
@@ -125,6 +128,7 @@ function nommer(t: Record<string, string>, cle: ClePoi) {
   // Un échangeur s'appelle rarement autrement que par son numéro de sortie :
   // « 16 » tout seul ne dit rien, « Sortie 16 » se comprend.
   if (cle === "route") return t.name ?? (t.ref ? `Sortie ${t.ref}` : "Échangeur");
+  if (cle === "parking") return t.name ?? t.operator ?? t.brand ?? "Parking";
   return t.name ?? t.brand ?? t.operator ?? t.ref ?? "";
 }
 
@@ -140,6 +144,7 @@ function preciser(t: Record<string, string>, cle: ClePoi) {
     return t.railway === "halt" ? "Halte" : t.operator;
   }
   if (cle === "bus") return t.network ?? t.operator;
+  if (cle === "parking") return t.parking === "underground" ? "Souterrain" : t.parking === "multi-storey" ? "Silo" : t.operator && t.operator !== t.name ? t.operator : undefined;
   if (cle === "route") return t.name && t.ref ? `Sortie ${t.ref}` : undefined;
   return undefined;
 }

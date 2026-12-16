@@ -8124,6 +8124,29 @@ button { font-family: var(--font-title); letter-spacing: .01em; }
 .poi-go:hover { color: var(--gold-bo); background: #fbf7f0; }
 .poi-x { flex: none; margin-right: -6px; }
 .poi-sugg { padding: 0 16px 12px; }
+/* MAV, 16/12 : le picto en couleur de la carte du dossier, et ce qui va dans
+   le dossier (liste « À pied », carte) se choisit sur la vignette. */
+.poi-pic { display: block; width: 30px; height: 30px; }
+.poi-pic svg { width: 100%; height: 100%; display: block; }
+.poi.hors .poi-l { opacity: .5; }
+.poi-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 0 16px 9px 82px; font-size: 11.5px; color: var(--gray-txt); }
+.poi-opts label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.poi-opts input[type="checkbox"] { margin: 0; accent-color: var(--slate-2); }
+.poi-pos input { width: 230px; font: inherit; font-size: 11.5px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 3px; }
+.poi-pos em { font-style: normal; color: var(--red); margin-left: 6px; }
+.poi-pos.ok { color: #2e9e4f; }
+.poi-plus { border: 0; background: none; padding: 0; font: inherit; font-size: 11.5px; color: var(--gold-bo); cursor: pointer; text-decoration: underline; }
+.vgt-duo { display: inline-flex; align-items: stretch; }
+.vgt-duo .vgt-plus { border: 1px solid #e0e0e0; border-left: 0; background: #fff; border-radius: 0 4px 4px 0; padding: 0 7px; font-size: 14px; font-weight: 700; color: var(--gold-bo); cursor: pointer; }
+.vgt-duo .vgt-plus:hover { background: #fbf7f0; }
+.vgt-duo .vgt + .vgt-plus { margin-left: 0; }
+.vgt-duo .vgt:not(:last-child) { border-radius: 4px 0 0 4px; }
+.poi-trop { margin-left: 12px; font-size: 12px; color: var(--red); }
+.qc-reperes { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 2px; font-size: 12px; color: var(--slate-2); }
+.qc-reperes label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.qc-reperes label.off { color: var(--gray-lt); text-decoration: line-through; }
+.qc-reperes .qc-pic { width: 18px; height: 18px; display: inline-block; }
+.qc-reperes .qc-pic svg { width: 100%; height: 100%; display: block; }
 .poi-add { margin-top: 10px; }
 /* #389 — tension locative proposée par LOCservice : cadre ambre, comme un
    repère de secteur, jusqu'à l'enregistrement. */

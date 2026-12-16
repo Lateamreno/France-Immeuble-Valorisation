@@ -19,6 +19,9 @@ import {
   type SortePoint,
 } from "@/lib/bo/quartier";
 import { STATIONS_IDF, STATIONS_PERIODE } from "@/lib/bo/stations-idf";
+import { reperesChoisissables } from "@/lib/bo/carte-emplacement";
+import { cleRepere } from "@/lib/bo/quartier";
+import { PICTO_POINT } from "@/components/pictos-carte";
 
 const jourFr = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "");
 const nb = (s: string) => {
@@ -51,7 +54,8 @@ export function BlocQuartier({ b, e, maj, local = true }: {
     setEnCours(false);
     if (!rep) { setErreur("OpenStreetMap ne répond pas. Réessayez dans un instant : le relevé précédent est gardé."); return; }
     const jour = new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
-    maj("quartier", lireQuartier(rep.elements, lat, lon, jour));
+    /* Les repères retirés de la carte le restent d'un relevé à l'autre. */
+    maj("quartier", { ...lireQuartier(rep.elements, lat, lon, jour), ...(q?.masques?.length ? { masques: q.masques } : {}) });
   };
 
   const compte = (sortes: readonly SortePoint[], rayon = Infinity) =>
@@ -95,6 +99,36 @@ export function BlocQuartier({ b, e, maj, local = true }: {
           {" "}Restauration à 300 m : {compte(SORTES_SECTEUR, RAYON_SECTEUR).map(([s, n]) => `${LIBELLE_SORTE[s].toLowerCase()} ${n}`).join(", ") || "aucune"}.
         </p>
       )}
+
+      {q && (() => {
+        /* MAV, 16/12 : « pouvoir choisir les points d'intérêt » de la carte. */
+        const reperes = reperesChoisissables(q, local).slice().sort((a, b) => a.d - b.d);
+        if (!reperes.length) return null;
+        const masques = new Set(q.masques ?? []);
+        const basculer = (cle: string, garder: boolean) => {
+          const m = new Set(masques);
+          if (garder) m.delete(cle); else m.add(cle);
+          maj("quartier", { ...q, masques: m.size ? [...m] : undefined });
+        };
+        return (
+          <>
+            <p className="mhint">Repères dessinés en gros sur la carte du dossier — décochez ceux qui n&apos;ont rien à y faire :</p>
+            <div className="qc-reperes">
+              {reperes.map((p) => {
+                const cle = cleRepere(p);
+                const garde = !masques.has(cle);
+                return (
+                  <label key={cle} className={garde ? undefined : "off"} title={`${p.d} m`}>
+                    <input type="checkbox" checked={garde} onChange={(ev) => basculer(cle, ev.target.checked)} />
+                    <span className="qc-pic">{PICTO_POINT[p.t]}</span>
+                    {p.nom || LIBELLE_SORTE[p.t]}
+                  </label>
+                );
+              })}
+            </div>
+          </>
+        );
+      })()}
 
       {local && <>
       <label className="qc-opt">

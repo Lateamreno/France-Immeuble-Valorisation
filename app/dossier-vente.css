@@ -688,6 +688,8 @@ body:has(.dv.nu) .fadd, body:has(.dv.nu) .fchip { display: none; }
 .dc-cercle i { position: absolute; right: 2%; bottom: 8%; transform: translate(100%, 0); font-style: normal; font-weight: 700; font-size: 8pt; color: #8a6d3b; }
 /* La page Emplacement porte désormais une grande carte : la liste et la ville se resserrent. */
 .dv-page .dc-emp ~ .dv-poi td { padding: 2.1mm 2mm; }
+/* Plus de quatre repères (lot 3, MAV 16/12) : les lignes se resserrent. */
+.dv-page .dc-emp ~ .dv-poi.serre td { padding: 1.1mm 2mm; }
 .dv-page .dc-emp ~ .dv-ville { margin-top: 5mm; }
 .dv-page .dc-emp ~ .dv-adr-bar { margin-bottom: 3mm; padding: 2.6mm 5mm; }
 .dv-page .dc-emp ~ .dv-ville .dv-ville-t { padding: 2mm; font-size: 11pt; }
