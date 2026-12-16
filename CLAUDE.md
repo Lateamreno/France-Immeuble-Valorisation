@@ -1916,6 +1916,13 @@ cinq, cadres réduits au-delà de six. **Limite connue, non traitée** : à part
 de cinq mandants, c'est la page 1 (les parties) qui déborde. Aucun mandat réel
 n'a plus de trois mandants au 23/11. L'avenant garde ses deux colonnes.
 
+**Pas de recherche sans contact (MAV, 16/12).** « Il faut pas que ce soit
+possible. » La fenêtre « Nouvelle recherche » garde « Créer la recherche »
+fermé tant qu'aucun contact n'est rattaché, et `enregistrerRecherche` refuse
+une création sans `contactId`. Une ancienne recherche orpheline se modifie
+encore (et se rattache par « Rattacher »). Celle du 16/12 a été rattachée à
+son contact (`rattachee_apres_coup_le`).
+
 ## 10 quinquies. Propositions : ce qu'elles deviennent (23/11/26)
 
 - **L'offre et la visite se lisent sur la carte de la proposition** (retours

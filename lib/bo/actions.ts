@@ -6812,6 +6812,13 @@ export async function enregistrerRecherche(
    *  référence du formulaire, qui rend le réessai sans doublon, et sa source. */
   origine?: { id: string; source: string },
 ) {
+  /* MAV, 16/12 : « j'ai créé une recherche mais j'avais pas associé de
+     contact, il faut pas que ce soit possible ». Une recherche naît toujours
+     avec son contact ; une ancienne recherche orpheline se modifie, mais ne
+     perd jamais le contact qu'elle a. */
+  if (!saisie.id && !saisie.contactId) {
+    throw new Error("Rattachez un contact avant de créer la recherche.");
+  }
   const now = new Date().toISOString();
   const id = saisie.id ?? origine?.id ?? newId();
   const doc = cleanPatch({
