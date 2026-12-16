@@ -18,11 +18,13 @@ export const maxDuration = 60;
  * l'estimation en cours — l'écran occupe toute la largeur, le rail reste.
  */
 export default async function MandatDansFiche({
-  params,
+  params, searchParams,
 }: {
   params: Promise<{ id: string; mid: string }>;
+  searchParams: Promise<{ avenant?: string }>;
 }) {
   const { id, mid } = await params;
+  const { avenant } = await searchParams;
   const [b, d] = await Promise.all([
     getBien(id).catch(() => null),
     getMandat(mid).catch(() => null),
@@ -46,7 +48,7 @@ export default async function MandatDansFiche({
     <BienFiche
       b={b}
       operation={operation}
-      contenu={<MandatFiche d={d} bareme={bareme} />}
+      contenu={<MandatFiche d={d} bareme={bareme} ouvrirAvenant={avenant === "1"} />}
       contenuLabel={`Mandat ${d.m.numero ? `n° ${d.m.numero}` : "en cours"}`}
       contenuIcone="mandat"
       /* Retour #583 : un mandat signé (ou annulé, expiré) n'a plus rien à

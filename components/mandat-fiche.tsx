@@ -206,7 +206,12 @@ const dureeExclu = (m: Record<string, unknown>) => {
  */
 const MEMO = (mandatId: string) => `mdt:${mandatId}`;
 
-export function MandatFiche({ d, bareme }: { d: Data; bareme?: Tranche[] }) {
+export function MandatFiche({ d, bareme, ouvrirAvenant }: {
+  d: Data; bareme?: Tranche[];
+  /** MAV, 16/12 : le bouton « Avenant de baisse de prix » de l'onglet Mandats
+   *  de la fiche arrive ici avec la fenêtre de l'avenant déjà ouverte. */
+  ouvrirAvenant?: boolean;
+}) {
   const { m, im, lots, agent, vignettes } = d;
   const mandatId = String(m._id);
   const immeubleId = im ? String(im._id) : "";
@@ -217,6 +222,8 @@ export function MandatFiche({ d, bareme }: { d: Data; bareme?: Tranche[] }) {
      dans la mémoire d'écran, sous la clé du mandat — voir `MEMO` ci-dessous.
      L'onglet ouvert en fait partie : on revient là où on était. */
   const [tab, setTab] = useMemoire<Tab>(`${MEMO(mandatId)}:tab`, "Mandants");
+  const avenantDemande = !!ouvrirAvenant && !!S(m.date_signature);
+  useEffect(() => { if (avenantDemande) setTab("Prix"); }, [avenantDemande, setTab]);
   /* Retour #229 : « quand j'enregistre, passe pas direct au menu suivant. »
      L'enchaînement automatique venait du #197 — la chaîne des onglets étant le
      déroulé du dossier, on gagnait un clic. À l'usage il dépossède : on
@@ -402,7 +409,7 @@ export function MandatFiche({ d, bareme }: { d: Data; bareme?: Tranche[] }) {
         )}
         {tab === "Prix" && (
           <OngletPrix m={m} lots={lots} mandatId={mandatId} immeubleId={immeubleId} locked={locked}
-            bareme={bareme} />
+            bareme={bareme} ouvrirAvenant={avenantDemande} />
         )}
         {tab === "Conditions" && (
           <OngletConditions m={m} mandatId={mandatId} immeubleId={immeubleId} locked={locked} />
@@ -1680,10 +1687,10 @@ function OngletObjet({
 /* ----------------------------------------------------- Onglet 3 · Prix */
 
 function OngletPrix({
-  m, lots, mandatId, immeubleId, locked, bareme,
+  m, lots, mandatId, immeubleId, locked, bareme, ouvrirAvenant,
 }: {
   m: Record<string, unknown>; lots: Record<string, unknown>[];
-  mandatId: string; immeubleId: string; locked: boolean;
+  mandatId: string; immeubleId: string; locked: boolean; ouvrirAvenant?: boolean;
   /** Le barème des Réglages de l'agence ; celui du code à défaut. */
   bareme?: Tranche[];
 }) {
@@ -1852,7 +1859,7 @@ function OngletPrix({
 
       {/* Mandat signé : le prix ne bouge plus que par avenant (22/09). */}
       {!!S(m.date_signature) && (
-        <Avenants m={m} mandatId={mandatId} immeubleId={immeubleId} bareme={bareme} />
+        <Avenants m={m} mandatId={mandatId} immeubleId={immeubleId} bareme={bareme} ouvrir={ouvrirAvenant} />
       )}
 
       {!locked && (
@@ -1890,13 +1897,15 @@ const sensAvenant = (a: Avenant) =>
     : "modification";
 
 function Avenants({
-  m, mandatId, immeubleId, bareme,
+  m, mandatId, immeubleId, bareme, ouvrir,
 }: {
-  m: Record<string, unknown>; mandatId: string; immeubleId: string; bareme?: Tranche[];
+  m: Record<string, unknown>; mandatId: string; immeubleId: string; bareme?: Tranche[]; ouvrir?: boolean;
 }) {
   const liste = useMemo(() => lireAvenants(m), [m]);
   const enCours = liste.find((a) => !a.signeLe);
-  const [ouvert, setOuvert] = useState(false);
+  /* Arrivé par « Avenant de baisse de prix » : la fenêtre s'ouvre d'elle-même,
+     sauf si un avenant attend déjà sa signature (on le montre alors). */
+  const [ouvert, setOuvert] = useState(!!ouvrir && !enCours);
   return (
     <>
       <div className="mdt-sub">Avenants au mandat</div>
@@ -1930,10 +1939,13 @@ function Avenants({
   );
 }
 
-function LigneAvenant({
-  a, m, mandatId, immeubleId,
+/** Une ligne d'avenant et ses gestes (générer, envoyer, déposer signé,
+ *  retirer). Partagée : page du mandat, onglet Mandats de la fiche et fenêtre
+ *  « Nouveau prix » (MAV, 16/12). `onSigne` prévient qui l'a ouverte. */
+export function LigneAvenant({
+  a, m, mandatId, immeubleId, onSigne,
 }: {
-  a: Avenant; m: Record<string, unknown>; mandatId: string; immeubleId: string;
+  a: Avenant; m: Record<string, unknown>; mandatId: string; immeubleId: string; onSigne?: () => void;
 }) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
@@ -2021,6 +2033,7 @@ function LigneAvenant({
                   start(async () => {
                     const r = await marquerAvenantSigne(mandatId, immeubleId, a.n, new Date(dateSig).toISOString(), fd);
                     if (!r.ok) setMsg(`Échec : ${r.message}`);
+                    else onSigne?.();
                   });
                 }} />
             </label>
@@ -2028,6 +2041,7 @@ function LigneAvenant({
               onClick={() => start(async () => {
                 const r = await marquerAvenantSigne(mandatId, immeubleId, a.n, new Date(dateSig).toISOString());
                 if (!r.ok) setMsg(`Échec : ${r.message}`);
+                else onSigne?.();
               })}>
               Marquer signé sans dépôt
             </button>
@@ -2078,6 +2092,15 @@ function ModaleAvenant({
           <span style={{ fontSize: 12, color: "var(--gray-lt)" }}>
             L&apos;avenant est rédigé, pas signé : le prix du mandat ne change qu&apos;au retour signé.
           </span>
+          {/* MAV, 16/12 : lire l'avenant avant de le rédiger. Rien n'est écrit. */}
+          <a className={`fadd${pret ? "" : " off"}`} target="_blank" rel="noreferrer"
+            aria-disabled={!pret}
+            href={pret ? `/bien/${immeubleId}/mandat/${mandatId}/avenant/apercu/imprimer?${new URLSearchParams({
+              hai: String(p.hai ?? ""), nv: String(p.nv ?? ""), honos: String(p.honos ?? ""), taux: String(p.taux ?? ""),
+              effet: dateEffet, motif,
+            }).toString()}` : undefined}>
+            Aperçu de l&apos;avenant
+          </a>
           <button className="kgo" type="button" disabled={!pret || pending}
             onClick={() => start(async () => {
               setMsg(null);

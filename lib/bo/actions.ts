@@ -4917,6 +4917,50 @@ export async function genererAvenant(immeubleId: string, mandatId: string, n: nu
   }
 }
 
+/**
+ * MAV, 16/12 : « on change le prix, il nous génère l'avenant, il nous demande
+ * de le déposer signé ; si on ne l'a pas, on est obligé d'annuler, mais
+ * l'avenant reste dans la partie mandat ». Depuis la fenêtre « Nouveau prix »
+ * de la fiche : l'avenant est rédigé au nouveau prix PUIS son PDF est fabriqué.
+ * Le prix de la fiche ne bouge pas ici — seulement au dépôt de l'avenant signé
+ * (`marquerAvenantSigne`). Un avenant non signé au même prix HAI est repris
+ * plutôt que doublé.
+ */
+export async function avenantDepuisPrix(
+  immeubleId: string,
+  mandatId: string,
+  e: { hai: number; nv: number; honos: number; motif?: string },
+) {
+  try {
+    const m = await bqOne("bo_mandat", mandatId);
+    if (!m) throw new Error("Mandat introuvable.");
+    const enCours = lireAvenants(m).find((a) => !a.signeLe);
+    let n: number;
+    if (enCours && enCours.apres.hai === Math.round(e.hai)) {
+      n = enCours.n;
+    } else {
+      const taux = e.nv > 0 ? Math.round((e.honos / e.nv) * 10000) / 100 : undefined;
+      const r = await creerAvenantPrix(mandatId, immeubleId, {
+        apres: { hai: Math.round(e.hai), nv: Math.round(e.nv), honos: Math.round(e.honos), taux },
+        dateEffet: new Date().toISOString().slice(0, 10),
+        motif: e.motif,
+      });
+      if (!r.ok) throw new Error(r.message);
+      n = r.n;
+    }
+    const g = await genererAvenant(immeubleId, mandatId, n);
+    const m2 = await bqOne("bo_mandat", mandatId);
+    const avenant = m2 ? lireAvenants(m2).find((a) => a.n === n) : undefined;
+    if (!avenant) throw new Error(`Avenant n° ${n} introuvable.`);
+    return {
+      ok: true as const, avenant, numero: m2?.numero ? String(m2.numero) : "",
+      pdfEchec: g.ok ? undefined : g.message,
+    };
+  } catch (err) {
+    return { ok: false as const, message: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 /** Journalise l'envoi de l'avenant à la signature (même doctrine que le mandat : l'app trace, l'envoi se fait depuis Docusign). */
 export async function marquerAvenantEnvoye(mandatId: string, immeubleId: string, n: number) {
   try {

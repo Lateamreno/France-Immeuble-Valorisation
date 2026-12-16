@@ -4,7 +4,7 @@
 // et le PDF, `?nu=1` pour la capture sans barre.
 import Link from "next/link";
 import { getAgentFiche, getMandat } from "@/lib/bubble/server";
-import { lireMandants } from "@/lib/mandat";
+import { lireAvenants, lireMandants, prixEnVigueur } from "@/lib/mandat";
 import { redigerAvenantPrix } from "@/lib/bo/avenant-doc";
 import { AvenantDoc } from "@/components/avenant-doc";
 import { BarreImpression } from "@/components/barre-impression";
@@ -18,10 +18,11 @@ export default async function ImprimerAvenant({
   params, searchParams,
 }: {
   params: Promise<{ id: string; mid: string; n: string }>;
-  searchParams: Promise<{ nu?: string }>;
+  searchParams: Promise<{ nu?: string; hai?: string; nv?: string; honos?: string; taux?: string; effet?: string; motif?: string }>;
 }) {
   const { id, mid, n } = await params;
-  const { nu } = await searchParams;
+  const q = await searchParams;
+  const { nu } = q;
   const d = await getMandat(mid).catch(() => null);
   if (!d) {
     return (
@@ -32,11 +33,35 @@ export default async function ImprimerAvenant({
   }
   const a = d.agent ? await getAgentFiche(d.agent.id).catch(() => null) : null;
 
+  /* MAV, 16/12 : l'avenant se lit AVANT d'être rédigé. « apercu » au lieu du
+     numéro : le prix tapé dans la fenêtre arrive dans l'adresse, l'avenant est
+     composé en mémoire avec le numéro qu'il aurait, et rien n'est écrit. */
+  const essai = n === "apercu";
+  let m = d.m;
+  let numero = Number(n) || 0;
+  if (essai) {
+    const existants = lireAvenants(d.m);
+    const nb = (v?: string) => (v === undefined || v === "" || !Number.isFinite(Number(v)) ? undefined : Number(v));
+    numero = (existants[existants.length - 1]?.n ?? 0) + 1;
+    m = {
+      ...d.m,
+      avenants: [...(Array.isArray(d.m.avenants) ? d.m.avenants : []), {
+        n: numero,
+        creeLe: new Date().toISOString(),
+        dateEffet: q.effet ? new Date(q.effet).toISOString() : new Date().toISOString(),
+        motif: q.motif?.trim() || undefined,
+        avant: prixEnVigueur(d.m),
+        apres: { hai: nb(q.hai), nv: nb(q.nv), honos: nb(q.honos), taux: nb(q.taux) },
+        charge: d.m.Charge_hono ? String(d.m.Charge_hono) : undefined,
+      }],
+    };
+  }
+
   const { doc, trous } = redigerAvenantPrix({
-    m: d.m,
+    m,
     im: d.im ?? {},
     lots: d.lots,
-    mandants: lireMandants(d.m),
+    mandants: lireMandants(m),
     negociateur: d.agent
       ? {
           nom: d.agent.name,
@@ -44,13 +69,13 @@ export default async function ImprimerAvenant({
           tel: S(a?.["portable (TXT)"]) || S(a?.portable) || undefined,
         }
       : undefined,
-  }, Number(n) || 0);
+  }, numero);
 
   return (
     <>
       {!nu && (
         <BarreImpression retour={`/bien/${id}/mandat/${mid}`} fiches={[id, mid]}>
-          {doc.titre} · mandat n° {doc.numeroMandat}
+          {essai ? "Aperçu, rien n'est enregistré · " : ""}{doc.titre} · mandat n° {doc.numeroMandat}
           {trous.length > 0 ? ` · ${trous.length} information(s) manquante(s)` : ""}
         </BarreImpression>
       )}

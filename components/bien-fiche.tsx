@@ -11,6 +11,8 @@ import { PastilleReponsesBien } from "@/components/cloche";
 import { ProgresSalveRelances, useBudgetSalveLong, useSalveRelances } from "@/components/salve-relances";
 import Image from "next/image";
 import Link from "next/link";
+import { lireAvenants } from "@/lib/mandat";
+import { LigneAvenant } from "@/components/mandat-fiche";
 import { useRouter } from "next/navigation";
 import type { AcheteursData, BienData } from "@/lib/bubble/server";
 import type { HistoriqueAcheteurs } from "@/components/acheteurs";
@@ -2230,8 +2232,10 @@ function MandatsSection({ b, ouvert, onRevenir }: {
            naviguer. */
         const estOuvert = ouvert === String(m._id);
         const titre = `${String(m.Type ?? "Vente")} ${String(m.Type_exclu ?? "")} ${m.numero ? `· #${m.numero}` : "· Pas de numéro"}`;
+        const avenants = lireAvenants(m);
         return (
-          <Row key={m._id as string}>
+          <React.Fragment key={m._id as string}>
+          <Row>
             <div className="grow">
               <div className="t">
                 {estOuvert ? (
@@ -2245,11 +2249,30 @@ function MandatsSection({ b, ouvert, onRevenir }: {
               </div>
               <div className="s">{dmy(m.date_effet)} → {dmy(m.date_fin)} · honos {euros(m.honos_ttc) ?? "n.c."}</div>
             </div>
+            {/* MAV, 16/12 : « une possibilité de générer un avenant de baisse
+                de prix » depuis l'onglet Mandats. Un mandat signé et en cours ;
+                la fenêtre s'ouvre sur la page du mandat, onglet Prix. */}
+            {!!m.date_signature && st === "En cours" && (
+              <Link className="fbtn" href={`/bien/${String(b.im._id)}/mandat/${String(m._id)}?avenant=1`}
+                title="Rédiger un avenant au mandat pour baisser le prix">
+                Avenant de baisse de prix
+              </Link>
+            )}
             <PastilleStatut statut={st} plein />
             {typeof m.pdf_signed === "string" && m.pdf_signed && (
               <a className="fbtn" href={(m.pdf_signed as string).replace(/^\/\//, "https://")} target="_blank" rel="noreferrer">PDF</a>
             )}
           </Row>
+          {/* MAV, 16/12 : les avenants « juste en dessous, en cascade », avec
+              leurs gestes — PDF, envoi par Docusign, dépôt de l'exemplaire signé. */}
+          {avenants.length > 0 && (
+            <div className="mdts-avenants">
+              {avenants.map((a) => (
+                <LigneAvenant key={a.n} a={a} m={m} mandatId={String(m._id)} immeubleId={String(b.im._id)} />
+              ))}
+            </div>
+          )}
+          </React.Fragment>
         );
       })}
       {b.mandats.length === 0 && <div className="fempty">Aucun mandat.</div>}

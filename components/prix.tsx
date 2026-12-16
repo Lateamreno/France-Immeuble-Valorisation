@@ -13,7 +13,10 @@ import type { BienData } from "@/lib/bubble/server";
 import { euros, group, S } from "@/lib/format";
 import { ecart, rendements, type ContexteRendement } from "@/lib/bo/rendements";
 import { PICTOS_DEST } from "@/components/pictos-destination";
-import { enregistrerPrix, updateBien } from "@/lib/bo/actions";
+import { avenantDepuisPrix, enregistrerPrix, updateBien } from "@/lib/bo/actions";
+import { lireAvenants, type Avenant } from "@/lib/mandat";
+import { LigneAvenant } from "@/components/mandat-fiche";
+import { useRouter } from "next/navigation";
 import { BarreEnregistrer } from "@/components/barre-enregistrer";
 import { Modale, useQuestion } from "@/components/modale";
 import { ventilerHai } from "@/lib/bareme";
@@ -193,7 +196,11 @@ function TableauRendement({
 }
 
 /** Le mandat (ou la délégation) signé et en vigueur : son prix fait foi (#612). */
-type MandatPrix = { hai: number; nv: number; honos: number; taux: number; libelle: string };
+type MandatPrix = {
+  hai: number; nv: number; honos: number; taux: number; libelle: string;
+  /** Le mandat lui-même : son identifiant et ses avenants (MAV, 16/12). */
+  id: string; deleg: boolean; m: Record<string, unknown>;
+};
 
 function mandatPrixDe(mandats: Record<string, unknown>[]): MandatPrix | null {
   const signes = mandats.filter((m) =>
@@ -209,7 +216,10 @@ function mandatPrixDe(mandats: Record<string, unknown>[]): MandatPrix | null {
   const nv = nvM ?? (honos !== undefined ? hai - honos : undefined);
   if (!nv || honos === undefined) return null;
   const deleg = String(m.Type) === "Délégation";
-  return { hai, nv, honos, taux: (honos / nv) * 100, libelle: `${deleg ? "La délégation" : "Le mandat"}${m.numero ? ` n° ${S(m.numero)}` : ""}` };
+  return {
+    hai, nv, honos, taux: (honos / nv) * 100, libelle: `${deleg ? "La délégation" : "Le mandat"}${m.numero ? ` n° ${S(m.numero)}` : ""}`,
+    id: S(m._id), deleg, m,
+  };
 }
 
 /** Net vendeur et honoraires d'un HAI : au taux du mandat signé s'il s'agit
@@ -246,6 +256,12 @@ function ModalePrix({
   const [erreur, setErreur] = useState<string | null>(null);
   const [taux, setTaux] = useState(tauxHonos);
   const [sansAvenant, setSansAvenant] = useState(false);
+  /* MAV, 16/12 : sous mandat signé, changer le prix génère l'avenant ; le prix
+     de la fiche ne change qu'au dépôt de l'avenant signé. Sans lui, on ferme :
+     l'avenant reste dans l'onglet Mandats, en cascade sous le mandat. */
+  const enAttente = useMemo(() => (mandat && !mandat.deleg ? lireAvenants(mandat.m).find((a) => !a.signeLe) : undefined), [mandat]);
+  const [avenant, setAvenant] = useState<{ a: Avenant; numero: string } | null>(null);
+  const router = useRouter();
 
   const { nv, honos } = ventiler(hai, taux, mandat);
   const r = rendements(hai, ctx);
@@ -253,7 +269,9 @@ function ModalePrix({
   /* #612 : sous mandat signé, c'est le mandat qui fait foi. Un autre prix se
      fait par avenant ; à défaut, on le dit, et il faut le justifier. */
   const horsMandat = !!mandat && Math.abs(hai - mandat.hai) > 1;
-  const bloque = horsMandat && (!sansAvenant || !remarque.trim());
+  /** Un mandat (pas une délégation) : le prix passe par l'avenant, sans autre voie. */
+  const parAvenant = horsMandat && !!mandat && !mandat.deleg;
+  const bloque = horsMandat && !parAvenant && (!sansAvenant || !remarque.trim());
   const edition = {
     onNv: (v: number) => setHai(Math.round(v * (1 + taux / 100))),
     onHonos: (h: number) => { if (nv > 0) setTaux((h / nv) * 100); setHai(nv + Math.round(h)); },
@@ -266,6 +284,26 @@ function ModalePrix({
       pied={
         <>
           <span />
+          {avenant ? (
+            <button className="fadd" type="button" onClick={onFermer}
+              title="Le prix de la fiche ne change pas ; l'avenant reste dans l'onglet Mandats">
+              Annuler — le prix ne change pas
+            </button>
+          ) : parAvenant ? (
+            <button className="savebar-go" type="button" disabled={pending || hai <= 0}
+              onClick={() => start(async () => {
+                setErreur(null);
+                const r = await avenantDepuisPrix(String(b.im._id), mandat!.id, {
+                  hai, nv, honos, motif: remarque.trim() || motif,
+                });
+                if (!r.ok) { setErreur(r.message); return; }
+                setAvenant({ a: r.avenant, numero: r.numero });
+                if (r.pdfEchec) setErreur(`L'avenant est rédigé, mais son PDF n'a pas pu être fabriqué : ${r.pdfEchec}`);
+                router.refresh();
+              })}>
+              {pending ? "Génération de l'avenant…" : "❯ Générer l'avenant"}
+            </button>
+          ) : (
           <button className="savebar-go" type="button" disabled={pending || hai <= 0 || bloque}
             onClick={() =>
               start(async () => {
@@ -281,6 +319,7 @@ function ModalePrix({
             }>
             {pending ? "Enregistrement…" : "❯ Enregistrer le prix"}
           </button>
+          )}
         </>
       }
     >
@@ -289,12 +328,36 @@ function ModalePrix({
       </div>
       <BlocPrix nv={nv} honos={honos} hai={hai} onHai={setHai} onReinit={() => { setHai(depart); setTaux(tauxHonos); }} reference={depart} edition={edition} />
       {plafonne && <p className="px-simu">Honoraires ramenés au barème de l&apos;agence (minimum compris) : {fr1(nv > 0 ? (honos / nv) * 100 : 0)} %.</p>}
-      {horsMandat && mandat && (
+      {avenant && mandat && (
+        <div className="px-mandat">
+          <b>Avenant n° {avenant.a.n} généré</b> — le prix de la fiche ne changera qu&apos;au dépôt de l&apos;avenant signé.
+          {" "}Envoyez-le à la signature, puis déposez-le signé ci-dessous. Si vous ne l&apos;avez pas encore, annulez :
+          le prix ne change pas, et l&apos;avenant vous attend dans l&apos;onglet Mandats, sous le mandat.
+          <LigneAvenant a={avenant.a} m={{ numero: avenant.numero }} mandatId={mandat.id} immeubleId={String(b.im._id)}
+            onSigne={() => { onEnregistre?.(); onFermer(); router.refresh(); }} />
+        </div>
+      )}
+      {!avenant && enAttente && mandat && (
+        <div className="px-mandat">
+          <b>L&apos;avenant n° {enAttente.n} attend sa signature</b> ({euros(enAttente.apres.hai)} HAI).
+          {" "}Déposez-le signé pour que le prix change, ou retirez-le avant d&apos;en générer un autre.
+          <LigneAvenant a={enAttente} m={mandat.m} mandatId={mandat.id} immeubleId={String(b.im._id)}
+            onSigne={() => { onEnregistre?.(); onFermer(); router.refresh(); }} />
+        </div>
+      )}
+      {!avenant && parAvenant && mandat && (
         <div className="px-mandat">
           <b>{mandat.libelle} fixe {euros(mandat.hai)} HAI</b> ({euros(mandat.nv)} net vendeur + {euros(mandat.honos)} d&apos;honoraires, {fr1(mandat.taux)} %).
-          {" "}Un autre prix se fait par <b>avenant signé</b> : il se rédige dans l&apos;onglet Mandats, et le prix de la fiche suit à sa signature.
+          {" "}Changer le prix passe par un <b>avenant</b> : « Générer l&apos;avenant » le rédige à ce prix et fabrique son PDF.
+          Le prix de la fiche ne change qu&apos;au dépôt de l&apos;avenant signé.
+        </div>
+      )}
+      {horsMandat && mandat && mandat.deleg && (
+        <div className="px-mandat">
+          <b>{mandat.libelle} fixe {euros(mandat.hai)} HAI</b> ({euros(mandat.nv)} net vendeur + {euros(mandat.honos)} d&apos;honoraires, {fr1(mandat.taux)} %).
+          {" "}Un autre prix se décide avec l&apos;agence mandante, qui fait l&apos;avenant de son mandat ; corrigez ensuite la délégation dans l&apos;onglet Mandats.
           <div className="px-mandat-a">
-            <Link className="fbtn" href={`/bien/${String(b.im._id)}?ecran=mandats`}>Faire un avenant</Link>
+            <Link className="fbtn" href={`/bien/${String(b.im._id)}?ecran=mandats`}>Onglet Mandats</Link>
             <label><input type="checkbox" checked={sansAvenant} onChange={(e) => setSansAvenant(e.target.checked)} /> Changer le prix de la fiche sans avenant (expliquez pourquoi dans les remarques)</label>
           </div>
         </div>

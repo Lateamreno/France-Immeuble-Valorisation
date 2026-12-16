@@ -579,32 +579,31 @@ body:has(.dv.nu) .fadd, body:has(.dv.nu) .fchip { display: none; }
 .dc-rep > div { background: #5a5b66; display: flex; align-items: center; justify-content: space-between; padding: 0 4mm; font-size: 10pt; white-space: nowrap; }
 .dc-rep > div.or { background: var(--dv-or); color: #fff; }
 
-/* Les échéances du bail : une frise aux dates proportionnelles. */
-/* La frise du bail (MAV, 16/12) : sur le modèle de la frise des mandats — une
-   ligne par bail, barre en pilule qui porte la durée, fin à droite ; or et
-   gris seulement. */
-.dc-fb { position: relative; margin: 6mm 8mm 0; }
-.dc-fb-l { display: flex; align-items: center; gap: 3mm; margin-bottom: 2.6mm; }
-.dc-fb-n { width: 30mm; flex: none; text-align: right; font-size: 7.5pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dv-gris); }
-.dc-fb-e { width: 20mm; flex: none; font-size: 9.5pt; font-weight: 700; }
-.dc-fb-t { flex: 1; position: relative; height: 7mm; background: #3d3e47; border-radius: 999px; }
-.dc-fb-t i { position: absolute; top: 0; height: 7mm; border-radius: 999px; background: #5a5b66; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.dc-fb-t i.or { background: var(--dv-or); }
-.dc-fb-t i em { font-style: normal; font-size: 8.5pt; font-weight: 700; letter-spacing: .04em; color: #fff; white-space: nowrap; }
-.dc-fb-t.nu { background: transparent; height: 7mm; border-radius: 0; }
-.dc-fb-l.tri .dc-fb-t.nu::before { content: ""; position: absolute; left: 0; right: 0; top: 1.6mm; height: .35mm; background: #4a4b55; }
-.dc-fb-l.tri b { position: absolute; top: .3mm; width: 3mm; height: 3mm; border-radius: 50%; background: #8d8e98; transform: translateX(-50%); }
-.dc-fb-l.tri b.proch { background: var(--dv-or); box-shadow: 0 0 0 .9mm rgba(185, 155, 99, .35); }
-.dc-fb-l.tri b em { position: absolute; top: 3.8mm; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 7.5pt; font-weight: 600; color: var(--dv-gris); white-space: nowrap; }
-.dc-fb-l.tri b.proch em { color: var(--dv-or-clair); font-weight: 700; }
-.dc-fb-l.axe { margin-top: 1mm; }
-.dc-fb-l.axe .dc-fb-t.nu { height: 6mm; border-top: .3mm solid #4a4b55; }
-.dc-fb-l.axe s { position: absolute; top: 0; width: .3mm; height: 1.6mm; background: #6c6d77; }
-.dc-fb-l.axe s em { position: absolute; top: 2mm; left: 0; transform: translateX(-50%); font-style: normal; font-size: 7.5pt; color: var(--dv-gris); text-decoration: none; }
-.dc-fb > u { position: absolute; top: -1mm; bottom: 8mm; width: .3mm; background: rgba(255, 255, 255, .75); z-index: 2; text-decoration: none; }
-.dc-fb > u em { position: absolute; top: -4mm; left: 0; transform: translateX(-50%); font-style: normal; font-size: 7pt; color: var(--dv-gris); white-space: nowrap; }
-.dc-fb-note { margin: 1mm 0 0 33mm; font-size: 8.5pt; color: var(--dv-gris); }
-.dc-fb-note b { color: var(--dv-texte); }
+/* La frise du bail (MAV, 16/12, « C1 ») : la jauge du bail en cours, l'or
+   écoulé, le gris restant, les triennales en coupures, le congé en tiret. */
+.dc-c1 { position: relative; margin: 3mm 15mm 0 17mm; }
+.dc-c1-haut { position: relative; height: 4.6mm; }
+.dc-c1-haut span { position: absolute; bottom: .4mm; font-size: 7.5pt; white-space: nowrap; color: var(--dv-gris); }
+.dc-c1-haut .auj { transform: translateX(-100%); padding-right: 1.6mm; }
+.dc-c1-haut .cg { padding-left: 1.6mm; color: var(--dv-texte); }
+.dc-c1-haut .cg b { color: var(--dv-or-clair); }
+.dc-c1-bar { position: relative; height: 6.4mm; }
+.dc-c1-bar > i { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; font-style: normal; font-size: 8.5pt; font-weight: 700; white-space: nowrap; }
+.dc-c1-bar > i.or { background: var(--dv-or); color: #fff; border-radius: 999px 0 0 999px; justify-content: flex-start; }
+.dc-c1-bar > i.gr { background: #4a4b55; color: var(--dv-texte); border-radius: 0 999px 999px 0; justify-content: flex-end; }
+.dc-c1-bar > i.gr.tout { border-radius: 999px; }
+.dc-c1-bar > i.or span { padding-left: 4mm; }
+.dc-c1-bar > i.gr span { padding-right: 4mm; }
+.dc-c1-bar > s { position: absolute; top: 0; bottom: 0; width: .7mm; background: var(--dv-fond, #2f3038); transform: translateX(-50%); }
+.dc-c1-bar > u { position: absolute; top: -1.2mm; bottom: -1.2mm; width: .45mm; background: #fff; transform: translateX(-50%); z-index: 2; }
+.dc-c1-bar > em { position: absolute; top: -1.2mm; bottom: -1.2mm; border-left: .45mm dashed var(--dv-or-clair); z-index: 2; }
+.dc-c1-dates { position: relative; height: 7.4mm; margin-top: .8mm; }
+.dc-c1-dates span { position: absolute; top: 0; transform: translateX(-50%); font-size: 8.5pt; font-weight: 700; white-space: nowrap; text-align: center; line-height: 1.15; }
+.dc-c1-dates span small { display: block; font-size: 6.5pt; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--dv-gris); }
+.dc-c1-dates span.g { left: 0; transform: none; text-align: left; }
+.dc-c1-dates span.d { left: 100%; transform: translateX(-100%); text-align: right; }
+.dc-c1-dates span.p, .dc-c1-dates span.p small { color: var(--dv-or-clair); }
+.dc-c1-note { margin: 1.4mm 0 0; font-size: 8.5pt; color: var(--dv-gris); }
 /* L'essentiel en listes (MAV, 16/12) : des lignes libellé | valeur, comme l'état financier. */
 .dc-ess { margin: 0 8mm; }
 .dc-ess .dv-tab, .dc-ess .dv-h { margin-left: 0 !important; margin-right: 0 !important; width: 100% !important; }
@@ -612,7 +611,12 @@ body:has(.dv.nu) .fadd, body:has(.dv.nu) .fchip { display: none; }
 .dc-duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5mm; align-items: start; }
 .dc-duo > div { min-width: 0; }
 .dc-liste td { padding: 1.9mm 3mm !important; font-size: 10pt !important; }
-.dc-liste td.r { font-weight: 700; }
+/* MAV, 16/12 : le libellé en gris, la valeur en blanc — « ça saute aux yeux » ;
+   le libellé ne passe jamais sur deux lignes. */
+.dc-liste td:first-child { color: var(--dv-gris) !important; white-space: nowrap; width: 1%; }
+.dc-liste td.r { font-weight: 700; color: var(--dv-texte) !important; }
+.dc-liste td.r { white-space: nowrap; }
+.dc-liste tr.long td { font-size: 8.8pt !important; letter-spacing: -.01em; }
 .dc-liste td.r i { font-weight: 500; color: var(--dv-gris); }
 .dc-liste tbody tr:nth-child(2n) td { background: #40414a !important; }
 
