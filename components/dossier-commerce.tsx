@@ -290,7 +290,6 @@ export function PageLocal({ d, pied }: { d: DossierVente; pied: string }) {
         /* Saisi par niveau à l'état locatif (MAV, 14/12) : ni numéro de lot ni
            tantièmes par ligne — ces colonnes ne s'impriment que remplies. */
         const avecLot = c.lots.some((l) => l.numero);
-        const avecTant = c.lots.some((l) => l.tantiemes) || !!c.totalLots?.tantiemes;
         return (
         <>
           <h2 className="dv-h"><Ic d={I.cle} /> {avecLot ? "Le détail des lots" : "Le détail des surfaces"}</h2>
