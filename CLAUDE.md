@@ -1335,6 +1335,16 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   `LIVING_AND_COMMERCIAL_BUILDING` ;
   « Bâtiment » = « Immeuble » chez eux. Les leads se relèvent par GET ; le
   POST ne sert qu'à s'abonner au webhook.
+  **Revirement de MAV le 16/12** : « pour tous les immeubles de bureau ou
+  commerce (Grigny, Argenteuil) la destination qu'on envoie à SeLoger, ce soit
+  immeuble, de telle sorte qu'ils ressortent dans la recherche des
+  acquéreurs ». Tout immeuble entier part en `HOUSE / APARTMENT_HOUSE`,
+  quelle que soit sa destination (`typeSeLoger`) ; le libellé de l'écran dit
+  « Immeuble (bureaux) », « Immeuble mixte »… Plus d'`OFFICE /
+  OFFICE_BUILDING` ni d'`OFFICE / LIVING_AND_COMMERCIAL_BUILDING`. Leboncoin
+  le faisait déjà : tout immeuble entier y est « Immeuble » (21), catégorie
+  Ventes immobilières — « à voir à l'usage » si les bureaux et commerces
+  gagneraient à passer en « Bureaux et commerces ».
 - **Toujours le rendement POTENTIEL sur une annonce** (MAV, 04/12 :
   « attention à toujours mettre le rendement potentiel sur les annonces, pas
   le rendement actuel ») : titre, accroche, liste des chiffres, étiquette de la
