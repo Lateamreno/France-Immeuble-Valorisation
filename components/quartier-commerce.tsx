@@ -15,7 +15,7 @@ import { interrogerOverpass } from "@/lib/overpass";
 import { etablissementsAutour } from "@/lib/bo/actions";
 import { Champ } from "@/components/champ";
 import {
-  entreesEnClair, lireQuartier, requeteQuartier, stationProche, LIBELLE_SORTE, RAYON_SECTEUR, SORTES_QUARTIER, SORTES_SECTEUR,
+  entreesEnClair, lireQuartier, requeteQuartier, stationProche, LIBELLE_SORTE, RAYON_SECTEUR, SORTES_COMMERCE, SORTES_ECOLE, SORTES_QUARTIER, SORTES_SECTEUR,
   type SortePoint,
 } from "@/lib/bo/quartier";
 import { STATIONS_IDF, STATIONS_PERIODE } from "@/lib/bo/stations-idf";
@@ -26,8 +26,10 @@ const nb = (s: string) => {
   return s.trim() && Number.isFinite(v) ? v : undefined;
 };
 
-export function BlocQuartier({ b, e, maj }: {
+export function BlocQuartier({ b, e, maj, local = true }: {
   b: BienData;
+  /** Un immeuble n'a ni « Le local dans sa rue » ni page « Le secteur » (MAV, 16/12). */
+  local?: boolean;
   e: EmplacementCommerce;
   maj: <K extends keyof EmplacementCommerce>(k: K, v: EmplacementCommerce[K]) => void;
 }) {
@@ -59,8 +61,8 @@ export function BlocQuartier({ b, e, maj }: {
     <div className="lc-bloc">
       <Titre>Le quartier</Titre>
       <p className="mhint">
-        Un clic relève dans OpenStreetMap les transports, parkings, commerces et services autour du local. Le dossier en tire la carte
-        de la page Emplacement et « Le local dans sa rue ». Le relevé se garde avec le bouton Enregistrer ; refaites-le quand le quartier change.
+        Un clic relève dans OpenStreetMap les transports, parkings, commerces, services{local ? "" : " et écoles"} autour {local ? "du local" : "de l'immeuble"}. Le dossier en tire
+        la carte de la page Emplacement{local ? " et « Le local dans sa rue »" : ""}. Le relevé se garde avec le bouton Enregistrer ; refaites-le quand le quartier change.
       </p>
       <div className="qc-act">
         <button type="button" className="fadd" disabled={enCours || lat === undefined} onClick={relever}>
@@ -72,8 +74,8 @@ export function BlocQuartier({ b, e, maj }: {
       </div>
       {(q || station) && (
         <div className="qc-chiffres">
-          {q && <div><b>{q.commerces150}</b><span>commerces à moins de 150 m</span></div>}
-          {q && (
+          {q && local && <div><b>{q.commerces150}</b><span>commerces à moins de 150 m</span></div>}
+          {q && local && (
             <div title={q.enseignes150.join(", ")}>
               <b>{q.enseignes150.length}</b>
               <span>enseigne{q.enseignes150.length > 1 ? "s" : ""} nationale{q.enseignes150.length > 1 ? "s" : ""} à 150 m{q.enseignes150.length ? ` : ${q.enseignes150.slice(0, 4).join(", ")}${q.enseignes150.length > 4 ? "…" : ""}` : ""}</span>
@@ -89,11 +91,12 @@ export function BlocQuartier({ b, e, maj }: {
       )}
       {q && (
         <p className="qc-liste">
-          Sur la carte : {compte(SORTES_QUARTIER).map(([s, n]) => `${LIBELLE_SORTE[s].toLowerCase()} ${n}`).join(", ") || "rien"}.
+          Relevé : {compte([...SORTES_QUARTIER, ...SORTES_COMMERCE, ...(local ? [] : SORTES_ECOLE)]).map(([s, n]) => `${LIBELLE_SORTE[s].toLowerCase()} ${n}`).join(", ") || "rien"}.
           {" "}Restauration à 300 m : {compte(SORTES_SECTEUR, RAYON_SECTEUR).map(([s, n]) => `${LIBELLE_SORTE[s].toLowerCase()} ${n}`).join(", ") || "aucune"}.
         </p>
       )}
 
+      {local && <>
       <label className="qc-opt">
         <input type="checkbox" checked={e.secteur_page === true} onChange={(ev) => maj("secteur_page", ev.target.checked || undefined)} />
         Ajouter la page « Le secteur » au dossier
@@ -131,6 +134,7 @@ export function BlocQuartier({ b, e, maj }: {
           </Champ>
         </div>
       )}
+      </>}
     </div>
   );
 }

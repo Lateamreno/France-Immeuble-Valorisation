@@ -16,7 +16,7 @@ import {
 } from "./lot-copro";
 import { lotsCoproDuBien, tantiemesDuBien } from "./lots-copro";
 import {
-  entreesEnClair, placer, releveDe, stationProche, CADRE_QUARTIER, RAYON_SECTEUR, SORTES_QUARTIER, SORTES_SECTEUR,
+  cadreEmplacement, entreesEnClair, placer, releveDe, stationProche, RAYON_SECTEUR, SORTES_SECTEUR,
   type CadreCarte, type SortePoint,
 } from "./quartier";
 import { STATIONS_IDF } from "./stations-idf";
@@ -96,11 +96,12 @@ export type DossierCommerce = {
   locataire?: { tuiles: Tuile[] };
   passants?: number;
   /** La carte des points d'intérêt (page Emplacement) : son cadre et ses points placés. */
-  quartier?: { cadre: CadreCarte; points: PointPlace[]; legende: SortePoint[]; le: string };
+  /** La position du local sur la carte du secteur (même fond que la page Emplacement). */
+  bienSecteur?: { x: number; y: number };
   /** « Le local dans sa rue » : commerces et enseignes à 150 m, la station, les passants. */
   rue: Tuile[];
   /** La page « Le secteur », si l'agent l'a cochée. */
-  secteur?: { points: PointPlace[]; comptes: { t: SortePoint; n: number }[]; tuiles: Tuile[]; sources: string[] };
+  secteur?: { points: PointPlace[]; comptes: { t: SortePoint; n: number }[]; tuiles: Tuile[]; sources: string[]; bien: { x: number; y: number } };
   /** La page « L'essentiel » (MAV, 16/12) : la liste du bail, libellés courts
    *  pour que rien ne passe sur deux lignes, et le détail des surfaces sur une
    *  page à lui quand tout ne tient pas. */
@@ -371,12 +372,12 @@ export function dossierCommerce(
 /** La carte, la rue et le secteur, depuis le relevé gardé sur la fiche (lot 2, 14/12). */
 function quartierDuDossier(emp: ReturnType<typeof emplacementCommerceDe>, loyer?: number) {
   const q = releveDe(emp.quartier);
-  const cadre: CadreCarte | undefined = q ? { lat: q.lat, lon: q.lon, ...CADRE_QUARTIER } : undefined;
+  /* Le même cadre que la carte de la page Emplacement : la page « Le secteur » réutilise son fond. */
+  const cadre: CadreCarte | undefined = q ? cadreEmplacement(q.lat, q.lon) : undefined;
   const placer_ = (sortes: readonly SortePoint[], rayon = Infinity) => (q && cadre ? q.points.filter((p) => sortes.includes(p.t) && p.d <= rayon).flatMap((p) => {
     const pos = placer(cadre, p.lat, p.lon);
     return pos ? [{ t: p.t, nom: p.nom, ...pos }] : [];
   }) : []);
-  const pointsQ = placer_(SORTES_QUARTIER);
   const station = q ? stationProche(q.lat, q.lon, STATIONS_IDF) : undefined;
   const passants = N(emp.passants);
   /* MAV, 16/12 : la qualité de l'emplacement se saisit à l'onglet
@@ -408,10 +409,9 @@ function quartierDuDossier(emp: ReturnType<typeof emplacementCommerceDe>, loyer?
       sir ? `Établissements : répertoire Sirene (INSEE), le ${sir.le.split("-").reverse().join("/")}.` : "",
       ca ? `Chiffre d'affaires moyen : ${S(emp.ca_secteur_source) || "source non précisée"}. Ce sont des chiffres du secteur, pas ceux du locataire.` : "",
     ].filter(Boolean);
-    secteur = { points, comptes, tuiles, sources };
+    secteur = { points, comptes, tuiles, sources, bien: placer(cadre!, q.lat, q.lon) ?? { x: 50, y: 50 } };
   }
   return {
-    quartier: q && cadre ? { cadre, points: pointsQ, legende: SORTES_QUARTIER.filter((s) => pointsQ.some((p) => p.t === s)), le: q.le } : undefined,
     rue,
     secteur,
   };

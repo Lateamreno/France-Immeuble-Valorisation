@@ -19,13 +19,32 @@
 export const SORTES_QUARTIER = ["metro", "train", "tram", "bus", "parking", "supermarche", "pharmacie", "banque", "poste"] as const;
 /** Ce qu'on place sur la carte du secteur (restauration, quatre couleurs). */
 export const SORTES_SECTEUR = ["restaurant", "cafe", "bar", "rapide"] as const;
-export type SortePoint = (typeof SORTES_QUARTIER)[number] | (typeof SORTES_SECTEUR)[number];
+/** Le reste du commerce, en petits points (MAV, 16/12) : épiceries, commerces de bouche, boutiques. */
+export const SORTES_COMMERCE = ["epicerie", "bouche", "boutique"] as const;
+/** Les écoles, par niveau, pour la carte d'un immeuble (MAV, 16/12). */
+export const SORTES_ECOLE = ["ecole_prim", "ecole_sec", "ecole_sup"] as const;
+export type SortePoint = (typeof SORTES_QUARTIER)[number] | (typeof SORTES_SECTEUR)[number]
+  | (typeof SORTES_COMMERCE)[number] | (typeof SORTES_ECOLE)[number];
 
 export const LIBELLE_SORTE: Record<SortePoint, string> = {
   metro: "Métro", train: "RER, train", tram: "Tramway", bus: "Bus", parking: "Parking",
   supermarche: "Supermarché", pharmacie: "Pharmacie", banque: "Banque", poste: "Poste",
   restaurant: "Restaurants", cafe: "Cafés", bar: "Bars", rapide: "Restauration rapide",
+  epicerie: "Épiceries", bouche: "Boulangeries, boucheries, primeurs", boutique: "Boutiques, coiffeurs",
+  ecole_prim: "Écoles primaires et maternelles", ecole_sec: "Collèges et lycées", ecole_sup: "Enseignement supérieur",
 };
+
+/** Ce qui se dessine en gros, quelle que soit la distance (MAV, 16/12). */
+export const SORTES_GROSSES: readonly SortePoint[] = ["metro", "train", "tram", "bus", "parking", "supermarche"];
+
+/**
+ * Les enseignes de supermarché et de supérette : une épicerie d'enseigne passe
+ * en gros avec les supermarchés (MAV, 16/12 : « si ça correspond à la liste
+ * dans le code ça le passe en gros »). Une simple liste, pas d'IA.
+ */
+const ENSEIGNES_SUPERMARCHE = /carrefour|franprix|monoprix|monop'|g20|u express|super u|hyper u|march[ée] u|intermarch|leclerc|auchan|casino|spar\b|vival|proxi|lidl|aldi|leader price|netto|picard|naturalia|bio c'? ?bon|biocoop|la vie claire|grand frais|cora\b|match\b|coccinelle|diagonal|sitis|ed\b|dia\b|8 ?à ?huit|simply|atac/i;
+export const enseigneSupermarche = (t: Record<string, string>) =>
+  ENSEIGNES_SUPERMARCHE.test(`${t.brand ?? ""} ${t.name ?? ""}`);
 
 export type PointQuartier = { t: SortePoint; nom?: string; lat: number; lon: number; d: number };
 
@@ -45,6 +64,8 @@ export type ReleveQuartier = {
 export const RAYON_RUE = 150;
 export const RAYON_SECTEUR = 300;
 const RAYON_QUARTIER = 500;
+/** Ce que la carte montre : elle est cadrée sur 300 m de haut, un peu plus en large (MAV, 16/12). */
+const RAYON_CARTE = 450;
 
 /** Distance à vol d'oiseau, en mètres. */
 export function distance(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -64,8 +85,9 @@ export function requeteQuartier(lat: number, lon: number): string {
     + `nwr${a(RAYON_QUARTIER)}[amenity=parking][access!=private][access!=customers];`
     + `nwr${a(RAYON_QUARTIER)}[amenity~"^(pharmacy|bank|post_office)$"];`
     + `nwr${a(RAYON_QUARTIER)}[shop~"^(supermarket|convenience)$"];`
-    + `nwr${a(RAYON_SECTEUR)}[amenity~"^(restaurant|cafe|bar|pub|fast_food)$"];`
-    + `nwr${a(RAYON_RUE)}[shop];`
+    + `nwr${a(RAYON_CARTE)}[amenity~"^(restaurant|cafe|bar|pub|fast_food)$"];`
+    + `nwr${a(RAYON_CARTE)}[shop];`
+    + `nwr${a(RAYON_QUARTIER)}[amenity~"^(school|college|university)$"];`
     + ");out center tags;";
 }
 
@@ -84,11 +106,19 @@ export function sorteDe(t: Record<string, string>): SortePoint | undefined {
   if (t.amenity === "pharmacy") return "pharmacie";
   if (t.amenity === "bank") return "banque";
   if (t.amenity === "post_office") return "poste";
-  if (t.shop === "supermarket" || t.shop === "convenience") return "supermarche";
+  if (t.shop === "supermarket" || t.shop === "hypermarket") return "supermarche";
+  if (t.shop === "convenience") return enseigneSupermarche(t) ? "supermarche" : "epicerie";
   if (t.amenity === "restaurant") return "restaurant";
   if (t.amenity === "cafe") return "cafe";
   if (t.amenity === "bar" || t.amenity === "pub") return "bar";
   if (t.amenity === "fast_food") return "rapide";
+  if (t.amenity === "university" || t.amenity === "college") return "ecole_sup";
+  if (t.amenity === "school") {
+    const niveau = `${t["school:FR"] ?? ""} ${t.name ?? ""}`.toLowerCase();
+    return /coll[eè]ge|lyc[ée]e/.test(niveau) ? "ecole_sec" : "ecole_prim";
+  }
+  if (t.shop && /^(bakery|pastry|butcher|greengrocer|cheese|deli|seafood|wine|alcohol|confectionery|chocolate|coffee|tea|farm|frozen_food|beverages)$/.test(t.shop)) return "bouche";
+  if (t.shop && !/^(vacant|no|yes)$/.test(t.shop)) return "boutique";
   return undefined;
 }
 
@@ -97,13 +127,16 @@ const estCommerce = (t: Record<string, string>) =>
   !!t.shop || /^(restaurant|cafe|bar|pub|fast_food|pharmacy|bank)$/.test(t.amenity ?? "");
 
 /** Combien de points d'une même nature on garde, les plus proches d'abord (la carte doit rester lisible). */
-const PLAFOND: Partial<Record<SortePoint, number>> = { bus: 4, parking: 3, metro: 3, train: 2, tram: 3, supermarche: 3, banque: 3, poste: 2, pharmacie: 3 };
+/* MAV, 16/12 : métros, gares, bus, parkings et supermarchés s'affichent tous,
+   quelle que soit la distance — la carte borne déjà. Plus de plafond. */
+const PLAFOND: Partial<Record<SortePoint, number>> = {};
 
 /** Relit la réponse d'OpenStreetMap. */
 export function lireQuartier(elements: Element[], lat: number, lon: number, le: string): ReleveQuartier {
   const points: PointQuartier[] = [];
   const vus = new Set<string>();
   let commerces150 = 0;
+  const dejaPlaces = new Set<string>();
   const enseignes = new Map<string, string>();
   for (const el of elements) {
     const t = el.tags;
@@ -124,7 +157,10 @@ export function lireQuartier(elements: Element[], lat: number, lon: number, le: 
     }
     const s = sorteDe(t);
     if (!s) continue;
-    const nom = (t.name ?? "").trim() || undefined;
+    if (dejaPlaces.has(`${s}|${cle}`)) continue;
+    dejaPlaces.add(`${s}|${cle}`);
+    /* Le nom ne sert qu'aux repères et aux écoles : les petits points n'en gardent pas (le relevé reste léger). */
+    const nom = SORTES_GROSSES.includes(s) || s.startsWith("ecole") ? (t.name ?? "").trim() || undefined : undefined;
     points.push({ t: s, nom, lat: Math.round(pLat * 1e6) / 1e6, lon: Math.round(pLon * 1e6) / 1e6, d });
   }
   /* Une station de métro a souvent plusieurs points (une par ligne, une par
@@ -186,6 +222,24 @@ export type CadreCarte = { lat: number; lon: number; z: number; w: number; h: nu
    carte, comme sur la maquette validée par MAV) : 640 × 340, zoom 16 —
    environ un kilomètre sur cinq cents mètres autour du local. */
 export const CADRE_QUARTIER = { z: 16, w: 640, h: 340 } as const;
+/**
+ * La carte de la page Emplacement (MAV, 16/12) : cadrée sur 300 m de haut
+ * autour du bien, la légende posée en bas, dans la carte. Le bien est centré
+ * sur la partie visible, au-dessus de la légende (`BANDEAU_LEGENDE` de la
+ * hauteur), pas sur l'image entière.
+ */
+export const CADRE_EMPLACEMENT = { z: 16, w: 640, h: 470 } as const;
+export const BANDEAU_LEGENDE = 0.13;
+
+/** Le cadre dont le centre est décalé vers le bas, pour que le bien tombe au milieu de la partie visible. */
+export function cadreEmplacement(lat: number, lon: number, bandeau = BANDEAU_LEGENDE): CadreCarte {
+  const { z, w, h } = CADRE_EMPLACEMENT;
+  const p = mercator(lat, lon, z);
+  const y = p.y + (h * bandeau) / 2;
+  const s = 256 * 2 ** z;
+  const latC = (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / s))) * 180) / Math.PI;
+  return { lat: Math.round(latC * 1e6) / 1e6, lon, z, w, h };
+}
 
 const mercator = (lat: number, lon: number, z: number) => {
   const s = 256 * 2 ** z;
@@ -211,7 +265,7 @@ export function releveDe(v: unknown): ReleveQuartier | undefined {
   const n = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : undefined);
   const lat = n(r.lat), lon = n(r.lon);
   if (lat === undefined || lon === undefined || !Array.isArray(r.points)) return undefined;
-  const sortes = new Set<string>([...SORTES_QUARTIER, ...SORTES_SECTEUR]);
+  const sortes = new Set<string>([...SORTES_QUARTIER, ...SORTES_SECTEUR, ...SORTES_COMMERCE, ...SORTES_ECOLE]);
   const points = (r.points as unknown[]).flatMap((p) => {
     const q = p as Record<string, unknown>;
     const plat = n(q?.lat), plon = n(q?.lon);

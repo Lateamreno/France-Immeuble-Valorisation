@@ -271,6 +271,8 @@ export function manquesDossier(b: SourceCompletude): Manque[] {
     // « Autre » ne se réclame pas : voir lib/bo/itineraire.ts (#234).
     if ("facultatif" in p && p.facultatif) continue;
     if (local && p.cle === "school") continue;
+    /* MAV, 16/12 : plus d'axes routiers dans le dossier, local ou immeuble. */
+    if (p.cle === "route") continue;
     const moyen = S(im[`emp_${p.cle}_moyen`]) || "à pied";
     const lien: LienSource = {
       href: itineraireGoogle(im, S(im[`emp_${p.cle}_name`]) || p.cherche, {
@@ -306,8 +308,8 @@ export function manquesDossier(b: SourceCompletude): Manque[] {
       cle: "emplacement", titre: "L'emplacement semble incomplet", bloquant: true,
       section: "emplacement", champs: emp,
       detail: local
-        ? "Le dossier imprime la gare, le bus, la route et les commerces : une ligne vide se lit comme un oubli."
-        : "Le dossier imprime les six points d'intérêt : une ligne vide se lit comme un oubli.",
+        ? "Le dossier imprime le métro ou la gare, le bus et le supermarché : une ligne vide se lit comme un oubli."
+        : "Le dossier imprime le métro ou la gare, le bus, l'école et le supermarché : une ligne vide se lit comme un oubli.",
     });
   }
 
