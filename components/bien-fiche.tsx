@@ -41,7 +41,7 @@ import { AddMandatButton } from "@/components/mandat-create";
 import { AjouterDelegation, ModifierDelegation, estDelegation, partFi } from "@/components/delegation";
 import { lireEtat } from "@/lib/diffusion";
 import { EmplacementTabs, ONGLETS_EMPLACEMENT, libelleOngletEmplacement } from "@/components/emplacement";
-import { BailLocataireSection, CoproSection, EmplacementCommerceSection, PuceCopro } from "@/components/lot-copro";
+import { BailLocataireSection, CoproSection, LeLocalSection, PuceCopro } from "@/components/lot-copro";
 import { LienLots } from "@/components/scission";
 import { aUnCommerce, enCopropriete, immeubleEnCopro } from "@/lib/bo/lot-copro";
 import { TechniqueTabs, ONGLETS_TECHNIQUE } from "@/components/technique";
@@ -573,7 +573,7 @@ export function BienFiche({
     ...(enCopropriete(im) ? [
       { key: "bail" as const, label: "Bail et locataire", icon: I.brief },
       { key: "copro" as const, label: "Copropriété", icon: I.folder },
-      ...(aUnCommerce(b.lots) ? [{ key: "commerce" as const, label: "Emplacement commercial", icon: I.signpost }] : []),
+      ...(aUnCommerce(b.lots) ? [{ key: "commerce" as const, label: "Le local", icon: I.signpost }] : []),
     ] : immeubleEnCopro(im) ? [
       /* Cadrage du 11/12 : un immeuble entier en copropriété a sa page
          Copropriété, sans bail ni emplacement commercial de lot. */
@@ -670,13 +670,13 @@ export function BienFiche({
               {sect === "copro" && (
                 <>
                   <SectTitle icon={I.folder} title="Copropriété" />
-                  <CoproSection b={b} />
+                  <CoproSection b={b} versLocatif={() => setSect("locatif")} />
                 </>
               )}
               {sect === "commerce" && (
                 <>
-                  <SectTitle icon={I.signpost} title="Emplacement commercial" />
-                  <EmplacementCommerceSection b={b} />
+                  <SectTitle icon={I.signpost} title="Le local" />
+                  <LeLocalSection b={b} />
                 </>
               )}
               {sect === "technique" && <TechniqueSection b={b} tab={sous.technique} onTab={majSous("technique")} />}

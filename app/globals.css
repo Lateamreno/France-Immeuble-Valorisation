@@ -10575,3 +10575,4 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 .fadd.off { opacity: .45; pointer-events: none; }
 /* Avenants en cascade sous leur mandat, onglet Mandats de la fiche (16/12). */
 .mdts-avenants { margin: -4px 0 10px 28px; padding-left: 12px; border-left: 2px solid var(--line, #e3ded5); }
+.lc-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

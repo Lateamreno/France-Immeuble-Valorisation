@@ -133,3 +133,20 @@ test("L'essentiel : une ligne par information, surfaces à part si la page débo
   assert.ok(big.lots.length >= 8);
   assert.equal(big.essentiel.surfacesAPart, true);
 });
+
+test("Impayés et procédure : imprimés seulement cochés ; la qualité de l'emplacement dans la rue (MAV, 16/12)", () => {
+  const sans = dossierCommerce(b, o)!;
+  assert.equal(sans.bail!.clauses.some((c) => c.cle === "impayes"), false);
+  assert.equal(sans.copro.some((c) => c.cle === "procedure"), false);
+  const im2 = {
+    ...im,
+    bail_local: { ...im.bail_local, impayes: "Aucun incident", impayes_imprimer: true },
+    copro: { ...im.copro, procedure_imprimer: true },
+    emp_commerce: { ...im.emp_commerce, qualite: "N° 1" },
+  };
+  const avec = dossierCommerce({ ...b, im: im2 }, o)!;
+  assert.equal(avec.bail!.clauses.find((c) => c.cle === "impayes")!.valeur, "Aucun incident");
+  assert.equal(avec.essentiel.bail.find((c) => c.cle === "impayes")!.valeur, "Aucun incident");
+  assert.equal(avec.copro.find((c) => c.cle === "procedure")!.valeur, "Aucune");
+  assert.deepEqual([avec.rue[0].cle, avec.rue[0].valeur], ["qualite", "N° 1"]);
+});

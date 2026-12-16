@@ -184,6 +184,8 @@ export function dossierCommerce(
     vendus ? { cle: "tantiemes", libelle: "Tantièmes", valeur: surT(vendus)! } : null,
     copro.charges_trimestre ? { cle: "appel", libelle: "Appel de fonds", valeur: eurC(copro.charges_trimestre), sous: "par trimestre" } : null,
     copro.lots_total ? { cle: "copro", libelle: "Copropriété", valeur: `${nb(copro.lots_total)} lots` } : null,
+    /* MAV, 16/12 : la procédure ne s'imprime que si la case est cochée. */
+    copro.procedure_imprimer === true ? { cle: "procedure", libelle: "Procédure en cours", valeur: S(copro.procedure).trim() || "Aucune" } : null,
   ]);
 
   /* --- Le bail --- */
@@ -266,6 +268,8 @@ export function dossierCommerce(
         sous: bail.dg_revisable ? `avec le loyer${indice ? `, selon l'${indice}` : ""}` : undefined,
       } : null,
       bail.tva ? { cle: "tva", libelle: "TVA sur les loyers", valeur: "Oui" } : null,
+      /* MAV, 16/12 : saisi au besoin, imprimé seulement si la case est cochée. */
+      bail.impayes_imprimer === true ? { cle: "impayes", libelle: "Impayés, procédure", valeur: S(bail.impayes).trim() || "Aucun" } : null,
     ]);
     const qui = (v?: string) => (v === "Le bailleur" ? "Bailleur" : v === "Le locataire" ? "Locataire" : v === "Partagé" ? "Partagé" : "");
     const charges = ([["Taxe foncière", bail.taxe_fonciere], ["Charges de copropriété", bail.charges_copro]] as [string, string | undefined][])
@@ -327,6 +331,8 @@ export function dossierCommerce(
     }
     const tva = c("tva");
     if (tva) essBail.push({ cle: "tva", libelle: "TVA sur les loyers", valeur: tva.valeur });
+    const imp = c("impayes");
+    if (imp) essBail.push({ cle: "impayes", libelle: "Impayés", valeur: imp.valeur });
     for (const ch of bailOut.charges) {
       essBail.push({ cle: ch.libelle, libelle: ch.libelle === "Charges de copropriété" ? "Charges de copro" : ch.libelle, valeur: ch.qui });
     }
@@ -373,7 +379,11 @@ function quartierDuDossier(emp: ReturnType<typeof emplacementCommerceDe>, loyer?
   const pointsQ = placer_(SORTES_QUARTIER);
   const station = q ? stationProche(q.lat, q.lon, STATIONS_IDF) : undefined;
   const passants = N(emp.passants);
+  /* MAV, 16/12 : la qualité de l'emplacement se saisit à l'onglet
+     Emplacement, avec le relevé du quartier, et s'imprime ici. */
+  const qualite = typeof emp.qualite === "string" && emp.qualite.trim() ? emp.qualite.trim() : undefined;
   const rue = cases([
+    qualite ? { cle: "qualite", libelle: "Emplacement", valeur: qualite, sous: "qualité de l'emplacement" } : null,
     q ? { cle: "commerces", libelle: "Commerces", valeur: String(q.commerces150), sous: "à moins de 150 m" } : null,
     q ? { cle: "enseignes", libelle: "Enseignes nationales", valeur: String(q.enseignes150.length),
       sous: q.enseignes150.length ? q.enseignes150.slice(0, 3).join(", ") + (q.enseignes150.length > 3 ? "…" : "") : "à moins de 150 m" } : null,

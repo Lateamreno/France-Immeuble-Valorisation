@@ -73,6 +73,8 @@ export type BailLocal = Partial<{
    *  renouvellement, autant qu'il y en a »). Le bail en cours, lui, a sa date
    *  d'effet à l'état locatif. */
   renouvellements: string[];
+  /** Imprimer « Impayés, procédure » dans le dossier d'un local (MAV, 16/12). */
+  impayes_imprimer: boolean;
 }>;
 
 /** La société qui exploite le local. Ne sort jamais du BO sans le choix de l'agent. */
@@ -139,6 +141,8 @@ export type Copro = Partial<{
   a_prevoir: string;
   /** Le nombre de copropriétaires (procès-verbal d'AG), saisi (cadrage du 11/12). */
   coproprietaires: number;
+  /** Imprimer la procédure en cours dans le dossier d'un local (MAV, 16/12). */
+  procedure_imprimer: boolean;
   /** La copropriété retenue dans le registre national, et le jour du préremplissage. */
   registre: { immatriculation: string; nom: string; le: string };
 }>;

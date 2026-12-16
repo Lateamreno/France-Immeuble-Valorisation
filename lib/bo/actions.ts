@@ -1485,6 +1485,10 @@ export type LotCoproPatch = Partial<{
   locataire_local: LocataireLocal;
   copro: Copro;
   emp_commerce: EmplacementCommerce;
+  /** Une partie du bloc seulement (MAV, 16/12) : « Le local » (atouts) et
+   *  l'onglet Emplacement (quartier, qualité, passants) écrivent chacun leurs
+   *  clés sans écraser celles de l'autre. `null` efface une clé. */
+  emp_commerce_partiel: Partial<Record<keyof EmplacementCommerce, unknown>>;
 }>;
 
 /**
@@ -1499,6 +1503,16 @@ export async function updateLotCopro(immeubleId: string, patch: LotCoproPatch) {
   for (const k of ["bail_local", "locataire_local", "copro", "emp_commerce"] as const) {
     const v = patch[k];
     if (v && typeof v === "object" && !Array.isArray(v)) clean[k] = v;
+  }
+  if (patch.emp_commerce_partiel && typeof patch.emp_commerce_partiel === "object") {
+    const im = await bqOne("bo_immeuble", immeubleId);
+    const avant = (im?.emp_commerce && typeof im.emp_commerce === "object" ? im.emp_commerce : {}) as Record<string, unknown>;
+    const apres: Record<string, unknown> = { ...avant };
+    for (const [k, v] of Object.entries(patch.emp_commerce_partiel)) {
+      if (v === null || v === undefined) delete apres[k];
+      else apres[k] = v;
+    }
+    clean.emp_commerce = apres;
   }
   if (Object.keys(clean).length === 0) return;
   await rpc("bo_patch_doc", { p_table: "bo_immeuble", p_id: immeubleId, p_patch: clean });

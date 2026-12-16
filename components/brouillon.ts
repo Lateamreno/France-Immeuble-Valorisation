@@ -86,7 +86,7 @@ export function useBrouillonsDe(fiche: string | null | undefined): string[] {
 export const NOMS_ECRANS: Record<string, string> = {
   prix: "Prix", locatif: "État locatif", technique: "Technique", emplacement: "Emplacement",
   plu: "Parcelles et PLU", descriptif: "Descriptif", copro: "Copropriété", bail: "Bail et locataire",
-  commerce: "Emplacement commercial", vente: "Suivi de la vente", mandat: "Mandat",
+  commerce: "Le local", local: "Le local", vente: "Suivi de la vente", mandat: "Mandat",
   contact: "Fiche contact", societe: "Fiche société", charges: "Charges",
   "mandat-mandants": "Mandat · mandants", "mandat-objet": "Mandat · objet",
   "mandat-prix": "Mandat · prix", "mandat-conditions": "Mandat · conditions", reglages: "Réglages",
