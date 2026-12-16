@@ -1872,6 +1872,11 @@ local, I2 pour l'immeuble ; artifact « Emplacement et annonces »).**
   en gros (transports, parkings, supermarchés, écoles d'un immeuble) se
   décoche (`quartier.masques`, gardé d'un relevé à l'autre) ; un repère
   retiré reste compté dans la légende d'un local.
+- **Le pion du bien** (MAV, 16/12 : « un picto classique genre Google Maps,
+  juste avec la couleur France Immeuble ») : la goutte d'un repère Google
+  Maps, or France Immeuble, point anthracite (`PionBien`,
+  `components/pictos-carte.tsx`), sur la carte, l'encart de la France et la
+  page « Le secteur ».
 
 ---
 

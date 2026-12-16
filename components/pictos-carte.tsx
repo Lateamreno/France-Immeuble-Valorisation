@@ -55,7 +55,10 @@ export const PICTO_GROUPE: Record<string, React.ReactNode> = {
 };
 export const PETITS = new Set<SortePoint>(["restaurant", "cafe", "bar", "rapide", "epicerie", "bouche", "boutique", "pharmacie", "banque", "poste"]);
 /** Le pion du bien, celui des maquettes : anthracite, point or. */
+/* Le pion du bien : la forme classique d'un repère Google Maps, aux couleurs
+   de France Immeuble (MAV, 16/12 : « un picto classique genre Google Maps,
+   juste avec la couleur France Immeuble »). La pointe est en bas, au centre. */
 export const PionBien = () => (
-  <svg viewBox="0 0 44 54"><path d="M22 52 L4 22 A20 20 0 1 1 40 22 Z" fill="#2f3038" stroke="#fff" strokeWidth="3.5" /><circle cx="22" cy="18" r="7.5" fill="#b99b63" /></svg>
+  <svg viewBox="0 0 27 43"><path d="M13.5 1.2C6.7 1.2 1.2 6.7 1.2 13.5c0 9.3 12.3 27.8 12.3 27.8S25.8 22.8 25.8 13.5C25.8 6.7 20.3 1.2 13.5 1.2z" fill="#b99b63" stroke="#7d6334" strokeWidth="1.6" /><circle cx="13.5" cy="13.5" r="4.6" fill="#2f3038" /></svg>
 );
 
