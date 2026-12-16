@@ -138,6 +138,8 @@ export type OptionsAnnonce = {
   enCopropriete?: boolean;
   /** Le numéro de l'agent dans le corps du texte. Certains portails le refusent : à couper alors ici. */
   telephoneDansTexte?: boolean;
+  /** Pas une seule adresse dans le texte (SeLoger les supprime, MAV, 16/12). */
+  sansLien?: boolean;
 };
 
 export type AnnoncePortail = {
@@ -331,7 +333,9 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
   if (o.telephoneDansTexte !== false && !tel) manques.push("L'agent n'a pas de portable : l'annonce n'a pas de numéro à appeler.");
 
   /* 7. Les mentions obligatoires d'une annonce d'agence. */
-  const m = mentionsAnnonce(c, ch, o);
+  /* MAV, 16/12 : « SeLoger supprime tous les liens qu'on peut mettre dans les
+     annonces » — ni l'adresse de Géorisques, ni celle du barème chez lui. */
+  const m = mentionsAnnonce(c, ch, { ...o, sansLien: o.sansLien ?? portail === "seloger" });
   manques.push(...m.manques);
   P.push(m.mentions.join("\n"));
 
@@ -371,7 +375,7 @@ export function mentionsAnnonce(c: ChargeUtile, ch: ChiffresAnnonce, o: OptionsA
   } else {
     manques.push("Aucun prix sur la fiche.");
   }
-  if (S(c.prix.honoraires_bareme_url)) mentions.push(`Barème d'honoraires : ${S(c.prix.honoraires_bareme_url)}`);
+  if (S(c.prix.honoraires_bareme_url) && !o.sansLien) mentions.push(`Barème d'honoraires : ${S(c.prix.honoraires_bareme_url)}`);
   if (ch.dpe) mentions.push(ch.dpe.meilleur === ch.dpe.pire ? `DPE : ${ch.dpe.pire}.` : `DPE : de ${ch.dpe.meilleur} à ${ch.dpe.pire} selon les lots.`);
   /* Sans DPE sur les lots, rien n'est exigé (MAV, 15/12, d'après SeLoger le
      08/12 : « lettre + valeur, soit rien ») : la case reste vide. */
@@ -379,7 +383,11 @@ export function mentionsAnnonce(c: ChargeUtile, ch: ChiffresAnnonce, o: OptionsA
   const excessifs = [...new Set(c.lots.filter((l) => l.type_lot.startsWith("habitation_") && (l.dpe_lot === "F" || l.dpe_lot === "G")).map((l) => l.dpe_lot as string))].sort();
   if (excessifs.length) mentions.push(`Logement à consommation énergétique excessive : classe ${excessifs.join(" et ")}.`);
   if (o.enCopropriete) manques.push("Bien en copropriété : l'annonce doit donner le nombre de lots de la copropriété, les charges annuelles du lot et les procédures en cours.");
-  mentions.push("Les informations sur les risques auxquels ce bien est exposé sont disponibles sur le site Géorisques : www.georisques.gouv.fr");
+  /* La mention Géorisques est une obligation de toute annonce (décret
+     2022-1289) : sans lien, elle nomme le site sans son adresse. */
+  mentions.push(o.sansLien
+    ? "Les informations sur les risques auxquels ce bien est exposé sont disponibles sur le site Géorisques."
+    : "Les informations sur les risques auxquels ce bien est exposé sont disponibles sur le site Géorisques : www.georisques.gouv.fr");
   if (S(c.prix.mandat_numero)) mentions.push(`Mandat n° ${S(c.prix.mandat_numero)}.`);
   return { mentions, manques };
 }

@@ -230,3 +230,15 @@ export function tauxContact(s: StatsPortail | undefined): number | undefined {
   if (!s || s.vues < 20) return undefined;
   return Math.round(((s.emails + s.appels + (s.appelsManques ?? 0)) / s.vues) * 1000) / 10;
 }
+
+/** Une retouche dont le texte automatique de départ a changé depuis (prix,
+ *  état locatif : MAV, 16/12). Sans repère (retouche d'avant le 16/12), on la
+ *  garde. */
+export function textePerime(
+  m: { titre?: string; texte?: string; titreAuto?: string; texteAuto?: string },
+  auto: { titre: string; texte: string },
+) {
+  const t = m.texte !== undefined && m.texteAuto !== undefined && m.texteAuto !== auto.texte;
+  const ti = m.titre !== undefined && m.titreAuto !== undefined && m.titreAuto !== auto.titre;
+  return t || ti;
+}
