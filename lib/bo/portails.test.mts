@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { annoncePortail, chiffresAnnonce, dansLeDepartement, droitPortail, etageCourt, etiquettePhoto, euros, ligneLot, titreAnnonce } from "./portails.ts";
+import { annoncePortail, chiffresAnnonce, commentPotentiel, ligneTaxeFonciere, dansLeDepartement, droitPortail, etageCourt, etiquettePhoto, euros, ligneLot, titreAnnonce } from "./portails.ts";
 import type { ChargeUtile } from "../diffusion.ts";
 
 const charge = (plus: Partial<ChargeUtile> = {}): ChargeUtile => ({
@@ -114,11 +114,52 @@ test("euros : espaces ordinaires par milliers", () => {
   assert.equal(euros(850), "850 €");
 });
 
-test("travaux : le budget seul, le détail reste une raison d'appeler", () => {
+test("travaux : le montant dans L'essentiel, le détail reste une raison d'appeler (MAV, 16/12)", () => {
   const a = annoncePortail(charge({ travaux: { travaux_a_prevoir: "Toiture — 25000 € · Ravalement — 30000 €", travaux_estimation_eur: 55_000 } }), "lbc");
-  assert.match(a.texte, /TRAVAUX À PRÉVOIR\nBudget estimé : 55 000 €\. Le détail poste par poste est dans le dossier\./);
+  assert.match(a.texte, /• Travaux à prévoir : 55 000 €\n/);
+  assert.equal(a.texte.includes("TRAVAUX À PRÉVOIR"), false);
   assert.equal(a.texte.includes("Ravalement"), false);
   assert.equal(a.chiffres.rendementPotentiel, 4.4);
+  const sansMontant = annoncePortail(charge({ travaux: { travaux_a_prevoir: "Toiture à reprendre" } }), "lbc");
+  assert.match(sansMontant.texte, /TRAVAUX À PRÉVOIR\nToiture à reprendre/);
+});
+
+test("L'essentiel validé par MAV le 16/12 : La Garenne-Colombes", () => {
+  const T2 = (loyer: number | undefined, pot: number) => ({ designation: "x", type_lot: "habitation_t2", statut: loyer ? "occupe" as const : "libre" as const, loyer_mensuel_hc: loyer, loyer_marche_estime: pot });
+  const c = charge({
+    prix: { prix_eur: 1_995_000, honoraires_charge: "acquereur", honoraires_eur: 95_000, mandat_numero: "1" },
+    charges: { taxe_fonciere_eur: 4000 },
+    travaux: { travaux_estimation_eur: 160_000 },
+    lots: [
+      { designation: "1", type_lot: "habitation_t3", statut: "occupe", loyer_mensuel_hc: 1224, loyer_marche_estime: 1700 },
+      T2(740, 1050), T2(723, 900), T2(715, 1050), T2(undefined, 900), T2(undefined, 1050), T2(undefined, 1050), T2(undefined, 900), T2(undefined, 900),
+      { designation: "box", type_lot: "box", statut: "libre", loyer_marche_estime: 120 },
+    ],
+  });
+  const t = annoncePortail(c, "lbc").texte;
+  const ess = t.slice(t.indexOf("L'ESSENTIEL"), t.indexOf("\n\n", t.indexOf("L'ESSENTIEL")));
+  assert.equal(ess, [
+    "L'ESSENTIEL",
+    "• Prix : 1 995 000 € HAI",
+    "• Loyers actuels : 40 824 € HC/an",
+    "• Loyers si loué à 100 % : 115 440 € HC/an",
+    "• Travaux à prévoir : 160 000 €",
+    "• Rendement actuel : 2,0 % brut · 1,8 % net · 1,7 % net acte en main",
+    "• Rendement potentiel : 5,4 % brut · 5,2 % net · 4,8 % net acte en main (en relouant les 5 lots vides et le box, et en comptant 160 000 € de travaux dans le prix)",
+    "• Taxe foncière : 4 000 € par an (non récupérable)",
+    "• Construction : 1930",
+    "• Immeuble entier, hors copropriété : ni syndic, ni charges de copropriété",
+  ].join("\n"));
+});
+
+test("taxe foncière récupérable, en partie ou pas ; parenthèse du potentiel", () => {
+  assert.equal(ligneTaxeFonciere(18_162, 18_162), "18 162 € par an (récupérable)");
+  assert.equal(ligneTaxeFonciere(12_000, 8000), "12 000 € par an (dont 8 000 € récupérables)");
+  assert.equal(ligneTaxeFonciere(4000), "4 000 € par an (non récupérable)");
+  assert.equal(commentPotentiel({ videsReloues: { lots: 1, annexes: {} } }), "en relouant le lot vide");
+  assert.equal(commentPotentiel({ videsReloues: { lots: 0, annexes: {} }, travaux: 50_000 }), "en comptant 50 000 € de travaux dans le prix");
+  assert.equal(commentPotentiel({ videsReloues: { lots: 2, annexes: { cave: 2, parking: 1 } } }), "en relouant les 2 lots vides, les 2 caves et le parking");
+  assert.equal(commentPotentiel({ videsReloues: { lots: 0, annexes: {} } }), "");
 });
 
 test("le droit d'être sur un portail : mandat qui l'autorise, statut 6 ou 7 seulement", () => {

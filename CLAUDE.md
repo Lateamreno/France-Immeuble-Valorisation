@@ -1308,6 +1308,24 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   le faisait déjà : tout immeuble entier y est « Immeuble » (21), catégorie
   Ventes immobilières — « à voir à l'usage » si les bureaux et commerces
   gagneraient à passer en « Bureaux et commerces ».
+- **« L'essentiel » des annonces, validé par MAV le 16/12** (texte mot pour
+  mot, `annoncePortail`, `commentPotentiel`, `ligneTaxeFonciere`,
+  `lib/bo/portails.ts`) : « Prix : 1 995 000 € HAI », « Loyers actuels : … € HC/an »,
+  « Loyers si loué à 100 % : … € HC/an » (le loyer potentiel de la fiche, si
+  différent), « Travaux à prévoir : … € » (s'il y en a), puis **« Rendement
+  actuel »** et **« Rendement potentiel »** au même format — « 2,0 % brut ·
+  1,8 % net · 1,7 % net acte en main » (une décimale toujours, `pourcent1`) —,
+  le potentiel suivi de ce qu'il suppose : « (en relouant les 5 lots vides et
+  le box, et en comptant 160 000 € de travaux dans le prix) ». Le loyer de
+  marché des lots déjà loués n'est **pas** nommé (MAV : l'écart a souvent une
+  autre raison). Taxe foncière : « (récupérable) » à 100 %, « (dont x €
+  récupérables) » en partie, « (non récupérable) » sinon — une part non saisie
+  compte comme non récupérable. Net = (loyers − taxe foncière non récupérable −
+  autres charges non récupérables) ÷ base ; acte en main = 7,5 % de frais : les
+  formules du dossier. Le paragraphe « TRAVAUX À PRÉVOIR » ne sort plus que
+  pour des travaux décrits sans montant. **Revirement partiel du 04/12** : le
+  rendement actuel revient dans L'essentiel, sur sa ligne ; titre, accroche
+  et photo gardent le potentiel brut. Les réseaux sociaux gardent leur texte.
 - **Toujours le rendement POTENTIEL sur une annonce** (MAV, 04/12 :
   « attention à toujours mettre le rendement potentiel sur les annonces, pas
   le rendement actuel ») : titre, accroche, liste des chiffres, étiquette de la
