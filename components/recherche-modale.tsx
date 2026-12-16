@@ -583,7 +583,11 @@ export function ModaleRechercheEdition({
                 </button>
               )
             )}
-            <button className="savebar-go" type="button" disabled={pending} onClick={enregistrer}>
+            {/* MAV, 16/12 : pas de recherche sans contact. Le bouton reste
+                fermé tant qu'aucun contact n'est rattaché, et le dit. */}
+            {creation && !contact && <span className="rm-avert">Rattachez un contact pour créer la recherche.</span>}
+            <button className="savebar-go" type="button" disabled={pending || (creation && !contact)}
+              title={creation && !contact ? "Rattachez d'abord un contact" : undefined} onClick={enregistrer}>
               <span className="ch">›</span>{" "}
               {pending ? "Enregistrement…" : creation ? "Créer la recherche" : "Enregistrer la recherche"}
             </button>
