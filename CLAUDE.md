@@ -1631,7 +1631,19 @@ pur et testé, `components/dossier-commerce.tsx`) :
   Échéance, Loyer annuel, « HT HC » en petit), répartition des charges pleine
   largeur, clauses (dépôt de garantie « fixe » ou « révisable avec le loyer »,
   case du BO `dg_revisable`). Ni type, ni DPE, ni droit de préférence.
-- **Le locataire** : photo choisie (logo, devanture), exploitant (NAF,
+- **Revu le 16/12 (MAV, maquettes « Dossier local commercial, propositions »)** :
+  le locataire n'a plus de page à lui — **« Le bail et le locataire »** (V1, en
+  tuiles) le porte en bas, en une rangée de cases et **seulement ce que le
+  registre donne** (enseigne ou société si nommé, activité et NAF, création,
+  effectif, capital, CA publié, résultat, taux d'effort sur CA publié) : ni
+  photo, ni « dans les murs depuis », ni CA déclaré. **La frise du bail** est
+  refaite sur le modèle des mandats : une ligne par bail (pilule qui porte la
+  durée, fin à droite), les échéances triennales du bail en cours, un trait
+  fin pour aujourd'hui ; or et gris seulement (« vert et orange c'est bizarre
+  dans le dossier »). Nouvelle page **« L'essentiel »** (L1), après
+  l'emplacement : le même contenu **en listes** libellé | valeur, comme l'état
+  financier (`PageEssentiel`, `components/dossier-commerce.tsx`).
+- **Le locataire** (avant le 16/12) : photo choisie (logo, devanture), exploitant (NAF,
   création, capital, effectif — préremplis du registre), chiffres, taux
   d'effort. Nommé seulement si la case de la fabrication est cochée.
 - **État financier et conditions** : une ligne de prix quand les honoraires

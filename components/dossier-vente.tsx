@@ -11,7 +11,7 @@ import { PICTOS_DEST } from "@/components/pictos-destination";
 import { group } from "@/lib/format";
 import { MENTIONS } from "@/lib/bo/textes-cible";
 import { PhotoDossier } from "@/components/photo-dossier";
-import { BlocCopro, CarteQuartier, CouvertureCommerce, PageEtatBail, PageLocal, PageLocataire, PageSecteur, RevenusCharges, RueCommerce } from "@/components/dossier-commerce";
+import { BlocCopro, CarteQuartier, CouvertureCommerce, PageEssentiel, PageEtatBail, PageLocal, PageSecteur, RevenusCharges, RueCommerce } from "@/components/dossier-commerce";
 
 const fr1 = (x?: number) => (x === undefined ? "n.c." : x.toFixed(1).replace(".", ","));
 const eur = (x?: number) => (x === undefined ? "n.c." : `${group(x)} €`);
@@ -328,6 +328,9 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
       {/* La page « Le secteur », quand l'agent l'a cochée (lot 2). */}
       {d.commerce?.secteur && <PageSecteur d={d} pied={pied} />}
 
+      {/* L'essentiel en listes, avant les pages détaillées (MAV, 16/12). */}
+      {d.commerce && <PageEssentiel c={d.commerce} pied={pied} />}
+
       {/* -------------------------------------------- 4. État technique */}
       {/* Local commercial : la page « Le local » à sa place (MAV, 11-14/12). */}
       {d.commerce ? <PageLocal d={d} pied={pied} /> : (
@@ -427,7 +430,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
           page, « Lots x à y » en tête quand il y en a plusieurs, le total sur
           la dernière seulement. */}
       {d.commerce?.bail && <PageEtatBail c={d.commerce} pied={pied} />}
-      {d.commerce?.locataire && <PageLocataire c={d.commerce} pied={pied} />}
+      {/* Le locataire est imprimé sur la page du bail (MAV, 16/12). */}
       {!d.commerce?.bail && (() => {
         /* Retour #318 — « quand on n'a pas les dates d'entrée ni le type de
             bail, le mieux c'est de ne pas mettre la ou les colonnes. »

@@ -61,6 +61,9 @@ test("Le bail : échéance trimestrielle, frise du premier bail au renouvellemen
   assert.deepEqual(bail.frise!.segments.map((s) => [s.libelle, s.du, s.au]), [
     ["Premier bail", "01/04/2013", "31/03/2022"], ["Renouvellement", "01/04/2022", "31/03/2031"],
   ]);
+  assert.deepEqual(bail.frise!.segments.map((s) => [s.duree, s.or]), [["9 ans", false], ["9 ans", true]]);
+  /* MAV, 16/12 : les échéances triennales du bail en cours, la prochaine marquée. */
+  assert.deepEqual(bail.frise!.triennales.map((t) => [t.date, t.prochaine]), [["31/03/2025", false], ["31/03/2028", true]]);
   assert.equal(bail.frise!.conge!.date, "30/09/2027");
   assert.ok(bail.frise!.aujourdHui! > 0.7 && bail.frise!.aujourdHui! < 0.8);
   assert.deepEqual(bail.ligne, { surface: "156 m²", bail: "3/6/9", signe: "15/12/2021", dg: undefined, paiement: "Trimestriel", echeance: "14 487 €", loyerAnnuel: "57 949 €" });
@@ -68,16 +71,18 @@ test("Le bail : échéance trimestrielle, frise du premier bail au renouvellemen
   assert.deepEqual(bail.clauses.map((c) => [c.cle, c.valeur]), [["destination", "Restauration/Traiteur"], ["revision", "Annuelle"], ["dg", "Révisable"], ["tva", "Oui"]]);
 });
 
-test("Le locataire : nommé ou non", () => {
+test("Le locataire : ce que le registre donne, nommé ou non (MAV, 16/12)", () => {
   const n = dossierCommerce(b, o)!.locataire!;
-  assert.equal(n.photo, "/a.jpg");
-  assert.deepEqual(n.lignes.map((l) => l.cle), ["enseigne", "societe", "activite", "entree"]);
-  assert.deepEqual(n.exploitant.map((t) => [t.cle, t.valeur]), [["naf", "56.10A"], ["creation", "août 2013"], ["capital", "10 000 €"], ["effectif", "10 à 19"]]);
-  assert.deepEqual(n.chiffres.map((t) => [t.cle, t.valeur]), [["ca", "non publié"], ["resultat", "+ 83,6 k€"]]);
+  assert.deepEqual(n.tuiles.map((t) => [t.cle, t.valeur, t.sous ?? ""]), [
+    ["societe", "Solyles Montmartre", ""], ["activite", "Rôtisserie et traiteur", "NAF 56.10A"], ["creation", "août 2013", "13 ans d'activité"],
+    ["effectif", "10 à 19", "salariés"], ["capital", "10 000 €", ""], ["ca", "non publié", "comptes confidentiels"], ["resultat", "+ 83,6 k€", "exercice 2024"],
+  ]);
+  /* Rien de ce qui se saisit à la main : ni « dans les murs depuis », ni photo, ni chiffre déclaré. */
+  const avecDeclare = dossierCommerce({ ...b, im: { ...im, locataire_local: { ...im.locataire_local, ca_declare: 900000 } } }, o)!.locataire!;
+  assert.equal(avecDeclare.tuiles.find((t) => t.cle === "ca")!.valeur, "non publié");
+  assert.equal(avecDeclare.tuiles.some((t) => t.cle === "effort"), false);
   const a = dossierCommerce(b, { ...o, nommerLocataire: false })!.locataire!;
-  assert.deepEqual(a.lignes.map((l) => l.cle), ["activite", "entree"]);
-  assert.equal(a.exploitant.some((t) => t.cle === "capital"), false);
-  assert.deepEqual(a.chiffres, []);
+  assert.deepEqual(a.tuiles.map((t) => t.cle), ["activite", "creation", "effectif"]);
 });
 
 test("Sans loyer : ni bail ni locataire", () => {
