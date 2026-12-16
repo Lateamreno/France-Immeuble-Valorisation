@@ -634,7 +634,7 @@ body:has(.dv.nu) .fadd, body:has(.dv.nu) .fchip { display: none; }
 .dc-poi svg, .dc-local svg { width: 100%; height: 100%; filter: drop-shadow(0 .3mm .5mm rgba(0,0,0,.35)); }
 .dc-poi.pt { width: 3.6mm; height: 3.6mm; }
 .dc-poi.petit:not(.pt) { width: 4.5mm; height: 4.5mm; }
-.dc-local { width: 7mm; height: 9.3mm; transform: translate(-50%, -100%); z-index: 2; }
+.dc-local { width: 6mm; height: 9.6mm; transform: translate(-50%, -100%); z-index: 2; }
 .dc-leg { display: flex; flex-wrap: wrap; gap: 1.5mm 5mm; margin: 2mm 8mm 0; font-size: 8.5pt; color: var(--dv-texte); }
 .dc-leg span { display: inline-flex; align-items: center; gap: 1.5mm; }
 .dc-leg i { width: 4.2mm; height: 4.2mm; display: inline-block; line-height: 0; }
@@ -668,7 +668,7 @@ body:has(.dv.nu) .fadd, body:has(.dv.nu) .fchip { display: none; }
 .dc-emp .dc-poi { width: 5.4mm; height: 5.4mm; }
 .dc-emp .dc-poi.pt { width: 2.9mm; height: 2.9mm; }
 .dc-emp .dc-poi.ec { width: 4.4mm; height: 4.4mm; }
-.dc-emp .dc-local { width: 5.6mm; height: 6.9mm; }
+.dc-emp .dc-local { width: 5.4mm; height: 8.6mm; }
 .dc-leg-in { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; background: rgba(40,41,48,.93);
   padding: 1.6mm 3mm 1.9mm; display: flex; flex-wrap: wrap; gap: 1mm 4mm; font-size: 8pt; color: #fff; }
 .dc-leg-in span { display: inline-flex; align-items: center; gap: 1.2mm; white-space: nowrap; }
@@ -679,7 +679,7 @@ body:has(.dv.nu) .fadd, body:has(.dv.nu) .fchip { display: none; }
 .dc-france { position: absolute; top: 2.5mm; left: 2.5mm; width: 29%; aspect-ratio: 300 / 270; z-index: 3;
   border: .5mm solid #fff; border-radius: 1.2mm; overflow: hidden; box-shadow: 0 .8mm 2.5mm rgba(0,0,0,.35); background: #ddd; }
 .dc-france > img { width: 100%; height: 100%; display: block; object-fit: fill; }
-.dc-france .dc-local.mini { width: 3.6mm; height: 4.4mm; }
+.dc-france .dc-local.mini { width: 3.2mm; height: 5.1mm; }
 .dv-adr-bar .lbl { color: var(--dv-or-clair); font-weight: 700; }
 .dv-h.dv-h-pied { margin-top: 1mm; }
 .dv-poi-pic { display: inline-block; width: 5.4mm; height: 5.4mm; line-height: 0; vertical-align: middle; }
