@@ -397,7 +397,7 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
             <Texte libelle="Effectif" valeur={loc.effectif} onChange={(v) => majLoc("effectif", v)} aide="Prérempli depuis le SIREN, ex. 10 à 19 salariés" />
             <Nombre libelle="Capital social" valeur={loc.capital} onChange={(v) => majLoc("capital", v)} suffixe="€" aide="Sur le K-bis ou sur pappers.fr" />
             <Jour libelle="Entré dans les lieux" valeur={loc.entree} onChange={(v) => majLoc("entree", v)} aide="Vide : la date d'effet du bail" />
-            <span />
+            {!local && <span />}
             <Nombre libelle="Chiffre d'affaires publié" valeur={loc.ca} onChange={(v) => majLoc("ca", v)} suffixe="€" />
             <Nombre libelle="Exercice" valeur={loc.ca_annee} onChange={(v) => majLoc("ca_annee", v)} />
             <Nombre libelle="Résultat publié" valeur={loc.resultat} onChange={(v) => majLoc("resultat", v)} suffixe="€" />
@@ -625,6 +625,11 @@ export function CoproSection({ b, versLocatif }: { b: BienData; versLocatif?: ()
             <p className="mhint">
               Les lots du règlement de copropriété que la vente comprend, avec leurs tantièmes : ils ne suivent pas forcément les lignes de l&apos;état locatif.
               Un n° de copro posé à l&apos;état locatif (vue Copropriété), sur un lot ou sur une de ses parties, apparaît ici d&apos;office.
+            </p>
+          ) : local ? (
+            <p className="mhint">
+              Les n° de lots de copro et leurs tantièmes se saisissent à l&apos;état locatif (vue Copropriété), sur le bail ou sur ses parties : ils
+              apparaissent ici d&apos;office, avec ce qui les porte. Deux parties du même lot de copro n&apos;ont qu&apos;un montant.
             </p>
           ) : (
             <p className="mhint">

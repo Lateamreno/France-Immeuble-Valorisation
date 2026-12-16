@@ -607,7 +607,7 @@ function AdresseTab({ b }: { b: BienData }) {
             ? `${sugg.commune.nom} — INSEE ${sugg.commune.code}`
             : `${S(im.adresse_ville)} (${S(im.adresse_zipcode)})`}
         </div>
-        <div className="ville-g">
+        <div className={`ville-g${local ? " deux" : ""}`}>
           <div className={`ville-c${pop.trim() ? "" : " requis"}`}>
             <Picto k="population" gros />
             <div className="t">Habitants</div>
