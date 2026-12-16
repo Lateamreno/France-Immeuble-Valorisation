@@ -37,7 +37,11 @@ const plusAns = (d: Date, n: number, j = 0) => { const x = new Date(d); x.setUTC
 export type Frise = {
   /** Bornes en ISO, et la position de chaque repère de 0 à 1. */
   debut: string; fin: string;
-  segments: { libelle: string; du: string; au: string; de: number; a: number; or: boolean }[];
+  /** Une ligne par bail, la plus ancienne en haut (MAV, 16/12 : « plus
+   *  graphique », sur le modèle de la frise des mandats). */
+  segments: { libelle: string; du: string; au: string; de: number; a: number; or: boolean; duree: string }[];
+  /** Les échéances triennales du bail en cours (sans la fin du bail). */
+  triennales: { date: string; x: number; prochaine: boolean }[];
   reperes: { annee: string; x: number }[];
   aujourdHui?: number;
   conge?: { date: string; x: number };
@@ -70,12 +74,10 @@ export type DossierCommerce = {
     charges: { libelle: string; qui: string }[];
     clauses: Tuile[];
   };
-  locataire?: {
-    photo?: string;
-    lignes: { cle: string; libelle: string; valeur: string }[];
-    exploitant: Tuile[];
-    chiffres: Tuile[];
-  };
+  /** Le locataire, tel que le registre le donne (MAV, 16/12 : « on met que les
+   *  infos qu'on arrive à trouver sur internet ») : une seule rangée de cases,
+   *  imprimée sous le bail. Rien de ce qui se saisit à la main. */
+  locataire?: { tuiles: Tuile[] };
   passants?: number;
   /** La carte des points d'intérêt (page Emplacement) : son cadre et ses points placés. */
   quartier?: { cadre: CadreCarte; points: PointPlace[]; legende: SortePoint[]; le: string };
@@ -187,9 +189,14 @@ export function dossierCommerce(
       const x = (iso: string) => Math.max(0, Math.min(1, (dateDe(iso)!.getTime() - t0) / (t1 - t0)));
       /* Premier bail, chaque renouvellement, bail en cours (cadrage du 11/12). */
       const periodes = periodesBail(entree, bail.renouvellements, effet, finBail);
+      const lendemain = (iso: string) => new Date(dateDe(iso)!.getTime() + 86_400_000);
       const segments: Frise["segments"] = periodes.map((p) => ({
-        libelle: libellePeriode(p.rang, periodes.length), du: jma(p.du), au: jma(p.au), de: x(p.du), a: p.enCours ? 1 : x(jourIso(new Date(dateDe(p.au)!.getTime() + 86_400_000))), or: p.enCours,
+        libelle: libellePeriode(p.rang, periodes.length), du: jma(p.du), au: jma(p.au), de: x(p.du), a: p.enCours ? 1 : x(jourIso(lendemain(p.au))), or: p.enCours,
+        duree: dureeEnClair(dateDe(p.du)!, lendemain(p.au)),
       }));
+      const triennales: Frise["triennales"] = r.echeances.slice(0, -1)
+        .filter((e) => e.date >= effet && e.date <= finBail)
+        .map((e) => ({ date: jma(e.date), x: x(e.date), prochaine: e.date === r.prochaineEcheance }));
       const a0 = Number(entree.slice(0, 4)), a1 = Number(finBail.slice(0, 4));
       const pas = a1 - a0 > 12 ? 3 : a1 - a0 > 6 ? 2 : 1;
       const reperes: Frise["reperes"] = [];
@@ -197,7 +204,7 @@ export function dossierCommerce(
       if (reperes[reperes.length - 1]?.annee !== String(a1)) reperes.push({ annee: String(a1), x: 1 });
       const auj = jourIso(o.aujourdHui);
       frise = {
-        debut: entree, fin: finBail, segments, reperes,
+        debut: entree, fin: finBail, segments, triennales, reperes,
         aujourdHui: auj > entree && auj < finBail ? x(auj) : undefined,
         conge: r.congeAvant && r.congeAvant > auj ? { date: jma(r.congeAvant), x: x(r.congeAvant) } : undefined,
       };
@@ -234,44 +241,26 @@ export function dossierCommerce(
     };
   }
 
-  /* --- Le locataire --- */
+  /* --- Le locataire : ce que le registre donne, rien d'autre (MAV, 16/12) --- */
   let locOut: DossierCommerce["locataire"];
   if (loyer) {
     const nomme = o.nommerLocataire;
-    const entree = S(loc.entree) || el.effet;
-    const lignes = [
-      nomme && loc.enseigne ? { cle: "enseigne", libelle: "Enseigne", valeur: S(loc.enseigne) } : null,
-      nomme && loc.societe ? { cle: "societe", libelle: "Société", valeur: S(loc.societe) } : null,
-      loc.activite ? { cle: "activite", libelle: "Activité", valeur: S(loc.activite) } : null,
-      entree ? { cle: "entree", libelle: "Dans les murs depuis", valeur: moisAnnee(entree) } : null,
-    ].filter((x): x is { cle: string; libelle: string; valeur: string } => !!x);
     const ans = loc.creee_le ? Math.floor((o.aujourdHui.getTime() - dateDe(loc.creee_le)!.getTime()) / (365.25 * 86_400_000)) : undefined;
-    const exploitant: Tuile[] = cases([
-      loc.naf ? { cle: "naf", libelle: "Code NAF", valeur: S(loc.naf) } : null,
-      loc.creee_le ? { cle: "creation", libelle: "Création", valeur: moisAnnee(loc.creee_le), sous: ans && ans > 0 ? `${ans} an${ans > 1 ? "s" : ""} d'activité` : undefined } : null,
-      nomme && loc.capital ? { cle: "capital", libelle: "Capital social", valeur: eurC(loc.capital) } : null,
-      loc.effectif ? { cle: "effectif", libelle: "Effectif", valeur: S(loc.effectif).replace(/ salariés?$/, ""), sous: "salariés" } : null,
-    ]);
-    const r = reperesBail({ loyerAnnuel: loyer, prixHai: o.prixHai, surface, effet: el.effet, bail, locataire: loc, aujourdHui: o.aujourdHui });
-    /* MAV, 14/12 : sans le CA du locataire, le taux d'effort au CA moyen du
-       secteur, et on le dit. */
-    const effortSecteur: Tuile | null = r.tauxEffort === undefined && loyer && N(emp.ca_secteur)
-      ? { cle: "effort", libelle: "Taux d'effort estimé", valeur: `${nb((loyer / N(emp.ca_secteur)!) * 100, 1)} %`, sous: "selon le CA moyen du secteur", estime: true }
-      : null;
+    const r = reperesBail({ loyerAnnuel: loyer, prixHai: o.prixHai, surface, effet: el.effet, bail, locataire: { ...loc, ca_declare: undefined }, aujourdHui: o.aujourdHui });
     const kE = (n: number) => `${n >= 0 ? "+ " : "− "}${nb(Math.abs(n) / 1000, 1)} k€`;
-    const chiffres: Tuile[] = nomme
-      ? cases([
-          loc.ca ? { cle: "ca", libelle: "Chiffre d'affaires", valeur: `${nb(loc.ca / 1000, 0)} k€`, sous: loc.ca_annee ? `exercice ${loc.ca_annee}` : "comptes publiés" }
-            : loc.ca_declare ? { cle: "ca", libelle: "Chiffre d'affaires", valeur: `${nb(loc.ca_declare / 1000, 0)} k€`, sous: `déclaré${loc.ca_declare_annee ? `, ${loc.ca_declare_annee}` : ""}` }
-              : { cle: "ca", libelle: "Chiffre d'affaires", valeur: "non publié", sous: "comptes confidentiels", vide: true },
-          loc.resultat !== undefined ? { cle: "resultat", libelle: "Résultat net", valeur: kE(loc.resultat), sous: loc.ca_annee ? `exercice ${loc.ca_annee}` : undefined } : null,
-          r.tauxEffort !== undefined ? { cle: "effort", libelle: "Taux d'effort", valeur: `${nb(r.tauxEffort, 1)} %`, sous: `loyer ÷ chiffre d'affaires (${r.tauxEffortSource})` } : effortSecteur,
-        ])
-      : cases([loc.ca || loc.ca_declare ? { cle: "ca", libelle: "Chiffre d'affaires", valeur: "sur demande", vide: true } : null, effortSecteur]);
-    const ph = loc.photo ? b.photos.find((p) => p.id === loc.photo) : undefined;
-    if (lignes.length || exploitant.length || chiffres.length) {
-      locOut = { photo: ph?.urlPleine ?? ph?.url, lignes, exploitant, chiffres };
-    }
+    const tuiles: Tuile[] = cases([
+      nomme && (loc.enseigne || loc.societe) ? { cle: "societe", libelle: loc.enseigne ? "Enseigne" : "Société", valeur: S(loc.enseigne || loc.societe) } : null,
+      loc.activite ? { cle: "activite", libelle: "Activité", valeur: S(loc.activite), sous: loc.naf ? `NAF ${S(loc.naf)}` : undefined }
+        : loc.naf ? { cle: "naf", libelle: "Code NAF", valeur: S(loc.naf) } : null,
+      loc.creee_le ? { cle: "creation", libelle: "Création", valeur: moisAnnee(loc.creee_le), sous: ans && ans > 0 ? `${ans} an${ans > 1 ? "s" : ""} d'activité` : undefined } : null,
+      loc.effectif ? { cle: "effectif", libelle: "Effectif", valeur: S(loc.effectif).replace(/ salariés?$/, ""), sous: "salariés" } : null,
+      nomme && loc.capital ? { cle: "capital", libelle: "Capital social", valeur: eurC(loc.capital) } : null,
+      nomme ? (loc.ca ? { cle: "ca", libelle: "Chiffre d'affaires", valeur: `${nb(loc.ca / 1000, 0)} k€`, sous: loc.ca_annee ? `exercice ${loc.ca_annee}` : "comptes publiés" }
+        : { cle: "ca", libelle: "Chiffre d'affaires", valeur: "non publié", sous: "comptes confidentiels", vide: true }) : null,
+      nomme && loc.resultat !== undefined ? { cle: "resultat", libelle: "Résultat net", valeur: kE(loc.resultat), sous: loc.ca_annee ? `exercice ${loc.ca_annee}` : undefined } : null,
+      nomme && r.tauxEffort !== undefined ? { cle: "effort", libelle: "Taux d'effort", valeur: `${nb(r.tauxEffort, 1)} %`, sous: "loyer ÷ chiffre d'affaires" } : null,
+    ]);
+    if (tuiles.length) locOut = { tuiles };
   }
 
   return {

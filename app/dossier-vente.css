@@ -580,18 +580,41 @@ body:has(.dv.nu) .fadd, body:has(.dv.nu) .fchip { display: none; }
 .dc-rep > div.or { background: var(--dv-or); color: #fff; }
 
 /* Les échéances du bail : une frise aux dates proportionnelles. */
-.dc-frise { position: relative; height: 26mm; margin: 7mm 10mm 2mm; }
-.dc-frise .seg { position: absolute; top: 0; height: 13mm; display: flex; flex-direction: column; justify-content: center; padding: 0 4mm; font-size: 9pt; overflow: hidden; white-space: nowrap; }
-.dc-frise .seg { background: #4c4d57; border-radius: 1.5mm 0 0 1.5mm; }
-.dc-frise .seg.or { background: var(--dv-or); color: #fff; border-radius: 0 1.5mm 1.5mm 0; }
-.dc-frise .seg:only-of-type { border-radius: 1.5mm; }
-.dc-frise .seg b { font-size: 11pt; }
-.dc-frise i { position: absolute; top: 13mm; width: .4mm; height: 3mm; background: var(--dv-gris); }
-.dc-frise i em { position: absolute; top: 3.4mm; left: 0; transform: translateX(-50%); font-style: normal; font-size: 8.5pt; color: var(--dv-gris); }
-.dc-frise u { position: absolute; top: -2mm; width: .7mm; height: 17mm; background: var(--dv-vert); }
-.dc-frise u em { position: absolute; top: -5mm; left: 0; transform: translateX(-50%); font-style: normal; font-size: 8.5pt; color: var(--dv-vert); white-space: nowrap; font-weight: 700; }
-.dc-frise s { position: absolute; top: 13mm; width: 0; height: 9mm; border-left: .6mm dashed #e8913a; }
-.dc-frise s em { position: absolute; top: 9.4mm; right: 1mm; font-style: normal; font-size: 8.5pt; color: #e8913a; white-space: nowrap; font-weight: 700; }
+/* La frise du bail (MAV, 16/12) : sur le modèle de la frise des mandats — une
+   ligne par bail, barre en pilule qui porte la durée, fin à droite ; or et
+   gris seulement. */
+.dc-fb { position: relative; margin: 6mm 8mm 0; }
+.dc-fb-l { display: flex; align-items: center; gap: 3mm; margin-bottom: 2.6mm; }
+.dc-fb-n { width: 30mm; flex: none; text-align: right; font-size: 7.5pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dv-gris); }
+.dc-fb-e { width: 20mm; flex: none; font-size: 9.5pt; font-weight: 700; }
+.dc-fb-t { flex: 1; position: relative; height: 7mm; background: #3d3e47; border-radius: 999px; }
+.dc-fb-t i { position: absolute; top: 0; height: 7mm; border-radius: 999px; background: #5a5b66; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.dc-fb-t i.or { background: var(--dv-or); }
+.dc-fb-t i em { font-style: normal; font-size: 8.5pt; font-weight: 700; letter-spacing: .04em; color: #fff; white-space: nowrap; }
+.dc-fb-t.nu { background: transparent; height: 7mm; border-radius: 0; }
+.dc-fb-l.tri .dc-fb-t.nu::before { content: ""; position: absolute; left: 0; right: 0; top: 1.6mm; height: .35mm; background: #4a4b55; }
+.dc-fb-l.tri b { position: absolute; top: .3mm; width: 3mm; height: 3mm; border-radius: 50%; background: #8d8e98; transform: translateX(-50%); }
+.dc-fb-l.tri b.proch { background: var(--dv-or); box-shadow: 0 0 0 .9mm rgba(185, 155, 99, .35); }
+.dc-fb-l.tri b em { position: absolute; top: 3.8mm; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 7.5pt; font-weight: 600; color: var(--dv-gris); white-space: nowrap; }
+.dc-fb-l.tri b.proch em { color: var(--dv-or-clair); font-weight: 700; }
+.dc-fb-l.axe { margin-top: 1mm; }
+.dc-fb-l.axe .dc-fb-t.nu { height: 6mm; border-top: .3mm solid #4a4b55; }
+.dc-fb-l.axe s { position: absolute; top: 0; width: .3mm; height: 1.6mm; background: #6c6d77; }
+.dc-fb-l.axe s em { position: absolute; top: 2mm; left: 0; transform: translateX(-50%); font-style: normal; font-size: 7.5pt; color: var(--dv-gris); text-decoration: none; }
+.dc-fb > u { position: absolute; top: -1mm; bottom: 8mm; width: .3mm; background: rgba(255, 255, 255, .75); z-index: 2; text-decoration: none; }
+.dc-fb > u em { position: absolute; top: -4mm; left: 0; transform: translateX(-50%); font-style: normal; font-size: 7pt; color: var(--dv-gris); white-space: nowrap; }
+.dc-fb-note { margin: 1mm 0 0 33mm; font-size: 8.5pt; color: var(--dv-gris); }
+.dc-fb-note b { color: var(--dv-texte); }
+/* L'essentiel en listes (MAV, 16/12) : des lignes libellé | valeur, comme l'état financier. */
+.dc-ess { margin: 0 8mm; }
+.dc-ess .dv-tab, .dc-ess .dv-h { margin-left: 0 !important; margin-right: 0 !important; width: 100% !important; }
+.dc-ess .dv-h { margin-top: 4mm; margin-bottom: 2mm; }
+.dc-duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5mm; align-items: start; }
+.dc-duo > div { min-width: 0; }
+.dc-liste td { padding: 1.9mm 3mm !important; font-size: 10pt !important; }
+.dc-liste td.r { font-weight: 700; }
+.dc-liste td.r i { font-weight: 500; color: var(--dv-gris); }
+.dc-liste tbody tr:nth-child(2n) td { background: #40414a !important; }
 
 /* L'état locatif d'un local : une seule ligne d'en-tête (MAV, 14/12). */
 /* Retour #679 (MAV, 15/12) : « lignes trop hautes ». Une seule ligne par cellule,

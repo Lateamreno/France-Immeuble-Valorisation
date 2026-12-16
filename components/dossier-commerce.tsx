@@ -236,6 +236,31 @@ export function PageSecteur({ d, pied }: { d: DossierVente; pied: string }) {
   );
 }
 
+/* Le détail des surfaces (lots ou niveaux) : page « Le local » et page « L'essentiel ». */
+function TableSurfaces({ c }: { c: C }) {
+  const avecLot = c.lots.some((l) => l.numero);
+  const avecTant = c.lots.some((l) => l.tantiemes) || !!c.totalLots?.tantiemes;
+  return (
+    <table className="dv-tab fin dc-lots">
+      <thead><tr>{avecLot && <th>Lot</th>}<th className="c">Niveau</th><th>Utilisation</th><th className="c">Surface</th><th className="c">Pondération</th><th className="c">Pondérée</th>{avecTant && <th className="r">Tantièmes</th>}</tr></thead>
+      <tbody>
+        {c.lots.map((l, i) => (
+          <tr key={i}>
+            {avecLot && <td>{l.numero}</td>}<td className="c">{l.niveau}</td><td>{l.utilisation}</td>
+            <td className="c">{l.surface !== undefined ? `${m2(l.surface)} m²` : ""}</td>
+            <td className="c">{l.coef !== undefined ? `${l.coef} %` : ""}</td>
+            <td className="c">{l.ponderee !== undefined ? `${m2(l.ponderee)} m²` : ""}</td>
+            {avecTant && <td className="r">{l.tantiemes ?? ""}</td>}
+          </tr>
+        ))}
+      </tbody>
+      {c.totalLots && c.lots.length > 1 && (
+        <tfoot><tr>{avecLot && <td />}<td /><td className="tot">Total</td><td className="c">{m2(c.totalLots.surface)} m²</td><td className="c">{c.totalLots.coef !== undefined ? `${c.totalLots.coef} %` : ""}</td><td className="c">{c.totalLots.ponderee !== undefined ? `${m2(c.totalLots.ponderee)} m²` : ""}</td>{avecTant && <td className="r">{c.totalLots.tantiemes ?? ""}</td>}</tr></tfoot>
+      )}
+    </table>
+  );
+}
+
 /* ------------------------------------------------------------ Le local */
 export function PageLocal({ d, pied }: { d: DossierVente; pied: string }) {
   const c = d.commerce!;
@@ -269,23 +294,7 @@ export function PageLocal({ d, pied }: { d: DossierVente; pied: string }) {
         return (
         <>
           <h2 className="dv-h"><Ic d={I.cle} /> {avecLot ? "Le détail des lots" : "Le détail des surfaces"}</h2>
-          <table className="dv-tab fin dc-lots">
-            <thead><tr>{avecLot && <th>Lot</th>}<th className="c">Niveau</th><th>Utilisation</th><th className="c">Surface</th><th className="c">Pondération</th><th className="c">Pondérée</th>{avecTant && <th className="r">Tantièmes</th>}</tr></thead>
-            <tbody>
-              {c.lots.map((l, i) => (
-                <tr key={i}>
-                  {avecLot && <td>{l.numero}</td>}<td className="c">{l.niveau}</td><td>{l.utilisation}</td>
-                  <td className="c">{l.surface !== undefined ? `${m2(l.surface)} m²` : ""}</td>
-                  <td className="c">{l.coef !== undefined ? `${l.coef} %` : ""}</td>
-                  <td className="c">{l.ponderee !== undefined ? `${m2(l.ponderee)} m²` : ""}</td>
-                  {avecTant && <td className="r">{l.tantiemes ?? ""}</td>}
-                </tr>
-              ))}
-            </tbody>
-            {c.totalLots && c.lots.length > 1 && (
-              <tfoot><tr>{avecLot && <td />}<td /><td className="tot">Total</td><td className="c">{m2(c.totalLots.surface)} m²</td><td className="c">{c.totalLots.coef !== undefined ? `${c.totalLots.coef} %` : ""}</td><td className="c">{c.totalLots.ponderee !== undefined ? `${m2(c.totalLots.ponderee)} m²` : ""}</td>{avecTant && <td className="r">{c.totalLots.tantiemes ?? ""}</td>}</tr></tfoot>
-            )}
-          </table>
+          <TableSurfaces c={c} />
           {c.repartition.length > 1 && (
             <div className="dc-rep">
               {c.repartition.map((r, i) => (
@@ -306,42 +315,86 @@ export function PageLocal({ d, pied }: { d: DossierVente; pied: string }) {
   );
 }
 
-/* --------------------------------------------- État locatif et bail */
-export function PageEtatBail({ c, pied }: { c: C; pied: string }) {
-  const b = c.bail!;
-  const f = b.frise;
-  const pc = (x: number) => `${x * 100}%`;
+/* ------------------------------------ La frise du bail (MAV, 16/12) */
+/* Sur le modèle de la frise des mandats : une ligne par bail (libellé à
+   gauche, barre en pilule qui porte la durée, fin du bail à droite), puis les
+   échéances triennales du bail en cours. Or et gris seulement — « vert et
+   orange c'est bizarre dans le dossier ». */
+function FriseBail({ f }: { f: NonNullable<NonNullable<C["bail"]>["frise"]> }) {
+  const pc = (x: number) => `${(x * 100).toFixed(2)}%`;
+  return (
+    <div className="dc-fb">
+      {/* Aujourd'hui : un trait fin à travers toutes les lignes (la piste va de
+          33 mm du bord gauche à 23 mm du bord droit). */}
+      {f.aujourdHui !== undefined && <u style={{ left: `calc(33mm + (100% - 56mm) * ${f.aujourdHui.toFixed(4)})` }}><em>aujourd&apos;hui</em></u>}
+      {f.segments.map((s) => (
+        <div key={s.libelle + s.du} className="dc-fb-l">
+          <span className="dc-fb-n">{s.libelle}</span>
+          <div className="dc-fb-t">
+            <i className={s.or ? "or" : undefined} style={{ left: pc(s.de), width: pc(Math.max(0.04, s.a - s.de)) }}><em>{s.duree}</em></i>
+          </div>
+          <span className="dc-fb-e">{s.au}</span>
+        </div>
+      ))}
+      {f.triennales.length > 0 && (
+        <div className="dc-fb-l tri">
+          <span className="dc-fb-n">Échéances triennales</span>
+          <div className="dc-fb-t nu">
+            {f.triennales.map((t) => (
+              <b key={t.date} className={t.prochaine ? "proch" : undefined} style={{ left: pc(t.x) }}><em>{t.date}</em></b>
+            ))}
+          </div>
+          <span className="dc-fb-e">{f.triennales.find((t) => t.prochaine)?.date ?? ""}</span>
+        </div>
+      )}
+      <div className="dc-fb-l axe">
+        <span className="dc-fb-n" />
+        <div className="dc-fb-t nu">
+          {f.reperes.map((r) => <s key={r.annee} style={{ left: pc(r.x) }}><em>{r.annee}</em></s>)}
+        </div>
+        <span className="dc-fb-e" />
+      </div>
+      {f.conge && (
+        <p className="dc-fb-note">
+          {f.conge && <>Congé possible, pour le locataire, jusqu&apos;au <b>{f.conge.date}</b> (six mois avant l&apos;échéance).</>}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/* La ligne de l'état locatif : un seul tableau, sur une ligne. */
+function TableEtatLocatif({ b }: { b: NonNullable<C["bail"]> }) {
   const col = [
     ["Surface", b.ligne.surface], ["Bail", b.ligne.bail], ["Signé le", b.ligne.signe], ["DG", b.ligne.dg],
     ["Paiement", b.ligne.paiement], ["Échéance", b.ligne.echeance], ["Loyer annuel", b.ligne.loyerAnnuel],
   ].filter(([, v]) => v) as [string, string][];
   return (
-    <Page titre="État locatif et bail" picto={I.cle} pied={pied} compact enfants={<>
+    <table className="dv-tab fin dc-el">
+      <thead><tr>{col.map(([k]) => <th key={k} className={k === "Loyer annuel" ? "r" : "c"}>{k}</th>)}</tr></thead>
+      <tbody><tr>{col.map(([k, v]) => (
+        <td key={k} className={k === "Loyer annuel" ? "r or" : "c"}>
+          {v}{(k === "Échéance" || k === "Loyer annuel") && <small>HT HC</small>}
+        </td>
+      ))}</tr></tbody>
+    </table>
+  );
+}
+
+/* --------------------------------------- Le bail et le locataire (16/12) */
+export function PageEtatBail({ c, pied }: { c: C; pied: string }) {
+  const b = c.bail!;
+  return (
+    <Page titre="Le bail et le locataire" picto={I.cle} pied={pied} compact enfants={<>
       <Cases t={b.tuiles} cls="haut" />
-      {f && (
+      {b.frise && (
         <>
           <h2 className="dv-h"><Ic d={I.cal} /> Les échéances du bail</h2>
-          <div className="dc-frise">
-            {f.segments.map((s) => (
-              <div key={s.libelle} className={`seg${s.or ? " or" : ""}`} style={{ left: pc(s.de), width: pc(s.a - s.de) }}>
-                <b>{s.libelle}</b><span>{s.du} → {s.au}</span>
-              </div>
-            ))}
-            {f.reperes.map((r) => <i key={r.annee} style={{ left: pc(r.x) }}><em>{r.annee}</em></i>)}
-            {f.aujourdHui !== undefined && <u style={{ left: pc(f.aujourdHui) }}><em>aujourd&apos;hui</em></u>}
-            {f.conge && <s style={{ left: pc(f.conge.x) }}><em>congé possible jusqu&apos;au {f.conge.date}</em></s>}
-          </div>
+          <FriseBail f={b.frise} />
         </>
       )}
       <h2 className="dv-h"><Ic d={I.boutique} /> L&apos;état locatif</h2>
-      <table className="dv-tab fin dc-el">
-        <thead><tr>{col.map(([k]) => <th key={k} className={k === "Loyer annuel" ? "r" : "c"}>{k}</th>)}</tr></thead>
-        <tbody><tr>{col.map(([k, v]) => (
-          <td key={k} className={k === "Loyer annuel" ? "r or" : "c"}>
-            {v}{(k === "Échéance" || k === "Loyer annuel") && <small>HT HC</small>}
-          </td>
-        ))}</tr></tbody>
-      </table>
+      <TableEtatLocatif b={b} />
       {b.charges.length > 0 && (
         <>
           <h2 className="dv-h"><Ic d={I.billet} /> Répartition des charges</h2>
@@ -362,38 +415,60 @@ export function PageEtatBail({ c, pied }: { c: C; pied: string }) {
           <Cases t={b.clauses} />
         </>
       )}
+      {c.locataire && (
+        <>
+          <h2 className="dv-h"><Ic d={I.perso} /> Le locataire</h2>
+          <Cases t={c.locataire.tuiles} />
+          <p className="dv-note dc-src">Registre national des entreprises (INSEE, INPI) et comptes déposés au greffe.</p>
+        </>
+      )}
     </>} />
   );
 }
 
-/* --------------------------------------------------------- Le locataire */
-export function PageLocataire({ c, pied }: { c: C; pied: string }) {
-  const l = c.locataire!;
+/* --------------------- L'essentiel : la même chose, en listes (MAV, 16/12) */
+/* « Dans une liste on lit et basta » : une page de synthèse, comme l'état
+   financier — des lignes libellé | valeur, de petits pictos dans les titres
+   seulement. Elle précède les pages détaillées (le local, le bail). */
+type Ligne = [string, string, string?];
+function Liste({ l }: { l: Ligne[] }) {
+  if (!l.length) return null;
   return (
-    <Page titre="Le locataire" picto={I.perso} pied={pied} enfants={<>
-      {(l.photo || l.lignes.length > 0) && (
-        <div className={`dc-id${l.photo ? "" : " sans"}`}>
-          {l.photo && <img src={l.photo} alt="" />}
-          <div className="dc-id-t">
-            {l.lignes.map((x) => (
-              <div key={x.cle} className="dc-ligne"><Ic d={pictoDe(x.cle)} cls="dv-ic" /><span>{x.libelle}</span><b>{x.valeur}</b></div>
-            ))}
-          </div>
+    <table className="dv-tab cond dc-liste">
+      <tbody>{l.map(([k, v, sous], i) => (
+        <tr key={k + i}><td>{k}</td><td className="r">{v}{sous && <i> · {sous}</i>}</td></tr>
+      ))}</tbody>
+    </table>
+  );
+}
+const lignesDe = (t: Tuile[]): Ligne[] => t.map((x) => [x.libelle, String(x.valeur ?? ""), x.sous]);
+
+export function PageEssentiel({ c, pied }: { c: C; pied: string }) {
+  const local: Ligne[] = [
+    ...c.recap.map(([k, v]) => [k, v] as Ligne),
+    /* Un atout sans valeur propre (« Extraction ») se lit « oui ». */
+    ...c.atouts.map((a) => [a.libelle, a.valeur && a.valeur !== a.libelle ? a.valeur : "oui"] as Ligne),
+  ];
+  const bail: Ligne[] = c.bail ? [
+    ...lignesDe(c.bail.tuiles),
+    /* La destination est déjà dans la liste du local. */
+    ...lignesDe(c.bail.clauses.filter((x) => x.cle !== "destination")),
+    ...c.bail.charges.map((x) => [x.libelle, `à la charge du ${x.qui.toLowerCase()}`] as Ligne),
+  ] : [];
+  return (
+    <Page titre="L'essentiel" picto={I.doc} pied={pied} compact enfants={<>
+      <div className="dc-ess">
+        <div className="dc-duo">
+          <div><h2 className="dv-h"><Ic d={I.boutique} /> Le local</h2><Liste l={local} /></div>
+          <div><h2 className="dv-h"><Ic d={I.cal} /> Le bail</h2><Liste l={bail} /></div>
         </div>
-      )}
-      {l.exploitant.length > 0 && (
-        <>
-          <h2 className="dv-h"><Ic d={I.boutique} /> L&apos;exploitant</h2>
-          <Cases t={l.exploitant} />
-        </>
-      )}
-      {l.chiffres.length > 0 && (
-        <>
-          <h2 className="dv-h"><Ic d={I.courbe} /> Les chiffres</h2>
-          <Cases t={l.chiffres} />
-          <p className="dv-note dc-src">Registre national des entreprises et comptes déposés au greffe.</p>
-        </>
-      )}
+        {c.bail && (<><h2 className="dv-h"><Ic d={I.cle} /> L&apos;état locatif</h2><TableEtatLocatif b={c.bail} /></>)}
+        {c.lots.length > 1 && (<><h2 className="dv-h"><Ic d={I.plans} /> Le détail des surfaces</h2><TableSurfaces c={c} /></>)}
+        <div className="dc-duo">
+          <div>{c.copro.length > 0 && <><h2 className="dv-h"><Ic d={I.brique} /> La copropriété</h2><Liste l={lignesDe(c.copro)} /></>}</div>
+          <div>{c.locataire && <><h2 className="dv-h"><Ic d={I.perso} /> Le locataire</h2><Liste l={lignesDe(c.locataire.tuiles)} /></>}</div>
+        </div>
+      </div>
     </>} />
   );
 }
