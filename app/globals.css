@@ -1658,6 +1658,7 @@ body:has(.ltools.v2) .salve-pastille, body:has(.savebar) .salve-pastille { botto
 .ville-card { border: 1px solid var(--line-lt); border-radius: 5px; background: #fff; }
 .ville-h { text-align: center; padding: 13px; font-family: var(--font-title); font-size: 19px; font-weight: 700; color: var(--slate); border-bottom: 1px solid var(--line-lt); }
 .ville-g { display: grid; grid-template-columns: repeat(4, 1fr); }
+.ville-g.deux { grid-template-columns: repeat(2, 1fr); }
 .ville-c { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 8px 20px; }
 .ville-c + .ville-c { border-left: 1px solid var(--line-lt); }
 .ville-c .t { font-family: var(--font-title); font-size: 14px; font-weight: 700; color: var(--slate); margin-top: 6px; }
