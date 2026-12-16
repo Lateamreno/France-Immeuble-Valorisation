@@ -52,6 +52,8 @@ export function euros(n: number): string {
   return `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} €`;
 }
 export const pourcent = (n: number) => `${n.toFixed(1).replace(".", ",").replace(/,0$/, "")} %`;
+/** « 2,0 % » : une décimale toujours, pour les trois rendements alignés (MAV, 16/12). */
+export const pourcent1 = (n: number) => `${n.toFixed(1).replace(".", ",")} %`;
 
 const DEPARTEMENTS: Record<string, string> = {
   "75": "Paris", "77": "Seine-et-Marne", "78": "Yvelines", "91": "Essonne",
@@ -59,6 +61,41 @@ const DEPARTEMENTS: Record<string, string> = {
 };
 
 const ANNEXES = new Set(["cave", "parking", "parking_ext", "parking_ss", "box", "box_ss"]);
+
+/** Le nom commun d'une annexe, pour « en relouant … et le box ». */
+const annexeNom = (t: string) => (t === "cave" ? "cave" : t.startsWith("box") ? "box" : "parking");
+const ARTICLE: Record<string, string> = { cave: "la cave", box: "le box", parking: "le parking" };
+const PLURIEL: Record<string, string> = { cave: "caves", box: "box", parking: "parkings" };
+
+/**
+ * Ce que le rendement potentiel suppose, entre parenthèses (MAV, 16/12) :
+ * « en relouant les 5 lots vides et le box, et en comptant 160 000 € de
+ * travaux dans le prix ». Rien quand tout est loué et sans travaux. Le loyer
+ * de marché des lots déjà loués n'est pas nommé : l'écart a souvent une autre
+ * raison (MAV).
+ */
+export function commentPotentiel(ch: Pick<ChiffresAnnonce, "videsReloues" | "travaux">): string {
+  const v = ch.videsReloues;
+  const morceaux: string[] = [];
+  if (v.lots === 1) morceaux.push("le lot vide");
+  else if (v.lots > 1) morceaux.push(`les ${v.lots} lots vides`);
+  for (const [k, n] of Object.entries(v.annexes)) morceaux.push(n === 1 ? ARTICLE[k] : `les ${n} ${PLURIEL[k]}`);
+  const relouer = morceaux.length
+    ? `en relouant ${morceaux.length > 1 ? `${morceaux.slice(0, -1).join(", ")} et ${morceaux[morceaux.length - 1]}` : morceaux[0]}`
+    : "";
+  const travaux = ch.travaux ? `en comptant ${euros(ch.travaux)} de travaux dans le prix` : "";
+  if (relouer && travaux) return `${relouer}, et ${travaux}`;
+  return relouer || travaux;
+}
+
+/** « 18 162 € par an (récupérable) », « (dont 8 000 € récupérables) », « (non récupérable) ». */
+export function ligneTaxeFonciere(tf: number, recup = 0): string {
+  const qui = recup >= tf ? "récupérable" : recup > 0 ? `dont ${euros(recup)} récupérables` : "non récupérable";
+  return `${euros(tf)} par an (${qui})`;
+}
+
+const troisEnLigne = (r: TroisRendements) =>
+  `${pourcent1(r.brut)} brut · ${pourcent1(r.net)} net · ${pourcent1(r.acteEnMain)} net acte en main`;
 
 const TYPE_LOT: Record<string, string> = {
   habitation_t1: "Studio", habitation_t2: "T2", habitation_t3: "T3", habitation_t4: "T4",
@@ -83,13 +120,28 @@ export type ChiffresAnnonce = {
   /** Loyers potentiels ÷ (prix + travaux), en %. */
   rendementPotentiel?: number;
   taxeFonciere?: number;
+  /** Part de la taxe foncière refacturée aux locataires (0 si rien n'est saisi). */
+  taxeFonciereRecup?: number;
+  /** Charges hors taxe foncière, part non récupérable. */
   charges?: number;
+  /** Ce que le propriétaire garde à sa charge : taxe foncière non récupérable + autres charges non récupérables. */
+  chargesNonRecup: number;
+  /** Brut, net de charges non récupérables, net acte en main (7,5 % de frais) — les formules du dossier (lib/bo/rendements.ts). */
+  rendementsActuels?: TroisRendements;
+  rendementsPotentiels?: TroisRendements;
+  /** Lots d'usage vides, et annexes vides qui ont un loyer potentiel : ce que le potentiel reloue. */
+  videsReloues: { lots: number; annexes: Record<string, number> };
   travaux?: number;
   /** La meilleure et la pire lettre des lots renseignés. */
   dpe?: { meilleur: string; pire: string };
 };
 
 const arrondi1 = (v: number) => Math.round(v * 10) / 10;
+
+export type TroisRendements = { brut: number; net: number; acteEnMain: number };
+
+/** Frais d'acquisition du « acte en main » : 7,5 %, comme le dossier et l'estimation. */
+const FRAIS_ACTE = 1.075;
 
 export function chiffresAnnonce(c: ChargeUtile): ChiffresAnnonce {
   const usage = c.lots.filter((l) => !ANNEXES.has(l.type_lot));
@@ -102,6 +154,25 @@ export function chiffresAnnonce(c: ChargeUtile): ChiffresAnnonce {
   /* Hors de 1 à 40 %, c'est une saisie fausse (loyer annuel dans la case du
      mois, prix oublié) : mieux vaut ne rien afficher qu'un chiffre absurde. */
   const plausible = (r: number | undefined) => (r !== undefined && r >= 1 && r <= 40 ? r : undefined);
+  const tf = N(c.charges.taxe_fonciere_eur);
+  const tfRecup = Math.min(N(c.charges.taxe_fonciere_recuperable_eur) ?? 0, tf ?? 0);
+  const chargesNonRecup = Math.max(0, (tf ?? 0) - tfRecup) + (N(c.charges.charges_expl_eur) ?? 0);
+  /* Trois rendements, ou aucun : un brut hors des clous (saisie fausse) emporte les deux autres. */
+  const trois = (loyers: number, base: number): TroisRendements | undefined => {
+    if (!(base > 0) || !(loyers > 0) || plausible(arrondi1((loyers / base) * 100)) === undefined) return undefined;
+    return {
+      brut: arrondi1((loyers / base) * 100),
+      net: arrondi1(((loyers - chargesNonRecup) / base) * 100),
+      acteEnMain: arrondi1(((loyers - chargesNonRecup) / (base * FRAIS_ACTE)) * 100),
+    };
+  };
+  const annexesVides: Record<string, number> = {};
+  for (const l of c.lots) {
+    if (ANNEXES.has(l.type_lot) && l.statut !== "occupe" && (l.loyer_marche_estime ?? 0) > 0) {
+      const k = annexeNom(l.type_lot);
+      annexesVides[k] = (annexesVides[k] ?? 0) + 1;
+    }
+  }
   return {
     prix,
     lots: usage.length,
@@ -112,8 +183,16 @@ export function chiffresAnnonce(c: ChargeUtile): ChiffresAnnonce {
     loyersPotentielsAn: Math.round(loyersPot),
     rendement: plausible(prix && loyersAn > 0 ? arrondi1((loyersAn / prix) * 100) : undefined),
     rendementPotentiel: plausible(prix && loyersPot > 0 ? arrondi1((loyersPot / (prix + (travaux ?? 0))) * 100) : undefined),
-    taxeFonciere: N(c.charges.taxe_fonciere_eur),
+    taxeFonciere: tf,
+    taxeFonciereRecup: tf ? tfRecup : undefined,
     charges: N(c.charges.charges_expl_eur),
+    chargesNonRecup,
+    rendementsActuels: prix ? trois(loyersAn, prix) : undefined,
+    rendementsPotentiels: prix ? trois(loyersPot, prix + (travaux ?? 0)) : undefined,
+    videsReloues: {
+      lots: usage.filter((l) => l.statut !== "occupe" && (l.loyer_marche_estime ?? l.loyer_mensuel_hc ?? 0) > 0).length,
+      annexes: annexesVides,
+    },
     travaux,
     dpe: lettres.length ? { meilleur: lettres[0], pire: lettres[lettres.length - 1] } : undefined,
   };
@@ -281,13 +360,21 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
   ].join(""));
 
   /* 2. Les chiffres, d'un coup d'œil. */
+  /* MAV, 16/12 (texte validé) : prix HAI, loyers actuels et si loué à 100 %,
+     travaux, puis les rendements actuel et potentiel au même format — brut,
+     net, net acte en main —, le potentiel expliqué entre parenthèses ; la
+     taxe foncière dit ce qui est récupérable. */
+  const comment = commentPotentiel(ch);
   const cles = [
-    ch.prix ? `Prix : ${euros(ch.prix)}` : undefined,
-    ch.loyersAn > 0 ? `Loyers en place : ${euros(ch.loyersAn)} par an, hors charges` : undefined,
-    ch.rendementPotentiel !== undefined
-      ? `Rendement potentiel : ${pourcent(ch.rendementPotentiel)} (${euros(ch.loyersPotentielsAn)} par an au loyer de marché${ch.travaux ? ", travaux compris" : ""})`
+    ch.prix ? `Prix : ${euros(ch.prix)} HAI` : undefined,
+    ch.loyersAn > 0 ? `Loyers actuels : ${euros(ch.loyersAn)} HC/an` : undefined,
+    ch.loyersPotentielsAn > 0 && ch.loyersPotentielsAn !== ch.loyersAn ? `Loyers si loué à 100 % : ${euros(ch.loyersPotentielsAn)} HC/an` : undefined,
+    ch.travaux ? `Travaux à prévoir : ${euros(ch.travaux)}` : undefined,
+    ch.rendementsActuels ? `Rendement actuel : ${troisEnLigne(ch.rendementsActuels)}` : undefined,
+    ch.rendementsPotentiels
+      ? `Rendement potentiel : ${troisEnLigne(ch.rendementsPotentiels)}${comment ? ` (${comment})` : ""}`
       : undefined,
-    ch.taxeFonciere ? `Taxe foncière : ${euros(ch.taxeFonciere)} par an` : undefined,
+    ch.taxeFonciere ? `Taxe foncière : ${ligneTaxeFonciere(ch.taxeFonciere, ch.taxeFonciereRecup)}` : undefined,
     ch.charges ? `Charges non récupérables : ${euros(ch.charges)} par an` : undefined,
     N(c.bien.annee_construction) ? `Construction : ${N(c.bien.annee_construction)}` : undefined,
     !o.enCopropriete ? "Immeuble entier, hors copropriété : ni syndic, ni charges de copropriété" : undefined,
@@ -307,8 +394,9 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
   /* Le budget seul : le détail poste par poste est une raison d'appeler, et
      sept lignes de devis noient l'état locatif. */
   const tr = S(c.travaux.travaux_a_prevoir);
-  if (ch.travaux) P.push(`TRAVAUX À PRÉVOIR\nBudget estimé : ${euros(ch.travaux)}. Le détail poste par poste est dans le dossier.`);
-  else if (tr) P.push(`TRAVAUX À PRÉVOIR\n${tr}`);
+  /* Le montant est désormais dans L'essentiel (MAV, 16/12) : le paragraphe
+     ne reste que pour des travaux décrits sans montant. */
+  if (!ch.travaux && tr) P.push(`TRAVAUX À PRÉVOIR\n${tr}`);
 
   /* 5. Pour qui, et les mots que tapent les acheteurs. */
   P.push(
