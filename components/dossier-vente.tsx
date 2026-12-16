@@ -11,7 +11,7 @@ import { PICTOS_DEST } from "@/components/pictos-destination";
 import { group } from "@/lib/format";
 import { MENTIONS } from "@/lib/bo/textes-cible";
 import { PhotoDossier } from "@/components/photo-dossier";
-import { BlocCopro, CarteQuartier, CouvertureCommerce, PageEssentiel, PageEtatBail, PageLocal, PageSecteur, RevenusCharges, RueCommerce } from "@/components/dossier-commerce";
+import { BlocCopro, CarteEmplacementVue, CouvertureCommerce, pictoPoint, PageEssentiel, PageEtatBail, PageLocal, PageSecteur, RevenusCharges, RueCommerce } from "@/components/dossier-commerce";
 
 const fr1 = (x?: number) => (x === undefined ? "n.c." : x.toFixed(1).replace(".", ","));
 const eur = (x?: number) => (x === undefined ? "n.c." : `${group(x)} €`);
@@ -81,10 +81,20 @@ export const Ic = ({ d, cls = "dv-ic" }: { d: React.ReactNode; cls?: string }) =
 /** Le picto de destination d'une ligne de lot : le jeu partagé du BO (#444). */
 const IC_DEST: Record<string, React.ReactNode> = PICTOS_DEST;
 
-/** Le picto de chaque point d'intérêt de la page Emplacement. */
-const IC_POI: Record<string, React.ReactNode> = {
-  gare: I.train, bus: I.bus, route: I.voiture, school: I.ecole, com: I.boutique, autre: I.drapeau,
-};
+/** Le picto de chaque repère « À pied » : celui de la carte (MAV, 16/12). */
+function piccoPoi(cle: string, nom: string, sorte?: "metro" | "train" | "tram"): React.ReactNode {
+  if (cle === "gare") return pictoPoint(sorte ?? "metro");
+  if (cle === "bus") return pictoPoint("bus");
+  if (cle === "com") return pictoPoint("supermarche");
+  if (cle === "school") return pictoPoint(/coll[eè]ge|lyc[ée]e/i.test(nom) ? "ecole_sec" : "ecole_prim");
+  return <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#6b6c76" stroke="#fff" strokeWidth="1.8" /><path d="M9 7v10M9 7.5h6.5l-1.6 2.4 1.6 2.4H9" fill="#fff" stroke="#fff" strokeWidth="1.2" strokeLinejoin="round" /></svg>;
+}
+function libellePoi(cle: string, label: string, sorte?: "metro" | "train" | "tram"): string {
+  if (cle === "gare") return sorte === "train" ? "Gare" : sorte === "tram" ? "Tramway" : sorte === "metro" ? "Métro" : "Métro, gare";
+  if (cle === "com") return "Supermarché";
+  if (cle === "school") return "École";
+  return label;
+}
 
 /**
  * Une page A4 du dossier : tranche dorée titrée, pied de page.
@@ -272,33 +282,26 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
             direct, et de nulle part ailleurs. */}
         {/* Google refuse les cartes : la raison se lit à l'écran de l'agent ;
             le PDF remis au client, lui, n'imprime pas un message technique. */}
-        {/* Local commercial au quartier relevé : une seule carte, ses points
-            d'intérêt posés sur un fond Google épuré (lot 2, MAV, 14/12). */}
-        {d.commerce?.quartier && d.cartes?.commerce ? (
-          <CarteQuartier fond={d.cartes.commerce} points={d.commerce.quartier.points} legende={d.commerce.quartier.legende} />
+        {/* MAV, 16/12 (maquettes A1 et I2) : une seule carte, cadrée sur
+            300 m, fond Google épuré et nos points ; l'encart de la France pour
+            un immeuble ; l'adresse sous la carte ; plus d'axes routiers. */}
+        {d.emplacement && d.cartes ? (
+          <CarteEmplacementVue fond={d.cartes.quartier} carte={d.emplacement.carte} local={!!d.commerce}
+            france={d.commerce ? undefined : { fond: d.cartes.region, ...d.emplacement.france }} />
         ) : !(d.cartesErreur && nu) && (
-        <div className={`dv-carte${d.cartes ? " duo" : ""}`}>
-          {d.cartes ? (
-            <>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={d.cartes.region} alt="" />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={d.cartes.quartier} alt="" />
-            </>
-          ) : (
+          <div className="dv-carte">
             <span className="dv-vide">{d.cartesErreur ?? "Adresse non géocodée : la carte apparaîtra dès que la géolocalisation sera renseignée."}</span>
-          )}
-        </div>
+          </div>
         )}
-        <div className="dv-adr-bar"><Ic d={I.pin} /> {d.adresse}</div>
+        <div className="dv-adr-bar"><span className="lbl">Adresse :</span> {d.adresse}</div>
 
+        <h2 className="dv-h dv-h-pied">{d.commerce ? "À pied du local" : "À pied de l'immeuble"}</h2>
         <table className="dv-poi">
           <tbody>
-            {/* Une boutique : métro, bus, axes, locomotive (MAV, 11/12). */}
-            {d.poi.filter((p) => !d.commerce || ["gare", "bus", "route", "com"].includes(p.cle)).map((p) => (
+            {d.poi.filter((p) => (d.commerce ? ["gare", "bus", "com"] : ["gare", "bus", "school", "com", "autre"]).includes(p.cle) && (p.cle !== "autre" || p.nom)).map((p) => (
               <tr key={p.cle}>
-                <td className="ic"><Ic d={IC_POI[p.cle] ?? I.drapeau} /></td>
-                <td className="l">{d.commerce && p.cle === "gare" ? "Métro, gare" : d.commerce && p.cle === "com" ? "Locomotive" : p.label}</td>
+                <td className="ic"><span className="dv-poi-pic">{piccoPoi(p.cle, p.nom, p.sorte)}</span></td>
+                <td className="l">{libellePoi(p.cle, p.label, p.sorte)}</td>
                 <td className="n">{nc(p.nom)}</td>
                 <td className="t">{p.minutes !== undefined ? `${p.minutes} min ${p.moyen}` : "n.c."}</td>
               </tr>
@@ -306,20 +309,20 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
           </tbody>
         </table>
 
-        {d.commerce?.rue.length ? <RueCommerce c={d.commerce} /> : (
+        {d.commerce ? (d.commerce.rue.length ? <RueCommerce c={d.commerce} /> : null) : (
         <div className="dv-ville">
           {/* Retour #409 : le titre dit ce que c'est, pas seulement le nom. */}
           <div className="dv-ville-t">Les principales données sur {d.ville}</div>
           <div className="dv-ville-g">
             <Stat picto={I.gens} label="Habitants" source="INSEE"
               valeur={d.ville_stats.habitants !== undefined ? group(d.ville_stats.habitants) : "n.c."} />
-            <Stat picto={I.billet} label="Revenus médian" source="INSEE"
+            <Stat picto={I.billet} label="Revenu médian" source="INSEE"
               valeur={d.ville_stats.revenus !== undefined ? String(Math.round(d.ville_stats.revenus / 1000)) : "n.c."}
               unite="k€/habitant/an" />
+            <Stat picto={I.pin} label="Zone tendue" source="Service Public"
+              valeur={d.ville_stats.zoneTendue === undefined ? "n.c." : d.ville_stats.zoneTendue ? "Oui" : "Non"} />
             <Stat picto={I.thermo} label="Tension locative" source="LOCservice"
               valeur={nc(d.ville_stats.tension)} />
-            <Stat picto={I.graphique} label={d.ville_stats.prixLibelle} source={d.ville_stats.prixSource}
-              valeur={d.ville_stats.prix !== undefined ? group(d.ville_stats.prix) : "n.c."} unite="€/m²" />
           </div>
         </div>
         )}

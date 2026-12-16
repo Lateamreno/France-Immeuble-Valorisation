@@ -1839,6 +1839,51 @@ copropriété dont l'état locatif a un commerce.
   signalés **sans bloquer** (MAV : « on peut sauter en copropriété »). Pour un
   immeuble entier, la règle des retours #204, #238, #313 tient.
 
+**La page Emplacement du dossier refaite (MAV, 16/12, maquettes A1 pour le
+local, I2 pour l'immeuble ; artifact « Emplacement et annonces »).**
+- **Une seule carte**, cadrée sur 300 m de haut, fond Google épuré
+  (`fondEmplacement`) où le dossier pose ses points ; le bien est centré sur la
+  partie **visible**, au-dessus de la légende posée dans la carte
+  (`cadreEmplacement`, `BANDEAU_LEGENDE`, `lib/bo/quartier.ts`). Calcul pur :
+  `carteEmplacement` (`lib/bo/carte-emplacement.ts`, testé) ; dessin :
+  `CarteEmplacementVue` (`components/dossier-commerce.tsx`).
+- **En gros, toujours, quelle que soit la distance** : métros, gares, trams,
+  arrêts de bus (un par nom), parkings, supermarchés et hypermarchés, et les
+  supérettes d'**enseigne** (liste fixe dans le code, `enseigneSupermarche` :
+  Carrefour, Franprix, Monoprix, G20, U…, ou la marque OpenStreetMap — pas
+  d'IA). Les autres épiceries en petit point. Plus de plafond par nature.
+- **Couleurs** : restaurants et cafés orange ; supermarchés **rose** avec le
+  caddie, épiceries rose ; boulangeries, boucheries, primeurs violet ;
+  boutiques et coiffeurs bleu ; **pharmacies vert** (croix blanche) ; banques
+  turquoise ; poste jaune ; écoles en ronds par niveau (É primaire et
+  maternelle, C collège et lycée, U supérieur). Métro rond blanc M bleu, bus
+  dessiné sur rond anthracite, parking rond bleu P.
+- **Local** : cercle pointillé de 150 m, légende **chiffrée à 150 m** (banques
+  comprises). **Immeuble** : ni cercle, ni comptes, ni distances, ni banques ;
+  les écoles ; en haut à gauche un **encart de la France** (zoom 5, centré sur
+  la France, pion du bien, sans cadre — `encartFrance`). Les **deux cartes
+  d'avant** (région + quartier) **disparaissent** (MAV : « on va pouvoir
+  supprimer celle qui montre l'immeuble dans ses deux cartes »).
+- Sous la carte : « **Adresse :** … » sans picto, puis « À pied du local /
+  de l'immeuble » : les repères de l'onglet avec le picto de la carte (gare :
+  métro, RER ou tram selon le nom, le relevé, sinon Paris = métro —
+  `sorteDeGare`). **Plus d'axes routiers** (ni imprimés, ni demandés, ni dans
+  l'onglet) ; « Autres » seulement s'il est saisi. Puis « Le local dans sa
+  rue » (local) ou « La ville » : habitants, revenu médian, **zone tendue**,
+  tension locative (le prix au m² du secteur n'y est plus).
+- **Le relevé du quartier vaut aussi pour les immeubles** (onglet Emplacement ›
+  Adresse, `BlocQuartier local={false}` : sans « Le secteur » ni comptes à
+  150 m). Il est gardé au même endroit (`emp_commerce.quartier`) ; il relève
+  désormais à 450 m les commerces et la restauration, à 500 m les écoles
+  (`requeteQuartier`). Les petits points ne gardent pas leur nom. **Un relevé
+  fait avant le 16/12 n'a ni boutiques, ni commerces de bouche, ni écoles :
+  le refaire.** Sans relevé, la carte montre le fond et le bien seuls.
+- La page « Le secteur » reprend le même fond (`cartes.quartier`), le local
+  placé au même endroit (`secteur.bien`).
+- **Pas essayé avec Google depuis la session de Claude** (pas de clé, Overpass
+  bloqué) : vérifié avec un fond OpenStreetMap et un relevé reconstitué, posés
+  par un correctif local jamais commité.
+
 ---
 
 ## 8. Garde-fous (invariants — ne jamais contourner)

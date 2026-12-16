@@ -7,6 +7,7 @@ import type { DossierVente } from "@/lib/bo/dossier-vente";
 import type { DossierCommerce, PointPlace, Tuile } from "@/lib/bo/dossier-commerce";
 import { LIBELLE_SORTE, type SortePoint } from "@/lib/bo/quartier";
 import type { CaseCopro } from "@/lib/bo/dossier-copro";
+import { RAYON_COMPTE, type CarteEmplacement } from "@/lib/bo/carte-emplacement";
 import { I, Ic, Page } from "@/components/dossier-vente";
 import { group } from "@/lib/format";
 
@@ -144,66 +145,110 @@ export function RueCommerce({ c }: { c: C }) {
 }
 
 /* ----------------------------------------------- Carte des points d'intérêt */
-/* MAV, 14/12 : « métro tu mets rond blanc et M bleu comme le vrai logo de
-   métro. Parking tu mets fond bleu lettre blanche. Pharmacies et tout tu mets
-   en rose pour bien différencier. » Le secteur : restaurants orange, cafés
-   bleus, bars violets, restauration rapide verte. */
-const BLEU = "#1c3f94", ROSE = "#e0457b";
-const Lettre = ({ fond, bord, encre, txt, taille = 12, carre = false }: { fond: string; bord?: string; encre: string; txt: string; taille?: number; carre?: boolean }) => (
+/* MAV, 14/12 puis 16/12 (maquette A1) : métro rond blanc M bleu, bus dessiné,
+   parking rond bleu P, supermarchés en gros avec le caddie (rose), et le reste
+   du commerce en petits points de couleur ; pharmacies en vert. Les repères
+   (transports, parkings, supermarchés) en gros quelle que soit la distance. */
+const BLEU = "#1c3f94";
+export const COULEUR_POINT: Record<string, string> = {
+  resto: "#ee7d14", supermarche: "#e0457b", epicerie: "#e0457b", bouche: "#7b3fbf", boutique: "#2f6fd6",
+  pharmacie: "#2e9e4f", banque: "#0e8f99", poste: "#f2b705", ecole_prim: "#c0392b", ecole_sec: "#34495e", ecole_sup: "#111111",
+};
+export const COULEUR_SECTEUR: Record<string, string> = { restaurant: "#f08a24", cafe: "#2f7fd8", bar: "#8e44ad", rapide: "#2ea84f" };
+const Lettre = ({ fond, bord, encre, txt, taille = 12 }: { fond: string; bord?: string; encre: string; txt: string; taille?: number }) => (
   <svg viewBox="0 0 24 24">
-    {carre ? <rect x="1.5" y="1.5" width="21" height="21" rx="4" fill={fond} stroke={bord ?? "#fff"} strokeWidth="1.4" />
-      : <circle cx="12" cy="12" r="10.5" fill={fond} stroke={bord ?? "#fff"} strokeWidth="1.6" />}
+    <circle cx="12" cy="12" r="10.5" fill={fond} stroke={bord ?? "#fff"} strokeWidth="1.8" />
     <text x="12" y="12" dy=".36em" textAnchor="middle" fontSize={taille} fontWeight="800" fill={encre} fontFamily="Arial, Helvetica, sans-serif">{txt}</text>
   </svg>
 );
-const Rond = ({ fond, children }: { fond: string; children: React.ReactNode }) => (
-  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill={fond} stroke="#fff" strokeWidth="1.6" />
-    <g fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{children}</g></svg>
+const Point = ({ fond, children }: { fond: string; children?: React.ReactNode }) => (
+  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill={fond} stroke="#fff" strokeWidth="2.6" />{children}</svg>
 );
-const Point = ({ fond }: { fond: string }) => (
-  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill={fond} stroke="#fff" strokeWidth="2.4" /></svg>
-);
-export const COULEUR_SECTEUR: Record<string, string> = { restaurant: "#f08a24", cafe: "#2f7fd8", bar: "#8e44ad", rapide: "#2ea84f" };
+const CADDIE = <g fill="none" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M6.2 8h1.9l1.9 6.6h5.6l1.5-4.7h-8" /><circle cx="10.6" cy="16.8" r=".9" fill="#fff" /><circle cx="15" cy="16.8" r=".9" fill="#fff" /></g>;
+const BUS = <g><rect x="7.2" y="6.4" width="9.6" height="9.6" rx="2" fill="#fff" /><rect x="8.6" y="8" width="6.8" height="3.2" rx=".5" fill="#2f3038" /><circle cx="9.6" cy="13.6" r=".9" fill="#2f3038" /><circle cx="14.4" cy="13.6" r=".9" fill="#2f3038" /><rect x="8" y="16" width="2" height="1.8" rx=".4" fill="#fff" /><rect x="14" y="16" width="2" height="1.8" rx=".4" fill="#fff" /></g>;
 const PICTO_POINT: Record<SortePoint, React.ReactNode> = {
   metro: <Lettre fond="#fff" bord={BLEU} encre={BLEU} txt="M" taille={14} />,
   train: <Lettre fond="#fff" bord={BLEU} encre={BLEU} txt="RER" taille={7.5} />,
   tram: <Lettre fond="#fff" bord={BLEU} encre={BLEU} txt="T" taille={14} />,
-  bus: <Lettre fond="#7b3fa0" encre="#fff" txt="BUS" taille={7} />,
-  parking: <Lettre fond="#1f5bb8" encre="#fff" txt="P" taille={15} carre />,
-  supermarche: <Lettre fond="#2e8b57" encre="#fff" txt="S" taille={13} />,
-  pharmacie: <Rond fond={ROSE}><path d="M12 7v10M7 12h10" strokeWidth="3" /></Rond>,
-  banque: <Lettre fond={ROSE} encre="#fff" txt="€" taille={13} />,
-  poste: <Rond fond={ROSE}><rect x="6.5" y="8" width="11" height="8" rx="1" /><path d="M6.8 8.5l5.2 4 5.2-4" /></Rond>,
-  restaurant: <Point fond={COULEUR_SECTEUR.restaurant} />,
-  cafe: <Point fond={COULEUR_SECTEUR.cafe} />,
-  bar: <Point fond={COULEUR_SECTEUR.bar} />,
-  rapide: <Point fond={COULEUR_SECTEUR.rapide} />,
+  bus: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#2f3038" stroke="#fff" strokeWidth="1.8" />{BUS}</svg>,
+  parking: <Lettre fond="#1f5bb8" encre="#fff" txt="P" taille={14} />,
+  supermarche: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill={COULEUR_POINT.supermarche} stroke="#fff" strokeWidth="1.8" />{CADDIE}</svg>,
+  pharmacie: <Point fond={COULEUR_POINT.pharmacie}><path d="M12 7.6v8.8M7.6 12h8.8" stroke="#fff" strokeWidth="2.6" /></Point>,
+  banque: <Point fond={COULEUR_POINT.banque}><text x="12" y="12" dy=".36em" textAnchor="middle" fontSize="11" fontWeight="800" fill="#fff" fontFamily="Arial, Helvetica, sans-serif">€</text></Point>,
+  poste: <Point fond={COULEUR_POINT.poste}><path d="M7.8 9h8.4v6.2H7.8zM7.8 9.3l4.2 3.2 4.2-3.2" fill="none" stroke="#5a4200" strokeWidth="1.3" /></Point>,
+  restaurant: <Point fond={COULEUR_POINT.resto} />,
+  cafe: <Point fond={COULEUR_POINT.resto} />,
+  bar: <Point fond={COULEUR_POINT.resto} />,
+  rapide: <Point fond={COULEUR_POINT.resto} />,
+  epicerie: <Point fond={COULEUR_POINT.epicerie} />,
+  bouche: <Point fond={COULEUR_POINT.bouche} />,
+  boutique: <Point fond={COULEUR_POINT.boutique} />,
+  ecole_prim: <Lettre fond={COULEUR_POINT.ecole_prim} encre="#fff" txt="É" taille={12} />,
+  ecole_sec: <Lettre fond={COULEUR_POINT.ecole_sec} encre="#fff" txt="C" taille={12} />,
+  ecole_sup: <Lettre fond={COULEUR_POINT.ecole_sup} encre="#fff" txt="U" taille={12} />,
 };
-const LocalPin = () => (
-  <svg viewBox="0 0 24 32"><path d="M12 31s10-11.2 10-18.5A10 10 0 0 0 2 12.5C2 19.8 12 31 12 31z" fill="#c9a96a" stroke="#fff" strokeWidth="1.6" />
-    <circle cx="12" cy="12.5" r="4" fill="#fff" /></svg>
+/** Le picto d'une sorte de point, pour la liste « À pied » et le BO. */
+export const pictoPoint = (t: SortePoint) => PICTO_POINT[t];
+/** Le picto d'un groupe de la légende. */
+const PICTO_GROUPE: Record<string, React.ReactNode> = {
+  resto: PICTO_POINT.restaurant, supermarche: PICTO_POINT.supermarche, epicerie: PICTO_POINT.epicerie, bouche: PICTO_POINT.bouche,
+  boutique: PICTO_POINT.boutique, pharmacie: PICTO_POINT.pharmacie, banque: PICTO_POINT.banque, poste: PICTO_POINT.poste,
+  ecole_prim: PICTO_POINT.ecole_prim, ecole_sec: PICTO_POINT.ecole_sec, ecole_sup: PICTO_POINT.ecole_sup,
+};
+const PETITS = new Set<SortePoint>(["restaurant", "cafe", "bar", "rapide", "epicerie", "bouche", "boutique", "pharmacie", "banque", "poste"]);
+/** Le pion du bien, celui des maquettes : anthracite, point or. */
+export const PionBien = () => (
+  <svg viewBox="0 0 44 54"><path d="M22 52 L4 22 A20 20 0 1 1 40 22 Z" fill="#2f3038" stroke="#fff" strokeWidth="3.5" /><circle cx="22" cy="18" r="7.5" fill="#b99b63" /></svg>
 );
 
-/** Le fond Google épuré et, posés dessus, le local et les points d'intérêt. */
-export function CarteQuartier({ fond, points, legende, petit = false }: {
-  fond: string; points: PointPlace[]; legende: SortePoint[]; petit?: boolean;
+/** La carte de la page Emplacement (A1 / I2) : fond Google épuré, points, légende dans la carte, encart de la France pour un immeuble. */
+export function CarteEmplacementVue({ fond, carte, local, france }: {
+  fond: string; carte: CarteEmplacement; local: boolean; france?: { fond: string; x: number; y: number };
 }) {
   return (
-    <>
-      <div className="dc-carte">
-        <img src={fond} alt="" />
-        {points.map((p, i) => (
-          <span key={i} className={`dc-poi${p.t in COULEUR_SECTEUR ? " pt" : ""}${petit ? " petit" : ""}`} style={{ left: `${p.x}%`, top: `${p.y}%` }} title={p.nom}>
-            {PICTO_POINT[p.t]}
-          </span>
-        ))}
-        <span className="dc-local" style={{ left: "50%", top: "50%" }}><LocalPin /></span>
-      </div>
-      <div className="dc-leg">
-        <span><i className="pin"><LocalPin /></i>Le local</span>
-        {legende.map((s) => <span key={s}><i>{PICTO_POINT[s]}</i>{LIBELLE_SORTE[s]}</span>)}
-      </div>
-    </>
+    <div className="dc-carte dc-emp">
+      <img src={fond} alt="" />
+      {carte.cercle && (
+        <span className="dc-cercle" style={{ left: `${carte.bien.x}%`, top: `${carte.bien.y}%`, width: `${carte.cercle.rx * 2}%`, height: `${carte.cercle.ry * 2}%` }}>
+          <i>{RAYON_COMPTE} m</i>
+        </span>
+      )}
+      {carte.points.map((p, i) => (
+        <span key={i} className={`dc-poi${PETITS.has(p.t) ? " pt" : p.t.startsWith("ecole") ? " ec" : ""}`} style={{ left: `${p.x}%`, top: `${p.y}%` }} title={p.nom}>
+          {PICTO_POINT[p.t]}
+        </span>
+      ))}
+      <span className="dc-local" style={{ left: `${carte.bien.x}%`, top: `${carte.bien.y}%` }}><PionBien /></span>
+      {france && (
+        <span className="dc-france">
+          <img src={france.fond} alt="" />
+          <span className="dc-local mini" style={{ left: `${france.x}%`, top: `${france.y}%` }}><PionBien /></span>
+        </span>
+      )}
+      {carte.legende.length > 0 && (
+        <div className="dc-leg-in">
+          {carte.legende.map((l) => (
+            <span key={l.cle}><i>{PICTO_GROUPE[l.cle]}</i>{l.n !== undefined && <b>{l.n}</b>}{l.libelle}</span>
+          ))}
+          {local && <span className="tot">à moins de 150 m</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** La carte du secteur : le même fond, la restauration à 300 m en quatre couleurs. */
+export function CarteQuartier({ fond, points, bien }: { fond: string; points: PointPlace[]; bien: { x: number; y: number } }) {
+  return (
+    <div className="dc-carte dc-emp">
+      <img src={fond} alt="" />
+      {points.map((p, i) => (
+        <span key={i} className="dc-poi pt" style={{ left: `${p.x}%`, top: `${p.y}%` }} title={p.nom}>
+          <Point fond={COULEUR_SECTEUR[p.t] ?? "#888"} />
+        </span>
+      ))}
+      <span className="dc-local" style={{ left: `${bien.x}%`, top: `${bien.y}%` }}><PionBien /></span>
+    </div>
   );
 }
 
@@ -211,11 +256,11 @@ export function CarteQuartier({ fond, points, legende, petit = false }: {
 export function PageSecteur({ d, pied }: { d: DossierVente; pied: string }) {
   const c = d.commerce!;
   const s = c.secteur!;
-  const fond = d.cartes?.commerce;
+  const fond = d.cartes?.quartier;
   return (
     <Page titre="Le secteur" picto={IC.cuisine} pied={pied} compact enfants={<>
       <h2 className="dv-h"><Ic d={IC.cuisine} /> La restauration à moins de 300 m</h2>
-      {fond ? <CarteQuartier fond={fond} points={s.points} legende={[]} petit /> : null}
+      {fond ? <CarteQuartier fond={fond} points={s.points} bien={s.bien} /> : null}
       <div className="dc-g dc-sect" style={{ gridTemplateColumns: `repeat(${s.comptes.length}, minmax(0, 1fr))` }}>
         {s.comptes.map((x) => (
           <div key={x.t} className="dc-t">

@@ -14,7 +14,16 @@ test("La nature d'un point OpenStreetMap", () => {
   assert.equal(sorteDe({ shop: "supermarket" }), "supermarche");
   assert.equal(sorteDe({ amenity: "fast_food" }), "rapide");
   assert.equal(sorteDe({ amenity: "bicycle_rental" }), undefined); // pas de Vélib
-  assert.match(requeteQuartier(L, G), /around:150,48.891457,2.334964\)\[shop\]/);
+  assert.match(requeteQuartier(L, G), /around:450,48.891457,2.334964\)\[shop\]/);
+  // MAV, 16/12 : supérette d'enseigne en gros, épicerie en petit ; écoles par niveau
+  assert.equal(sorteDe({ shop: "convenience", name: "Franprix" }), "supermarche");
+  assert.equal(sorteDe({ shop: "convenience", brand: "Carrefour City" }), "supermarche");
+  assert.equal(sorteDe({ shop: "convenience", name: "Alimentation générale" }), "epicerie");
+  assert.equal(sorteDe({ shop: "bakery" }), "bouche");
+  assert.equal(sorteDe({ shop: "hairdresser" }), "boutique");
+  assert.equal(sorteDe({ amenity: "school", name: "Collège Antoine Coysevox" }), "ecole_sec");
+  assert.equal(sorteDe({ amenity: "school", "school:FR": "maternelle" }), "ecole_prim");
+  assert.equal(sorteDe({ amenity: "university" }), "ecole_sup");
 });
 
 test("Commerces et enseignes à 150 m, stations dédoublonnées", () => {
@@ -31,7 +40,8 @@ test("Commerces et enseignes à 150 m, stations dédoublonnées", () => {
   assert.equal(r.commerces150, 4);
   assert.deepEqual(r.enseignes150, ["Domino's", "Monceau Fleurs"]);
   assert.equal(r.points.filter((p) => p.t === "metro").length, 1);
-  assert.equal(r.points[0].t, "restaurant"); // les plus proches d'abord
+  assert.ok(r.points.every((p, i) => i === 0 || r.points[i - 1].d <= p.d)); // les plus proches d'abord
+  assert.equal(r.points.find((p) => p.t === "bouche")?.nom, undefined); // les petits points sans nom
   assert.deepEqual(releveDe(JSON.parse(JSON.stringify(r))), r);
 });
 

@@ -29,6 +29,7 @@ import { lienMaps } from "@/lib/bo/maps";
 import { aUnCommerce, enCopropriete, type EmplacementCommerce } from "@/lib/bo/lot-copro";
 import { updateLotCopro } from "@/lib/bo/actions";
 import { CLES_EMPLACEMENT_LOCAL, EmplacementDuLocal, emplacementLocalDe, type EmplacementLocal } from "@/components/lot-copro";
+import { BlocQuartier } from "@/components/quartier-commerce";
 
 /* Retour #388 — la liste propose « en bus », que lib/bo/itineraire.ts ne
    connaît pas (il retomberait sur la marche). Pour Google, un bus est un
@@ -172,7 +173,9 @@ function AdresseTab({ b }: { b: BienData }) {
   const local = enCopropriete(im) && aUnCommerce(b.lots);
   const [ec, setEc] = useMemoireServie<EmplacementLocal>(`${cleMem}local`, emplacementLocalDe(im));
   const majEc = <K extends keyof EmplacementCommerce>(k: K, v: EmplacementCommerce[K]) => setEc((p) => ({ ...p, [k]: v }));
-  const poisVus = local ? POIS.filter(([k]) => k !== "school" && k !== "autre") : POIS;
+  /* MAV, 16/12 : plus d'axes routiers, pour personne ; ni école ni « autre » d'office pour un local. */
+  const poisVus = POIS.filter(([k]) => k !== "route" && (!local || (k !== "school" && k !== "autre")));
+  const gaucheVue = POIS_GAUCHE.filter((k) => k !== "route");
   const droiteVue = local ? POIS_DROITE.filter((k) => k !== "school" && k !== "autre") : POIS_DROITE;
 
   // Enrichissement automatique (retours #14 et #15).
@@ -344,7 +347,7 @@ function AdresseTab({ b }: { b: BienData }) {
   /* Ce qui est en base au chargement : la barre d'enregistrement n'apparaît
      que si l'écran s'en écarte (retours #79 et #83). */
   const enBase = useRef<string>("");
-  const courant = JSON.stringify({ poi, pts, pop, rev, zt, tension, ...(local ? { ec } : null) });
+  const courant = JSON.stringify({ poi, pts, pop, rev, zt, tension, ec });
   if (!enBase.current) enBase.current = courant;
   const modifie = courant !== enBase.current;
 
@@ -354,7 +357,7 @@ function AdresseTab({ b }: { b: BienData }) {
   const annuler = () => {
     const v = JSON.parse(enBase.current) as EtatSecteur;
     setPoi(v.poi); setPts(v.pts); setTension(v.tension);
-    if (local && v.ec) setEc(v.ec);
+    if (v.ec) setEc(v.ec);
     if (!verrou.pop) setPop(v.pop);
     if (!verrou.rev) setRev(v.rev);
     if (!verrou.zt) setZt(v.zt);
@@ -382,7 +385,7 @@ function AdresseTab({ b }: { b: BienData }) {
       enBase.current = courant;
       setTensionProposee(false);
       await updateEmplacement(immeubleId, patch as EmplacementPatch);
-      if (local) {
+      if (JSON.stringify(ec) !== JSON.stringify(emplacementLocalDe(im))) {
         /* Seulement les clés de cet écran : les atouts (onglet « Le local »)
            ne bougent pas. Une valeur vidée s'efface (null). */
         await updateLotCopro(immeubleId, {
@@ -527,7 +530,7 @@ function AdresseTab({ b }: { b: BienData }) {
       {/* Retour #386 : deux colonnes, dans l'ordre du BO. Les points ajoutés
           (#387) se rangent à la suite, en alternant gauche et droite. */}
       <div className="poi-grid">
-        {[POIS_GAUCHE, droiteVue].map((colonne, c) => (
+        {[gaucheVue, droiteVue].map((colonne, c) => (
           <div className="poi-col" key={c}>
             {colonne.map((k) => {
               const label = POIS.find(([cle]) => cle === k)![1];
@@ -574,7 +577,10 @@ function AdresseTab({ b }: { b: BienData }) {
         <button type="button" className="fadd" onClick={ajouterPoint}>+ Ajouter un point d&apos;intérêt</button>
       </div>
 
-      {local && <EmplacementDuLocal b={b} e={ec} maj={majEc} />}
+      {local ? <EmplacementDuLocal b={b} e={ec} maj={majEc} /> : (
+        /* MAV, 16/12 : la carte du quartier vaut aussi pour les immeubles (maquette I2). */
+        <div className="lc"><BlocQuartier b={b} e={ec} maj={majEc} local={false} /></div>
+      )}
 
       <div className="emp-sect">
         <h3>Ville</h3>
@@ -677,7 +683,7 @@ function AdresseTab({ b }: { b: BienData }) {
           base: JSON.parse(enBase.current) as EtatSecteur,
           restaurer: (v) => {
             setPoi(v.poi); setPts(v.pts); setTension(v.tension);
-            if (local && v.ec) setEc(v.ec);
+            if (v.ec) setEc(v.ec);
             if (!verrou.pop) setPop(v.pop);
             if (!verrou.rev) setRev(v.rev);
             if (!verrou.zt) setZt(v.zt);

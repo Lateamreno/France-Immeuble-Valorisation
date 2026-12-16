@@ -37,7 +37,9 @@ import { blocCopro } from "./dossier-copro";
 /** Lignes de tableau que le bloc « La copropriété » prend sur la page État financier. */
 const PLACE_BLOC_COPRO = 3;
 import { emplacementCommerceDe } from "./lot-copro";
-import { releveDe, CADRE_QUARTIER } from "./quartier";
+import { releveDe } from "./quartier";
+import { carteEmplacement, carteSansReleve, encartFrance, fondEmplacement, type CarteEmplacement } from "./carte-emplacement";
+import { placer } from "./quartier";
 import { mandatEnVigueur } from "@/lib/diffusion";
 
 /* Retours #461 et #465 : les destinations PRINCIPALES font la nature du bien ;
@@ -94,6 +96,19 @@ const POI = [
 ] as const;
 
 export type DossierVente = ReturnType<typeof construireDossierVente>;
+
+const simple = (x: string) => x.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+/** La nature du repère « gare » de l'onglet Emplacement : son nom, sinon le relevé du quartier, sinon Paris = métro. */
+export function sorteDeGare(nom: string, points: { t: string; nom?: string }[], cp: string): "metro" | "train" | "tram" | undefined {
+  if (!nom) return undefined;
+  if (/\bM\s?\d|m[ée]tro/i.test(nom)) return "metro";
+  if (/\bRER\b|\bgare\b|transilien|\bTER\b|sncf/i.test(nom)) return "train";
+  if (/\btram|\bT\s?\d/i.test(nom)) return "tram";
+  const n = simple(nom);
+  const st = points.find((p) => (p.t === "metro" || p.t === "train" || p.t === "tram") && p.nom && (n.includes(simple(p.nom)) || simple(p.nom).includes(n)));
+  if (st) return st.t as "metro" | "train" | "tram";
+  return cp.startsWith("75") ? "metro" : "train";
+}
 
 export function construireDossierVente(
   b: BienData,
@@ -307,21 +322,30 @@ export function construireDossierVente(
       const g = b.adr?.geo as { lat?: number; lng?: number } | undefined;
       const lat = N(g?.lat), lon = N(g?.lng);
       if (lat === undefined || lon === undefined) return null;
-      const m = (z: number, pin: string, w: number, h: number) =>
-        `/api/staticmap?lat=${lat}&lon=${lon}&z=${z}&w=${w}&h=${h}&pin=${pin}`;
-      /* Un local commercial dont le quartier est relevé : un fond épuré, centré
-         sur le point du relevé, où le dossier pose ses propres pictos (lot 2). */
-      const q = estLocalCommercial(b) ? releveDe(emplacementCommerceDe(im).quartier) : undefined;
-      const commerce = q
-        ? `/api/staticmap?lat=${q.lat}&lon=${q.lon}&z=${CADRE_QUARTIER.z}&w=${CADRE_QUARTIER.w}&h=${CADRE_QUARTIER.h}&pin=0&epure=1`
-        : undefined;
-      return { region: m(5, "petit", 400, 460), quartier: m(15, "1", 560, 460), ...(commerce ? { commerce } : null) };
-    })() as { region: string; quartier: string; commerce?: string } | null,
+      /* MAV, 16/12 (maquettes A1 et I2) : une seule carte, cadrée sur 300 m,
+         fond Google épuré où le dossier pose ses points ; pour un immeuble,
+         l'encart de la France. `region` porte l'encart, `quartier` la carte. */
+      const q = releveDe(emplacementCommerceDe(im).quartier);
+      const carte = q ? carteEmplacement(q, { local: estLocalCommercial(b) }) : carteSansReleve(lat, lon);
+      return { region: encartFrance(lat, lon).fond, quartier: fondEmplacement(carte.cadre) };
+    })() as { region: string; quartier: string } | null,
+    /* La carte de la page Emplacement : points placés, légende, position du bien. */
+    emplacement: (() => {
+      const g = b.adr?.geo as { lat?: number; lng?: number } | undefined;
+      const lat = N(g?.lat), lon = N(g?.lng);
+      if (lat === undefined || lon === undefined) return undefined;
+      const q = releveDe(emplacementCommerceDe(im).quartier);
+      const carte: CarteEmplacement = q ? carteEmplacement(q, { local: estLocalCommercial(b) }) : carteSansReleve(lat, lon);
+      const france = encartFrance(lat, lon);
+      return { carte, france: placer(france.cadre, lat, lon) ?? { x: 50, y: 50 }, releve: !!q };
+    })(),
     /* Posée par la page quand Google a refusé la carte (lib/bo/cartes.ts). */
     cartesErreur: undefined as string | undefined,
     poi: POI.map((p) => ({
       label: p.label,
       cle: p.cle,
+      /* Métro, gare ou tramway : le picto de la carte (MAV, 16/12). */
+      sorte: p.cle === "gare" ? sorteDeGare(S(im[`emp_${p.cle}_name`]), releveDe(emplacementCommerceDe(im).quartier)?.points ?? [], S(im.adresse_zipcode)) : undefined,
       nom: S(im[`emp_${p.cle}_name`]),
       minutes: N(im[`emp_${p.cle}_time`]),
       /* Les six lignes sont toujours là, même vides : le document de
@@ -333,6 +357,7 @@ export function construireDossierVente(
       habitants: N(im.emp_population),
       revenus: N(im.emp_revenus),
       tension: S(im.emp_tension_locative),
+      zoneTendue: typeof im.emp_zone_tendue === "boolean" ? im.emp_zone_tendue : undefined,
       /* #615 : le prix au m² de l'affectation principale, pas toujours des logements. */
       ...(() => {
         const p = prixSecteurPrincipal(lots, b.secteur);
