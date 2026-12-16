@@ -7,6 +7,7 @@ import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { ecrireExclusions, lireExclusions } from "@/lib/bo/exclusions";
 import type { NiveauLot } from "@/lib/bo/ponderation";
 import { lireRegistreCopro, type CoproRegistre } from "@/lib/bo/registre-copro";
+import { lireLocataires, type LocataireTrouve } from "@/lib/bo/recherche-locataire";
 import { after } from "next/server";
 import {
   filtreMots, getAgentFiche, getBien, getEstimation, getPrixSecteur, motsRecherche,
@@ -1536,6 +1537,31 @@ export async function societeDuSiren(
   const societe = e ? lireRegistre(e) : null;
   if (!societe) return { ok: false, erreur: "Aucune société à ce numéro dans le registre." };
   return { ok: true, societe };
+}
+
+/**
+ * Retrouver la société locataire par son nom, son enseigne ou son SIREN
+ * (annuaire des entreprises, ouvert). On cherche d'abord dans le code postal
+ * du bien — l'établissement loué y est —, puis partout si c'est maigre. Rien
+ * n'est enregistré : l'agent choisit, le registre préremplit, il enregistre.
+ */
+export async function chercherLocataire(
+  q: string, bien: { cp?: string; rue?: string },
+): Promise<{ ok: true; trouves: LocataireTrouve[] } | { ok: false; erreur: string }> {
+  const t = (q ?? "").trim();
+  if (t.replace(/\s/g, "").length < 3) return { ok: true, trouves: [] };
+  const base = `https://recherche-entreprises.api.gouv.fr/search?q=${encodeURIComponent(t)}&per_page=10&page=1`;
+  const lire = async (url: string) => {
+    const r = await fetch(url, { cache: "no-store" }).catch(() => null);
+    if (!r?.ok) return null;
+    const d = (await r.json().catch(() => null)) as { results?: unknown[] } | null;
+    return d?.results ?? [];
+  };
+  const cp = (bien.cp ?? "").replace(/\D/g, "");
+  const ici = /^\d{5}$/.test(cp) ? await lire(`${base}&code_postal=${cp}`) : [];
+  const partout = !ici || ici.length < 4 ? await lire(base) : [];
+  if (ici === null && partout === null) return { ok: false, erreur: "Le registre des entreprises ne répond pas. Réessayez dans un instant." };
+  return { ok: true, trouves: lireLocataires([...(ici ?? []), ...(partout ?? [])], { rue: bien.rue }).slice(0, 8) };
 }
 
 /**

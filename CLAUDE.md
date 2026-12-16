@@ -1549,7 +1549,17 @@ base le 11/12. Décisions :
 - **Locataire** : nom, activité (NAF), création, établissements, dernier CA
   publié et son année, effectif (tranche INSEE) depuis le registre ; la
   société se cherche par nom ou SIREN avec propositions, comme les sociétés
-  de la fiche client. BFR : seulement s'il est obtenu (comptes publiés, INPI),
+  de la fiche client. **Codé le 16/12** : page Bail et locataire › « Retrouver
+  la société » — nom, enseigne ou SIREN, propositions au fil de la frappe
+  (`chercherLocataire`, `lib/bo/actions.ts` : annuaire des entreprises, code
+  postal du bien d'abord, puis partout si moins de quatre réponses) ; la
+  lecture et le classement sont purs et testés (`lireLocataires`,
+  `lib/bo/recherche-locataire.ts`) : l'établissement dans la rue du bien en
+  tête (« dans la rue du bien »), les fermés derrière (« fermé »), l'enseigne
+  de l'établissement affichée. Choisir une société préremplit depuis le
+  registre (`societeDuSiren`) et reprend son enseigne si la case est vide ;
+  rien n'est enregistré sans la barre. « Chercher « … » » relance la
+  recherche avec le nom de l'état locatif. BFR : seulement s'il est obtenu (comptes publiés, INPI),
   rien sinon.
 - **Local et rue** : linéaire de vitrine, surface par niveau (saisis) ;
   commerces à moins de 150 m, enseignes nationales, transports (automatiques).
