@@ -11,10 +11,11 @@
  * un investisseur — les clauses du bail, la société qui exploite, les repères.
  */
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { BienData } from "@/lib/bubble/server";
-import { coproprietesAutour, societeDuSiren, updateLotCopro } from "@/lib/bo/actions";
+import { chercherLocataire, coproprietesAutour, societeDuSiren, updateLotCopro } from "@/lib/bo/actions";
+import type { LocataireTrouve } from "@/lib/bo/recherche-locataire";
 import type { CoproRegistre } from "@/lib/bo/registre-copro";
 import {
   QUALITES_EMPLACEMENT, QUI_PAIE, aUnCommerce, bailLocalDe, chargesAnnuelles, coproDe, emplacementCommerceDe,
@@ -223,13 +224,15 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
   });
   const loue = !!el.loyerAnnuel;
 
-  const preremplir = () => startRecherche(async () => {
+  const preremplir = (siren: string, trouve?: LocataireTrouve) => startRecherche(async () => {
     setMessage(null);
-    const rep = await societeDuSiren(loc.siren ?? "");
+    const rep = await societeDuSiren(siren);
     if (!rep.ok) { setMessage({ ton: "ko", texte: rep.erreur }); return; }
     const s = rep.societe;
     setLoc((p) => ({
       ...p, siren: s.siren,
+      /* L'enseigne de l'établissement choisi, seulement si rien n'est saisi. */
+      enseigne: p.enseigne || trouve?.enseigne || p.enseigne,
       societe: s.societe ?? p.societe, creee_le: s.creee_le ?? p.creee_le, dirigeant: s.dirigeant ?? p.dirigeant,
       etablissements: s.etablissements ?? p.etablissements,
       naf: s.naf ?? p.naf, effectif: s.effectif ?? p.effectif,
@@ -376,14 +379,11 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
 
         <div className="lc-bloc">
           <Titre>Le locataire</Titre>
-          <div className="lc-siren">
-            <Champ libelle="SIREN">
-              <input className="min" inputMode="numeric" value={loc.siren ?? ""} onChange={(e) => majLoc("siren", e.target.value)} placeholder="9 chiffres" />
-            </Champ>
-            <button type="button" className="fadd" disabled={recherche || (loc.siren ?? "").replace(/\D/g, "").length !== 9} onClick={preremplir}>
-              {recherche ? "Recherche…" : "Préremplir depuis le SIREN"}
-            </button>
-          </div>
+          <RechercheLocataire
+            siren={loc.siren} occupe={recherche}
+            bien={{ cp: String(b.im.adresse_zipcode ?? ""), rue: String(b.im.adresse_rue ?? "") }}
+            nomEtatLocatif={el.nomLocataire}
+            onChoisir={(t) => preremplir(t.siren, t)} />
           {message && <p className={`lc-msg ${message.ton}`} role="status">{message.texte}</p>}
           {el.nomLocataire && <p className="mhint">À l&apos;état locatif : {el.nomLocataire}.</p>}
           <div className="lc-grille">
@@ -429,6 +429,77 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
 }
 
 /* ------------------------------------------------------- Copropriété --- */
+
+/**
+ * Retrouver la société locataire par son nom, son enseigne ou son SIREN, avec
+ * des propositions au fil de la frappe (comme les sociétés de la fiche
+ * client). L'établissement à l'adresse du bien passe devant ; choisir une
+ * société préremplit depuis le registre, rien n'est enregistré sans la barre.
+ */
+function RechercheLocataire({ siren, occupe, bien, nomEtatLocatif, onChoisir }: {
+  siren?: string; occupe: boolean; bien: { cp: string; rue: string };
+  nomEtatLocatif?: string; onChoisir: (t: LocataireTrouve) => void;
+}) {
+  const [q, setQ] = useState("");
+  const [trouves, setTrouves] = useState<LocataireTrouve[] | null>(null);
+  const [cherche, setCherche] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const demande = useRef(0);
+  useEffect(() => {
+    const t = q.trim();
+    if (t.replace(/\s/g, "").length < 3) return;
+    const n = ++demande.current;
+    const minuteur = setTimeout(async () => {
+      setCherche(true);
+      const rep = await chercherLocataire(t, bien).catch(() => ({ ok: false as const, erreur: "Recherche impossible pour l'instant." }));
+      if (n !== demande.current) return;
+      setCherche(false);
+      if (!rep.ok) { setErreur(rep.erreur); setTrouves(null); return; }
+      setErreur(null);
+      setTrouves(rep.trouves);
+    }, 350);
+    return () => clearTimeout(minuteur);
+  }, [q, bien.cp, bien.rue]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const choisir = (t: LocataireTrouve) => { setTrouves(null); setQ(""); onChoisir(t); };
+  return (
+    <div className="lc-rloc">
+      <div className="lc-siren">
+        <Champ libelle="Retrouver la société" aide="Nom de la société, enseigne ou SIREN. Celles qui ont un établissement dans la rue du bien passent en tête.">
+          <input className="min" value={q} onChange={(e) => {
+            setQ(e.target.value);
+            if (e.target.value.replace(/\s/g, "").length < 3) { setTrouves(null); setErreur(null); }
+          }} placeholder="Ex. Boulangerie Alexine, ou 538 086 984"
+            onKeyDown={(e) => { if (e.key === "Enter" && trouves?.length) { e.preventDefault(); choisir(trouves[0]); } if (e.key === "Escape") setTrouves(null); }} />
+        </Champ>
+        {nomEtatLocatif && !q && (
+          <button type="button" className="fadd" onClick={() => setQ(nomEtatLocatif)}>Chercher « {nomEtatLocatif} »</button>
+        )}
+        {siren && <span className="lc-siren-pris">SIREN retenu : <b>{siren.replace(/(\d{3})(?=\d)/g, "$1 ")}</b></span>}
+      </div>
+      {(cherche || occupe) && <p className="mhint">{occupe ? "Lecture du registre…" : "Recherche…"}</p>}
+      {erreur && <p className="lc-msg ko" role="status">{erreur}</p>}
+      {trouves && !cherche && (trouves.length === 0
+        ? <p className="mhint">Aucune société trouvée. Essayez la raison sociale, l&apos;enseigne ou le SIREN.</p>
+        : (
+          <ul className="lc-rloc-liste" role="listbox">
+            {trouves.map((t) => (
+              <li key={t.siren}>
+                <button type="button" role="option" aria-selected={false} disabled={occupe} onClick={() => choisir(t)} className={t.ouvert ? undefined : "ferme"}>
+                  <b>{t.enseigne ? `${t.enseigne} — ` : ""}{t.nom}</b>
+                  <span>
+                    {t.aLAdresse && <em className="ici">dans la rue du bien</em>}
+                    {!t.ouvert && <em className="clos">fermé</em>}
+                    {[t.adresse, t.naf ? `NAF ${t.naf}` : "", `SIREN ${t.siren.replace(/(\d{3})(?=\d)/g, "$1 ")}`].filter(Boolean).join(" · ")}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ))}
+    </div>
+  );
+}
 
 /** Préremplir depuis le registre national des copropriétés : l'agent choisit
  *  parmi les copropriétés inscrites autour de l'adresse (cadrage du 11/12). */

@@ -10081,6 +10081,19 @@ button.rep-bloc-h { width: 100%; border: 0; background: none; cursor: pointer; t
 .lc-lu dd i { font-style: normal; color: var(--gray-lt); }
 .lc-siren { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
 .lc-siren .chp { flex: 1; min-width: 150px; }
+/* Recherche du locataire par nom (tâche #11, 16/12). */
+.lc-rloc { margin-bottom: 8px; }
+.lc-siren-pris { font-size: 12.5px; color: var(--slate-2); padding-bottom: 8px; }
+.lc-rloc-liste { list-style: none; margin: 6px 0 4px; padding: 0; border: 1px solid var(--line); border-radius: 6px; max-height: 320px; overflow: auto; background: #fff; }
+.lc-rloc-liste li + li { border-top: 1px solid var(--line); }
+.lc-rloc-liste button { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; border: 0; background: none; padding: 8px 12px; cursor: pointer; font: inherit; }
+.lc-rloc-liste button:hover, .lc-rloc-liste button:focus { background: #fbf7f0; outline: 0; }
+.lc-rloc-liste b { font-size: 13.5px; color: var(--slate); }
+.lc-rloc-liste span { font-size: 12px; color: var(--gray-txt); }
+.lc-rloc-liste .ferme b { color: var(--gray-lt); }
+.lc-rloc-liste em { font-style: normal; font-weight: 700; font-size: 11px; border-radius: 3px; padding: 0 5px; margin-right: 6px; }
+.lc-rloc-liste em.ici { background: #e7f4ec; color: #1f7a4d; }
+.lc-rloc-liste em.clos { background: #f4e7e7; color: #a33; }
 .lc-msg { margin: 0; font-size: 13px; padding: 7px 10px; border-radius: 4px; }
 .lc-msg.ok { background: #edf6ee; color: #235c33; }
 .lc-msg.ko { background: #fdf3f0; color: #a5341f; }
