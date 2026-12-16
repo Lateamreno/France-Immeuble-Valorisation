@@ -96,31 +96,20 @@ const estPro = (l: LotAnnonce) => l.type_lot === "commerce" || l.type_lot === "b
 export function typeSeLoger(c: ChargeUtile, enCopropriete: boolean): TypeSeLoger {
   const usage = c.lots.filter((l) => !ANNEXES.has(l.type_lot));
   if (!enCopropriete) {
+    /* MAV, 16/12 : « pour tous les immeubles de bureau ou commerce (Grigny,
+       Argenteuil) la destination qu'on envoie à SeLoger, ce soit immeuble, de
+       telle sorte qu'ils ressortent dans la recherche des acquéreurs ». Un
+       immeuble entier part toujours en HOUSE / APARTMENT_HOUSE — « Bâtiment »
+       et « Immeuble » sont la même chose chez SeLoger (04/12) —, quelle que
+       soit sa destination ; le libellé et le texte disent ce qu'il contient.
+       Avant : OFFICE / OFFICE_BUILDING (bureaux) et OFFICE /
+       LIVING_AND_COMMERCIAL_BUILDING (surtout commercial). */
     const hab = usage.some(estHabitation);
     const pro = usage.some(estPro);
-    if (pro && !hab && usage.every((l) => l.type_lot === "bureau"))
-      return { estateType: "OFFICE", estateSubType: { office: "OFFICE_BUILDING" }, libelle: "Immeuble de bureaux" };
-    /* Réponse de SeLoger (04/12) : l'immeuble mixte se range en OFFICE /
-       LIVING_AND_COMMERCIAL_BUILDING (et non HOUSE / LIVING_AND_COMMERCIAL) ;
-       HOUSE / APARTMENT_HOUSE et OFFICE / OFFICE_BUILDING sont confirmés.
-       « Bâtiment » et « Immeuble » sont la même chose chez eux.
-       MAV, 04/12 : un acheteur d'immeuble d'habitation accepte un commerce en
-       rez-de-chaussée. Un immeuble surtout d'habitation (la moitié de la
-       surface au moins, à défaut des lots) reste donc un immeuble
-       d'habitation ; le texte dit le commerce. */
-    const surfaceDe = (ls: LotAnnonce[]) => ls.reduce((s, l) => s + (l.surface_carrez ?? l.surface_m2 ?? 0), 0);
-    const sHab = surfaceDe(usage.filter(estHabitation));
-    const sTout = surfaceDe(usage);
-    const surtoutHabitation = hab && (sTout > 0 ? sHab * 2 >= sTout : usage.filter(estHabitation).length * 2 >= usage.length);
-    if (pro && surtoutHabitation)
-      return { estateType: "HOUSE", estateSubType: { house: "APARTMENT_HOUSE" }, libelle: "Immeuble d'habitation (avec local commercial)" };
-    if (pro)
-      return {
-        estateType: "OFFICE",
-        estateSubType: { office: "LIVING_AND_COMMERCIAL_BUILDING" },
-        libelle: "Immeuble mixte (habitation et commerce)",
-      };
-    return { estateType: "HOUSE", estateSubType: { house: "APARTMENT_HOUSE" }, libelle: "Immeuble d'habitation" };
+    const libelle = !pro ? "Immeuble d'habitation"
+      : !hab ? (usage.every((l) => l.type_lot === "bureau") ? "Immeuble (bureaux)" : "Immeuble (bureaux et commerces)")
+      : "Immeuble mixte (habitation et commerce)";
+    return { estateType: "HOUSE", estateSubType: { house: "APARTMENT_HOUSE" }, libelle };
   }
   const premier = usage[0] ?? c.lots[0];
   const t = premier?.type_lot ?? "";

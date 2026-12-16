@@ -53,9 +53,9 @@ test("un immeuble mixte : conforme au schéma de SeLoger, rien ne manque", () =>
   // surtout d'habitation (112 m² sur 192), avec une boutique : immeuble d'habitation (MAV, 04/12)
   assert.equal(d.estateType, "HOUSE");
   assert.deepEqual(d.estateSubType, { house: "APARTMENT_HOUSE" });
-  // surtout commercial : OFFICE / LIVING_AND_COMMERCIAL_BUILDING, la valeur donnée par SeLoger le 04/12
+  // surtout commercial : un immeuble aussi, pour ressortir dans la recherche des acquéreurs (MAV, 16/12)
   const pro = charge({ lots: [...charge().lots, { designation: "Lot 7 — Local", type_lot: "commerce", etage: 0, surface_m2: 120, statut: "libre" }] });
-  assert.deepEqual(typeSeLoger(pro, false).estateSubType, { office: "LIVING_AND_COMMERCIAL_BUILDING" });
+  assert.deepEqual(typeSeLoger(pro, false).estateSubType, { house: "APARTMENT_HOUSE" });
   assert.equal(d.distributionType, "BUY");
   assert.equal(d.prices.buy.price.amount, 1_200_000);
   assert.deepEqual(d.prices.buy.rentalIncome, { amount: 48_000, priceTimeUnit: "YEAR" });
@@ -177,7 +177,8 @@ test("les types : immeuble d'habitation, de bureaux, studio, parking", () => {
   assert.deepEqual(typeSeLoger(hab, false).estateSubType, { house: "APARTMENT_HOUSE" });
   assert.equal(typeSeLoger(hab, false).aConfirmer, undefined); // confirmé par SeLoger le 04/12
   const bureaux = charge({ lots: [{ designation: "A", type_lot: "bureau", statut: "libre" }, { designation: "B", type_lot: "bureau", statut: "libre" }] });
-  assert.deepEqual(typeSeLoger(bureaux, false).estateSubType, { office: "OFFICE_BUILDING" });
+  assert.deepEqual(typeSeLoger(bureaux, false).estateSubType, { house: "APARTMENT_HOUSE" });
+  assert.equal(typeSeLoger(bureaux, false).libelle, "Immeuble (bureaux)");
   assert.equal(typeSeLoger(seul("habitation_t1"), true).estateSubType?.apartment, "STUDIO");
   assert.equal(typeSeLoger(seul("habitation_t3"), true).estateType, "APARTMENT");
   assert.equal(typeSeLoger(seul("box"), true).estateSubType?.parking, "GARAGE");
@@ -224,4 +225,17 @@ test("honoraires charge acquéreur : le montant exact part, et le pourcentage re
   }
   assert.match(f.feeNote.fr, /1 450 000 €/);
   assert.equal(verifier(a.corps).conforme, true);
+});
+
+test("immeuble de bureaux : un immeuble, envoyé sur SeLoger et conforme (MAV, 16/12)", () => {
+  const bureaux = charge({ lots: [
+    { designation: "A", type_lot: "bureau", statut: "loue", surface_m2: 120, loyer_hc_eur: 1500 },
+    { designation: "B", type_lot: "bureau", statut: "loue", surface_m2: 90, loyer_hc_eur: 1100 },
+  ] });
+  const a = annonceSeLoger(bureaux, { titre: "t", texte: "x".repeat(200) }, { photos: ["https://x/1.jpg"] });
+  const d = a.corps.data as Record<string, any>;
+  assert.equal(d.estateType, "HOUSE");
+  assert.deepEqual(d.estateSubType, { house: "APARTMENT_HOUSE" });
+  assert.deepEqual(a.corps.portals, ["SL"], "le site grand public, plus SeLoger Bureaux & Commerces");
+  assert.deepEqual(verifier(a.corps).erreurs, []);
 });
