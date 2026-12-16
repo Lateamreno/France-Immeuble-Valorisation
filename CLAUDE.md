@@ -1750,6 +1750,40 @@ pur et testé, `components/dossier-commerce.tsx`) :
   Nouveau dossier ne déborde plus (`dos-lien` était aussi un lien doré en
   `nowrap` : renommé `dos-lien-bloc`).
 
+**Saisies d'un local commercial ramenées à l'essentiel (MAV, 16/12, après le
+point « ce qu'on saisit, ce qui s'imprime »).** Un local = un bien en
+copropriété dont l'état locatif a un commerce.
+- **Bail et locataire** : la destination du bail reste (elle est au bail).
+  Disparaissent pour un local : gros travaux, autre garantie, cession, droit
+  de préférence, dirigeant, établissements, CA déclaré et son année, photo du
+  locataire. « Impayés, procédure » reste, avec une case « Imprimer dans le
+  dossier » (`bail_local.impayes_imprimer`) : cochée, le dossier l'imprime
+  (vide → « Aucun »), dans les clauses et « L'essentiel ».
+- **Copropriété** : astérisque sur ce que le dossier du local exige — nombre de
+  lots et appel de fonds par trimestre, **bloquants** à la fabrication
+  (`copro_local`, `lib/bo/completude.ts`). « Procédure en cours » ne
+  s'imprime plus que cochée (`copro.procedure_imprimer`, vide → « Aucune »),
+  pour tout bien en copropriété — **revirement** : avant, elle s'imprimait dès
+  qu'elle était saisie. Les tantièmes d'un local se saisissent à l'état
+  locatif seulement (bouton « Saisir n° de lots et tantièmes dans l'état
+  locatif »).
+- **« Emplacement commercial » devient « Le local »** : l'onglet ne garde que
+  les atouts. La qualité de l'emplacement, les passants (Apur) et le relevé du
+  quartier passent à **Emplacement › Adresse** (`EmplacementDuLocal`,
+  enregistrés par la barre de l'onglet). Chaque écran n'écrit que ses clés de
+  `emp_commerce` (`emp_commerce_partiel` d'`updateLotCopro`). Les dix champs de
+  texte (rue, vitrine, terrasse, livraisons, stationnement, transports,
+  voisins, concurrents, locomotives, projets) ne se saisissent ni ne
+  s'impriment plus, même gardés sur une ancienne fiche. La qualité s'imprime
+  en tête de « Le local dans sa rue ».
+- **Emplacement d'un local** : ni école, ni « autre » d'office (un point
+  s'ajoute à la main), ni zone tendue, ni tension locative — à l'écran comme
+  dans ce que la fabrication réclame.
+- **État technique** : rien n'est réclamé pour un local (son dossier n'a pas
+  la page technique). Pour un logement en copropriété, les manques restent
+  signalés **sans bloquer** (MAV : « on peut sauter en copropriété »). Pour un
+  immeuble entier, la règle des retours #204, #238, #313 tient.
+
 ---
 
 ## 8. Garde-fous (invariants — ne jamais contourner)

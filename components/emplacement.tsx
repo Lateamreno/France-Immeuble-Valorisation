@@ -26,6 +26,9 @@ import { chercherPoi } from "@/lib/overpass";
 import type { Reperes } from "@/lib/bo/reperes";
 import { itineraireGoogle as itineraireBrut } from "@/lib/bo/itineraire";
 import { lienMaps } from "@/lib/bo/maps";
+import { aUnCommerce, enCopropriete, type EmplacementCommerce } from "@/lib/bo/lot-copro";
+import { updateLotCopro } from "@/lib/bo/actions";
+import { CLES_EMPLACEMENT_LOCAL, EmplacementDuLocal, emplacementLocalDe, type EmplacementLocal } from "@/components/lot-copro";
 
 /* Retour #388 — la liste propose « en bus », que lib/bo/itineraire.ts ne
    connaît pas (il retomberait sur la marche). Pour Google, un bus est un
@@ -162,6 +165,15 @@ function AdresseTab({ b }: { b: BienData }) {
   /** Vrai quand la tension affichée vient de LOCservice et non de la fiche (#389). */
   const [tensionProposee, setTensionProposee] = useState(false);
   const [editionAdr, setEditionAdr] = useState(false);
+  /* MAV, 16/12 — un local commercial : la qualité de l'emplacement, les
+     passants et le relevé du quartier se saisissent ici ; pas d'école ni
+     d'« autre » d'office (on ajoute un point à la main au besoin), ni zone
+     tendue, ni tension locative. */
+  const local = enCopropriete(im) && aUnCommerce(b.lots);
+  const [ec, setEc] = useMemoireServie<EmplacementLocal>(`${cleMem}local`, emplacementLocalDe(im));
+  const majEc = <K extends keyof EmplacementCommerce>(k: K, v: EmplacementCommerce[K]) => setEc((p) => ({ ...p, [k]: v }));
+  const poisVus = local ? POIS.filter(([k]) => k !== "school" && k !== "autre") : POIS;
+  const droiteVue = local ? POIS_DROITE.filter((k) => k !== "school" && k !== "autre") : POIS_DROITE;
 
   // Enrichissement automatique (retours #14 et #15).
   const geo = b.adr?.geo as { lat?: number; lng?: number } | undefined;
@@ -332,7 +344,7 @@ function AdresseTab({ b }: { b: BienData }) {
   /* Ce qui est en base au chargement : la barre d'enregistrement n'apparaît
      que si l'écran s'en écarte (retours #79 et #83). */
   const enBase = useRef<string>("");
-  const courant = JSON.stringify({ poi, pts, pop, rev, zt, tension });
+  const courant = JSON.stringify({ poi, pts, pop, rev, zt, tension, ...(local ? { ec } : null) });
   if (!enBase.current) enBase.current = courant;
   const modifie = courant !== enBase.current;
 
@@ -342,6 +354,7 @@ function AdresseTab({ b }: { b: BienData }) {
   const annuler = () => {
     const v = JSON.parse(enBase.current) as EtatSecteur;
     setPoi(v.poi); setPts(v.pts); setTension(v.tension);
+    if (local && v.ec) setEc(v.ec);
     if (!verrou.pop) setPop(v.pop);
     if (!verrou.rev) setRev(v.rev);
     if (!verrou.zt) setZt(v.zt);
@@ -369,6 +382,13 @@ function AdresseTab({ b }: { b: BienData }) {
       enBase.current = courant;
       setTensionProposee(false);
       await updateEmplacement(immeubleId, patch as EmplacementPatch);
+      if (local) {
+        /* Seulement les clés de cet écran : les atouts (onglet « Le local »)
+           ne bougent pas. Une valeur vidée s'efface (null). */
+        await updateLotCopro(immeubleId, {
+          emp_commerce_partiel: Object.fromEntries(CLES_EMPLACEMENT_LOCAL.map((k) => [k, ec[k] ?? null])),
+        });
+      }
       // Enregistré : la fiche redevient la seule source (même geste qu'au PLU).
       oublier(cleMem);
     });
@@ -464,7 +484,7 @@ function AdresseTab({ b }: { b: BienData }) {
               durée d'un coup — les deux cases que la vignette réclame. Il part
               du point déjà retenu s'il y en a un, du type cherché sinon, et
               respecte le moyen de locomotion choisi sur la vignette. */}
-          {POIS.map(([k, label]) => (
+          {poisVus.map(([k, label]) => (
             <a
               key={k} className="emp-lien" target="_blank" rel="noreferrer"
               href={itineraireGoogle(im, poi[`${k}_name`] || CHERCHE[k], {
@@ -507,7 +527,7 @@ function AdresseTab({ b }: { b: BienData }) {
       {/* Retour #386 : deux colonnes, dans l'ordre du BO. Les points ajoutés
           (#387) se rangent à la suite, en alternant gauche et droite. */}
       <div className="poi-grid">
-        {[POIS_GAUCHE, POIS_DROITE].map((colonne, c) => (
+        {[POIS_GAUCHE, droiteVue].map((colonne, c) => (
           <div className="poi-col" key={c}>
             {colonne.map((k) => {
               const label = POIS.find(([cle]) => cle === k)![1];
@@ -554,16 +574,19 @@ function AdresseTab({ b }: { b: BienData }) {
         <button type="button" className="fadd" onClick={ajouterPoint}>+ Ajouter un point d&apos;intérêt</button>
       </div>
 
+      {local && <EmplacementDuLocal b={b} e={ec} maj={majEc} />}
+
       <div className="emp-sect">
         <h3>Ville</h3>
         <div className="emp-liens">
           <a className="emp-lien" href={`https://www.insee.fr/fr/recherche?q=${encodeURIComponent(S(im.adresse_ville))}`} target="_blank" rel="noreferrer">INSEE - Population</a>
           <a className="emp-lien" href={`https://www.insee.fr/fr/recherche?q=${encodeURIComponent(`revenus ${S(im.adresse_ville)}`)}`} target="_blank" rel="noreferrer">INSEE - Revenus</a>
-          <a className="emp-lien" href="https://www.service-public.fr/simulateur/calcul/zones-tendues" target="_blank" rel="noreferrer">Service Public - Zones tendues</a>
+          {!local && <a className="emp-lien" href="https://www.service-public.fr/simulateur/calcul/zones-tendues" target="_blank" rel="noreferrer">Service Public - Zones tendues</a>}
           {/* #76 — LOCservice range ses pages par code INSEE, pas par nom de
               ville : tensiometre-33063.html pour Bordeaux. On y va donc
               directement dès qu'on connaît le code de la commune ; sinon on
               ouvre la recherche en copiant le nom, à coller dans leur champ. */}
+          {!local && (
           <a className="emp-lien"
             href={insee ? `https://www.locservice.fr/tensiometre/tensiometre-${insee}.html`
               : "https://www.locservice.fr/tensiometre/"}
@@ -574,6 +597,7 @@ function AdresseTab({ b }: { b: BienData }) {
             LOCservice - Tensiomètre
             {!insee && <span className="emp-lien-i">ville copiée</span>}
           </a>
+          )}
         </div>
       </div>
 
@@ -603,6 +627,7 @@ function AdresseTab({ b }: { b: BienData }) {
               <i>€/an</i>
             </span>
           </div>
+          {!local && (<>
           <div className="ville-c">
             <Picto k="tendue" gros />
             <div className="t">Zone tendue</div>
@@ -635,6 +660,7 @@ function AdresseTab({ b }: { b: BienData }) {
             </select>
             {tensionProposee && <span className="ville-note">proposée par LOCservice</span>}
           </div>
+          </>)}
         </div>
         {(sugg?.chomage !== undefined || sugg?.delinquance !== undefined) && (
           <div className="ville-f">
@@ -651,6 +677,7 @@ function AdresseTab({ b }: { b: BienData }) {
           base: JSON.parse(enBase.current) as EtatSecteur,
           restaurer: (v) => {
             setPoi(v.poi); setPts(v.pts); setTension(v.tension);
+            if (local && v.ec) setEc(v.ec);
             if (!verrou.pop) setPop(v.pop);
             if (!verrou.rev) setRev(v.rev);
             if (!verrou.zt) setZt(v.zt);
@@ -821,7 +848,7 @@ function lancerRemplissage(immeubleId: string, lat: number, lon: number, cp: str
     .finally(prevenir);
 }
 
-type EtatSecteur = { poi: Record<string, string>; pts: PointLibre[]; pop: string; rev: string; zt: boolean; tension: string };
+type EtatSecteur = { poi: Record<string, string>; pts: PointLibre[]; pop: string; rev: string; zt: boolean; tension: string; ec?: EmplacementLocal };
 
 function ParcellesTab({ b }: { b: BienData }) {
   const im = b.im;

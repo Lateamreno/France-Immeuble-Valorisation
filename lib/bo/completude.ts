@@ -263,9 +263,14 @@ export function manquesDossier(b: SourceCompletude): Manque[] {
      autres sortaient vides. La rubrique devient donc bloquante, comme les
      autres pages que le document imprime en toutes lettres. */
   const emp: ChampManquant[] = [];
+  /* MAV, 16/12 — un local commercial (bien en copropriété avec un commerce)
+     n'a ni école ni tension locative à réclamer : son dossier imprime la gare,
+     le bus, la route et les commerces, et la carte du quartier. */
+  const local = enCopropriete(im) && aUnCommerce(b.lots);
   for (const p of POINTS) {
     // « Autre » ne se réclame pas : voir lib/bo/itineraire.ts (#234).
     if ("facultatif" in p && p.facultatif) continue;
+    if (local && p.cle === "school") continue;
     const moyen = S(im[`emp_${p.cle}_moyen`]) || "à pied";
     const lien: LienSource = {
       href: itineraireGoogle(im, S(im[`emp_${p.cle}_name`]) || p.cherche, {
@@ -290,7 +295,7 @@ export function manquesDossier(b: SourceCompletude): Manque[] {
       });
     }
   }
-  if (!S(im.emp_tension_locative)) {
+  if (!local && !S(im.emp_tension_locative)) {
     emp.push({
       cle: "emp_tension_locative", label: "Tension locative",
       options: [...TENSIONS_LOCATIVES], lien: lienTension(im, b.insee),
@@ -300,7 +305,9 @@ export function manquesDossier(b: SourceCompletude): Manque[] {
     out.push({
       cle: "emplacement", titre: "L'emplacement semble incomplet", bloquant: true,
       section: "emplacement", champs: emp,
-      detail: "Le dossier imprime les six points d'intérêt : une ligne vide se lit comme un oubli.",
+      detail: local
+        ? "Le dossier imprime la gare, le bus, la route et les commerces : une ligne vide se lit comme un oubli."
+        : "Le dossier imprime les six points d'intérêt : une ligne vide se lit comme un oubli.",
     });
   }
 
@@ -417,7 +424,29 @@ export function manquesDossier(b: SourceCompletude): Manque[] {
         detail: "Page Bail et locataire, « Paiement du loyer » : mensuel ou trimestriel. Le dossier en tire l'échéance et son montant.",
       });
     }
+    /* MAV, 16/12 : « indiquer ce qu'il est obligatoire de saisir » sur la
+       page Copropriété — les deux cases que la page « Le local » imprime. */
+    const copro = (im.copro && typeof im.copro === "object" ? im.copro : {}) as Record<string, unknown>;
+    const coproManque = [
+      N(copro.lots_total) === undefined ? "le nombre de lots" : "",
+      N(copro.charges_trimestre) === undefined ? "l'appel de fonds par trimestre" : "",
+    ].filter(Boolean);
+    if (coproManque.length) {
+      out.push({
+        cle: "copro_local", titre: "La copropriété n'est pas renseignée", bloquant: true,
+        section: "copro", champs: [],
+        detail: `Page Copropriété : ${coproManque.join(" et ")}. Le dossier les imprime sur la page « Le local ».`,
+      });
+    }
   }
+
+  /* --- L'état technique d'un bien en copropriété (MAV, 16/12) -------------
+     « Oui on peut sauter en copropriété, il n'y a rien d'important. » Un local
+     commercial n'imprime pas la page technique (la page « Le local » la
+     remplace) : rien n'y est réclamé. Un logement en copropriété l'imprime
+     encore : ses manques restent signalés, sans bloquer. */
+  const techBloquant = !enCopropriete(im);
+  const avantTech = out.length;
 
   /* --- L'état technique : année et matériaux (retour #204) --------------- */
   if (N(im.year_constru) === undefined) {
@@ -488,6 +517,10 @@ export function manquesDossier(b: SourceCompletude): Manque[] {
       section: "technique", champs: techImm,
       detail: "La page technique du dossier les imprime en tête : une case vide s'y voit tout de suite.",
     });
+  }
+  if (!techBloquant) {
+    const tech = out.splice(avantTech);
+    if (!local) out.push(...tech.map((m) => ({ ...m, bloquant: false })));
   }
 
   /* --- Les prix du secteur : le dossier les compare au bien --- */

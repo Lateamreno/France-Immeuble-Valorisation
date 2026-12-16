@@ -23,3 +23,10 @@ test("La page détaillée seulement avec des travaux votés ou une AG résumée"
   assert.equal(pageCopro({ en_copropriete: true, copro: { ...copro, travaux: [{ libelle: "Ravalement" }] } }), true);
   assert.equal(pageCopro({ immeuble_copro: true, copro: { resume: "AG du 12/06 : budget voté." } }), true);
 });
+
+test("La procédure en cours ne s'imprime que cochée (MAV, 16/12)", () => {
+  const cles = (c: Record<string, unknown>) => blocCopro({ en_copropriete: true, copro: { lots_total: 16, ...c } }).map((x) => [x.cle, x.valeur]);
+  assert.deepEqual(cles({ procedure: "Contre un copropriétaire" }), [["lots", "16 lots"]]);
+  assert.deepEqual(cles({ procedure: "Contre un copropriétaire", procedure_imprimer: true }), [["lots", "16 lots"], ["procedure", "Contre un copropriétaire"]]);
+  assert.deepEqual(cles({ procedure_imprimer: true }), [["lots", "16 lots"], ["procedure", "Aucune"]]);
+});

@@ -104,7 +104,8 @@ export function pagesLot(
         ["Autre garantie", bail.garantie],
         ["Destination", bail.destination],
         ["Cession, sous-location", bail.cession],
-        ["Impayés, procédure", bail.impayes],
+        /* MAV, 16/12 : imprimé seulement si la case est cochée. */
+        ["Impayés, procédure", bail.impayes_imprimer === true ? (bail.impayes?.trim() || "Aucun") : ""],
       ]),
       quiPaie: garder([
         ["Taxe foncière", bail.taxe_fonciere],
@@ -159,7 +160,7 @@ export function pagesLot(
     ["Syndic", copro.syndic],
     ["Immatriculation", copro.immatriculation],
     ["Règlement", copro.reglement],
-    ["Procédure en cours", copro.procedure],
+    ["Procédure en cours", copro.procedure_imprimer === true ? (copro.procedure?.trim() || "Aucune") : ""],
     ["Chauffage, eau", copro.chauffage],
     ["Fonds de travaux", copro.fonds_travaux ? `${eur(copro.fonds_travaux)}${copro.fonds_travaux_au ? ` au ${enLettres(copro.fonds_travaux_au)}` : ""}` : ""],
   ]);
@@ -186,18 +187,11 @@ export function pagesLot(
   const travaux = (copro.travaux ?? []).filter((t) => (t.libelle ?? "").trim()).map((t) => ({
     libelle: t.libelle.trim(), montant: eur(t.montant), part: eur(t.part), appels: t.appels ?? "", charge: t.charge ?? "",
   }));
-  /* Les concurrents se notent pour l'agent : ils ne s'impriment pas. */
+  /* MAV, 16/12 : des dix champs de l'ancien onglet « Emplacement
+     commercial », seule la qualité de l'emplacement reste. Les autres ne se
+     saisissent plus : ils ne s'impriment plus, même gardés sur une fiche. */
   const emplacement = garder([
     ["Qualité de l'emplacement", emp.qualite],
-    ["La rue", emp.rue],
-    ["Vitrine", emp.vitrine],
-    ["Terrasse", emp.terrasse],
-    ["Livraisons", emp.livraisons],
-    ["Stationnement", emp.stationnement],
-    ["Transports", emp.transports],
-    ["Commerces voisins", emp.voisins],
-    ["Locomotives", emp.locomotives],
-    ["Projets du quartier", emp.projets],
   ]);
   if (emplacement.length && !seulementCopro) out.emplacement = emplacement;
   /* Cadrage du 11/12 : l'essentiel de la copropriété va en bloc sur la page

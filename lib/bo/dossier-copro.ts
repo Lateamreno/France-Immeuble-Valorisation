@@ -18,14 +18,15 @@ export function blocCopro(im: Record<string, unknown>, lots: Record<string, unkn
   const td = tantiemesDuBien(lotsCoproDuBien(im, lots), c.tantiemes_base);
   const vendus = td.total;
   const annee = chargesAnnuelles(c);
-  const procedure = (c.procedure ?? "").trim();
+  /* MAV, 16/12 : la procédure ne s'imprime que si la case est cochée. */
+  const procedure = c.procedure_imprimer === true ? ((c.procedure ?? "").trim() || "Aucune") : "";
   const cases: (CaseCopro | null)[] = [
     c.lots_total ? { cle: "lots", libelle: "Copropriété", valeur: `${nb(c.lots_total)} lots`, sous: c.lots_principaux ? `dont ${nb(c.lots_principaux)} principaux` : undefined } : null,
     vendus ? { cle: "tantiemes", libelle: "Tantièmes", valeur: `${nb(vendus)}${td.sur ? ` / ${nb(td.sur)}` : ""}` } : null,
     c.charges_trimestre ? { cle: "appel", libelle: "Appel de fonds", valeur: eur(c.charges_trimestre), sous: annee ? `par trimestre, soit ${eur(annee)}\u00a0par\u00a0an` : "par trimestre" } : null,
     c.coproprietaires ? { cle: "coproprietaires", libelle: "Copropriétaires", valeur: nb(c.coproprietaires) } : null,
     c.syndic ? { cle: "syndic", libelle: "Syndic", valeur: c.syndic, sous: c.immatriculation ? `immatriculée ${c.immatriculation}` : undefined } : null,
-    procedure && !/^aucune?$/i.test(procedure) ? { cle: "procedure", libelle: "Procédure en cours", valeur: procedure } : null,
+    procedure ? { cle: "procedure", libelle: "Procédure en cours", valeur: procedure } : null,
   ];
   return cases.filter((x): x is CaseCopro => !!x).slice(0, 5);
 }

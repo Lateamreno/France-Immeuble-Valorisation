@@ -17,7 +17,7 @@ import type { BienData } from "@/lib/bubble/server";
 import { coproprietesAutour, societeDuSiren, updateLotCopro } from "@/lib/bo/actions";
 import type { CoproRegistre } from "@/lib/bo/registre-copro";
 import {
-  QUALITES_EMPLACEMENT, QUI_PAIE, bailLocalDe, chargesAnnuelles, coproDe, emplacementCommerceDe,
+  QUALITES_EMPLACEMENT, QUI_PAIE, aUnCommerce, bailLocalDe, chargesAnnuelles, coproDe, emplacementCommerceDe,
   enCopropriete, immeubleEnCopro, estBailCommercial, etatLocatifDuLot, locataireLocalDe, reperesBail, tonTauxEffort,
   type BailLocal, type Copro, type EmplacementCommerce, type LocataireLocal, type LotCopro, type TravauxVotes,
 } from "@/lib/bo/lot-copro";
@@ -58,11 +58,11 @@ function Titre({ children, droite }: { children: React.ReactNode; droite?: React
   return <h3 className="lc-t"><span>{children}</span>{droite}</h3>;
 }
 
-function Texte({ libelle, valeur, onChange, aide, lignes }: {
-  libelle: string; valeur?: string; onChange: (v: string) => void; aide?: string; lignes?: number;
+function Texte({ libelle, valeur, onChange, aide, lignes, obligatoire }: {
+  libelle: string; valeur?: string; onChange: (v: string) => void; aide?: string; lignes?: number; obligatoire?: boolean;
 }) {
   return (
-    <Champ libelle={libelle} aide={aide}>
+    <Champ libelle={libelle} aide={aide} obligatoire={obligatoire}>
       {lignes
         ? <textarea className="min" rows={lignes} value={valeur ?? ""} onChange={(e) => onChange(e.target.value)} />
         : <input className="min" value={valeur ?? ""} onChange={(e) => onChange(e.target.value)} />}
@@ -88,11 +88,11 @@ function SaisieNombre({ valeur, onChange, className = "min", ...reste }: {
   );
 }
 
-function Nombre({ libelle, valeur, onChange, aide, suffixe }: {
-  libelle: string; valeur?: number; onChange: (v: number | undefined) => void; aide?: string; suffixe?: string;
+function Nombre({ libelle, valeur, onChange, aide, suffixe, obligatoire }: {
+  libelle: string; valeur?: number; onChange: (v: number | undefined) => void; aide?: string; suffixe?: string; obligatoire?: boolean;
 }) {
   return (
-    <Champ libelle={libelle} aide={aide}>
+    <Champ libelle={libelle} aide={aide} obligatoire={obligatoire}>
       <span className="lc-nb">
         <SaisieNombre valeur={valeur} onChange={onChange} />
         {suffixe && <i>{suffixe}</i>}
@@ -214,6 +214,9 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
   /* Le jour ne compte que pour les durées : pris une fois à l'ouverture. */
   const [aujourdHui] = useState(() => new Date());
   const commercial = estBailCommercial(el.typeBail);
+  /* MAV, 16/12 : un local commercial ne demande que ce que son dossier
+     imprime. Les cases retirées gardent leur valeur en base. */
+  const local = aUnCommerce(b.lots);
   const r = reperesBail({
     loyerAnnuel: el.loyerAnnuel, prixHai: N(b.im.prix_hai), surface: el.surface,
     effet: commercial || bail.fin ? el.effet : undefined, bail, locataire: loc, aujourdHui,
@@ -314,12 +317,21 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
             <Texte libelle="Destination" valeur={bail.destination} onChange={(v) => majBail("destination", v)} aide="L'activité permise par le bail" />
             <Choix libelle="Taxe foncière" valeur={bail.taxe_fonciere} options={QUI_PAIE} onChange={(v) => majBail("taxe_fonciere", v)} />
             <Choix libelle="Charges de copropriété" valeur={bail.charges_copro} options={QUI_PAIE} onChange={(v) => majBail("charges_copro", v)} />
-            <Choix libelle="Gros travaux" valeur={bail.gros_travaux} options={QUI_PAIE} onChange={(v) => majBail("gros_travaux", v)} />
+            {!local && <Choix libelle="Gros travaux" valeur={bail.gros_travaux} options={QUI_PAIE} onChange={(v) => majBail("gros_travaux", v)} />}
             <Choix libelle="Paiement du loyer" valeur={bail.paiement} options={["Mensuel", "Trimestriel"]} onChange={(v) => majBail("paiement", (v || undefined) as BailLocal["paiement"])} />
-            <Texte libelle="Autre garantie" valeur={bail.garantie} onChange={(v) => majBail("garantie", v)} aide="Caution, garantie bancaire…" />
-            <Texte libelle="Cession, sous-location" valeur={bail.cession} onChange={(v) => majBail("cession", v)} />
-            <Texte libelle="Impayés, procédure" valeur={bail.impayes} onChange={(v) => majBail("impayes", v)} aide="« Aucun » s'imprime dans le dossier" />
+            {!local && <Texte libelle="Autre garantie" valeur={bail.garantie} onChange={(v) => majBail("garantie", v)} aide="Caution, garantie bancaire…" />}
+            {!local && <Texte libelle="Cession, sous-location" valeur={bail.cession} onChange={(v) => majBail("cession", v)} />}
+            <Texte libelle="Impayés, procédure" valeur={bail.impayes} onChange={(v) => majBail("impayes", v)}
+              aide={local ? "S'imprime seulement si la case ci-dessous est cochée" : "« Aucun » s'imprime dans le dossier"} />
           </div>
+          {/* MAV, 16/12 : « on garde et on choisit si on veut imprimer ou pas ». */}
+          {local && (
+            <label className="lc-case">
+              <input type="checkbox" checked={bail.impayes_imprimer === true} onChange={(e) => majBail("impayes_imprimer", e.target.checked || undefined)} />
+              Imprimer « Impayés, procédure » dans le dossier
+              <i>dans les clauses du bail ; vide, le dossier écrit « Aucun »</i>
+            </label>
+          )}
           {/* Le premier bail et chaque renouvellement (cadrage du 11/12) : le
               dossier les met bout à bout sur la frise des échéances. */}
           {commercial && (
@@ -355,11 +367,11 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
             Le dépôt de garantie est révisé avec le loyer
             <i>le dossier écrit « révisable selon l&apos;{el.indice ?? "indice du bail"} », sinon « fixe »</i>
           </label>
-          <label className="lc-case">
+          {!local && <label className="lc-case">
             <input type="checkbox" checked={bail.droit_preference === true} onChange={(e) => majBail("droit_preference", e.target.checked || undefined)} />
             Le locataire a un droit de préférence sur la vente
             <i>à faire confirmer par le notaire ; le dossier le dit à l&apos;acquéreur</i>
-          </label>
+          </label>}
         </div>
 
         <div className="lc-bloc">
@@ -379,8 +391,8 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
             <Texte libelle="Activité" valeur={loc.activite} onChange={(v) => majLoc("activite", v)} />
             <Texte libelle="Société" valeur={loc.societe} onChange={(v) => majLoc("societe", v)} />
             <Jour libelle="Créée le" valeur={loc.creee_le} onChange={(v) => majLoc("creee_le", v)} />
-            <Texte libelle="Dirigeant" valeur={loc.dirigeant} onChange={(v) => majLoc("dirigeant", v)} aide="Ne sort jamais du BO" />
-            <Nombre libelle="Établissements" valeur={loc.etablissements} onChange={(v) => majLoc("etablissements", v)} />
+            {!local && <Texte libelle="Dirigeant" valeur={loc.dirigeant} onChange={(v) => majLoc("dirigeant", v)} aide="Ne sort jamais du BO" />}
+            {!local && <Nombre libelle="Établissements" valeur={loc.etablissements} onChange={(v) => majLoc("etablissements", v)} />}
             <Texte libelle="Code NAF" valeur={loc.naf} onChange={(v) => majLoc("naf", v)} aide="Prérempli depuis le SIREN, ex. 56.10A" />
             <Texte libelle="Effectif" valeur={loc.effectif} onChange={(v) => majLoc("effectif", v)} aide="Prérempli depuis le SIREN, ex. 10 à 19 salariés" />
             <Nombre libelle="Capital social" valeur={loc.capital} onChange={(v) => majLoc("capital", v)} suffixe="€" aide="Sur le K-bis ou sur pappers.fr" />
@@ -389,12 +401,12 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
             <Nombre libelle="Chiffre d'affaires publié" valeur={loc.ca} onChange={(v) => majLoc("ca", v)} suffixe="€" />
             <Nombre libelle="Exercice" valeur={loc.ca_annee} onChange={(v) => majLoc("ca_annee", v)} />
             <Nombre libelle="Résultat publié" valeur={loc.resultat} onChange={(v) => majLoc("resultat", v)} suffixe="€" />
-            <span />
-            <Nombre libelle="Chiffre d'affaires déclaré" valeur={loc.ca_declare} onChange={(v) => majLoc("ca_declare", v)} suffixe="€" aide="Ce qu'on vous a dit, gardé à part des comptes" />
-            <Nombre libelle="Année" valeur={loc.ca_declare_annee} onChange={(v) => majLoc("ca_declare_annee", v)} />
+            {!local && <span />}
+            {!local && <Nombre libelle="Chiffre d'affaires déclaré" valeur={loc.ca_declare} onChange={(v) => majLoc("ca_declare", v)} suffixe="€" aide="Ce qu'on vous a dit, gardé à part des comptes" />}
+            {!local && <Nombre libelle="Année" valeur={loc.ca_declare_annee} onChange={(v) => majLoc("ca_declare_annee", v)} />}
           </div>
           {loc.source_le && <p className="mhint">Registre des entreprises consulté le {jjmmaaaa(loc.source_le)}.</p>}
-          {b.photos.length > 0 && (
+          {!local && b.photos.length > 0 && (
             <Champ libelle="Photo du locataire dans le dossier" aide="Le logo, la devanture ou l'exploitation : une photo de la fiche. Aucune : pas de photo sur la page.">
               <div className="lc-photos">
                 {b.photos.slice(0, 16).map((ph) => (
@@ -461,9 +473,13 @@ function PreremplirRegistre({ b, onChoix }: { b: BienData; onChoix: (r: CoproReg
   );
 }
 
-export function CoproSection({ b }: { b: BienData }) {
+export function CoproSection({ b, versLocatif }: { b: BienData; versLocatif?: () => void }) {
   const router = useRouter();
   const id = String(b.im._id);
+  /* MAV, 16/12 : pour un local commercial, l'écran dit ce que le dossier
+     exige (l'astérisque) ; le reste est utile, pas obligatoire. Les tantièmes
+     se saisissent à l'état locatif seulement. */
+  const local = enCopropriete(b.im) && aUnCommerce(b.lots);
   const [c, setC] = useState<Copro>(() => coproDe(b.im));
   const travaux = c.travaux ?? [];
   /* Les lots de copropriété se saisissent ici, à part de l'état locatif : un
@@ -521,18 +537,28 @@ export function CoproSection({ b }: { b: BienData }) {
           {c.registre && (
             <p className="mhint">Prérempli depuis le registre national des copropriétés le {c.registre.le.split("-").reverse().join("/")} : {c.registre.nom} ({c.registre.immatriculation}). À relire, puis enregistrer.</p>
           )}
+          {local && <p className="mhint">* Obligatoire pour le dossier du local. Le reste est utile, mais facultatif.</p>}
           <div className="lc-grille">
-            <Nombre libelle="Nombre de lots" valeur={c.lots_total} onChange={(v) => maj("lots_total", v)} />
+            <Nombre libelle="Nombre de lots" valeur={c.lots_total} onChange={(v) => maj("lots_total", v)} obligatoire={local} />
             <Nombre libelle="dont lots principaux" valeur={c.lots_principaux} onChange={(v) => maj("lots_principaux", v)} />
             <Texte libelle="Syndic" valeur={c.syndic} onChange={(v) => maj("syndic", v)} />
             <Texte libelle="Immatriculation" valeur={c.immatriculation} onChange={(v) => maj("immatriculation", v)} aide="Registre des copropriétés" />
             <Nombre libelle="Nombre de copropriétaires" valeur={c.coproprietaires} onChange={(v) => maj("coproprietaires", v)} aide="Sur le dernier procès-verbal d'AG" />
             <Texte libelle="Règlement" valeur={c.reglement} onChange={(v) => maj("reglement", v)} aide="Date, modificatifs" />
-            <Texte libelle="Procédure en cours" valeur={c.procedure} onChange={(v) => maj("procedure", v)} aide="« Aucune » s'imprime dans le dossier" />
+            <Texte libelle="Procédure en cours" valeur={c.procedure} onChange={(v) => maj("procedure", v)}
+              aide={local ? "S'imprime si la case « Imprimer la procédure » est cochée" : "« Aucune » s'imprime dans le dossier"} />
             <Texte libelle="Chauffage, eau" valeur={c.chauffage} onChange={(v) => maj("chauffage", v)} aide="Collectifs ou individuels" />
             <Nombre libelle="Fonds de travaux" valeur={c.fonds_travaux} onChange={(v) => maj("fonds_travaux", v)} suffixe="€" />
             <Jour libelle="Arrêté au" valeur={c.fonds_travaux_au} onChange={(v) => maj("fonds_travaux_au", v)} />
           </div>
+          {/* MAV, 16/12 : « on garde, et on coche si on veut imprimer ou pas ». */}
+          {local && (
+            <label className="lc-case">
+              <input type="checkbox" checked={c.procedure_imprimer === true} onChange={(e) => maj("procedure_imprimer", e.target.checked || undefined)} />
+              Imprimer la procédure en cours dans le dossier
+              <i>vide, le dossier écrit « Aucune »</i>
+            </label>
+          )}
         </div>
         <div className="lc-bloc">
           <Titre>{immeubleEnCopro(b.im) ? "Les lots de copropriété" : "Les lots de copropriété vendus"}</Titre>
@@ -557,7 +583,7 @@ export function CoproSection({ b }: { b: BienData }) {
                       ) : <span>{l.designation}</span>}
                       <span className="lc-porte">Porté par {l.porte}</span>
                     </td>
-                    {tantEtat || !l.numero ? (
+                    {tantEtat || !l.numero || local ? (
                       <>
                         <td className="lc-tlu" title="Saisi à l'état locatif (vue Copropriété)">{l.tantiemes?.toLocaleString("fr-FR") ?? "—"}</td>
                         <td className="lc-tlu">{(l.sur ?? c.tantiemes_base)?.toLocaleString("fr-FR") ?? ""}</td>
@@ -588,7 +614,13 @@ export function CoproSection({ b }: { b: BienData }) {
             </tbody>
           </table>
           </div>
-          <button type="button" className="fadd" onClick={() => setC((p) => ({ ...p, lots: [...(p.lots ?? []), {}] }))}>+ Ajouter un lot de copropriété</button>
+          <div className="lc-btns">
+            {/* MAV, 16/12 : les tantièmes d'un local se saisissent à l'état locatif. */}
+            {versLocatif && (
+              <button type="button" className="fadd" onClick={versLocatif}>Saisir n° de lots et tantièmes dans l&apos;état locatif</button>
+            )}
+            {!local && <button type="button" className="fadd" onClick={() => setC((p) => ({ ...p, lots: [...(p.lots ?? []), {}] }))}>+ Ajouter un lot de copropriété</button>}
+          </div>
           {immeubleEnCopro(b.im) ? (
             <p className="mhint">
               Les lots du règlement de copropriété que la vente comprend, avec leurs tantièmes : ils ne suivent pas forcément les lignes de l&apos;état locatif.
@@ -607,7 +639,7 @@ export function CoproSection({ b }: { b: BienData }) {
               {td.bases > 1 && <span className="mhint">Bases différentes d&apos;un lot à l&apos;autre : le total ne se lit pas sur une seule.</span>}
             </Champ>
             <Nombre libelle="sur" valeur={c.tantiemes_base} onChange={(v) => maj("tantiemes_base", v)} aide={quote !== undefined ? `Soit ${pct(quote * 100)} de l'immeuble` : "1 000, 10 000…"} />
-            <Nombre libelle="Charges par trimestre" valeur={c.charges_trimestre} onChange={(v) => maj("charges_trimestre", v)} suffixe="€"
+            <Nombre libelle="Charges par trimestre" valeur={c.charges_trimestre} onChange={(v) => maj("charges_trimestre", v)} suffixe="€" obligatoire={local}
               aide={annee !== undefined ? `Soit ${eur(annee)} par an` : undefined} />
             <Nombre libelle="dont récupérables, par an" valeur={c.charges_recuperables} onChange={(v) => maj("charges_recuperables", v)} suffixe="€" />
             <Nombre libelle={immeubleEnCopro(b.im) ? "Fonds de travaux, part des lots vendus" : "Fonds de travaux, part du lot"} valeur={c.fonds_travaux_lot} onChange={(v) => maj("fonds_travaux_lot", v)} suffixe="€ / an" />
@@ -665,47 +697,77 @@ export function CoproSection({ b }: { b: BienData }) {
   );
 }
 
-/* ------------------------------------------- Emplacement commercial --- */
+/* ------------------------------------------------------- Le local --- */
 
-export function EmplacementCommerceSection({ b }: { b: BienData }) {
+/* MAV, 16/12 : « l'emplacement commercial devient finalement le local ».
+   L'onglet ne garde que les atouts ; la qualité de l'emplacement, les passants
+   et le relevé du quartier passent à l'onglet Emplacement (`EmplacementDuLocal`),
+   les dix champs de texte (rue, vitrine, terrasse…) disparaissent. Chaque
+   écran n'enregistre que ses clés (`emp_commerce_partiel`) : l'un n'efface
+   pas ce que l'autre a saisi. */
+export function LeLocalSection({ b }: { b: BienData }) {
   const router = useRouter();
   const id = String(b.im._id);
-  const [e, setE] = useState<EmplacementCommerce>(() => emplacementCommerceDe(b.im));
-  const courant = nettoyer(e);
+  const [atouts, setAtouts] = useState<NonNullable<EmplacementCommerce["atouts"]>>(() => emplacementCommerceDe(b.im).atouts ?? []);
+  const courant = { atouts };
   const { modifie, avant, poser } = useBaseSaisie(courant);
   const [pending, start] = useTransition();
-  const maj = <K extends keyof EmplacementCommerce>(k: K, v: EmplacementCommerce[K]) => setE((p) => ({ ...p, [k]: v }));
   return (
     <div className="lc">
       <div className="lc-bloc">
         <Titre>Les atouts du local</Titre>
-        <p className="mhint">Cochez quatre à six atouts : ils s&apos;impriment en cases sur la page « Le local » du dossier, dans cet ordre. La valeur est facultative.</p>
+        <p className="mhint">Cochez quatre à six atouts : ils s&apos;impriment en cases sur la page « Le local » du dossier, dans cet ordre. La valeur est facultative. La qualité de l&apos;emplacement, les passants et le quartier se saisissent à l&apos;onglet Emplacement.</p>
         <div className="lc-atouts">
           {ATOUTS.map((a) => {
-            const pris = (e.atouts ?? []).find((x) => x.cle === a.cle);
-            const basculer = () => setE((p) => ({
-              ...p,
-              atouts: pris ? (p.atouts ?? []).filter((x) => x.cle !== a.cle) : [...(p.atouts ?? []), { cle: a.cle }],
-            }));
+            const pris = atouts.find((x) => x.cle === a.cle);
+            const basculer = () => setAtouts((p) => (pris ? p.filter((x) => x.cle !== a.cle) : [...p, { cle: a.cle }]));
             return (
               <div key={a.cle} className={`lc-atout${pris ? " on" : ""}`}>
                 <label><input type="checkbox" checked={!!pris} onChange={basculer} /> {a.libelle}</label>
                 {pris && (
                   <input className="min" placeholder={a.exemple} value={pris.valeur ?? ""}
-                    onChange={(ev) => setE((p) => ({ ...p, atouts: (p.atouts ?? []).map((x) => (x.cle === a.cle ? { ...x, valeur: ev.target.value || undefined } : x)) }))} />
+                    onChange={(ev) => setAtouts((p) => p.map((x) => (x.cle === a.cle ? { ...x, valeur: ev.target.value || undefined } : x)))} />
                 )}
               </div>
             );
           })}
         </div>
       </div>
+      <BarreEnregistrer modifie={modifie} pending={pending}
+        onEnregistrer={() => start(async () => {
+          await updateLotCopro(id, { emp_commerce_partiel: { atouts: atouts.length ? atouts : null } });
+          poser(courant); router.refresh();
+        })}
+        onAnnuler={() => setAtouts(avant().atouts)}
+        brouillon={{ fiche: id, ecran: "local", etat: courant, base: avant(), restaurer: (v) => setAtouts(v.atouts) }} />
+    </div>
+  );
+}
 
-      <BlocQuartier b={b} e={e} maj={maj} />
+/** Les clés de `emp_commerce` que l'onglet Emplacement enregistre (MAV, 16/12). */
+export const CLES_EMPLACEMENT_LOCAL = ["qualite", "passants", "quartier", "secteur_page", "ca_secteur", "ca_secteur_source", "sirene"] as const;
+export type EmplacementLocal = Pick<EmplacementCommerce, (typeof CLES_EMPLACEMENT_LOCAL)[number]>;
+export const emplacementLocalDe = (im: Record<string, unknown>): EmplacementLocal => {
+  const e = emplacementCommerceDe(im);
+  return Object.fromEntries(CLES_EMPLACEMENT_LOCAL.filter((k) => e[k] !== undefined).map((k) => [k, e[k]])) as EmplacementLocal;
+};
 
-      <div className="lc-duo">
-        <div className="lc-bloc">
-          <Titre>L&apos;emplacement</Titre>
-          <Champ libelle="Qualité de l'emplacement" aide="N° 1 : l'axe le plus passant du quartier. N° 1 bis : une rue adjacente. N° 2 : à l'écart du flux.">
+/**
+ * Le bloc d'un local commercial dans l'onglet Emplacement : qualité de
+ * l'emplacement, passants par semaine (Apur) et relevé du quartier. Pas de
+ * barre à lui : c'est celle de l'onglet qui l'enregistre.
+ */
+export function EmplacementDuLocal({ b, e, maj }: {
+  b: BienData;
+  e: EmplacementLocal;
+  maj: <K extends keyof EmplacementCommerce>(k: K, v: EmplacementCommerce[K]) => void;
+}) {
+  return (
+    <div className="lc">
+      <div className="lc-bloc">
+        <Titre>L&apos;emplacement du local</Titre>
+        <div className="lc-duo">
+          <Champ libelle="Qualité de l'emplacement" aide="N° 1 : l'axe le plus passant du quartier. N° 1 bis : une rue adjacente. N° 2 : à l'écart du flux. S'imprime dans « Le local dans sa rue ».">
             <div className="nat-puces">
               {QUALITES_EMPLACEMENT.map((q) => (
                 <button key={q} type="button" className={`nat-puce${e.qualite === q ? " on" : ""}`}
@@ -713,35 +775,15 @@ export function EmplacementCommerceSection({ b }: { b: BienData }) {
               ))}
             </div>
           </Champ>
-          <div className="lc-grille une">
-            <Texte libelle="La rue" valeur={e.rue} onChange={(v) => maj("rue", v)} aide="Commerçante, sens unique, trottoir large…" />
-            <Texte libelle="Vitrine" valeur={e.vitrine} onChange={(v) => maj("vitrine", v)} aide="Linéaire, angle de rue" />
-            <Texte libelle="Terrasse" valeur={e.terrasse} onChange={(v) => maj("terrasse", v)} />
-            <Texte libelle="Livraisons" valeur={e.livraisons} onChange={(v) => maj("livraisons", v)} />
-            <Texte libelle="Stationnement" valeur={e.stationnement} onChange={(v) => maj("stationnement", v)} />
-          </div>
-        </div>
-        <div className="lc-bloc">
-          <Titre>Autour</Titre>
-          <div className="lc-grille une">
-            <Champ libelle="Passants par semaine" aide="Chiffre du tronçon de rue dans l'atlas de l'Apur (Paris). S'imprime dans « Le local dans sa rue ».">
-              <span className="lc-nb">
-                <SaisieNombre valeur={e.passants} onChange={(v) => maj("passants", v)} />
-                <a className="fadd" href="https://www.apur.org/fr/mobilites-espace-public/usages-espace-public/atlas-frequentation-pietonne-espaces-publics-parisiens" target="_blank" rel="noreferrer">Ouvrir l&apos;atlas de l&apos;Apur</a>
-              </span>
-            </Champ>
-            <Texte libelle="Transports" valeur={e.transports} onChange={(v) => maj("transports", v)} />
-            <Texte libelle="Commerces voisins" valeur={e.voisins} onChange={(v) => maj("voisins", v)} />
-            <Texte libelle="Concurrents directs" valeur={e.concurrents} onChange={(v) => maj("concurrents", v)} aide="Ne s'imprime pas dans le dossier" />
-            <Texte libelle="Locomotives" valeur={e.locomotives} onChange={(v) => maj("locomotives", v)} aide="Ce qui amène du monde : marché, cinéma, gare…" />
-            <Texte libelle="Projets du quartier" valeur={e.projets} onChange={(v) => maj("projets", v)} />
-          </div>
+          <Champ libelle="Passants par semaine" aide="Chiffre du tronçon de rue dans l'atlas de l'Apur (Paris). S'imprime dans « Le local dans sa rue ».">
+            <span className="lc-nb">
+              <SaisieNombre valeur={e.passants} onChange={(v) => maj("passants", v)} />
+              <a className="fadd" href="https://www.apur.org/fr/mobilites-espace-public/usages-espace-public/atlas-frequentation-pietonne-espaces-publics-parisiens" target="_blank" rel="noreferrer">Ouvrir l&apos;atlas de l&apos;Apur</a>
+            </span>
+          </Champ>
         </div>
       </div>
-      <BarreEnregistrer modifie={modifie} pending={pending}
-        onEnregistrer={() => start(async () => { await updateLotCopro(id, { emp_commerce: courant }); poser(courant); router.refresh(); })}
-        onAnnuler={() => setE(avant())}
-        brouillon={{ fiche: id, ecran: "commerce", etat: courant, base: avant(), restaurer: setE }} />
+      <BlocQuartier b={b} e={e} maj={maj} />
     </div>
   );
 }
