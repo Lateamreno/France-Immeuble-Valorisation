@@ -9,6 +9,15 @@ import type { NextRequest } from "next/server";
 
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams.get("q")?.trim() ?? "";
+  /* MAV, 16/12 — un repère ajouté à la main dans l'onglet Emplacement se
+     place sur la carte d'après son nom : les lieux nommés de l'IGN (gares,
+     marchés, écoles, parcs…), autour du bien. */
+  if (req.nextUrl.searchParams.get("index") === "poi") {
+    const lat = Number(req.nextUrl.searchParams.get("lat")), lon = Number(req.nextUrl.searchParams.get("lon"));
+    if (q.length < 3 || !Number.isFinite(lat) || !Number.isFinite(lon)) return Response.json({ features: [] });
+    const r = await fetch(`https://data.geopf.fr/geocodage/search?q=${encodeURIComponent(q)}&index=poi&lat=${lat}&lon=${lon}&limit=5`, { cache: "no-store" }).catch(() => null);
+    return Response.json(r?.ok ? await r.json() : { features: [] });
+  }
   const commune = req.nextUrl.searchParams.get("type") === "municipality";
   /* Une commune se reconnaît en trois lettres (Pau, Nay, Eus) ; une adresse
      demande le numéro et le début de la rue avant d'être discriminante. */

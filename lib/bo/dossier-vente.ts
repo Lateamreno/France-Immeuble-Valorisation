@@ -38,7 +38,7 @@ import { blocCopro } from "./dossier-copro";
 const PLACE_BLOC_COPRO = 3;
 import { emplacementCommerceDe } from "./lot-copro";
 import { releveDe } from "./quartier";
-import { carteEmplacement, carteSansReleve, encartFrance, fondEmplacement, type CarteEmplacement } from "./carte-emplacement";
+import { carteEmplacement, carteSansReleve, encartFrance, fondEmplacement, lignesAPied, pointsAjoutes, type CarteEmplacement } from "./carte-emplacement";
 import { placer } from "./quartier";
 import { mandatEnVigueur } from "@/lib/diffusion";
 
@@ -85,30 +85,9 @@ const PLURIEL: Record<string, [string, string]> = {
   Annexe: ["annexe", "annexes"],
 };
 
-/** Les six points d'intérêt du BO, dans l'ordre de la page Emplacement. */
-const POI = [
-  { cle: "gare", label: "Trains" },
-  { cle: "bus", label: "Bus" },
-  { cle: "route", label: "Axes routiers" },
-  { cle: "school", label: "Ecoles" },
-  { cle: "com", label: "Commerces" },
-  { cle: "autre", label: "Autres" },
-] as const;
 
 export type DossierVente = ReturnType<typeof construireDossierVente>;
 
-const simple = (x: string) => x.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
-/** La nature du repère « gare » de l'onglet Emplacement : son nom, sinon le relevé du quartier, sinon Paris = métro. */
-export function sorteDeGare(nom: string, points: { t: string; nom?: string }[], cp: string): "metro" | "train" | "tram" | undefined {
-  if (!nom) return undefined;
-  if (/\bM\s?\d|m[ée]tro/i.test(nom)) return "metro";
-  if (/\bRER\b|\bgare\b|transilien|\bTER\b|sncf/i.test(nom)) return "train";
-  if (/\btram|\bT\s?\d/i.test(nom)) return "tram";
-  const n = simple(nom);
-  const st = points.find((p) => (p.t === "metro" || p.t === "train" || p.t === "tram") && p.nom && (n.includes(simple(p.nom)) || simple(p.nom).includes(n)));
-  if (st) return st.t as "metro" | "train" | "tram";
-  return cp.startsWith("75") ? "metro" : "train";
-}
 
 export function construireDossierVente(
   b: BienData,
@@ -326,7 +305,8 @@ export function construireDossierVente(
          fond Google épuré où le dossier pose ses points ; pour un immeuble,
          l'encart de la France. `region` porte l'encart, `quartier` la carte. */
       const q = releveDe(emplacementCommerceDe(im).quartier);
-      const carte = q ? carteEmplacement(q, { local: estLocalCommercial(b) }) : carteSansReleve(lat, lon);
+      const ajoutes = pointsAjoutes(im.emp_points);
+      const carte = q ? carteEmplacement(q, { local: estLocalCommercial(b), ajoutes }) : carteSansReleve(lat, lon, ajoutes);
       return { region: encartFrance(lat, lon).fond, quartier: fondEmplacement(carte.cadre) };
     })() as { region: string; quartier: string } | null,
     /* La carte de la page Emplacement : points placés, légende, position du bien. */
@@ -335,24 +315,21 @@ export function construireDossierVente(
       const lat = N(g?.lat), lon = N(g?.lng);
       if (lat === undefined || lon === undefined) return undefined;
       const q = releveDe(emplacementCommerceDe(im).quartier);
-      const carte: CarteEmplacement = q ? carteEmplacement(q, { local: estLocalCommercial(b) }) : carteSansReleve(lat, lon);
+      /* Les points ajoutés à la main et mis « sur la carte » (MAV, 16/12). */
+      const ajoutes = pointsAjoutes(im.emp_points);
+      const carte: CarteEmplacement = q ? carteEmplacement(q, { local: estLocalCommercial(b), ajoutes }) : carteSansReleve(lat, lon, ajoutes);
       const france = encartFrance(lat, lon);
       return { carte, france: placer(france.cadre, lat, lon) ?? { x: 50, y: 50 }, releve: !!q };
     })(),
     /* Posée par la page quand Google a refusé la carte (lib/bo/cartes.ts). */
     cartesErreur: undefined as string | undefined,
-    poi: POI.map((p) => ({
-      label: p.label,
-      cle: p.cle,
-      /* Métro, gare ou tramway : le picto de la carte (MAV, 16/12). */
-      sorte: p.cle === "gare" ? sorteDeGare(S(im[`emp_${p.cle}_name`]), releveDe(emplacementCommerceDe(im).quartier)?.points ?? [], S(im.adresse_zipcode)) : undefined,
-      nom: S(im[`emp_${p.cle}_name`]),
-      minutes: N(im[`emp_${p.cle}_time`]),
-      /* Les six lignes sont toujours là, même vides : le document de
-         référence les affiche toutes, et une ligne absente se lit comme une
-         information oubliée. */
-      moyen: S(im[`emp_${p.cle}_moyen`]) || "à pied",
-    })),
+    /* « À pied du local / de l'immeuble » : les repères que l'agent a gardés
+       pour le dossier, chacun avec le picto de la carte (MAV, 16/12). */
+    aPied: lignesAPied(im, {
+      local: estLocalCommercial(b),
+      points: releveDe(emplacementCommerceDe(im).quartier)?.points ?? [],
+      cp: S(im.adresse_zipcode),
+    }),
     ville_stats: {
       habitants: N(im.emp_population),
       revenus: N(im.emp_revenus),

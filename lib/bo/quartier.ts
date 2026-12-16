@@ -16,7 +16,7 @@
  */
 
 /** Ce qu'on place sur la carte du quartier. */
-export const SORTES_QUARTIER = ["metro", "train", "tram", "bus", "parking", "supermarche", "pharmacie", "banque", "poste"] as const;
+export const SORTES_QUARTIER = ["metro", "rer", "train", "tram", "bus", "parking", "supermarche", "pharmacie", "banque", "poste"] as const;
 /** Ce qu'on place sur la carte du secteur (restauration, quatre couleurs). */
 export const SORTES_SECTEUR = ["restaurant", "cafe", "bar", "rapide"] as const;
 /** Le reste du commerce, en petits points (MAV, 16/12) : épiceries, commerces de bouche, boutiques. */
@@ -27,7 +27,7 @@ export type SortePoint = (typeof SORTES_QUARTIER)[number] | (typeof SORTES_SECTE
   | (typeof SORTES_COMMERCE)[number] | (typeof SORTES_ECOLE)[number];
 
 export const LIBELLE_SORTE: Record<SortePoint, string> = {
-  metro: "Métro", train: "RER, train", tram: "Tramway", bus: "Bus", parking: "Parking",
+  metro: "Métro", rer: "RER", train: "Gare", tram: "Tramway", bus: "Bus", parking: "Parking",
   supermarche: "Supermarché", pharmacie: "Pharmacie", banque: "Banque", poste: "Poste",
   restaurant: "Restaurants", cafe: "Cafés", bar: "Bars", rapide: "Restauration rapide",
   epicerie: "Épiceries", bouche: "Boulangeries, boucheries, primeurs", boutique: "Boutiques, coiffeurs",
@@ -35,7 +35,7 @@ export const LIBELLE_SORTE: Record<SortePoint, string> = {
 };
 
 /** Ce qui se dessine en gros, quelle que soit la distance (MAV, 16/12). */
-export const SORTES_GROSSES: readonly SortePoint[] = ["metro", "train", "tram", "bus", "parking", "supermarche"];
+export const SORTES_GROSSES: readonly SortePoint[] = ["metro", "rer", "train", "tram", "bus", "parking", "supermarche"];
 
 /**
  * Les enseignes de supermarché et de supérette : une épicerie d'enseigne passe
@@ -58,7 +58,13 @@ export type ReleveQuartier = {
   commerces150: number;
   /** Enseignes nationales à moins de 150 m (une marque connue d'OpenStreetMap), sans doublon. */
   enseignes150: string[];
+  /** Les repères que l'agent a retirés de la carte (MAV, 16/12 : « pouvoir choisir »), par `cleRepere`. */
+  masques?: string[];
 };
+
+/** La clé d'un repère du relevé, stable d'un relevé à l'autre : sa nature, son nom, sa position arrondie. */
+export const cleRepere = (p: { t: string; nom?: string; lat: number; lon: number }) =>
+  `${p.t}|${p.nom ?? ""}|${p.lat.toFixed(4)},${p.lon.toFixed(4)}`;
 
 /** Rayons, en mètres. */
 export const RAYON_RUE = 150;
@@ -94,10 +100,16 @@ export function requeteQuartier(lat: number, lon: number): string {
 type Element = { tags?: Record<string, string>; lat?: number; lon?: number; center?: { lat: number; lon: number } };
 
 /** La nature d'un point OpenStreetMap, ou rien s'il ne se dessine pas. */
+/** Une gare desservie par le RER, d'après ses étiquettes OpenStreetMap. */
+const estRer = (t: Record<string, string>) =>
+  /\bRER\b/i.test(`${t.network ?? ""} ${t["network:short"] ?? ""} ${t.route_ref ?? ""} ${t.name ?? ""} ${t.operator ?? ""} ${t.line ?? ""}`);
+
 export function sorteDe(t: Record<string, string>): SortePoint | undefined {
   if (t.railway === "station") {
     if (t.station === "subway" || t.subway === "yes") return "metro";
     if (t.station === "light_rail" && /tram/i.test(t.network ?? "")) return "tram";
+    /* MAV, 16/12 : « RER que quand c'est RER, train quand c'est autre chose ». */
+    if (estRer(t)) return "rer";
     return "train";
   }
   if (t.railway === "tram_stop") return "tram";
@@ -168,7 +180,7 @@ export function lireQuartier(elements: Element[], lat: number, lon: number, le: 
   const parNom = new Map<string, PointQuartier>();
   const autres: PointQuartier[] = [];
   for (const p of points.sort((a, b) => a.d - b.d)) {
-    if (p.nom && (p.t === "metro" || p.t === "train" || p.t === "tram" || p.t === "bus")) {
+    if (p.nom && (p.t === "metro" || p.t === "rer" || p.t === "train" || p.t === "tram" || p.t === "bus")) {
       const k = `${p.t}|${p.nom.toLowerCase()}`;
       if (!parNom.has(k)) parNom.set(k, p);
     } else autres.push(p);
@@ -278,5 +290,6 @@ export function releveDe(v: unknown): ReleveQuartier | undefined {
     lat, lon, points,
     commerces150: n(r.commerces150) ?? 0,
     enseignes150: Array.isArray(r.enseignes150) ? r.enseignes150.filter((x): x is string => typeof x === "string") : [],
+    ...(Array.isArray(r.masques) && r.masques.length ? { masques: r.masques.filter((x): x is string => typeof x === "string") } : {}),
   };
 }

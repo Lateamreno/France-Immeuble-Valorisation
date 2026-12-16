@@ -9,6 +9,9 @@ const el = (tags: Record<string, string>, dLat: number, dLon: number) => ({ tags
 test("La nature d'un point OpenStreetMap", () => {
   assert.equal(sorteDe({ railway: "station", station: "subway" }), "metro");
   assert.equal(sorteDe({ railway: "station" }), "train");
+  // MAV, 16/12 : « RER que quand c'est RER, train quand c'est autre chose ».
+  assert.equal(sorteDe({ railway: "station", network: "RER" }), "rer");
+  assert.equal(sorteDe({ railway: "station", network: "Transilien", name: "Bécon-les-Bruyères" }), "train");
   assert.equal(sorteDe({ amenity: "parking" }), "parking");
   assert.equal(sorteDe({ amenity: "pharmacy" }), "pharmacie");
   assert.equal(sorteDe({ shop: "supermarket" }), "supermarche");

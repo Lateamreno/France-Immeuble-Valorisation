@@ -30,6 +30,9 @@ import { aUnCommerce, enCopropriete, type EmplacementCommerce } from "@/lib/bo/l
 import { updateLotCopro } from "@/lib/bo/actions";
 import { CLES_EMPLACEMENT_LOCAL, EmplacementDuLocal, emplacementLocalDe, type EmplacementLocal } from "@/components/lot-copro";
 import { BlocQuartier } from "@/components/quartier-commerce";
+import { PICTO_POINT } from "@/components/pictos-carte";
+import { CHOIX_PICTO, LIGNES_A_PIED_MAX, lignesAPiedToutes, pictoDuPoint, sorteDeGare, sorteEcole } from "@/lib/bo/carte-emplacement";
+import type { SortePoint } from "@/lib/bo/quartier";
 
 /* Retour #388 — la liste propose « en bus », que lib/bo/itineraire.ts ne
    connaît pas (il retomberait sur la marche). Pour Google, un bus est un
@@ -57,6 +60,7 @@ const PICTOS: Record<string, React.ReactNode> = {
   /* Retour #586 : l'ancien dessin (un carré sur deux pattes) ne se lisait
      pas comme un train. L'avant d'une rame : pare-brise en deux, phares, rails. */
   gare: <><path d="M8 2.5h8a3 3 0 0 1 3 3V14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5.5a3 3 0 0 1 3-3z" /><path d="M5 9.5h14M12 2.5v7" /><circle cx="8.5" cy="12.8" r=".9" /><circle cx="15.5" cy="12.8" r=".9" /><path d="m8 16-2.5 5.5M16 16l2.5 5.5M6.6 19h10.8" /></>,
+  parking: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M10 16V8h3a2.5 2.5 0 0 1 0 5h-3" /></>,
   bus: <><rect x="4" y="4" width="16" height="12" rx="2" /><path d="M4 10h16M7 20v-2M17 20v-2" /><circle cx="8" cy="14" r="1" /><circle cx="16" cy="14" r="1" /></>,
   route: <><path d="M8 3 5 21M16 3l3 18M12 4v3M12 11v3M12 18v3" /></>,
   school: <><path d="m12 4 9 4-9 4-9-4z" /><path d="M7 10v5c0 1.7 2.2 3 5 3s5-1.3 5-3v-5" /></>,
@@ -72,7 +76,7 @@ const Picto = ({ k, gros }: { k: string; gros?: boolean }) => (
 );
 
 const POIS = [
-  ["gare", "Gares"], ["bus", "Bus"], ["route", "Routes"], ["school", "Ecoles"],
+  ["gare", "Gares"], ["bus", "Bus"], ["parking", "Parkings"], ["route", "Routes"], ["school", "Ecoles"],
   ["com", "Commerces"], ["autre", "Autre"],
 ] as const;
 type CleP = (typeof POIS)[number][0];
@@ -81,36 +85,52 @@ type CleP = (typeof POIS)[number][0];
    route ; à droite école, commerce, autre ». Une grille qui remplit ligne par
    ligne mettait l'école à côté de la gare : les deux colonnes sont donc
    explicites. */
-const POIS_GAUCHE: readonly CleP[] = ["gare", "bus", "route"];
+/* MAV, 16/12 : le parking rejoint la gare et le bus. */
+const POIS_GAUCHE: readonly CleP[] = ["gare", "bus", "parking", "route"];
 const POIS_DROITE: readonly CleP[] = ["school", "com", "autre"];
 
 /** Ce qui est écrit sous chaque picto (retour #586). */
 const LEGENDE_POI: Record<CleP, string> = {
-  gare: "Train", bus: "Bus", route: "Route", school: "École", com: "Commerce", autre: "Autre",
+  gare: "Train", bus: "Bus", parking: "Parking", route: "Route", school: "École", com: "Commerce", autre: "Autre",
 };
 
 /** Le type d'un point, tel qu'il se lit dans la liste déroulante (#388). */
 const TYPES_POI: Record<CleP, string> = {
-  gare: "Gare", bus: "Bus", route: "Route", school: "École", com: "Commerce", autre: "Autre",
+  gare: "Gare", bus: "Bus", parking: "Parking", route: "Route", school: "École", com: "Commerce", autre: "Autre",
 };
 
 /** Point d'intérêt ajouté par l'agent (#387) — même dessin que les six du BO,
  *  avec en plus son type et une croix pour le retirer. Rangé dans `emp_points`. */
-type PointLibre = { type: CleP; name: string; time: string; moyen: string; geo: string };
+/* MAV, 16/12 : un point ajouté choisit son picto, va ou non dans la liste
+   « À pied » du dossier (`dossier`), et peut se poser sur la carte (`carte`,
+   s'il a une position). */
+type PointLibre = { type: CleP; name: string; time: string; moyen: string; geo: string; picto: SortePoint | "autre"; dossier: boolean; carte: boolean };
 const estClePoi = (v: unknown): v is CleP => POIS.some(([k]) => k === v);
 const lirePoints = (im: Record<string, unknown>): PointLibre[] =>
   Array.isArray(im.emp_points)
     ? (im.emp_points as Record<string, unknown>[]).filter((p) => p && typeof p === "object").map((p) => ({
         type: estClePoi(p.type) ? p.type : "autre",
         name: S(p.name), time: S(num(p.time)), moyen: S(p.moyen) || "à pied", geo: S(p.geo),
+        picto: pictoDuPoint(p), dossier: p.dossier !== false, carte: p.carte === true,
       }))
     : [];
+
+/** Le type d'un point (ce que cherchent l'itinéraire et les propositions) d'après son picto. */
+const typeDuPicto = (t: SortePoint | "autre"): CleP =>
+  t === "metro" || t === "rer" || t === "train" || t === "tram" ? "gare"
+    : t === "bus" ? "bus" : t === "parking" ? "parking" : t.startsWith("ecole") ? "school" : t === "supermarche" ? "com" : "autre";
+
+/** Une position collée depuis Google Maps (« 48.91086, 2.24665 ») ramenée à « lat,lon ». */
+const lirePosition = (v: string) => {
+  const m = /^\s*(-?\d{1,2}(?:[.,]\d+)?)\s*[,; ]\s*(-?\d{1,3}(?:[.,]\d+)?)\s*$/.exec(v);
+  return m ? `${m[1].replace(",", ".")},${m[2].replace(",", ".")}` : "";
+};
 
 /* Ce qu'on cherche quand le point n'est pas encore nommé (retour #215). Le
    libellé de la vignette ne fait pas l'affaire tel quel : Google comprend
    « gare » et « supermarché », pas « Gares » ni « Commerces ». */
 const CHERCHE: Record<CleP, string> = {
-  gare: "gare", bus: "arrêt de bus", route: "accès autoroute",
+  gare: "gare", bus: "arrêt de bus", parking: "parking", route: "accès autoroute",
   school: "école", com: "supermarché", autre: "commerces",
 };
 
@@ -159,6 +179,8 @@ function AdresseTab({ b }: { b: BienData }) {
     ),
   );
   const [pts, setPts] = useMemoireServie<PointLibre[]>(`${cleMem}pts`, lirePoints(im));
+  /* MAV, 16/12 : les cases que l'agent retire de la liste « À pied » du dossier. */
+  const [hors, setHors] = useMemoireServie<string[]>(`${cleMem}hors`, Array.isArray(im.emp_hors_dossier) ? (im.emp_hors_dossier as unknown[]).map(String) : []);
   const [pop, setPop] = useState(S(num(im.emp_population)));
   const [rev, setRev] = useState(S(num(im.emp_revenus)));
   const [zt, setZt] = useState(im.emp_zone_tendue === true);
@@ -347,7 +369,7 @@ function AdresseTab({ b }: { b: BienData }) {
   /* Ce qui est en base au chargement : la barre d'enregistrement n'apparaît
      que si l'écran s'en écarte (retours #79 et #83). */
   const enBase = useRef<string>("");
-  const courant = JSON.stringify({ poi, pts, pop, rev, zt, tension, ec });
+  const courant = JSON.stringify({ poi, pts, pop, rev, zt, tension, ec, hors });
   if (!enBase.current) enBase.current = courant;
   const modifie = courant !== enBase.current;
 
@@ -358,6 +380,7 @@ function AdresseTab({ b }: { b: BienData }) {
     const v = JSON.parse(enBase.current) as EtatSecteur;
     setPoi(v.poi); setPts(v.pts); setTension(v.tension);
     if (v.ec) setEc(v.ec);
+    setHors(v.hors ?? []);
     if (!verrou.pop) setPop(v.pop);
     if (!verrou.rev) setRev(v.rev);
     if (!verrou.zt) setZt(v.zt);
@@ -371,7 +394,11 @@ function AdresseTab({ b }: { b: BienData }) {
         emp_zone_tendue: zt, emp_tension_locative: tension || undefined,
         emp_points: pts
           .filter((p) => p.name.trim() || p.time.trim())
-          .map((p) => ({ type: p.type, name: p.name.trim(), time: parse(p.time), moyen: p.moyen || "à pied", geo: p.geo || undefined })),
+          .map((p) => ({
+            type: p.type, name: p.name.trim(), time: parse(p.time), moyen: p.moyen || "à pied", geo: p.geo || undefined,
+            picto: p.picto, dossier: p.dossier, carte: p.carte,
+          })),
+        emp_hors_dossier: hors,
       };
       for (const [k] of POIS) {
         patch[`emp_${k}_name`] = poi[`${k}_name`] || undefined;
@@ -411,8 +438,47 @@ function AdresseTab({ b }: { b: BienData }) {
 
   /* Retour #387 — un point de plus, vide, à remplir sur place. */
   const ajouterPoint = () =>
-    setPts((prev) => [...prev, { type: "autre", name: "", time: "", moyen: "à pied", geo: "" }]);
-  const majPoint = (i: number, champ: keyof PointLibre, v: string) =>
+    setPts((prev) => [...prev, { type: "autre", name: "", time: "", moyen: "à pied", geo: "", picto: "autre", dossier: true, carte: false }]);
+  /* La gare de la case, et l'autre métro à côté (MAV, 16/12 : « choisir entre
+     plusieurs métros ») : une proposition s'ajoute en plus, comme un point. */
+  const reperesReleve = ec.quartier?.points ?? [];
+  const cp = S(im.adresse_zipcode);
+  const pictoDe = (k: CleP, nom: string): SortePoint | "autre" =>
+    k === "gare" ? sorteDeGare(nom, reperesReleve, cp) ?? "train"
+      : k === "school" ? sorteEcole(nom)
+        : k === "bus" ? "bus" : k === "parking" ? "parking" : k === "com" ? "supermarche" : "autre";
+  const ajouterEnPlus = (k: CleP, s2: Suggestion) => {
+    setPts((prev) => [...prev, {
+      type: k, name: s2.nom, time: String(s2.minutes), moyen: s2.moyen,
+      geo: s2.lat !== undefined && s2.lon !== undefined ? `${s2.lat},${s2.lon}` : "",
+      picto: pictoDe(k, s2.nom), dossier: true, carte: false,
+    }]);
+    valider();
+  };
+  /* « Sur la carte » sans position : on la cherche d'après le nom, parmi les
+     lieux nommés de l'IGN à moins de 3 km du bien. */
+  const trouverPosition = async (nom: string): Promise<{ geo: string; lieu: string } | null> => {
+    if (!nom.trim() || lat === undefined || lon === undefined) return null;
+    const d = await fetch(`/api/adresse?index=poi&q=${encodeURIComponent(nom)}&lat=${lat}&lon=${lon}`)
+      .then((x) => (x.ok ? x.json() : null)).catch(() => null) as
+      { features?: { geometry?: { coordinates?: [number, number] }; properties?: { toponym?: string; city?: string[] } }[] } | null;
+    for (const f of d?.features ?? []) {
+      const [x, y] = f.geometry?.coordinates ?? [];
+      if (typeof x !== "number" || typeof y !== "number") continue;
+      const m = 111_320 * Math.hypot(y - lat, (x - lon) * Math.cos((lat * Math.PI) / 180));
+      if (m <= 3000) return { geo: `${y.toFixed(6)},${x.toFixed(6)}`, lieu: [f.properties?.toponym, f.properties?.city?.[0]].filter(Boolean).join(", ") };
+    }
+    return null;
+  };
+  const basculerHors = (k: CleP, dedans: boolean) => {
+    setHors((prev) => (dedans ? prev.filter((x) => x !== k) : [...prev.filter((x) => x !== k), k]));
+    valider();
+  };
+  const majPointPlus = (i: number, v: Partial<PointLibre>) => {
+    setPts((prev) => prev.map((p, j) => (j !== i ? p : { ...p, ...v })));
+    valider();
+  };
+  const majPoint = (i: number, champ: "type" | "name" | "time" | "moyen" | "geo", v: string) =>
     setPts((prev) => prev.map((p, j) => (j !== i ? p : {
       ...p, [champ]: v,
       // Retaper le nom désigne un autre lieu : ses coordonnées ne valent plus (#186).
@@ -537,6 +603,10 @@ function AdresseTab({ b }: { b: BienData }) {
               return (
                 <PoiVignette
                   key={k} cle={k} label={label}
+                  pic={PICTO_POINT[pictoDe(k, poi[`${k}_name`])]}
+                  legende={poi[`${k}_name`] ? CHOIX_PICTO.find((c) => c.v === pictoDe(k, poi[`${k}_name`]))?.l : undefined}
+                  dansDossier={!hors.includes(k)} onDossier={(v) => basculerHors(k, v)}
+                  onEnPlus={(s2) => ajouterEnPlus(k, s2)}
                   nom={poi[`${k}_name`]} minutes={poi[`${k}_time`]} moyen={poi[`${k}_moyen`]}
                   itineraire={itineraireGoogle(im, poi[`${k}_name`] || CHERCHE[k], {
                     geo: poi[`${k}_geo`], moyen: poi[`${k}_moyen`],
@@ -557,11 +627,17 @@ function AdresseTab({ b }: { b: BienData }) {
             {pts.map((p, i) => (i % 2 === c ? (
               <PoiVignette
                 key={`libre-${i}`} cle={p.type} label={TYPES_POI[p.type]}
+                pic={PICTO_POINT[p.picto]} legende={CHOIX_PICTO.find((c) => c.v === p.picto)?.l}
+                picto={p.picto} onPicto={(t) => majPointPlus(i, { picto: t, type: typeDuPicto(t) })}
+                dansDossier={p.dossier} onDossier={(v) => majPointPlus(i, { dossier: v })}
+                surCarte={p.carte} geo={p.geo}
+                onCarte={(v) => majPointPlus(i, { carte: v })}
+                onGeo={(g) => majPointPlus(i, { geo: g })}
+                trouverPosition={() => trouverPosition(p.name)}
                 nom={p.name} minutes={p.time} moyen={p.moyen}
                 itineraire={itineraireGoogle(im, p.name || CHERCHE[p.type], { geo: p.geo, moyen: p.moyen })}
                 suggestions={sugg?.poi?.[p.type] ?? []}
                 onChange={(champ, v) => majPoint(i, champ === "name" ? "name" : champ === "time" ? "time" : "moyen", v)}
-                onType={(t) => majPoint(i, "type", t)}
                 onChoisir={(s2) => setPts((prev) => prev.map((q, j) => (j !== i ? q : {
                   ...q, name: s2.nom, time: String(s2.minutes), moyen: s2.moyen,
                   geo: s2.lat !== undefined && s2.lon !== undefined ? `${s2.lat},${s2.lon}` : "",
@@ -575,6 +651,18 @@ function AdresseTab({ b }: { b: BienData }) {
       </div>
       <div className="poi-add">
         <button type="button" className="fadd" onClick={ajouterPoint}>+ Ajouter un point d&apos;intérêt</button>
+        {(() => {
+          /* La page Emplacement du dossier ne tient qu'un nombre de lignes. */
+          const max = LIGNES_A_PIED_MAX[local ? "local" : "immeuble"];
+          const n = lignesAPiedToutes({
+            ...Object.fromEntries(POIS.map(([k]) => [`emp_${k}_name`, poi[`${k}_name`]])),
+            emp_hors_dossier: hors,
+            emp_points: pts.map((p) => ({ name: p.name, picto: p.picto, type: p.type, dossier: p.dossier })),
+          }, { local, points: reperesReleve, cp }).length;
+          return n > max
+            ? <span className="poi-trop">Le dossier n&apos;imprime que {max} repères dans « À pied » : {n} sont cochés, les derniers ne sortiront pas. Décochez-en {n - max}.</span>
+            : <span className="mhint"> {n} repère{n > 1 ? "s" : ""} dans la liste « À pied » du dossier ({max} au plus).</span>;
+        })()}
       </div>
 
       {local ? <EmplacementDuLocal b={b} e={ec} maj={majEc} /> : (
@@ -684,6 +772,7 @@ function AdresseTab({ b }: { b: BienData }) {
           restaurer: (v) => {
             setPoi(v.poi); setPts(v.pts); setTension(v.tension);
             if (v.ec) setEc(v.ec);
+            setHors(v.hors ?? []);
             if (!verrou.pop) setPop(v.pop);
             if (!verrou.rev) setRev(v.rev);
             if (!verrou.zt) setZt(v.zt);
@@ -711,16 +800,31 @@ const MOYENS_POI = ["à pied", "en bus", "en voiture", "en transport", "à vélo
  * automatiques se montrent sous la vignette pendant qu'on est dans le nom.
  */
 function PoiVignette({
-  cle, label, nom, minutes, moyen, itineraire, suggestions, onChange, onType, onChoisir, onValider, onSupprimer,
+  cle, label, pic, legende, nom, minutes, moyen, itineraire, suggestions, onChange, onChoisir, onValider, onSupprimer,
+  dansDossier, onDossier, onEnPlus, picto, onPicto, surCarte, onCarte, geo, onGeo, trouverPosition,
 }: {
   cle: CleP; label: string;
+  /** Le picto en couleur, celui de la carte du dossier (MAV, 16/12). */
+  pic: React.ReactNode;
+  legende?: string;
+  /** Va dans la liste « À pied » du dossier. */
+  dansDossier: boolean;
+  onDossier: (v: boolean) => void;
+  /** Ajouter une proposition EN PLUS de celle retenue (un deuxième métro…). */
+  onEnPlus?: (s: Suggestion) => void;
+  /** Point ajouté : son picto, et sa place sur la carte. */
+  picto?: SortePoint | "autre";
+  onPicto?: (t: SortePoint | "autre") => void;
+  surCarte?: boolean;
+  onCarte?: (v: boolean) => void;
+  geo?: string;
+  onGeo?: (g: string) => void;
+  trouverPosition?: () => Promise<{ geo: string; lieu: string } | null>;
   nom: string; minutes: string; moyen: string;
   /** L'itinéraire Google vers ce point, calculé par l'écran (retour #215). */
   itineraire: string;
   suggestions: Suggestion[];
   onChange: (champ: "name" | "time" | "moyen", v: string) => void;
-  /** Point ajouté (#387) : son type se choisit, les six du BO ont le leur. */
-  onType?: (t: CleP) => void;
   onChoisir: (s: Suggestion) => void;
   /** Enregistrer ce qui vient d'être saisi. */
   onValider: () => void;
@@ -728,17 +832,21 @@ function PoiVignette({
   onSupprimer?: () => void;
 }) {
   const [dansLeNom, setDansLeNom] = useState(false);
+  const [ouvert, setOuvert] = useState(false);
+  const [position, setPosition] = useState("");
+  const [trouve, setTrouve] = useState<string | null>(null);
+  const [cherche, setCherche] = useState(false);
   const entree = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") e.currentTarget.blur();
   };
   const moyens = MOYENS_POI.includes(moyen as (typeof MOYENS_POI)[number]) || !moyen
     ? [...MOYENS_POI] : [moyen, ...MOYENS_POI];
   return (
-    <div className={`poi place${dansLeNom ? " actif" : ""}`}>
+    <div className={`poi place${dansLeNom ? " actif" : ""}${dansDossier ? "" : " hors"}`}>
       <div className="poi-l">
         <span className="poi-ic">
-          <Picto k={cle} gros />
-          <small>{LEGENDE_POI[cle]}</small>
+          <span className="poi-pic">{pic}</span>
+          <small>{legende ?? LEGENDE_POI[cle]}</small>
         </span>
         <div className="poi-txt">
           {/* Le titre est le nom du point d'intérêt, saisi par l'agent (#47). */}
@@ -755,10 +863,10 @@ function PoiVignette({
               onChange={(e) => { onChange("moyen", e.target.value); onValider(); }}>
               {moyens.map((x) => <option key={x}>{x}</option>)}
             </select>
-            {onType && (
-              <select className="poi-sel" value={cle} aria-label="Type de point d'intérêt"
-                onChange={(e) => { onType(e.target.value as CleP); onValider(); }}>
-                {POIS.map(([k]) => <option key={k} value={k}>{TYPES_POI[k]}</option>)}
+            {onPicto && (
+              <select className="poi-sel" value={picto} aria-label="Picto du point"
+                onChange={(e) => onPicto(e.target.value as SortePoint | "autre")}>
+                {CHOIX_PICTO.map((c) => <option key={c.v} value={c.v}>{c.l}</option>)}
               </select>
             )}
           </span>
@@ -782,18 +890,60 @@ function PoiVignette({
           <button type="button" className="xdel poi-x" title="Supprimer ce point d'intérêt" onClick={onSupprimer}>✕</button>
         )}
       </div>
-      {dansLeNom && suggestions.length > 0 && (
+      {/* MAV, 16/12 : ce qui va dans le dossier se choisit ici. */}
+      <div className="poi-opts">
+        <label><input type="checkbox" checked={dansDossier} onChange={(e) => onDossier(e.target.checked)} /> Dans la liste du dossier</label>
+        {onCarte && (
+          <label title={geo ? undefined : "Il faut sa position : choisissez-le dans les propositions, ou collez ses coordonnées Google Maps"}>
+            <input type="checkbox" checked={!!surCarte} onChange={(e) => onCarte(e.target.checked)} /> Sur la carte
+          </label>
+        )}
+        {onCarte && surCarte && !geo && onGeo && trouverPosition && (
+          <button type="button" className="poi-plus" disabled={cherche || !nom.trim()}
+            onClick={async () => {
+              setCherche(true);
+              const r = await trouverPosition();
+              setCherche(false);
+              if (r) { setTrouve(r.lieu); onGeo(r.geo); } else setTrouve("");
+            }}>
+            {cherche ? "Recherche…" : "Trouver sa position d'après le nom"}
+          </button>
+        )}
+        {onCarte && surCarte && !geo && trouve === "" && <span className="poi-pos"><em>introuvable : collez ses coordonnées</em></span>}
+        {onCarte && surCarte && !geo && onGeo && (
+          <span className="poi-pos">
+            <input value={position} placeholder="Coordonnées (clic droit sur Google Maps)"
+              aria-label="Position du point" onChange={(e) => setPosition(e.target.value)}
+              onBlur={() => { const g = lirePosition(position); if (g) onGeo(g); }}
+              onKeyDown={entree} />
+            {position && !lirePosition(position) && <em>ex. 48.9108, 2.2466</em>}
+          </span>
+        )}
+        {onCarte && surCarte && !!geo && <span className="poi-pos ok">{trouve ? `placé sur ${trouve}` : "position connue"}</span>}
+        {!dansLeNom && suggestions.length > 1 && (
+          <button type="button" className="poi-plus" onClick={() => setOuvert((o) => !o)}>
+            {ouvert ? "Masquer les propositions" : `${suggestions.length} propositions`}
+          </button>
+        )}
+      </div>
+      {(dansLeNom || ouvert) && suggestions.length > 0 && (
         <div className="vgts poi-sugg">
           {suggestions.map((s2) => (
             /* `onMouseDown` empêché : sinon le nom perd le focus avant le
                clic, la liste disparaît et le clic tombe dans le vide. */
-            <button key={s2.nom} type="button" title={`${s2.distance} m`}
-              className={`vgt${nom === s2.nom ? " on" : ""}`}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => { onChoisir(s2); onValider(); }}>
-              <b>{s2.nom}</b>
-              <i>{[s2.sous, `${s2.minutes} min ${s2.moyen}`].filter(Boolean).join(" · ")}</i>
-            </button>
+            <span key={s2.nom} className="vgt-duo">
+              <button type="button" title={`${s2.distance} m — le retenir`}
+                className={`vgt${nom === s2.nom ? " on" : ""}`}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => { onChoisir(s2); onValider(); }}>
+                <b>{s2.nom}</b>
+                <i>{[s2.sous, `${s2.minutes} min ${s2.moyen}`].filter(Boolean).join(" · ")}</i>
+              </button>
+              {onEnPlus && nom !== s2.nom && (
+                <button type="button" className="vgt-plus" title="L'ajouter en plus, comme un autre point"
+                  onMouseDown={(e) => e.preventDefault()} onClick={() => onEnPlus(s2)}>+</button>
+              )}
+            </span>
           ))}
         </div>
       )}
@@ -854,7 +1004,7 @@ function lancerRemplissage(immeubleId: string, lat: number, lon: number, cp: str
     .finally(prevenir);
 }
 
-type EtatSecteur = { poi: Record<string, string>; pts: PointLibre[]; pop: string; rev: string; zt: boolean; tension: string; ec?: EmplacementLocal };
+type EtatSecteur = { poi: Record<string, string>; pts: PointLibre[]; pop: string; rev: string; zt: boolean; tension: string; ec?: EmplacementLocal; hors?: string[] };
 
 function ParcellesTab({ b }: { b: BienData }) {
   const im = b.im;
