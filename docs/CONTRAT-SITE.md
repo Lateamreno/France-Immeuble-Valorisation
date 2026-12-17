@@ -835,7 +835,7 @@ reçoivent au premier dépôt suivant, au plus tard au rapprochement de 3 h.
 | `occupation_lots` | % de lots occupés, **hors caves, parkings, annexes et lots rattachés** (même règle que les recherches) |
 | `type_dominant` | `habitation`, `commercial` ou `bureau` quand il dépasse 70 % de la surface des lots d'usage (caves, parkings, annexes exclus) ; nul sinon, et nul quand c'est de l'activité |
 | `mixte` | vrai si plusieurs usages parmi habitation, commerce, bureau, activité |
-| `monopropriete` | toujours vrai : le BO ne vend que des immeubles entiers |
+| `monopropriete` | vrai pour un immeuble entier ; faux pour un bien en copropriété vendu seul (local commercial, logement), depuis le 17/12/26 — son `type` vaut alors « Local commercial », « Bureaux », « Appartement » ou « Maison », et son `titre` « Local commercial de 502 m² à Paris » |
 | `taxe_fonciere`, `taxe_fonciere_recuperable` | € par an ; la part récupérable est la TEOM |
 | `charges_copro`, `charges_copro_recuperables` | € par an : en monopropriété il n'y a pas de syndic, ce sont **les charges d'exploitation de l'immeuble** hors taxe foncière (eau, électricité, entretien, assurance…) — à libeller « Charges » côté site |
 | `prix_net_vendeur`, `honoraires` | € (honoraires TTC) |

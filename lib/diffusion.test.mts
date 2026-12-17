@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chargeUtile, ficheArchivee, statutCible, statutSite } from "./diffusion.ts";
+import { chargeUtile, ficheArchivee, ligneSite, natureVente, statutCible, statutSite } from "./diffusion.ts";
 import type { BienData } from "./bubble/server.ts";
 
 const bien = (lots: Record<string, unknown>[]) => ({
@@ -36,4 +36,29 @@ test("un mandat arrivé à sa date de fin retire le bien du site", () => {
   const echu = { Type: "Vente", Statut: "En cours", date_signature: "2026-06-15", date_fin: "2026-12-11T08:00:28.318Z" };
   const b = { im: { Statut: "6 - Commercialisé (all)" }, lots: [], mandats: [echu] } as unknown as BienData;
   assert.equal(statutSite(b, echu, true).statut, null);
+});
+
+test("nature de la vente : un local commercial n'est pas un immeuble (MAV, 17/12)", () => {
+  assert.deepEqual(natureVente(false, [{ type_lot: "commerce" }]), { categorie: "immeuble", libelle: "Immeuble de rapport", seul: false });
+  assert.equal(natureVente(true, [{ type_lot: "cave" }, { type_lot: "commerce" }]).categorie, "commerce");
+  assert.equal(natureVente(true, [{ type_lot: "commerce" }]).libelle, "Local commercial");
+  assert.equal(natureVente(true, [{ type_lot: "habitation_t2" }]).categorie, "appartement");
+  assert.equal(natureVente(true, [{ type_lot: "bureau" }]).categorie, "bureau");
+});
+
+test("Plein Bail et le site : un local commercial part en « commerce », en copropriété (MAV, 17/12)", () => {
+  const b = bien([{ Destination: "Commerce", Type_lot: "Restaurant", Type_bail: "3/6/9", loyer: 28750, surface_sol: 502 }]);
+  (b.im as Record<string, unknown>).en_copropriete = true;
+  (b.im as Record<string, unknown>).adresse_ville = "Paris";
+  const c = chargeUtile(b, null, null, "online");
+  assert.equal(c.bien.categorie, "commerce");
+  assert.equal(c.bien.copropriete, true);
+  assert.match(String(c.bien.titre), /^Local commercial — 502 m²/);
+  const l = ligneSite(b, c, "en_vente");
+  assert.equal(l.type, "Local commercial");
+  assert.equal(l.titre, "Local commercial de 502 m² à Paris");
+  assert.equal(l.monopropriete, false);
+  const imm = chargeUtile(bien([{ Destination: "Commerce", Type_bail: "3/6/9", loyer: 1000 }]), null, null, "online");
+  assert.equal(imm.bien.categorie, "immeuble");
+  assert.equal(imm.bien.copropriete, false);
 });

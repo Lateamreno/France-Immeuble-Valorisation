@@ -109,6 +109,18 @@ test("un bien en copropriété vendu seul n'est ni un immeuble ni « hors coprop
   assert.equal(a.manques.some((m) => m.includes("copropriété")), true);
 });
 
+test("un local commercial se dit comme tel jusqu'à l'appel, jamais « immeuble » (MAV, 17/12)", () => {
+  const a = annoncePortail(charge({
+    lots: [{ designation: "A", type_lot: "commerce", etage: 0, surface_m2: 60, statut: "occupe", type_bail: "commercial_369", loyer_mensuel_hc: 5000 }],
+  }), "seloger", { enCopropriete: true });
+  assert.match(a.texte, /Murs commerciaux à vendre à Argenteuil/);
+  assert.match(a.texte, /réponse directe sur le local/);
+  assert.match(a.texte, /Le dossier complet \(bail, locataire, copropriété/);
+  assert.equal(/immeuble de rapport|sur l'immeuble/i.test(a.texte), false);
+  const im = annoncePortail(charge(), "seloger");
+  assert.match(im.texte, /réponse directe sur l'immeuble/);
+});
+
 test("euros : espaces ordinaires par milliers", () => {
   assert.equal(euros(1250000), "1 250 000 €");
   assert.equal(euros(850), "850 €");
