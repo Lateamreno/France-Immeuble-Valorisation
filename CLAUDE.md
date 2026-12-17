@@ -1338,6 +1338,23 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   le faisait déjà : tout immeuble entier y est « Immeuble » (21), catégorie
   Ventes immobilières — « à voir à l'usage » si les bureaux et commerces
   gagneraient à passer en « Bureaux et commerces ».
+- **Un local commercial n'est jamais un immeuble (MAV, 17/12)** : « pour les
+  locaux commerciaux ça ne soit pas dans Immeuble mais dans local commercial,
+  et le texte de l'annonce doit correspondre ». SeLoger (`TRADING / STORE`) et
+  Leboncoin (14, Bureaux et commerces) le faisaient déjà pour un bien en
+  copropriété vendu seul ; **Plein Bail et le site, non** : ils recevaient
+  « immeuble », « Immeuble de rapport — 1 lots » et « hors copropriété ».
+  Une seule règle désormais, `natureVente` (`lib/diffusion.ts`, pur, testé) :
+  immeuble entier → `immeuble` ; bien en copropriété vendu seul → la nature de
+  son premier lot d'usage (`commerce`, `bureau`, `appartement`, `maison`).
+  Plein Bail reçoit `categorie` et `copropriete: true` (il en tire « murs
+  occupés / libres ») ; le site reçoit `type` « Local commercial », un titre
+  sans « 1 lot » et `monopropriete: false` (contrat §8 mis à jour). Texte des
+  portails : « Murs commerciaux à vendre à … : investissement locatif pour
+  investisseur, SCI ou foncière », « Le dossier complet (bail, locataire,
+  copropriété, diagnostics, taxe foncière) », « réponse directe sur le
+  local » ; réseaux : #localcommercial #murscommerciaux, plus #immeuble. La
+  phrase de l'agence (« spécialiste de la vente d'immeubles ») reste.
 - **« L'essentiel » des annonces, validé par MAV le 16/12** (texte mot pour
   mot, `annoncePortail`, `commentPotentiel`, `ligneTaxeFonciere`,
   `lib/bo/portails.ts`) : « Prix : 1 995 000 € HAI », « Loyers actuels : … € HC/an »,

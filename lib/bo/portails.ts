@@ -230,6 +230,15 @@ export type AnnoncePortail = {
   manques: string[];
 };
 
+/** « le local », « l'appartement »… pour « réponse directe sur … » (17/12). */
+function objetDuBien(t: string | undefined): string {
+  if (t === "commerce") return "le local";
+  if (t === "bureau") return "les bureaux";
+  if (t === "habitation_maison") return "la maison";
+  if (t?.startsWith("habitation_")) return "l'appartement";
+  return "le bien";
+}
+
 export function natureDuBien(c: ChargeUtile, ch: ChiffresAnnonce, o: OptionsAnnonce): string {
   if (!o.enCopropriete) return "Immeuble de rapport";
   const premier = c.lots.find((l) => !ANNEXES.has(l.type_lot));
@@ -399,8 +408,13 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
   if (!ch.travaux && tr) P.push(`TRAVAUX À PRÉVOIR\n${tr}`);
 
   /* 5. Pour qui, et les mots que tapent les acheteurs. */
+  /* MAV, 17/12 : un local commercial se dit comme tel, jusqu'à l'appel. */
+  const local = !!o.enCopropriete && usage[0]?.type_lot === "commerce";
+  const objet = !o.enCopropriete ? "l'immeuble" : objetDuBien(usage[0]?.type_lot);
   P.push(
-    o.enCopropriete
+    local
+      ? `Murs commerciaux à vendre à ${ville}${nomDep && nomDep !== ville ? `, ${dansLeDepartement(nomDep)}` : ""}${dep ? ` (${dep})` : ""} : investissement locatif pour investisseur, SCI ou foncière, rendement lisible dès l'achat.`
+      : o.enCopropriete
       ? `Un investissement locatif à ${ville}${nomDep && nomDep !== ville ? `, ${nomDep}` : ""} : murs à vendre, rendement lisible dès l'achat.`
       : `Un immeuble de rapport à vendre à ${ville}${nomDep && nomDep !== ville ? `, ${dansLeDepartement(nomDep)}` : ""}${dep ? ` (${dep})` : ""} : investissement locatif en bloc pour investisseur, SCI ou marchand de biens.`,
   );
@@ -409,9 +423,11 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
   const nom = S(c.contact.nom);
   const tel = o.telephoneDansTexte === false ? undefined : telephone(S(c.contact.telephone));
   P.push([
-    "Le dossier complet (état locatif détaillé, baux, diagnostics, taxe foncière) vous est envoyé sur simple appel.",
+    local
+      ? "Le dossier complet (bail, locataire, copropriété, diagnostics, taxe foncière) vous est envoyé sur simple appel."
+      : "Le dossier complet (état locatif détaillé, baux, diagnostics, taxe foncière) vous est envoyé sur simple appel.",
     nom
-      ? ` Contactez ${nom}, France Immeuble${tel ? `, au ${tel}` : ""} : réponse directe sur l'immeuble et visite sur rendez-vous.`
+      ? ` Contactez ${nom}, France Immeuble${tel ? `, au ${tel}` : ""} : réponse directe sur ${objet} et visite sur rendez-vous.`
       : " Contactez France Immeuble pour le recevoir et organiser une visite.",
     /* MAV, 15/12 : « dire à Paris, Île-de-France et France en général […] que ce
        soit martelé et que ça nous donne du bon SEO pour les immeubles à Paris ». */

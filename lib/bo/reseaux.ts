@@ -48,8 +48,11 @@ export function motDiese(t: string): string {
 
 function dieses(c: ChargeUtile, ch: ChiffresAnnonce, enCopropriete: boolean, max: number): string {
   const { ville, nomDep } = lieu(c);
+  /* Un local commercial a ses propres mots (MAV, 17/12) : pas « immeuble ». */
+  const local = enCopropriete && c.lots.some((l) => l.type_lot === "commerce");
   const mots = [
-    enCopropriete ? "investissementlocatif" : "immeublederapport",
+    local ? "localcommercial" : enCopropriete ? "investissementlocatif" : "immeublederapport",
+    local ? "murscommerciaux" : undefined,
     "investissementimmobilier",
     ville !== "Île-de-France" ? motDiese(ville) : undefined,
     nomDep && nomDep !== ville ? motDiese(nomDep) : undefined,
@@ -58,7 +61,7 @@ function dieses(c: ChargeUtile, ch: ChiffresAnnonce, enCopropriete: boolean, max
     !enCopropriete ? "marchanddebiens" : undefined,
     "franceimmeuble",
     "iledefrance",
-    "immeuble",
+    local ? "investissementlocatif" : "immeuble",
     "achatimmobilier",
     "patrimoine",
   ].filter((m): m is string => !!m);

@@ -256,6 +256,33 @@ export function departement(cp: string | undefined): string {
 }
 
 /** Le type affiché sur le site, déduit des destinations des lots. */
+/**
+ * Ce qui est en vente, vu des annonces (MAV, 17/12 : « pour les locaux
+ * commerciaux ça ne soit pas dans Immeuble mais dans local commercial, et que
+ * le texte de l'annonce corresponde »). Un immeuble entier reste un immeuble,
+ * quelle que soit sa destination (revirement du 16/12 pour SeLoger) ; un bien
+ * en copropriété vendu seul prend la nature de son premier lot d'usage —
+ * la même lecture que les portails (`typeSeLoger`, `typeLeboncoin`,
+ * `natureDuBien`). `categorie` est celle de Plein Bail (`listing_category`).
+ */
+export type NatureVente = {
+  categorie: "immeuble" | "commerce" | "bureau" | "appartement" | "maison" | "stationnement" | "autre";
+  libelle: string;
+  /** Un bien en copropriété vendu seul : ni « immeuble », ni « lots ». */
+  seul: boolean;
+};
+const ANNEXES_VENTE = new Set(["cave", "parking", "parking_ext", "parking_ss", "box", "box_ss"]);
+export function natureVente(enCopropriete: boolean, lots: { type_lot: string }[]): NatureVente {
+  if (!enCopropriete) return { categorie: "immeuble", libelle: "Immeuble de rapport", seul: false };
+  const t = (lots.find((l) => !ANNEXES_VENTE.has(l.type_lot)) ?? lots[0])?.type_lot ?? "";
+  if (t === "commerce") return { categorie: "commerce", libelle: "Local commercial", seul: true };
+  if (t === "bureau") return { categorie: "bureau", libelle: "Bureaux", seul: true };
+  if (t === "habitation_maison") return { categorie: "maison", libelle: "Maison", seul: true };
+  if (t.startsWith("habitation_")) return { categorie: "appartement", libelle: "Appartement", seul: true };
+  if (t.startsWith("parking") || t.startsWith("box")) return { categorie: "stationnement", libelle: "Parking", seul: true };
+  return { categorie: "autre", libelle: "Local", seul: true };
+}
+
 export function typeImmeuble(lots: Record<string, unknown>[]): string {
   const dests = new Set(lots.map((l) => String(l.Destination ?? "")));
   const logement = dests.has("Logement");
@@ -287,7 +314,10 @@ export function ligneSite(b: BienData, charge: ChargeUtile, statut: StatutSite):
      filtre sur la pire, et la fourchette se lit d'un coup d'œil. */
   const dpes = [...new Set(charge.lots.map((l) => l.dpe_lot).filter((d): d is string => !!d))].sort();
   const ville = S(im.adresse_ville) ?? "";
-  const type = typeImmeuble(b.lots);
+  /* Un local commercial vendu seul est un « Local commercial », pas un
+     immeuble de rapport d'un lot (MAV, 17/12). */
+  const nature = natureVente(im.en_copropriete === true, charge.lots);
+  const type = nature.seul ? nature.libelle : typeImmeuble(b.lots);
   const nbLots = b.lots.length;
 
   /* Le loyer potentiel est CELUI DU BO (MAV, 02/11) : chaque lot reloué à
@@ -330,7 +360,9 @@ export function ligneSite(b: BienData, charge: ChargeUtile, statut: StatutSite):
   return {
     id: String(im._id),
     statut,
-    titre: `${type} de ${nbLots} lot${nbLots > 1 ? "s" : ""} à ${ville}`,
+    titre: nature.seul
+      ? `${type}${surface > 0 ? ` de ${Math.round(surface)} m²` : ""} à ${ville}`
+      : `${type} de ${nbLots} lot${nbLots > 1 ? "s" : ""} à ${ville}`,
     description: S(im.descriptif) ?? null,
     ville,
     dept: departement(S(im.adresse_zipcode)),
@@ -360,9 +392,9 @@ export function ligneSite(b: BienData, charge: ChargeUtile, statut: StatutSite):
     occupation_lots: principaux.length ? Math.round((occupesNb / principaux.length) * 1000) / 10 : null,
     type_dominant: typeDominant,
     mixte: usages.size > 1,
-    /* Le BO ne vend que des immeubles entiers : la charge Plein Bail dit déjà
-       `copropriete: false`. */
-    monopropriete: true,
+    /* Un immeuble entier est en monopropriété ; un local ou un logement
+       vendu seul est en copropriété (17/12). */
+    monopropriete: !nature.seul,
     taxe_fonciere: N(ch.taxe_fonciere_eur) ? Math.round(N(ch.taxe_fonciere_eur)!) : null,
     /* La part récupérable de la taxe foncière, c'est la TEOM. */
     taxe_fonciere_recuperable: N(ch.taxe_fonciere_recuperable_eur) ? Math.round(N(ch.taxe_fonciere_recuperable_eur)!) : null,
@@ -916,8 +948,10 @@ export function chargeUtile(
     reference: `FI:${String(im._id)}`,
     statut_cible: statut,
     bien: {
-      categorie: "immeuble",
-      titre: titreAnnonce(b, s),
+      /* MAV, 17/12 : un local commercial vendu seul part en « commerce »
+         (Plein Bail en tire « murs occupés / libres »), plus en « immeuble ». */
+      categorie: natureVente(im.en_copropriete === true, lots).categorie,
+      titre: titreAnnonce(b, s, natureVente(im.en_copropriete === true, lots)),
       description: S(im.descriptif),
       adresse: [S(im.adresse_numero_rue), S(im.adresse_rue)].filter(Boolean).join(" "),
       code_postal: S(im.adresse_zipcode),
@@ -927,7 +961,7 @@ export function chargeUtile(
       affichage_adresse: affichage,
       annee_construction: N(im.year_constru),
       etat_general: ETAT[String(im.Etat ?? "")],
-      copropriete: false,
+      copropriete: im.en_copropriete === true,
       /* Surface totale, nombre de lots et taux d'occupation ne sont PAS
          envoyés : les déclencheurs de Plein Bail les recalculent depuis les
          lots, et un champ envoyé pour l'un d'eux est ignoré sans erreur.
@@ -988,12 +1022,13 @@ export function chargeUtile(
 }
 
 /** Le titre de l'annonce, composé — jamais saisi à la main. */
-function titreAnnonce(b: BienData, s: ReturnType<typeof synthese>): string {
+function titreAnnonce(b: BienData, s: ReturnType<typeof synthese>, nature?: NatureVente): string {
   const ville = S(b.im.adresse_ville) ?? "France";
   const cp = S(b.im.adresse_zipcode);
+  const seul = nature?.seul === true;
   const bouts = [
-    "Immeuble de rapport",
-    b.lots.length ? `${b.lots.length} lots` : undefined,
+    seul ? nature!.libelle : "Immeuble de rapport",
+    !seul && b.lots.length ? `${b.lots.length} lots` : undefined,
     s.surface ? `${Math.round(s.surface)} m²` : undefined,
     `${ville}${cp ? ` (${cp.slice(0, 2)})` : ""}`,
   ].filter(Boolean);
