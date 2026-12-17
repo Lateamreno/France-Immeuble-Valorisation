@@ -11,7 +11,8 @@
 //    l'écran le dit, l'agent met à jour.
 import "server-only";
 import { getAgentFiche, getBien } from "@/lib/bubble/server";
-import { blocages, chargeUtile, empreinte, ficheArchivee, mandatEnVigueur, mandatPermetLigne, type Blocage, type ChargeUtile } from "@/lib/diffusion";
+import { blocages, chargeUtile, empreinte, ficheArchivee, mandatEnVigueur, mandatPermetLigne, nomsACacher, type Blocage, type ChargeUtile } from "@/lib/diffusion";
+import { masquerNoms } from "@/lib/masquer-noms";
 import { BAREME_HONORAIRES } from "@/lib/vitrine";
 import { invaliderTable } from "@/lib/bo/cache-tables";
 import { regimeDe } from "@/lib/bo/mandat-doc";
@@ -188,9 +189,13 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
        locatif ». Une retouche faite sur un texte automatique qui a changé
        depuis (prix, lots, loyers) est périmée : le texte automatique reprend. */
     const retouchePerimee = textePerime(memoire, auto);
-    const texte = retouchePerimee
+    const brut = retouchePerimee
       ? { titre: auto.titre, texte: auto.texte }
       : { titre: memoire.titre ?? auto.titre, texte: memoire.texte ?? auto.texte };
+    /* MAV, 17/12 : jamais le nom de l'enseigne ni du locataire, même dans un
+       texte retouché à la main. */
+    const noms = nomsACacher(b);
+    const texte = { titre: masquerNoms(brut.titre, noms), texte: masquerNoms(brut.texte, noms) };
     /* SeLoger garde la photo au centre en 4:3 (mesuré le 15/12 sur une vignette) ;
        Leboncoin, faute de mesure, est calé sur un carré, le cas le plus serré. */
     const photos = planPhotos(immeubleId, charge, auto.etiquette ? { ...auto.etiquette, cadre: portail === "seloger" ? 4 / 3 : 1 } : undefined);

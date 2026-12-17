@@ -13,7 +13,7 @@
 import { revalidatePath, unstable_cache } from "next/cache";
 import { getAgentFiche, getBien } from "@/lib/bubble/server";
 import {
-  alertes, blocages, chargeUtile, empreinte, lireEtat, mandatEnVigueur, statutCible,
+  alertes, blocages, chargeUtile, empreinte, lireEtat, mandatEnVigueur, nomsACacher, statutCible,
   type Alerte, type ChargeUtile, type StatutAnnonce,
 } from "@/lib/diffusion";
 import { BAREME_HONORAIRES, LIMITES, type VitrineSaisie } from "@/lib/vitrine";
@@ -255,6 +255,9 @@ export type Apercu = {
   configuree: boolean;
   /** La case « Plein Bail » est-elle cochée ? Cochée par défaut (contrat §3). */
   coche: boolean;
+  /** Les noms qui ne sortent dans aucune annonce (MAV, 17/12) : ceux que la
+   *  fiche connaît déjà (enseigne, société, locataires) et ceux ajoutés à la main. */
+  noms?: { auto: string[]; saisis: string[] };
 };
 
 /**
@@ -283,6 +286,10 @@ export async function apercuAnnonce(immeubleId: string): Promise<Apercu> {
     ecart: !!emp && emp !== etat.empreintePubliee,
     configuree: !!(PB_URL && PB_TOKEN),
     coche: b.im.pb_coche !== false,
+    noms: {
+      auto: [...new Set(nomsACacher({ im: { ...b.im, noms_caches: [] }, locataires: b.locataires }))],
+      saisis: Array.isArray(b.im.noms_caches) ? (b.im.noms_caches as unknown[]).filter((x): x is string => typeof x === "string") : [],
+    },
   };
 }
 

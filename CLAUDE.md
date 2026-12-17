@@ -1355,6 +1355,21 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   copropriété, diagnostics, taxe foncière) », « réponse directe sur le
   local » ; réseaux : #localcommercial #murscommerciaux, plus #immeuble. La
   phrase de l'agence (« spécialiste de la vente d'immeubles ») reste.
+- **Jamais l'enseigne ni le locataire dans une annonce (MAV, 17/12)** : « on
+  peut cacher le nom de l'enseigne dans les annonces SeLoger, Leboncoin et
+  Plein Bail, même sur notre site ». Le descriptif écrit à la main (« occupés
+  par un restaurant (l'Osteria) ») le faisait passer malgré le §8.3.
+  `masquerNoms` (`lib/masquer-noms.ts`, pur, testé) : un nom seul entre
+  parenthèses ou guillemets disparaît avec eux, ailleurs il devient
+  « l'enseigne en place » ; casse, accents, apostrophe et article ne comptent
+  pas ; le reste du texte ne bouge pas. Les noms (`nomsACacher`,
+  `lib/diffusion.ts`) : enseigne et société du local, locataires de l'état
+  locatif, et ceux ajoutés dans Diffusion › « Noms cachés dans les annonces »
+  (`noms_caches` sur la fiche). Appliqué au descriptif de Plein Bail et du
+  site, au titre et au texte des portails (retouchés compris), aux réseaux.
+  Le texte enregistré ne change pas ; le **dossier** n'est pas concerné (il a
+  sa case « Nommer le locataire »). Aubry-le-Boucher : « Osteria » posé le
+  17/12 à la demande de MAV.
 - **« L'essentiel » des annonces, validé par MAV le 16/12** (texte mot pour
   mot, `annoncePortail`, `commentPotentiel`, `ligneTaxeFonciere`,
   `lib/bo/portails.ts`) : « Prix : 1 995 000 € HAI », « Loyers actuels : … € HC/an »,
@@ -2199,6 +2214,10 @@ l'avenant d'une délégation « se faisait chez l'agence mandante ».
   mêmes termes. Il rappelle le partage des honoraires (part du Délégataire au
   nouveau prix) et s'inscrit au registre en marge de la délégation
   (`n°-A1`). Ce que le BO ignore de l'agence s'imprime en pointillés.
+  **Pas de signature du propriétaire** (MAV, 17/12) : seulement celle du
+  Délégant, qui « atteste avoir recueilli l'accord du propriétaire sur le
+  nouveau prix » (phrase des signatures) ; France Immeuble signe comme
+  Délégataire.
 - Fenêtre « Nouveau prix » sous une délégation : « Générer l'avenant », comme
   sous un mandat ; la case « l'agence a fait son avenant : changer le prix
   sans le nôtre » reste, avec une remarque obligatoire.
