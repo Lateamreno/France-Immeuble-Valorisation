@@ -548,7 +548,7 @@ export function BienFiche({
     () => manquesDossier({
       im: b.im, lots: b.lots, parcelles: b.parcelles, photos: b.photos,
       secteur: b.secteur, estimations: b.estimations,
-      charges: b.charges, composants: b.composants, proprietaire: b.proprietaire,
+      charges: b.charges, composants: b.composants, proprietaire: b.proprietaire, geo: b.adr?.geo,
     }),
     [b.im, b.lots, b.parcelles, b.photos, b.secteur, b.estimations, b.charges, b.composants, b.proprietaire],
   );

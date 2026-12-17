@@ -1919,6 +1919,26 @@ local, I2 pour l'immeuble ; artifact « Emplacement et annonces »).**
   en gros (transports, parkings, supermarchés, écoles d'un immeuble) se
   décoche (`quartier.masques`, gardé d'un relevé à l'autre) ; un repère
   retiré reste compté dans la légende d'un local.
+- **Retours du 17/12 (MAV).** « J'ai pas les infos OpenStreetMap » : deux
+  miroirs Overpass sur trois avaient perdu leur base (« osm3s_osm_base : No
+  such file »), le principal saturait. Le navigateur essaie toujours les
+  miroirs, puis passe par **`/api/overpass`** (relais du serveur du BO,
+  personnes connectées seulement, requêtes `[out:json]` de 4 000 caractères
+  au plus, journal « [overpass] » qui dit ce que chaque miroir a répondu).
+  **« La carte du dossier »** sous les points d'intérêt de l'onglet Adresse
+  (`CarteDuDossier`, `components/quartier-commerce.tsx`) : le bouton du relevé,
+  ce qui a été trouvé, **l'aperçu de la carte telle que le dossier
+  l'imprimera** (`CarteEmplacementVue` sortie dans
+  `components/carte-emplacement-vue.tsx`, styles dans
+  `app/carte-emplacement.css`, partagés avec le dossier) et les repères à
+  décocher. « Remplir automatiquement » relève aussi le quartier. Sans relevé,
+  un bandeau orange le dit dans l'onglet, et la fabrication du dossier le
+  signale sans bloquer (« Le quartier n'a pas été relevé », `completude.ts`).
+  Le bloc du local garde ses chiffres à 150 m, la station et « Le secteur ».
+- **Le locataire du dossier d'un local** (MAV, 17/12 : « trop de cases […]
+  toutes en hauteur ») : six cases au plus — enseigne, activité, création,
+  capital, chiffre d'affaires, résultat ; ni effectif ni taux d'effort —
+  couchées, trois par rangée (`dc-g copro loc`). « L'essentiel » suit.
 - **Le pion du bien** (MAV, 16/12 : « un picto classique genre Google Maps,
   juste avec la couleur France Immeuble ») : la goutte d'un repère Google
   Maps, or France Immeuble, point anthracite (`PionBien`,

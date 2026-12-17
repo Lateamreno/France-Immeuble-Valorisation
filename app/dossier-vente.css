@@ -628,13 +628,6 @@ body:has(.dv.nu) .fadd, body:has(.dv.nu) .fchip { display: none; }
 .dc-src { margin-top: 4mm !important; position: static !important; }
 
 /* -------------------- Local commercial : carte, rue, secteur (lot 2, 14/12) */
-.dc-carte { position: relative; margin: 0 8mm; aspect-ratio: 640 / 340; border-radius: 1.5mm; overflow: hidden; border: .3mm solid var(--dv-or); background: #4a4b55; }
-.dc-carte > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; }
-.dc-poi, .dc-local { position: absolute; transform: translate(-50%, -50%); width: 6mm; height: 6mm; line-height: 0; }
-.dc-poi svg, .dc-local svg { width: 100%; height: 100%; filter: drop-shadow(0 .3mm .5mm rgba(0,0,0,.35)); }
-.dc-poi.pt { width: 3.6mm; height: 3.6mm; }
-.dc-poi.petit:not(.pt) { width: 4.5mm; height: 4.5mm; }
-.dc-local { width: 6mm; height: 9.6mm; transform: translate(-50%, -100%); z-index: 2; }
 .dc-leg { display: flex; flex-wrap: wrap; gap: 1.5mm 5mm; margin: 2mm 8mm 0; font-size: 8.5pt; color: var(--dv-texte); }
 .dc-leg span { display: inline-flex; align-items: center; gap: 1.5mm; }
 .dc-leg i { width: 4.2mm; height: 4.2mm; display: inline-block; line-height: 0; }
@@ -648,6 +641,7 @@ body:has(.dv.nu) .fadd, body:has(.dv.nu) .fchip { display: none; }
 .dc-g.copro .dc-t > * { grid-column: 2; }
 .dc-g.copro .dc-t-ic { grid-column: 1; grid-row: 1 / span 3; width: 5.5mm; height: 5.5mm; margin: 0; }
 .dc-g.copro .dc-t-l { font-size: 7.5pt; font-weight: 600; color: var(--dv-gris); }
+.dc-g.loc .dc-t b { overflow-wrap: normal; }
 .dc-g.copro .dc-t b { font-size: 10.5pt; line-height: 1.2; }
 .dc-g.copro .dc-t b.long { font-size: 8.5pt; }
 .dc-g.copro .dc-t-s { font-size: 7pt; line-height: 1.2; }
@@ -664,28 +658,10 @@ body:has(.dv.nu) .fadd, body:has(.dv.nu) .fchip { display: none; }
 
 /* Page Emplacement, MAV 16/12 (maquettes A1 et I2) : une carte cadrée sur
    300 m, la légende dans la carte, le bien centré sur la partie visible. */
-.dc-carte.dc-emp { aspect-ratio: 640 / 470; margin-top: 2mm; }
-.dc-emp .dc-poi { width: 5.4mm; height: 5.4mm; }
-.dc-emp .dc-poi.pt { width: 2.9mm; height: 2.9mm; }
-.dc-emp .dc-poi.ec { width: 4.4mm; height: 4.4mm; }
-.dc-emp .dc-local { width: 5.4mm; height: 8.6mm; }
-.dc-leg-in { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; background: rgba(40,41,48,.93);
-  padding: 1.6mm 3mm 1.9mm; display: flex; flex-wrap: wrap; gap: 1mm 4mm; font-size: 8pt; color: #fff; }
-.dc-leg-in span { display: inline-flex; align-items: center; gap: 1.2mm; white-space: nowrap; }
-.dc-leg-in i { width: 3.4mm; height: 3.4mm; line-height: 0; display: inline-block; }
-.dc-leg-in svg { width: 100%; height: 100%; }
-.dc-leg-in b { font-size: 9.5pt; margin-right: .3mm; }
-.dc-leg-in .tot { color: var(--dv-or-clair); font-weight: 700; }
-.dc-france { position: absolute; top: 2.5mm; left: 2.5mm; width: 29%; aspect-ratio: 300 / 270; z-index: 3;
-  border: .5mm solid #fff; border-radius: 1.2mm; overflow: hidden; box-shadow: 0 .8mm 2.5mm rgba(0,0,0,.35); background: #ddd; }
-.dc-france > img { width: 100%; height: 100%; display: block; object-fit: fill; }
-.dc-france .dc-local.mini { width: 3.2mm; height: 5.1mm; }
 .dv-adr-bar .lbl { color: var(--dv-or-clair); font-weight: 700; }
 .dv-h.dv-h-pied { margin-top: 1mm; }
 .dv-poi-pic { display: inline-block; width: 5.4mm; height: 5.4mm; line-height: 0; vertical-align: middle; }
 .dv-poi-pic svg { width: 100%; height: 100%; }
-.dc-cercle { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: .5mm dashed #b99b63; background: rgba(185,155,99,.12); z-index: 1; pointer-events: none; }
-.dc-cercle i { position: absolute; right: 2%; bottom: 8%; transform: translate(100%, 0); font-style: normal; font-weight: 700; font-size: 8pt; color: #8a6d3b; }
 /* La page Emplacement porte désormais une grande carte : la liste et la ville se resserrent. */
 .dv-page .dc-emp ~ .dv-poi td { padding: 2.1mm 2mm; }
 /* Plus de quatre repères (lot 3, MAV 16/12) : les lignes se resserrent. */

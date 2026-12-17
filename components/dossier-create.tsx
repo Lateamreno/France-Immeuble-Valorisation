@@ -138,7 +138,7 @@ export function AddDossierButton({ b }: { b: BienData }) {
   const manquants = bloquants(manquesDossier({
     im: b.im, lots: b.lots, parcelles: b.parcelles, photos: b.photos,
     secteur: b.secteur, estimations: b.estimations,
-    charges: b.charges, composants: b.composants, proprietaire: b.proprietaire,
+    charges: b.charges, composants: b.composants, proprietaire: b.proprietaire, geo: b.adr?.geo,
   }));
 
   /* Retour #302 — « dès que je change un truc dans l'état locatif, les charges

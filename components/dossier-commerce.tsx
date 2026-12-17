@@ -7,9 +7,9 @@ import type { DossierVente } from "@/lib/bo/dossier-vente";
 import type { DossierCommerce, PointPlace, Tuile } from "@/lib/bo/dossier-commerce";
 import { LIBELLE_SORTE } from "@/lib/bo/quartier";
 import type { CaseCopro } from "@/lib/bo/dossier-copro";
-import { RAYON_COMPTE, type CarteEmplacement } from "@/lib/bo/carte-emplacement";
-import { COULEUR_SECTEUR, PICTO_GROUPE, PICTO_POINT, Point, PionBien, pictoPoint } from "@/components/pictos-carte";
+import { COULEUR_SECTEUR, Point, PionBien, pictoPoint } from "@/components/pictos-carte";
 export { pictoPoint, PionBien, COULEUR_SECTEUR };
+export { CarteEmplacementVue } from "@/components/carte-emplacement-vue";
 import { I, Ic, Page } from "@/components/dossier-vente";
 import { group } from "@/lib/format";
 
@@ -74,8 +74,8 @@ function Case({ t, cls = "" }: { t: Tuile; cls?: string }) {
     </div>
   );
 }
-const Cases = ({ t, cls = "" }: { t: Tuile[]; cls?: string }) =>
-  t.length ? <div className={`dc-g ${cls}`} style={{ gridTemplateColumns: `repeat(${t.length}, minmax(0, 1fr))` }}>{t.map((x) => <Case key={x.cle} t={x} />)}</div> : null;
+const Cases = ({ t, cls = "", cols }: { t: Tuile[]; cls?: string; cols?: number }) =>
+  t.length ? <div className={`dc-g ${cls}`} style={{ gridTemplateColumns: `repeat(${cols ?? t.length}, minmax(0, 1fr))` }}>{t.map((x) => <Case key={x.cle} t={x} />)}</div> : null;
 
 /* Le bloc « La copropriété » de la page État financier (cadrage du 11/12/26),
    pour un lot ou un immeuble en copropriété. Les cases viennent de `blocCopro`. */
@@ -151,42 +151,6 @@ export function RueCommerce({ c }: { c: C }) {
    parking rond bleu P, supermarchés en gros avec le caddie (rose), et le reste
    du commerce en petits points de couleur ; pharmacies en vert. Les repères
    (transports, parkings, supermarchés) en gros quelle que soit la distance. */
-/** La carte de la page Emplacement (A1 / I2) : fond Google épuré, points, légende dans la carte, encart de la France pour un immeuble. */
-export function CarteEmplacementVue({ fond, carte, local, france }: {
-  fond: string; carte: CarteEmplacement; local: boolean; france?: { fond: string; x: number; y: number };
-}) {
-  return (
-    <div className="dc-carte dc-emp">
-      <img src={fond} alt="" />
-      {carte.cercle && (
-        <span className="dc-cercle" style={{ left: `${carte.bien.x}%`, top: `${carte.bien.y}%`, width: `${carte.cercle.rx * 2}%`, height: `${carte.cercle.ry * 2}%` }}>
-          <i>{RAYON_COMPTE} m</i>
-        </span>
-      )}
-      {carte.points.map((p, i) => (
-        <span key={i} className={`dc-poi${p.t.startsWith("ecole") ? " ec" : !p.gros ? " pt" : ""}`} style={{ left: `${p.x}%`, top: `${p.y}%` }} title={p.nom}>
-          {PICTO_POINT[p.t]}
-        </span>
-      ))}
-      <span className="dc-local" style={{ left: `${carte.bien.x}%`, top: `${carte.bien.y}%` }}><PionBien /></span>
-      {france && (
-        <span className="dc-france">
-          <img src={france.fond} alt="" />
-          <span className="dc-local mini" style={{ left: `${france.x}%`, top: `${france.y}%` }}><PionBien /></span>
-        </span>
-      )}
-      {carte.legende.length > 0 && (
-        <div className="dc-leg-in">
-          {carte.legende.map((l) => (
-            <span key={l.cle}><i>{PICTO_GROUPE[l.cle]}</i>{l.n !== undefined && <b>{l.n}</b>}{l.libelle}</span>
-          ))}
-          {local && <span className="tot">à moins de 150 m</span>}
-        </div>
-      )}
-    </div>
-  );
-}
-
 /** La carte du secteur : le même fond, la restauration à 300 m en quatre couleurs. */
 export function CarteQuartier({ fond, points, bien }: { fond: string; points: PointPlace[]; bien: { x: number; y: number } }) {
   return (
@@ -415,7 +379,8 @@ export function PageEtatBail({ c, pied }: { c: C; pied: string }) {
       {c.locataire && (
         <>
           <h2 className="dv-h"><Ic d={I.perso} /> Le locataire</h2>
-          <Cases t={c.locataire.tuiles} />
+          {/* MAV, 17/12 : « elles sont toutes en hauteur » — couchées, trois par rangée. */}
+          <Cases t={c.locataire.tuiles} cls="copro loc" cols={Math.min(3, c.locataire.tuiles.length)} />
           <p className="dv-note dc-src">Registre national des entreprises (INSEE, INPI) et comptes déposés au greffe.</p>
         </>
       )}

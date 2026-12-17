@@ -85,14 +85,14 @@ test("Le locataire : ce que le registre donne, nommé ou non (MAV, 16/12)", () =
   const n = dossierCommerce(b, o)!.locataire!;
   assert.deepEqual(n.tuiles.map((t) => [t.cle, t.valeur, t.sous ?? ""]), [
     ["societe", "Solyles Montmartre", ""], ["activite", "Rôtisserie et traiteur", "NAF 56.10A"], ["creation", "août 2013", "13 ans d'activité"],
-    ["effectif", "10 à 19", "salariés"], ["capital", "10 000 €", ""], ["ca", "non publié", "comptes confidentiels"], ["resultat", "+ 83,6 k€", "exercice 2024"],
+    ["capital", "10 000 €", ""], ["ca", "non publié", "comptes confidentiels"], ["resultat", "+ 83,6 k€", "exercice 2024"],
   ]);
   /* Rien de ce qui se saisit à la main : ni « dans les murs depuis », ni photo, ni chiffre déclaré. */
   const avecDeclare = dossierCommerce({ ...b, im: { ...im, locataire_local: { ...im.locataire_local, ca_declare: 900000 } } }, o)!.locataire!;
   assert.equal(avecDeclare.tuiles.find((t) => t.cle === "ca")!.valeur, "non publié");
   assert.equal(avecDeclare.tuiles.some((t) => t.cle === "effort"), false);
   const a = dossierCommerce(b, { ...o, nommerLocataire: false })!.locataire!;
-  assert.deepEqual(a.tuiles.map((t) => t.cle), ["activite", "creation", "effectif"]);
+  assert.deepEqual(a.tuiles.map((t) => t.cle), ["activite", "creation"]);
 });
 
 test("Sans loyer : ni bail ni locataire", () => {

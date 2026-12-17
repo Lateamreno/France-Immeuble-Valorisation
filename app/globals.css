@@ -8142,6 +8142,15 @@ button { font-family: var(--font-title); letter-spacing: .01em; }
 .vgt-duo .vgt + .vgt-plus { margin-left: 0; }
 .vgt-duo .vgt:not(:last-child) { border-radius: 4px 0 0 4px; }
 .poi-trop { margin-left: 12px; font-size: 12px; color: var(--red); }
+/* « La carte du dossier » de l'onglet Emplacement (MAV, 17/12). */
+.cdd { margin: 18px 0 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.cdd-tete { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 8px; }
+.cdd-tete h3 { margin: 0; font-size: 15px; }
+.cdd-alerte { margin: 4px 0 10px; padding: 8px 12px; border-left: 3px solid #d9822b; background: #fdf4ea; color: #8a4b12; font-size: 13px; }
+.cdd-g { display: grid; grid-template-columns: minmax(0, 640px) minmax(220px, 1fr); gap: 16px; align-items: start; }
+.cdd-carte .dc-carte { margin: 0; }
+.cdd-rep .qc-reperes { flex-direction: column; flex-wrap: nowrap; gap: 4px; }
+@media (max-width: 1100px) { .cdd-g { grid-template-columns: minmax(0, 1fr); } }
 .qc-reperes { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 2px; font-size: 12px; color: var(--slate-2); }
 .qc-reperes label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
 .qc-reperes label.off { color: var(--gray-lt); text-decoration: line-through; }
