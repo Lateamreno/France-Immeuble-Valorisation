@@ -5123,6 +5123,8 @@ export async function updateBien(
     year_constru: number;
     /** À qui s'adresse le bien (#591) : les quatre types de recherche. */
     Cibles: string[];
+    /** Noms jamais publiés dans une annonce (MAV, 17/12) : enseigne écrite dans le descriptif, etc. */
+    noms_caches: string[];
   }>,
 ) {
   const clean = Object.fromEntries(

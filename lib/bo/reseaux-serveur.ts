@@ -11,7 +11,8 @@
 // Module serveur seulement.
 import "server-only";
 import { getAgentFiche, getBien } from "@/lib/bubble/server";
-import { blocages, chargeUtile, lireEtatSite, mandatEnVigueur, mandatPermetLigne, type Blocage } from "@/lib/diffusion";
+import { blocages, chargeUtile, lireEtatSite, mandatEnVigueur, nomsACacher, mandatPermetLigne, type Blocage } from "@/lib/diffusion";
+import { masquerNoms } from "@/lib/masquer-noms";
 import { BAREME_HONORAIRES } from "@/lib/vitrine";
 import { invaliderTable } from "@/lib/bo/cache-tables";
 import { deposerPhotos, planPhotos } from "./photos-portails";
@@ -119,11 +120,13 @@ export async function preparerReseaux(immeubleId: string): Promise<PreparationRe
   const br = await branchements();
   const plan = planPhotos(immeubleId, charge, publicationReseau(charge, "facebook", { enCopropriete }).etiquette).photos;
   const reseaux = (Object.keys(RESEAUX) as Reseau[]).map((reseau): ReseauPret => {
-    const auto = publicationReseau(charge, reseau, { enCopropriete, lien });
+    const pub = publicationReseau(charge, reseau, { enCopropriete, lien });
+    /* MAV, 17/12 : ni enseigne ni locataire dans une publication. */
+    const auto = { ...pub, texte: masquerNoms(pub.texte, nomsACacher(b)) };
     const ph = photosPour(reseau, plan.map((p) => p.url));
     const m = memo[reseau] ?? {};
     return {
-      reseau, nom: RESEAUX[reseau].nom, coche: m.coche === true, auto, texte: m.texte, texteMax: RESEAUX[reseau].texteMax,
+      reseau, nom: RESEAUX[reseau].nom, coche: m.coche === true, auto, texte: m.texte ? masquerNoms(m.texte, nomsACacher(b)) : undefined, texteMax: RESEAUX[reseau].texteMax,
       photos: ph.urls.length, manquePhotos: ph.manque, branchement: br[reseau],
       publie: enLigne(m.publie) ? m.publie : undefined, anciennes: m.anciennes ?? [],
     };

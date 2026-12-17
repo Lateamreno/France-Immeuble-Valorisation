@@ -9,6 +9,7 @@
 // Ce fichier ne parle à personne : il transforme, il ne transmet pas.
 // Les appels réseau sont dans lib/bo/diffusion.ts.
 
+import { masquerNoms } from "./masquer-noms";
 import type { BienData } from "./bubble/server";
 import { synthese } from "./mandat";
 import { BAUX_LIBRES, situationLot } from "./referentiels";
@@ -283,6 +284,24 @@ export function natureVente(enCopropriete: boolean, lots: { type_lot: string }[]
   return { categorie: "autre", libelle: "Local", seul: true };
 }
 
+/**
+ * Les noms qui ne sortent jamais dans une annonce (MAV, 17/12 ; §8.3) :
+ * l'enseigne et la société du local, les locataires de l'état locatif, et ce
+ * que l'agent a ajouté sur la fiche (Diffusion › « Noms cachés »,
+ * `noms_caches`). Le descriptif écrit à la main en est nettoyé avant de
+ * partir sur Plein Bail, le site, les portails et les réseaux.
+ */
+export function nomsACacher(b: Pick<BienData, "im" | "locataires">): string[] {
+  const im = b.im;
+  const loc = (im.locataire_local && typeof im.locataire_local === "object" ? im.locataire_local : {}) as Record<string, unknown>;
+  const texte = (v: unknown) => (typeof v === "string" && v.trim() ? [v.trim()] : []);
+  return [
+    ...texte(loc.enseigne), ...texte(loc.societe),
+    ...(b.locataires ?? []).flatMap((l) => [...texte(l.formatted_name), ...texte(l.societe), ...texte(l.raison_sociale), ...texte(l.enseigne)]),
+    ...(Array.isArray(im.noms_caches) ? (im.noms_caches as unknown[]).flatMap(texte) : []),
+  ];
+}
+
 export function typeImmeuble(lots: Record<string, unknown>[]): string {
   const dests = new Set(lots.map((l) => String(l.Destination ?? "")));
   const logement = dests.has("Logement");
@@ -363,7 +382,7 @@ export function ligneSite(b: BienData, charge: ChargeUtile, statut: StatutSite):
     titre: nature.seul
       ? `${type}${surface > 0 ? ` de ${Math.round(surface)} m²` : ""} à ${ville}`
       : `${type} de ${nbLots} lot${nbLots > 1 ? "s" : ""} à ${ville}`,
-    description: S(im.descriptif) ?? null,
+    description: S(im.descriptif) ? masquerNoms(S(im.descriptif)!, nomsACacher(b)) : null,
     ville,
     dept: departement(S(im.adresse_zipcode)),
     type,
@@ -952,7 +971,8 @@ export function chargeUtile(
          (Plein Bail en tire « murs occupés / libres »), plus en « immeuble ». */
       categorie: natureVente(im.en_copropriete === true, lots).categorie,
       titre: titreAnnonce(b, s, natureVente(im.en_copropriete === true, lots)),
-      description: S(im.descriptif),
+      /* Sans l'enseigne ni le locataire (MAV, 17/12 ; §8.3). */
+      description: S(im.descriptif) ? masquerNoms(S(im.descriptif)!, nomsACacher(b)) : undefined,
       adresse: [S(im.adresse_numero_rue), S(im.adresse_rue)].filter(Boolean).join(" "),
       code_postal: S(im.adresse_zipcode),
       ville: S(im.adresse_ville),

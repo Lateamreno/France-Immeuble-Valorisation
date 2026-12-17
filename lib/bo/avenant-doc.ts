@@ -312,8 +312,12 @@ export function redigerAvenantDelegation(
       registreMention:
         `Le présent avenant est inscrit au registre des mandats de France Immeuble S.A.S. en marge de la délégation n° ${numero}, `
         + `sous la référence ${numero}-A${n}. Un exemplaire est remis au Délégant le jour de sa signature.`,
+      /* MAV, 17/12 : pas de signature du propriétaire — celle du Délégant,
+         qui atteste avoir son accord pour ce prix. */
       signatureIntro:
-        `Le présent avenant est signé électroniquement le ${dateLongue(new Date())}, chaque partie en recevant un exemplaire.`,
+        `Le présent avenant est signé électroniquement le ${dateLongue(new Date())}, chaque partie en recevant un exemplaire. `
+        + "Par sa signature, le Délégant atteste avoir recueilli l'accord du propriétaire sur le nouveau prix ; "
+        + "le propriétaire n'est pas partie au présent avenant.",
       signataires: [
         { role: "Le Délégataire", nom: MANDATAIRE.nom, qualite: MANDATAIRE.representant },
         { role: "Le Délégant", nom: nomAgence, qualite: ag.representant || A_COMPLETER },

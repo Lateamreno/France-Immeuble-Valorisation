@@ -21,6 +21,7 @@ import {
 } from "@/lib/bo/site-fi";
 import { agentCourantSlug } from "@/lib/bo/agent-courant";
 import { PanneauPortails } from "@/components/portails";
+import { updateBien } from "@/lib/bo/actions";
 import { PanneauReseaux } from "@/components/reseaux";
 import { remettreDansLeParc, retirerDuParc } from "@/lib/bo/parc-diffusion";
 import { remettreVente, retirerVente, type LigneVente } from "@/lib/bo/ventes-site";
@@ -233,6 +234,9 @@ export function SectionDiffusion({
           onCocher={(v) => cocher("site", v)}
         />
       </div>
+
+      {/* --- Les noms jamais publiés (MAV, 17/12) --- */}
+      <NomsCaches immeubleId={immeubleId} noms={a.noms} onEnregistre={relire} />
 
       {/* --- Leboncoin et SeLoger : leur texte et leur photo (MAV, 30/11) --- */}
       <PanneauPortails immeubleId={immeubleId} />
@@ -1072,6 +1076,53 @@ function Tuile({ k, v, vert }: { k: string; v: string; vert?: boolean }) {
     <div className="dif-tuile">
       <span className="k">{k}</span>
       <b className={vert ? "vert" : undefined}>{v}</b>
+    </div>
+  );
+}
+
+/**
+ * « Noms cachés dans les annonces » (MAV, 17/12 : « on peut cacher le nom de
+ * l'enseigne dans les annonces SeLoger, Leboncoin et Plein Bail, même sur
+ * notre site »). Ceux que la fiche connaît (enseigne, société, locataires)
+ * sont cachés d'office ; un nom écrit seulement dans le descriptif s'ajoute
+ * ici. Le texte enregistré ne change pas : seul ce qui part est nettoyé.
+ */
+function NomsCaches({ immeubleId, noms, onEnregistre }: {
+  immeubleId: string; noms?: { auto: string[]; saisis: string[] }; onEnregistre: () => void;
+}) {
+  const [saisie, setSaisie] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<string | null>(null);
+  if (!noms) return null;
+  const valeur = saisie ?? noms.saisis.join(", ");
+  const liste = (v: string) => [...new Set(v.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean))];
+  const change = saisie !== null && liste(saisie).join("|") !== noms.saisis.join("|");
+  return (
+    <div className="dif-noms">
+      <div className="t">
+        <b>Noms cachés dans les annonces</b>
+        <span>Jamais publiés sur Plein Bail, le site, SeLoger, Leboncoin ni les réseaux : remplacés par « l&apos;enseigne en place », ou ôtés s&apos;ils sont entre parenthèses.</span>
+      </div>
+      {noms.auto.length > 0 && (
+        <div className="dif-noms-auto">
+          <span>D&apos;office :</span>
+          {noms.auto.map((n) => <i key={n}>{n}</i>)}
+        </div>
+      )}
+      <div className="dif-noms-l">
+        <input className="mi" value={valeur} placeholder="Une enseigne écrite dans le descriptif, par exemple Osteria"
+          onChange={(e) => { setSaisie(e.target.value); setMsg(null); }} />
+        <button type="button" className="fbtn" disabled={pending || !change}
+          onClick={() => start(async () => {
+            await updateBien(immeubleId, { noms_caches: liste(valeur) });
+            setSaisie(null);
+            setMsg("Enregistré : les annonces en ligne sont mises à jour.");
+            onEnregistre();
+          })}>
+          {pending ? "Enregistrement…" : "Enregistrer"}
+        </button>
+      </div>
+      {msg && <span className="okmsg">{msg}</span>}
     </div>
   );
 }
