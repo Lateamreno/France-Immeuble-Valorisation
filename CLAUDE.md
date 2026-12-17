@@ -719,7 +719,9 @@ après J+7, grouper toutes les relances d'un client sur un e-mail ».
   biens en vente » de Réglages › Envois (`depuis = "tous"`). Essai à blanc du
   17/12 sur les vraies fiches : ~300 relances le jour même, ~670 e-mails le
   premier lundi (jusqu'à 8 dossiers par e-mail) ; ~1 670 dossiers gardés faute
-  de lien transfer.it valable. **Interrupteur toujours éteint** : MAV l'allume.
+  de lien transfer.it valable. **Allumé le 17/12 à 18 h 37 à la demande de MAV**
+  (« allume les relances automatiques »), sans date de départ ; premier passage
+  le vendredi 18/12 à 9 h 30. Victoire reste éteinte.
 - **Le lundi, un e-mail par personne** réunit tous ses dossiers dus, **numérotés**,
   avec « Pour me répondre sur l'un d'eux, il suffit d'indiquer son numéro »
   (`messageRelance`) ; un e-mail groupé ne joint pas les PDF (liens seuls,
