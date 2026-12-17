@@ -29,7 +29,8 @@
  */
 
 import { estFacadeRue } from "./facade";
-import { aUnCommerce, enCopropriete } from "./lot-copro";
+import { aUnCommerce, emplacementCommerceDe, enCopropriete } from "./lot-copro";
+import { releveDe } from "./quartier";
 import {
   compteAuLot, ETATS_BATI, MOTIFS_VENTE, PROFILS_CONTACT, TENSIONS_LOCATIVES,
 } from "../referentiels";
@@ -106,6 +107,8 @@ export type Manque = {
 
 export type SourceCompletude = {
   im: Record<string, unknown>;
+  /** Le point de l'adresse (`b.adr.geo`) : sans lui, pas de relevé du quartier à réclamer. */
+  geo?: unknown;
   lots: Record<string, unknown>[];
   parcelles: Record<string, unknown>[];
   photos: { type?: string }[];
@@ -312,6 +315,19 @@ export function manquesDossier(b: SourceCompletude): Manque[] {
       detail: local
         ? "Le dossier imprime le métro ou la gare, le bus et le supermarché : une ligne vide se lit comme un oubli."
         : "Le dossier imprime le métro ou la gare, le bus, l'école et le supermarché : une ligne vide se lit comme un oubli.",
+    });
+  }
+
+  /* MAV, 17/12 : « quand j'édite le dossier j'ai pas d'indication disant que
+     ça s'est pas fait ». Sans relevé du quartier, la carte de la page
+     Emplacement ne montre que le bien : on le dit avant de fabriquer, sans
+     bloquer. */
+  const geoBien = b.geo as { lat?: unknown; lng?: unknown } | undefined;
+  if (typeof geoBien?.lat === "number" && !releveDe(emplacementCommerceDe(im).quartier)) {
+    out.push({
+      cle: "quartier", titre: "Le quartier n'a pas été relevé", bloquant: false,
+      section: "emplacement", champs: [],
+      detail: "La carte de la page Emplacement ne montrera que le bien : ni transports, ni commerces, ni écoles. Emplacement › Adresse, « Relever le quartier ».",
     });
   }
 

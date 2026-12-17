@@ -289,24 +289,24 @@ export function dossierCommerce(
     };
   }
 
-  /* --- Le locataire : ce que le registre donne, rien d'autre (MAV, 16/12) --- */
+  /* --- Le locataire : ce que le registre donne, rien d'autre (MAV, 16/12) ---
+     MAV, 17/12 : « trop de cases » — six au plus : enseigne, activité,
+     création, capital, chiffre d'affaires, résultat. Ni effectif, ni taux
+     d'effort. */
   let locOut: DossierCommerce["locataire"];
   if (loyer) {
     const nomme = o.nommerLocataire;
     const ans = loc.creee_le ? Math.floor((o.aujourdHui.getTime() - dateDe(loc.creee_le)!.getTime()) / (365.25 * 86_400_000)) : undefined;
-    const r = reperesBail({ loyerAnnuel: loyer, prixHai: o.prixHai, surface, effet: el.effet, bail, locataire: { ...loc, ca_declare: undefined }, aujourdHui: o.aujourdHui });
     const kE = (n: number) => `${n >= 0 ? "+ " : "− "}${nb(Math.abs(n) / 1000, 1)} k€`;
     const tuiles: Tuile[] = cases([
       nomme && (loc.enseigne || loc.societe) ? { cle: "societe", libelle: loc.enseigne ? "Enseigne" : "Société", valeur: S(loc.enseigne || loc.societe) } : null,
       loc.activite ? { cle: "activite", libelle: "Activité", valeur: S(loc.activite), sous: loc.naf ? `NAF ${S(loc.naf)}` : undefined }
         : loc.naf ? { cle: "naf", libelle: "Code NAF", valeur: S(loc.naf) } : null,
       loc.creee_le ? { cle: "creation", libelle: "Création", valeur: moisAnnee(loc.creee_le), sous: ans && ans > 0 ? `${ans} an${ans > 1 ? "s" : ""} d'activité` : undefined } : null,
-      loc.effectif ? { cle: "effectif", libelle: "Effectif", valeur: S(loc.effectif).replace(/ salariés?$/, ""), sous: "salariés" } : null,
       nomme && loc.capital ? { cle: "capital", libelle: "Capital social", valeur: eurC(loc.capital) } : null,
       nomme ? (loc.ca ? { cle: "ca", libelle: "Chiffre d'affaires", valeur: `${nb(loc.ca / 1000, 0)} k€`, sous: loc.ca_annee ? `exercice ${loc.ca_annee}` : "comptes publiés" }
         : { cle: "ca", libelle: "Chiffre d'affaires", valeur: "non publié", sous: "comptes confidentiels", vide: true }) : null,
       nomme && loc.resultat !== undefined ? { cle: "resultat", libelle: "Résultat net", valeur: kE(loc.resultat), sous: loc.ca_annee ? `exercice ${loc.ca_annee}` : undefined } : null,
-      nomme && r.tauxEffort !== undefined ? { cle: "effort", libelle: "Taux d'effort", valeur: `${nb(r.tauxEffort, 1)} %`, sous: "loyer ÷ chiffre d'affaires" } : null,
     ]);
     if (tuiles.length) locOut = { tuiles };
   }

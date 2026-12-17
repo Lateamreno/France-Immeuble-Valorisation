@@ -29,9 +29,9 @@ import { lienMaps } from "@/lib/bo/maps";
 import { aUnCommerce, enCopropriete, type EmplacementCommerce } from "@/lib/bo/lot-copro";
 import { updateLotCopro } from "@/lib/bo/actions";
 import { CLES_EMPLACEMENT_LOCAL, EmplacementDuLocal, emplacementLocalDe, type EmplacementLocal } from "@/components/lot-copro";
-import { BlocQuartier } from "@/components/quartier-commerce";
+import { CarteDuDossier, releverQuartier } from "@/components/quartier-commerce";
 import { PICTO_POINT } from "@/components/pictos-carte";
-import { CHOIX_PICTO, LIGNES_A_PIED_MAX, lignesAPiedToutes, pictoDuPoint, sorteDeGare, sorteEcole } from "@/lib/bo/carte-emplacement";
+import { CHOIX_PICTO, LIGNES_A_PIED_MAX, lignesAPiedToutes, pictoDuPoint, pointsAjoutes, sorteDeGare, sorteEcole } from "@/lib/bo/carte-emplacement";
 import type { SortePoint } from "@/lib/bo/quartier";
 
 /* Retour #388 — la liste propose « en bus », que lib/bo/itineraire.ts ne
@@ -358,8 +358,23 @@ function AdresseTab({ b }: { b: BienData }) {
     return () => { r.abonnes.delete(suivre); };
   }, [immeubleId, enCours]);
 
+  /* MAV, 17/12 : le relevé du quartier se fait ici, au niveau des points
+     d'intérêt, et « Remplir automatiquement » le fait aussi. */
+  const [releveEnCours, setReleveEnCours] = useState(false);
+  const [releveErreur, setReleveErreur] = useState<string | null>(null);
+  const relever = async () => {
+    if (lat === undefined || lon === undefined || releveEnCours) return;
+    setReleveEnCours(true);
+    setReleveErreur(null);
+    const r = await releverQuartier(lat, lon, ec.quartier);
+    setReleveEnCours(false);
+    if ("erreur" in r) setReleveErreur(r.erreur);
+    else majEc("quartier", r.releve);
+  };
+
   const enrichir = () => {
     if (REMPLISSAGES.has(immeubleId) || lat === undefined || lon === undefined) return;
+    void relever();
     setChargement(true);
     setErreur(null);
     lancerRemplissage(immeubleId, lat, lon, S(im.adresse_zipcode), S(im.adresse_ville));
@@ -665,10 +680,14 @@ function AdresseTab({ b }: { b: BienData }) {
         })()}
       </div>
 
-      {local ? <EmplacementDuLocal b={b} e={ec} maj={majEc} /> : (
-        /* MAV, 16/12 : la carte du quartier vaut aussi pour les immeubles (maquette I2). */
-        <div className="lc"><BlocQuartier b={b} e={ec} maj={majEc} local={false} /></div>
+      {lat !== undefined && lon !== undefined && (
+        <CarteDuDossier q={ec.quartier} local={local} lat={lat} lon={lon}
+          ajoutes={pointsAjoutes(pts.map((p) => ({ type: p.type, name: p.name, picto: p.picto, geo: p.geo, carte: p.carte })))}
+          enCours={releveEnCours} erreur={releveErreur} onRelever={() => { void relever(); }}
+          onMasques={(m) => ec.quartier && majEc("quartier", { ...ec.quartier, masques: m })} />
       )}
+
+      {local && <EmplacementDuLocal b={b} e={ec} maj={majEc} />}
 
       <div className="emp-sect">
         <h3>Ville</h3>

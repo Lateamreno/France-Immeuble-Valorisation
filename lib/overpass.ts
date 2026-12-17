@@ -38,11 +38,12 @@ export type ClePoi = "gare" | "bus" | "parking" | "route" | "school" | "com";
    Attention aux miroirs régionaux (overpass.osm.ch par exemple) : ils
    répondent 200 en une seconde avec zéro résultat sur la France, gagnent la
    course, et l'écran se retrouve vide. D'où le contrôle ci-dessous. */
-const MIROIRS = [
+export const MIROIRS_OVERPASS = [
+  "https://overpass-api.de/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
-  "https://overpass-api.de/api/interpreter",
 ];
+const MIROIRS = MIROIRS_OVERPASS;
 
 /* Une recherche par nature de lieu, avec son rayon et son quota.
    
@@ -189,7 +190,17 @@ export async function interrogerOverpass(requete: string, signal?: AbortSignal):
     try {
       return await Promise.any(MIROIRS.map(tenter));
     } catch {
-      return null;
+      /* MAV, 17/12 : le 17/12, deux miroirs sur trois avaient perdu leur base
+         (« osm3s_osm_base : No such file »). Dernier recours, depuis le
+         navigateur seulement : le relais du serveur du BO, qui se présente
+         et attend plus longtemps. */
+      if (typeof window === "undefined" || signal?.aborted) return null;
+      const r = await fetch("/api/overpass", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requete }), signal,
+      }).catch(() => null);
+      const d = r?.ok ? ((await r.json().catch(() => null)) as { elements?: Element[] } | null) : null;
+      return d?.elements?.length ? { elements: d.elements } : null;
     }
   }
 

@@ -97,7 +97,7 @@ export function ManquesDossier({ b, onAller }: {
   const manques = manquesDossier({
     im: b.im, lots: b.lots, parcelles: b.parcelles, photos: b.photos,
     secteur: b.secteur, estimations: b.estimations,
-    charges: b.charges, composants: b.composants, proprietaire: b.proprietaire,
+    charges: b.charges, composants: b.composants, proprietaire: b.proprietaire, geo: b.adr?.geo,
     insee: insee || undefined,
   });
   const [ouvert, setOuvert] = useState<string | null>(null);
