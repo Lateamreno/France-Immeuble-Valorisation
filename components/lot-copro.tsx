@@ -128,9 +128,9 @@ function Jour({ libelle, valeur, onChange, aide }: { libelle: string; valeur?: s
   );
 }
 
-function Choix({ libelle, valeur, options, onChange }: { libelle: string; valeur?: string; options: readonly string[]; onChange: (v: string) => void }) {
+function Choix({ libelle, valeur, options, onChange, obligatoire }: { libelle: string; valeur?: string; options: readonly string[]; onChange: (v: string) => void; obligatoire?: boolean }) {
   return (
-    <Champ libelle={libelle}>
+    <Champ libelle={libelle} obligatoire={obligatoire}>
       <select className="min" value={valeur ?? ""} onChange={(e) => onChange(e.target.value)}>
         <option value="" />
         {options.map((o) => <option key={o}>{o}</option>)}
@@ -310,7 +310,7 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
             <div><dt>Dépôt de garantie</dt><dd>{el.depot ? eur(el.depot) : <i>non saisi</i>}</dd></div>
             <div><dt>Indice</dt><dd>{el.indice ?? <i>non saisi</i>}</dd></div>
           </dl>
-          <p className="mhint">Ces cinq lignes viennent de l&apos;état locatif. Le reste se saisit ici.</p>
+          <p className="mhint">Ces cinq lignes viennent de l&apos;état locatif. Le reste se saisit ici.{local ? " * Obligatoire pour fabriquer le dossier du local." : ""}</p>
           <div className="lc-grille">
             <Jour libelle="Signé le" valeur={bail.signe_le} onChange={(v) => majBail("signe_le", v)} />
             <Jour libelle="Fin du bail" valeur={bail.fin} onChange={(v) => majBail("fin", v)} aide="Vide : neuf ans après la date d'effet" />
@@ -321,7 +321,7 @@ export function BailLocataireSection({ b, versLocatif }: { b: BienData; versLoca
             <Choix libelle="Taxe foncière" valeur={bail.taxe_fonciere} options={QUI_PAIE} onChange={(v) => majBail("taxe_fonciere", v)} />
             <Choix libelle="Charges de copropriété" valeur={bail.charges_copro} options={QUI_PAIE} onChange={(v) => majBail("charges_copro", v)} />
             {!local && <Choix libelle="Gros travaux" valeur={bail.gros_travaux} options={QUI_PAIE} onChange={(v) => majBail("gros_travaux", v)} />}
-            <Choix libelle="Paiement du loyer" valeur={bail.paiement} options={["Mensuel", "Trimestriel"]} onChange={(v) => majBail("paiement", (v || undefined) as BailLocal["paiement"])} />
+            <Choix libelle="Paiement du loyer" valeur={bail.paiement} options={["Mensuel", "Trimestriel"]} onChange={(v) => majBail("paiement", (v || undefined) as BailLocal["paiement"])} obligatoire={local} />
             {!local && <Texte libelle="Autre garantie" valeur={bail.garantie} onChange={(v) => majBail("garantie", v)} aide="Caution, garantie bancaire…" />}
             {!local && <Texte libelle="Cession, sous-location" valeur={bail.cession} onChange={(v) => majBail("cession", v)} />}
             <Texte libelle="Impayés, procédure" valeur={bail.impayes} onChange={(v) => majBail("impayes", v)}
@@ -462,40 +462,54 @@ function RechercheLocataire({ siren, occupe, bien, nomEtatLocatif, onChoisir }: 
   }, [q, bien.cp, bien.rue]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const choisir = (t: LocataireTrouve) => { setTrouves(null); setQ(""); onChoisir(t); };
+  const sirenLisible = (x: string) => x.replace(/(\d{3})(?=\d)/g, "$1 ");
+  /* #686 (MAV, 17/12) : la même recherche que la création d'une société sur la
+     fiche contact (loupe, liste sous le champ), et un lien vers la fiche Pappers. */
   return (
-    <div className="lc-rloc">
+    <div className="lc-rloc socp">
       <div className="lc-siren">
-        <Champ libelle="Retrouver la société" aide="Nom de la société, enseigne ou SIREN. Celles qui ont un établissement dans la rue du bien passent en tête.">
-          <input className="min" value={q} onChange={(e) => {
-            setQ(e.target.value);
-            if (e.target.value.replace(/\s/g, "").length < 3) { setTrouves(null); setErreur(null); }
-          }} placeholder="Ex. Boulangerie Alexine, ou 538 086 984"
+        <label className="mdt-soc-q">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m21 21-4-4" /></svg>
+          <input value={q} placeholder="Raison sociale, enseigne ou SIREN"
+            onChange={(e) => {
+              setQ(e.target.value);
+              if (e.target.value.replace(/\s/g, "").length < 3) { setTrouves(null); setErreur(null); }
+            }}
             onKeyDown={(e) => { if (e.key === "Enter" && trouves?.length) { e.preventDefault(); choisir(trouves[0]); } if (e.key === "Escape") setTrouves(null); }} />
-        </Champ>
+          {(cherche || occupe) && <i>…</i>}
+        </label>
         {nomEtatLocatif && !q && (
           <button type="button" className="fadd" onClick={() => setQ(nomEtatLocatif)}>Chercher « {nomEtatLocatif} »</button>
         )}
-        {siren && <span className="lc-siren-pris">SIREN retenu : <b>{siren.replace(/(\d{3})(?=\d)/g, "$1 ")}</b></span>}
+        {siren && (
+          <span className="lc-siren-pris">
+            SIREN retenu : <b>{sirenLisible(siren)}</b>{" "}
+            <a href={`https://www.pappers.fr/entreprise/${siren.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">Fiche Pappers ↗</a>
+          </span>
+        )}
       </div>
-      {(cherche || occupe) && <p className="mhint">{occupe ? "Lecture du registre…" : "Recherche…"}</p>}
+      <p className="mhint">Celles qui ont un établissement dans la rue du bien passent en tête. Choisir une société préremplit depuis le registre.</p>
+      {occupe && <p className="mhint">Lecture du registre…</p>}
       {erreur && <p className="lc-msg ko" role="status">{erreur}</p>}
       {trouves && !cherche && (trouves.length === 0
-        ? <p className="mhint">Aucune société trouvée. Essayez la raison sociale, l&apos;enseigne ou le SIREN.</p>
+        ? <div className="mdt-soc-v">Aucune société trouvée sous ce nom.</div>
         : (
-          <ul className="lc-rloc-liste" role="listbox">
+          <div className="socp-l">
+            <span className="src haut">Annuaire des entreprises</span>
             {trouves.map((t) => (
-              <li key={t.siren}>
-                <button type="button" role="option" aria-selected={false} disabled={occupe} onClick={() => choisir(t)} className={t.ouvert ? undefined : "ferme"}>
+              <div key={t.siren} className={`lc-rloc-l${t.ouvert ? "" : " ferme"}`}>
+                <button type="button" disabled={occupe} onClick={() => choisir(t)}>
                   <b>{t.enseigne ? `${t.enseigne} — ` : ""}{t.nom}</b>
                   <span>
                     {t.aLAdresse && <em className="ici">dans la rue du bien</em>}
                     {!t.ouvert && <em className="clos">fermé</em>}
-                    {[t.adresse, t.naf ? `NAF ${t.naf}` : "", `SIREN ${t.siren.replace(/(\d{3})(?=\d)/g, "$1 ")}`].filter(Boolean).join(" · ")}
+                    {[t.adresse, t.naf ? `NAF ${t.naf}` : "", `SIREN ${sirenLisible(t.siren)}`].filter(Boolean).join(" · ")}
                   </span>
                 </button>
-              </li>
+                <a className="lc-pappers" href={`https://www.pappers.fr/entreprise/${t.siren}`} target="_blank" rel="noreferrer" title="Voir la fiche sur Pappers">Pappers ↗</a>
+              </div>
             ))}
-          </ul>
+          </div>
         ))}
     </div>
   );
@@ -807,11 +821,27 @@ export function LeLocalSection({ b }: { b: BienData }) {
               </div>
             );
           })}
+          {/* #688 (MAV, 17/12) : « j'aimerais pouvoir ajouter des trucs ici ». */}
+          {atouts.filter((x) => x.cle.startsWith("libre-")).map((x) => (
+            <div key={x.cle} className="lc-atout on libre">
+              <span className="lc-atout-l">
+                <input className="min" placeholder="Atout (ex. Cave voûtée)" value={x.libelle ?? ""} aria-label="Nom de l'atout"
+                  onChange={(ev) => setAtouts((p) => p.map((y) => (y.cle === x.cle ? { ...y, libelle: ev.target.value } : y)))} />
+                <button type="button" className="xdel" title="Retirer cet atout" onClick={() => setAtouts((p) => p.filter((y) => y.cle !== x.cle))}>✕</button>
+              </span>
+              <input className="min" placeholder="Précision (facultative)" value={x.valeur ?? ""}
+                onChange={(ev) => setAtouts((p) => p.map((y) => (y.cle === x.cle ? { ...y, valeur: ev.target.value || undefined } : y)))} />
+            </div>
+          ))}
+          <button type="button" className="lc-atout lc-atout-plus" onClick={() => setAtouts((p) => [...p, { cle: `libre-${Date.now().toString(36)}`, libelle: "" }])}>
+            + Ajouter un atout
+          </button>
         </div>
+        {atouts.length > 6 && <p className="mhint">Le dossier n&apos;imprime que six atouts : ceux de la liste d&apos;abord, puis ceux ajoutés à la main.</p>}
       </div>
       <BarreEnregistrer modifie={modifie} pending={pending}
         onEnregistrer={() => start(async () => {
-          await updateLotCopro(id, { emp_commerce_partiel: { atouts: atouts.length ? atouts : null } });
+          await updateLotCopro(id, { emp_commerce_partiel: { atouts: atouts.length ? atouts.filter((x) => !x.cle.startsWith("libre-") || (x.libelle ?? "").trim()) : null } });
           poser(courant); router.refresh();
         })}
         onAnnuler={() => setAtouts(avant().atouts)}

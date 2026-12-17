@@ -1970,7 +1970,7 @@ export function LigneAvenant({
         </span>
         <span>
           {signe
-            ? <>Signé le {dmy(a.signeLe)} — inscrit au registre sous la référence {S(m.numero)}-A{a.n}. Le prix du mandat est celui-ci.</>
+            ? <>Signé le {dmy(a.signeLe)} — inscrit au registre sous la référence {S(m.numero)}-A{a.n}. Le prix {m.delegation === true || S(m.Type) === "Délégation" ? "de la délégation" : "du mandat"} est celui-ci.</>
             : a.envoyeLe
             ? <>Envoyé à la signature le {dmy(a.envoyeLe)} — en attente du retour.</>
             : a.genereLe

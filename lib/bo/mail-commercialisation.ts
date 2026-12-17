@@ -54,6 +54,8 @@ export type BienMail = {
   rentaPotentielle?: unknown;
   /** Destinations distinctes des lots, pour « logement » ou « mixte ». */
   destinations?: string[];
+  /** Un bien en copropriété (un local, un logement) : ce n'est pas un immeuble (retour #690). */
+  enCopro?: boolean;
   agentNom?: string;
   agentTel?: string;
 };
@@ -75,7 +77,7 @@ export function objetCommercialisation(b: BienMail): string {
   /* Retour #594 : le potentiel, et lui seul — pas de repli sur l'actuel. */
   const renta = nb(b.rentaPotentielle);
   const bouts = [
-    `Immeuble à vendre à ${ou}`,
+    `${designation(b).nom} à vendre à ${ou}`,
     prixCourt(nb(b.prixHai)),
     renta !== undefined ? `${fr(renta)} %` : undefined,
     nb(b.prixM2) !== undefined ? `${fr(Math.round(nb(b.prixM2)!), 0)} €/m²` : undefined,
@@ -113,6 +115,24 @@ export function natureImmeuble(destinations?: string[]): string {
  */
 export const groupeNominal = (nature: string) =>
   nature === "mixte" ? "un immeuble mixte" : `un immeuble de ${nature}`;
+
+/**
+ * Retour #690 (MAV, 17/12) : « l'objet parle d'immeuble alors que c'est un
+ * local commercial ». Un bien en copropriété se nomme par ce qu'il est.
+ */
+export function designation(b: BienMail): { article: string; nom: string; sujet: string } {
+  if (!b.enCopro) {
+    const g = groupeNominal(natureImmeuble(b.destinations));
+    return { article: g, nom: "Immeuble", sujet: "L'immeuble" };
+  }
+  const n = natureImmeuble(b.destinations);
+  if (n === "commerce") return { article: "un local commercial", nom: "Local commercial", sujet: "Le local" };
+  if (n === "bureau" || n === "bureaux") return { article: "des bureaux", nom: "Bureaux", sujet: "Le bien" };
+  if (n === "logement") return { article: "un logement", nom: "Logement", sujet: "Le logement" };
+  return { article: "un bien", nom: "Bien", sujet: "Le bien" };
+}
+/** « d'un local commercial », « de bureaux » : la préposition devant la désignation. */
+const deLa = (article: string) => (article.startsWith("des ") ? `de ${article.slice(4)}` : `d'${article}`);
 
 /**
  * La ville sans son code postal.
@@ -154,13 +174,14 @@ export function phraseRendement(b: BienMail): string | undefined {
   const occ = nb(b.occupation);
   const rp = nb(b.rentaPotentielle);
   if (rp === undefined) return undefined;
+  const sujet = designation(b).sujet;
   if (occ !== undefined && occ <= 0) {
-    return `L'immeuble est actuellement vide, pour un rendement brut potentiel de ${fr(rp)} %.`;
+    return `${sujet} est actuellement vide, pour un rendement brut potentiel de ${fr(rp)} %.`;
   }
   if (occ === undefined || occ >= 100) {
-    return `L'immeuble est intégralement loué, pour un rendement brut potentiel de ${fr(rp)} %.`;
+    return `${sujet} est ${b.enCopro ? "loué" : "intégralement loué"}, pour un rendement brut potentiel de ${fr(rp)} %.`;
   }
-  return `L'immeuble est loué à ${fr(occ)} %, pour un rendement brut potentiel de ${fr(rp)} %.`;
+  return `${sujet} est loué à ${fr(occ)} %, pour un rendement brut potentiel de ${fr(rp)} %.`;
 }
 
 /**
@@ -192,7 +213,7 @@ export function messageCommercialisationPlusieurs(
     const cp = String(b.codePostal ?? "").trim();
     const ou = `${villeNue(b.ville) || "adresse à préciser"}${/^\d{5}$/.test(cp) ? ` (${cp})` : ""}`;
     const tete = [
-      `· ${groupeNominal(natureImmeuble(b.destinations)).replace(/^un /, "Un ")} à ${ou}`,
+      `· ${designation(b).article.replace(/^(un|des) /, (m) => m[0].toUpperCase() + m.slice(1))} à ${ou}`,
       surface !== undefined ? `${fr(Math.round(surface), 0)} m²` : "",
       prix !== undefined ? `${fr(Math.round(prix), 0)} € HAI` : "",
       nb(b.rentaPotentielle) !== undefined ? `${fr(nb(b.rentaPotentielle)!)} % de rendement brut potentiel` : "",
@@ -269,7 +290,7 @@ export function messageCommercialisation(b: BienMail, lien: string): string {
   const ou = `${villeNue(b.ville) || "l'adresse indiquée"}${/^\d{5}$/.test(cp) ? ` (${cp})` : ""}`;
 
   const intro = [
-    `Vous trouverez ci-joint le dossier d'${groupeNominal(natureImmeuble(b.destinations))} à ${ou}`,
+    `Vous trouverez ci-joint le dossier ${deLa(designation(b).article)} à ${ou}`,
     surface !== undefined ? ` d'une surface de ${fr(Math.round(surface), 0)} m²` : "",
     prix !== undefined ? ` proposé à ${fr(Math.round(prix), 0)} € honoraires d'agence inclus` : "",
     ".",

@@ -1,11 +1,14 @@
 // Les relances automatiques des dossiers envoyés — les règles, sans réseau.
 //
 // Cadrage validé par MAV le 04/12/26 (CLAUDE.md §7.7, artifact « Relances et
-// décisions ») :
-//   • un dossier envoyé et resté sans réponse est relancé tout seul, à J+2,
-//     puis +2, +3 et +4 jours ouvrés depuis l'envoi précédent ;
-//   • la quatrième change d'objet et demande, très court, si l'on peut
-//     classer ; il n'y en a pas de cinquième ;
+// décisions »), cadence revue le 17/12/26 :
+//   • un dossier envoyé et resté sans réponse est relancé tout seul à J+2,
+//     J+4 et J+7 (jours calendaires depuis l'envoi, un jour ouvré), puis
+//     chaque lundi (le premier jour ouvré de la semaine), tant que le bien est
+//     en vente — chaque relance demande déjà si l'on peut archiver ;
+//   • les relances hebdomadaires d'une personne partent le même jour, donc
+//     en un seul e-mail, ses dossiers numérotés ;
+//   • plus de quatrième « puis-je classer ? » (MAV, 17/12) ;
 //   • JAMAIS de relance à quelqu'un qui a répondu (e-mail, SMS, carte RCS),
 //     même la nuit d'avant : la vérification se refait juste avant l'envoi,
 //     et ces personnes sont gardées pour la fenêtre « Relancer » ;
@@ -17,16 +20,19 @@
 //
 // Ce fichier ne parle à personne : les lectures et la file sont dans
 // lib/bo/relances-auto-serveur.ts.
-import { jourOuvre, joursOuvresDepuis, minutesParis } from "./creneau-legal";
+import { dateParis, jourOuvre, minutesParis } from "./creneau-legal";
 import type { ClientRelance, ImmeubleRelance } from "./relances";
 import { signatureMail } from "../signature";
 
-/** Les délais, en jours ouvrés, avant la 1re, 2e, 3e et 4e relance. */
-export const DELAIS_AUTO = [2, 2, 3, 4] as const;
-export const RELANCES_MAX = DELAIS_AUTO.length;
+/** Les trois premières relances, en jours calendaires depuis l'envoi (MAV, 17/12). */
+export const JOURS_DEBUT = [2, 4, 7] as const;
+/** Au-delà, une première relance manquée n'est plus rattrapée : on passe au lundi. */
+export const FIN_DEBUT = 14;
+/** Entre deux relances hebdomadaires, au moins six jours. */
+export const ECART_HEBDO = 6;
 
-/** La fenêtre de lecture : au-delà, une proposition a fini sa cadence. */
-export const FENETRE_AUTO = 45;
+/** La fenêtre de lecture : tout dossier encore en vente (MAV, 17/12 : « tant que le bien est en vente »). */
+export const FENETRE_AUTO = 3650;
 
 /** L'heure du passage : 9 h 30 de Paris, rattrapé jusqu'à 18 h si le cron a manqué. */
 export const OUVERTURE_MIN = 9 * 60 + 30;
@@ -87,7 +93,21 @@ export function aRepondu(
   return r?.canal;
 }
 
-export type EtapeDue = { etape: number; finale: boolean; depuis: string; jours: number };
+export type EtapeDue = { etape: number; finale: boolean; depuis: string; jours: number; hebdo: boolean };
+
+/** Les jours calendaires entre deux instants, lus à Paris. */
+export function joursDepuis(depuis: Date, maintenant: Date): number {
+  return Math.round((Date.parse(`${dateParis(maintenant)}T12:00:00Z`) - Date.parse(`${dateParis(depuis)}T12:00:00Z`)) / 86_400_000);
+}
+
+/** Aujourd'hui est-il le premier jour ouvré de la semaine (le lundi, ou le mardi après un lundi férié) ? */
+export function premierJourOuvreDeLaSemaine(maintenant: Date): boolean {
+  if (!jourOuvre(maintenant)) return false;
+  const midi = Date.parse(`${dateParis(maintenant)}T12:00:00Z`);
+  const jour = new Date(midi).getUTCDay(); // 1 = lundi
+  for (let k = 1; k <= (jour + 6) % 7; k++) if (jourOuvre(new Date(midi - k * 86_400_000))) return false;
+  return true;
+}
 
 /**
  * L'étape due aujourd'hui pour une proposition, ou la raison de n'en rien
@@ -109,12 +129,21 @@ export function etapeDue(
   const borne = date(activeDepuis);
   if (borne && envoi < borne) return { raison: "envoyée avant l'allumage" };
   const n = relancesFaites(p);
-  if (n >= RELANCES_MAX) return { raison: `${n} relances déjà faites` };
   const dernier = date(p.date_last_relance) ?? envoi;
   const ref = dernier > envoi ? dernier : envoi;
-  const jours = joursOuvresDepuis(ref, maintenant);
-  if (jours < DELAIS_AUTO[n]) return { raison: `${jours} jour${jours > 1 ? "s" : ""} ouvré${jours > 1 ? "s" : ""} sur ${DELAIS_AUTO[n]}` };
-  return { etape: n + 1, finale: n + 1 === RELANCES_MAX, depuis: ref.toISOString(), jours };
+  if (dateParis(ref) >= dateParis(maintenant)) return { raison: "déjà relancé aujourd'hui" };
+  const d = joursDepuis(envoi, maintenant);
+  /* J+2, J+4, J+7 : une relance par jour au plus, rattrapée le jour ouvré suivant. */
+  if (n < JOURS_DEBUT.length && d < FIN_DEBUT) {
+    if (d < JOURS_DEBUT[n]) return { raison: `J+${d} : prochaine relance à J+${JOURS_DEBUT[n]}` };
+    return { etape: n + 1, finale: false, depuis: ref.toISOString(), jours: d, hebdo: false };
+  }
+  if (d < JOURS_DEBUT[JOURS_DEBUT.length - 1]) return { raison: `J+${d}` };
+  /* Puis chaque lundi, tant que le bien est en vente. */
+  if (!premierJourOuvreDeLaSemaine(maintenant)) return { raison: "relance hebdomadaire : le lundi" };
+  const ecart = joursDepuis(ref, maintenant);
+  if (ecart < ECART_HEBDO) return { raison: `relancé il y a ${ecart} jour${ecart > 1 ? "s" : ""}` };
+  return { etape: n + 1, finale: false, depuis: ref.toISOString(), jours: d, hebdo: true };
 }
 
 /* --------------------------------------------------------- Le message */

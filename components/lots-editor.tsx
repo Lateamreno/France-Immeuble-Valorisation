@@ -733,7 +733,7 @@ export const COLONNES: Record<ColKey, Colonne> = {
      « Loyer ini… » ; le libellé entier reste dans le menu Colonnes. */
   b_loyer: { label: "Loyer init.", menu: "Loyer initial", poids: 5.0 },
   b_dg: { label: "Dépôt", menu: "Dépôt de garantie", poids: 5.0 },
-  b_entree: { label: "Entrée", menu: "Date d'entrée", poids: 7.0, px: 72 },
+  b_entree: { label: "Entrée", menu: "Date d'entrée", poids: 8.5, px: 96 },
   b_indice: { label: "Indice", poids: 4.0 },
   b_i0: { label: "Ind. sign.", menu: "Indice à la signature", poids: 4.8 },
   b_i1: { label: "Ind. actuel", menu: "Indice actuel", poids: 4.8 },
@@ -2050,7 +2050,7 @@ export function LotsEditor({ b, colonnes: choisies = VUES.base }: {
       case "b_entree":
         return (
           <td key={c} className={cls(c)}>
-            <ChampDate classe="lcell" valeur={r.b_entree} onChange={(d) => edit(r.id, "b_entree", d)} />
+            <ChampDate classe="lcell" calendrier={false} valeur={r.b_entree} onChange={(d) => edit(r.id, "b_entree", d)} />
           </td>
         );
       case "b_indice":

@@ -29,11 +29,19 @@ export const ATOUTS = [
 ] as const;
 
 export type CleAtout = (typeof ATOUTS)[number]["cle"];
-export type AtoutSaisi = { cle: string; valeur?: string };
+/** Un atout saisi ; un atout ajouté à la main (#688, MAV, 17/12) a une clé « libre-… » et son libellé. */
+export type AtoutSaisi = { cle: string; valeur?: string; libelle?: string };
 
-/** Les atouts cochés, dans l'ordre du catalogue, au plus six (la page n'en tient pas plus). */
-export function atoutsDuDossier(saisis: unknown, max = 6): { cle: CleAtout; libelle: string; valeur: string }[] {
+export const estAtoutLibre = (cle: string) => cle.startsWith("libre-");
+
+/** Les atouts cochés, ceux du catalogue dans son ordre puis ceux ajoutés à la main, au plus six (la page n'en tient pas plus). */
+export function atoutsDuDossier(saisis: unknown, max = 6): { cle: string; libelle: string; valeur: string }[] {
   const liste = Array.isArray(saisis) ? (saisis as AtoutSaisi[]) : [];
   const par = new Map(liste.filter((a) => a && typeof a.cle === "string").map((a) => [a.cle, (a.valeur ?? "").trim()]));
-  return ATOUTS.filter((a) => par.has(a.cle)).slice(0, max).map((a) => ({ cle: a.cle, libelle: a.libelle, valeur: par.get(a.cle) ?? "" }));
+  const libres = liste.filter((a) => a && typeof a.cle === "string" && estAtoutLibre(a.cle) && (a.libelle ?? "").trim())
+    .map((a) => ({ cle: a.cle, libelle: a.libelle!.trim(), valeur: (a.valeur ?? "").trim() }));
+  return [
+    ...ATOUTS.filter((a) => par.has(a.cle)).map((a) => ({ cle: a.cle as string, libelle: a.libelle as string, valeur: par.get(a.cle) ?? "" })),
+    ...libres,
+  ].slice(0, max);
 }

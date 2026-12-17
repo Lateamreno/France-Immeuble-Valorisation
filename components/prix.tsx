@@ -259,7 +259,7 @@ function ModalePrix({
   /* MAV, 16/12 : sous mandat signé, changer le prix génère l'avenant ; le prix
      de la fiche ne change qu'au dépôt de l'avenant signé. Sans lui, on ferme :
      l'avenant reste dans l'onglet Mandats, en cascade sous le mandat. */
-  const enAttente = useMemo(() => (mandat && !mandat.deleg ? lireAvenants(mandat.m).find((a) => !a.signeLe) : undefined), [mandat]);
+  const enAttente = useMemo(() => (mandat ? lireAvenants(mandat.m).find((a) => !a.signeLe) : undefined), [mandat]);
   const [avenant, setAvenant] = useState<{ a: Avenant; numero: string } | null>(null);
   const router = useRouter();
 
@@ -269,8 +269,10 @@ function ModalePrix({
   /* #612 : sous mandat signé, c'est le mandat qui fait foi. Un autre prix se
      fait par avenant ; à défaut, on le dit, et il faut le justifier. */
   const horsMandat = !!mandat && Math.abs(hai - mandat.hai) > 1;
-  /** Un mandat (pas une délégation) : le prix passe par l'avenant, sans autre voie. */
-  const parAvenant = horsMandat && !!mandat && !mandat.deleg;
+  /** Un mandat : le prix passe par l'avenant, sans autre voie. Une délégation
+   *  aussi (MAV, 17/12), sauf si l'agence délégante a fait le sien : la case
+   *  « sans avenant » reste pour elle. */
+  const parAvenant = horsMandat && !!mandat && !(mandat.deleg && sansAvenant);
   const bloque = horsMandat && !parAvenant && (!sansAvenant || !remarque.trim());
   const edition = {
     onNv: (v: number) => setHai(Math.round(v * (1 + taux / 100))),
@@ -345,20 +347,22 @@ function ModalePrix({
             onSigne={() => { onEnregistre?.(); onFermer(); router.refresh(); }} />
         </div>
       )}
-      {!avenant && parAvenant && mandat && (
+      {!avenant && parAvenant && mandat && !mandat.deleg && (
         <div className="px-mandat">
           <b>{mandat.libelle} fixe {euros(mandat.hai)} HAI</b> ({euros(mandat.nv)} net vendeur + {euros(mandat.honos)} d&apos;honoraires, {fr1(mandat.taux)} %).
           {" "}Changer le prix passe par un <b>avenant</b> : « Générer l&apos;avenant » le rédige à ce prix et fabrique son PDF.
           Le prix de la fiche ne change qu&apos;au dépôt de l&apos;avenant signé.
         </div>
       )}
-      {horsMandat && mandat && mandat.deleg && (
+      {!avenant && !enAttente && horsMandat && mandat && mandat.deleg && (
         <div className="px-mandat">
           <b>{mandat.libelle} fixe {euros(mandat.hai)} HAI</b> ({euros(mandat.nv)} net vendeur + {euros(mandat.honos)} d&apos;honoraires, {fr1(mandat.taux)} %).
-          {" "}Un autre prix se décide avec l&apos;agence mandante, qui fait l&apos;avenant de son mandat ; corrigez ensuite la délégation dans l&apos;onglet Mandats.
+          {" "}Changer le prix passe par un <b>avenant à la délégation</b>, signé par l&apos;agence délégante : « Générer l&apos;avenant »
+          le rédige à ce prix. Le prix de la fiche ne change qu&apos;au dépôt de l&apos;avenant signé. L&apos;agence délégante
+          (raison sociale, représentant) se complète dans l&apos;onglet Mandats, « Avenant de prix ».
           <div className="px-mandat-a">
             <Link className="fbtn" href={`/bien/${String(b.im._id)}?ecran=mandats`}>Onglet Mandats</Link>
-            <label><input type="checkbox" checked={sansAvenant} onChange={(e) => setSansAvenant(e.target.checked)} /> Changer le prix de la fiche sans avenant (expliquez pourquoi dans les remarques)</label>
+            <label><input type="checkbox" checked={sansAvenant} onChange={(e) => setSansAvenant(e.target.checked)} /> L&apos;agence a fait son avenant : changer le prix de la fiche sans le nôtre (expliquez pourquoi dans les remarques)</label>
           </div>
         </div>
       )}

@@ -7382,6 +7382,8 @@ a.cfc-doc:hover { border-color: var(--slate); }
    retrouvait à 20 px : on lisait « 01/ » d'une date de 2020. Une date française
    fait dix caractères, elle a droit à sa largeur, et la colonne s'élargit avec. */
 .cdate .lcell { width: 92px !important; min-width: 92px; flex: none; }
+.cdate.sans-cal { width: 100%; }
+.cdate.sans-cal .lcell, .ltable.v2 .cdate.sans-cal .lcell { width: 100% !important; min-width: 88px; flex: 1; font-size: 13.5px; }
 .ltable td:has(> .cdate) { width: 124px; min-width: 124px; }
 .cdate .min.ko { border-color: var(--red); color: var(--red); }
 .cdate-cal {
@@ -8141,6 +8143,7 @@ button { font-family: var(--font-title); letter-spacing: .01em; }
 .vgt-duo .vgt-plus:hover { background: #fbf7f0; }
 .vgt-duo .vgt + .vgt-plus { margin-left: 0; }
 .vgt-duo .vgt:not(:last-child) { border-radius: 4px 0 0 4px; }
+.dos-dl { display: inline-block; margin: 4px 0; }
 .poi-trop { margin-left: 12px; font-size: 12px; color: var(--red); }
 /* « La carte du dossier » de l'onglet Emplacement (MAV, 17/12). */
 .cdd { margin: 18px 0 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
@@ -9605,6 +9608,12 @@ body.page-connexion { margin: 0; min-height: 100vh; background: #f1f2f3; }
 .dlg-prix .mdt-cp { flex: 1 1 110px; min-width: 110px; }
 @media (max-width: 560px) { .dlg-grille { grid-template-columns: 1fr; } }
 .dlg-note { margin: 12px 0 0; font-size: 12.5px; color: var(--slate-2); }
+/* L'agence délégante, partie à l'avenant d'une délégation (MAV, 17/12). */
+.dlg-agence { margin-top: 14px; border-top: 1px solid var(--line, #e6e2d6); padding-top: 10px; }
+.dlg-agence-t { display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0 0 8px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--slate); text-align: left; }
+.dlg-agence-t i { font-weight: 400; font-style: normal; color: var(--slate-2); }
+.dlg-agence-ch { display: inline-block; transition: transform .15s; color: var(--gold-bo); font-size: 16px; line-height: 1; }
+.dlg-agence-ch.ouvert { transform: rotate(90deg); }
 
 /* #608 : le loyer HC du secteur sous la case « loyer potentiel », le calcul au survol. */
 .ltable td.sugg-on { position: relative; overflow: visible; z-index: 4; }
@@ -10093,6 +10102,15 @@ button.rep-bloc-h { width: 100%; border: 0; background: none; cursor: pointer; t
 /* Recherche du locataire par nom (tâche #11, 16/12). */
 .lc-rloc { margin-bottom: 8px; }
 .lc-siren-pris { font-size: 12.5px; color: var(--slate-2); padding-bottom: 8px; }
+.lc-rloc .mdt-soc-q { flex: 1; min-width: 260px; }
+.lc-rloc-l { display: flex; align-items: stretch; }
+.lc-rloc-l > button { flex: 1; }
+.lc-rloc-l.ferme b { color: var(--gray-lt); }
+.lc-rloc-l em { font-style: normal; font-weight: 700; font-size: 11px; border-radius: 3px; padding: 0 5px; margin-right: 6px; }
+.lc-rloc-l em.ici { background: #e7f4ec; color: #1f7a4d; }
+.lc-rloc-l em.clos { background: #f4e7e7; color: #a33; }
+.lc-pappers { align-self: center; padding: 4px 10px; font-size: 12px; white-space: nowrap; color: var(--gold-bo); }
+.lc-siren-pris a { color: var(--gold-bo); margin-left: 6px; }
 .lc-rloc-liste { list-style: none; margin: 6px 0 4px; padding: 0; border: 1px solid var(--line); border-radius: 6px; max-height: 320px; overflow: auto; background: #fff; }
 .lc-rloc-liste li + li { border-top: 1px solid var(--line); }
 .lc-rloc-liste button { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; border: 0; background: none; padding: 8px 12px; cursor: pointer; font: inherit; }
@@ -10441,6 +10459,9 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 .lc-atout { border: 1px solid var(--line, #e3e3e3); border-radius: 6px; padding: 7px 9px; display: flex; flex-direction: column; gap: 6px; }
 .lc-atout.on { border-color: var(--green, #3db327); background: rgba(61, 179, 39, .05); }
 .lc-atout label { display: flex; align-items: center; gap: 7px; font-size: 13px; cursor: pointer; }
+.lc-atout-l { display: flex; align-items: center; gap: 6px; }
+.lc-atout-l .min { flex: 1; }
+.lc-atout-plus { cursor: pointer; background: none; border-style: dashed; color: var(--gold-bo); font: inherit; font-size: 13px; justify-content: center; align-items: center; min-height: 38px; }
 .lc-photos { display: flex; flex-wrap: wrap; gap: 6px; }
 .lc-ph { padding: 0; border: 2px solid transparent; border-radius: 5px; background: none; cursor: pointer; }
 .lc-ph img { width: 74px; height: 52px; object-fit: cover; display: block; border-radius: 3px; }
@@ -10543,8 +10564,9 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 /* Retour #674 (MAV, 14/12) : une carte en attente — la flèche de l'historique
    centrée sous la frise, sans la chevaucher ; le texte de l'historique prend
    toute la largeur, la date et le motif au-dessus. */
-.kwait-fl { display: flex; justify-content: center; margin: 3px 0 -2px; }
-.kwait-fl .kchev { margin-left: 0; }
+/* #685 (MAV, 16/12) : la flèche à quelques pixels sous la ligne dorée, pas plus bas. */
+.kwait-fl { display: flex; justify-content: center; margin: -7px 0 -4px; position: relative; z-index: 1; }
+.kwait-fl .kchev { margin-left: 0; padding: 0 4px; line-height: 0; }
 .khist.dedans .l { flex-wrap: wrap; gap: 1px 8px; padding: 5px 0; }
 .khist.dedans .l + .l { border-top: 1px solid var(--line-lt); }
 .khist.dedans .l > span:last-child { flex: 1 0 100%; }

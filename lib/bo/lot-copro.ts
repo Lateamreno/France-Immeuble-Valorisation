@@ -162,7 +162,7 @@ export type EmplacementCommerce = Partial<{
   locomotives: string;
   projets: string;
   /** Les atouts cochés pour le dossier (lib/bo/atouts-local.ts). */
-  atouts: { cle: string; valeur?: string }[];
+  atouts: { cle: string; valeur?: string; libelle?: string }[];
   /** Passants par semaine devant le local, relevés dans l'atlas de l'Apur (MAV, 11/12). */
   passants: number;
   /** Le relevé du quartier (OpenStreetMap), fait d'un clic par l'agent (lot 2, 14/12). */

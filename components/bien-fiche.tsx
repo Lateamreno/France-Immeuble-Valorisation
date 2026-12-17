@@ -38,7 +38,7 @@ import type { EstimationLecture } from "@/lib/bo/estimation-lecture";
 import { LocatifTabs, ONGLETS_LOCATIF } from "@/components/locatif";
 import { SuiviModal } from "@/components/suivi-modal";
 import { AddMandatButton } from "@/components/mandat-create";
-import { AjouterDelegation, ModifierDelegation, estDelegation, partFi } from "@/components/delegation";
+import { AjouterDelegation, AvenantDelegation, ModifierDelegation, estDelegation, partFi } from "@/components/delegation";
 import { lireEtat } from "@/lib/diffusion";
 import { EmplacementTabs, ONGLETS_EMPLACEMENT, libelleOngletEmplacement } from "@/components/emplacement";
 import { BailLocataireSection, CoproSection, LeLocalSection, PuceCopro } from "@/components/lot-copro";
@@ -2205,8 +2205,10 @@ function MandatsSection({ b, ouvert, onRevenir }: {
         const st = String(m.Statut ?? "");
         if (estDelegation(m)) {
           const part = partFi(m);
+          const avenantsD = lireAvenants(m);
           return (
-            <Row key={m._id as string}>
+            <React.Fragment key={m._id as string}>
+            <Row>
               <div className="grow">
                 <div className="t">Délégation de mandat {m.numero ? `· #${m.numero}` : "· Pas de numéro"}</div>
                 <div className="s">
@@ -2216,12 +2218,23 @@ function MandatsSection({ b, ouvert, onRevenir }: {
                   {part !== undefined ? ` (${euros(part)} pour FI)` : ""}
                 </div>
               </div>
+              {/* MAV, 17/12 : le prix d'une délégation se change aussi par
+                  avenant, même quand la délégation vient d'une autre agence. */}
+              {!!m.date_signature && st === "En cours" && <AvenantDelegation immeubleId={String(b.im._id)} m={m} />}
               <PastilleStatut statut={st} plein />
               {typeof m.pdf_signed === "string" && m.pdf_signed && (
                 <a className="fbtn" href={(m.pdf_signed as string).replace(/^\/\//, "https://")} target="_blank" rel="noreferrer">PDF</a>
               )}
               <ModifierDelegation immeubleId={String(b.im._id)} m={m} />
             </Row>
+            {avenantsD.length > 0 && (
+              <div className="mdts-avenants">
+                {avenantsD.map((a) => (
+                  <LigneAvenant key={a.n} a={a} m={m} mandatId={String(m._id)} immeubleId={String(b.im._id)} />
+                ))}
+              </div>
+            )}
+            </React.Fragment>
           );
         }
         /* #174 — « je suis ressorti du mandat pour faire des modifications

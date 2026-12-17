@@ -15,7 +15,9 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Modale } from "@/components/modale";
 import { Champ } from "@/components/champ";
-import { ajouterDelegation, modifierDelegation } from "@/lib/bo/actions";
+import { ajouterDelegation, avenantDelegation, modifierDelegation } from "@/lib/bo/actions";
+import { LigneAvenant } from "@/components/mandat-fiche";
+import { lireAvenants, type Avenant } from "@/lib/mandat";
 import { euros, group } from "@/lib/format";
 import { ancreDelegation, refusPrixDelegation, resoudreDelegation, type CaseDelegation, type PrixDelegation } from "@/lib/bo/delegation-prix";
 
@@ -52,6 +54,7 @@ function FenetreDelegation({ immeubleId, m, onFermer }: { immeubleId: string; m?
   const refusPrix = refusPrixDelegation(prix);
   const [partage, setPartage] = useState(() => (Number.isFinite(num(m?.partage_honos_pct)) ? String(num(m?.partage_honos_pct)) : "50"));
   const [fichier, setFichier] = useState<File | null>(null);
+  const [agence, setAgence] = useState<Agence>(() => agenceDe(m));
 
   const h = prix.honos ?? 0;
   const p = Number(partage.replace(",", "."));
@@ -68,6 +71,7 @@ function FenetreDelegation({ immeubleId, m, onFermer }: { immeubleId: string; m?
     fd.set("honos", String(prix.honos ?? ""));
     fd.set("partage", partage);
     if (fichier) fd.set("file", fichier);
+    poserAgence(fd, agence);
     start(async () => {
       const r = m
         ? await modifierDelegation(String(m._id), immeubleId, fd)
@@ -125,6 +129,7 @@ function FenetreDelegation({ immeubleId, m, onFermer }: { immeubleId: string; m?
           </label>
         </Champ>
       </div>
+      <ChampsAgence a={agence} onChange={setAgence} replie />
       <p className="dlg-note">
         {m
           ? "Le numéro au registre ne change pas."
@@ -172,6 +177,167 @@ export function ModifierDelegation({ immeubleId, m }: { immeubleId: string; m: D
     <>
       <button className="fbtn" type="button" onClick={() => setOuvert(true)}>Modifier</button>
       {ouvert && <FenetreDelegation immeubleId={immeubleId} m={m} onFermer={() => setOuvert(false)} />}
+    </>
+  );
+}
+
+/* ------------------------------------------- L'agence délégante (MAV, 17/12)
+ *
+ * Le BO ne connaissait d'une délégation que sa date, son prix et son partage.
+ * Pour en faire l'avenant, il faut l'autre partie : l'agence qui détient le
+ * mandat du propriétaire. Ces cases sont facultatives — un avenant sans elles
+ * s'imprime avec des pointillés à compléter.
+ */
+type Agence = { nom: string; siren: string; adresse: string; carte: string; representant: string; mandatNumero: string; mandatDate: string };
+const CLES: (keyof Agence)[] = ["nom", "siren", "adresse", "carte", "representant", "mandatNumero", "mandatDate"];
+
+function agenceDe(m?: Doc): Agence {
+  const a = m?.agence && typeof m.agence === "object" ? (m.agence as Record<string, unknown>) : {};
+  const t = (k: string) => (typeof a[k] === "string" ? (a[k] as string) : "");
+  return { nom: t("nom"), siren: t("siren"), adresse: t("adresse"), carte: t("carte"), representant: t("representant"), mandatNumero: t("mandatNumero"), mandatDate: t("mandatDate").slice(0, 10) };
+}
+
+function poserAgence(fd: FormData, a: Agence) {
+  for (const k of CLES) fd.set(`agence_${k}`, a[k]);
+}
+
+function ChampsAgence({ a, onChange, replie }: { a: Agence; onChange: (a: Agence) => void; replie?: boolean }) {
+  const manque = !a.nom.trim() || !a.representant.trim();
+  const [ouvert, setOuvert] = useState(!replie || false);
+  const champ = (k: keyof Agence, libelle: string, opts: { type?: string; large?: boolean; ph?: string } = {}) => (
+    <Champ libelle={libelle} large={opts.large}>
+      <input className="mi" type={opts.type ?? "text"} value={a[k]} placeholder={opts.ph}
+        onChange={(e) => onChange({ ...a, [k]: e.target.value })} />
+    </Champ>
+  );
+  return (
+    <div className="dlg-agence">
+      <button type="button" className="dlg-agence-t" onClick={() => setOuvert(!ouvert)} aria-expanded={ouvert}>
+        <span className={`dlg-agence-ch${ouvert ? " ouvert" : ""}`} aria-hidden="true">›</span>
+        L&apos;agence délégante <i>· partie à l&apos;avenant{manque ? " — à compléter" : ` — ${a.nom}`}</i>
+      </button>
+      {ouvert && (
+        <div className="dlg-grille">
+          {champ("nom", "Raison sociale", { ph: "Agence Dupont Immobilier SARL" })}
+          {champ("siren", "SIREN / RCS", { ph: "123 456 789 RCS Paris" })}
+          {champ("adresse", "Siège", { large: true, ph: "12 rue …, 75000 Paris" })}
+          {champ("carte", "Carte professionnelle", { ph: "CPI 7501 …" })}
+          {champ("representant", "Représentée par", { ph: "Prénom NOM, gérant" })}
+          {champ("mandatNumero", "Son mandat de vente n°")}
+          {champ("mandatDate", "Signé le", { type: "date" })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* --------------------------------------------- L'avenant d'une délégation */
+
+function FenetreAvenantDelegation({ immeubleId, m, onFermer }: { immeubleId: string; m: Doc; onFermer: () => void }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [erreur, setErreur] = useState<string | null>(null);
+  const lu = (v: unknown) => (Number.isFinite(num(v)) && num(v) > 0 ? num(v) : undefined);
+  const [prix, setPrix] = useState<PrixDelegation>(() => ({ nv: lu(m.prix_nv), hai: lu(m.prix_hai), taux: lu(m.honos_taux), honos: lu(m.honos_ttc) }));
+  const [pilotes, setPilotes] = useState<CaseDelegation[]>([]);
+  const saisir = (c: CaseDelegation) => (v: string) => {
+    const n = Number(v.replace(/[\s\u00a0\u202f]/g, "").replace(",", "."));
+    const suite = [...pilotes.filter((x) => x !== c), c];
+    setPilotes(suite);
+    setPrix(resoudreDelegation({ ...prix, [c]: Number.isFinite(n) && n > 0 ? n : undefined }, suite));
+  };
+  const ancre = ancreDelegation(pilotes);
+  const pilote = (c: CaseDelegation) => pilotes.length > 0 && (c === pilotes[pilotes.length - 1] || c === ancre);
+  const refusPrix = refusPrixDelegation(prix);
+  const [effet, setEffet] = useState(() => new Date().toISOString().slice(0, 10));
+  const [motif, setMotif] = useState("");
+  const [agence, setAgence] = useState<Agence>(() => agenceDe(m));
+  const enAttente = lireAvenants(m).find((a) => !a.signeLe);
+  const [fait, setFait] = useState<{ a: Avenant; numero: string } | null>(null);
+  const memePrix = Math.abs((prix.hai ?? 0) - (lu(m.prix_hai) ?? 0)) < 1;
+
+  const generer = () => {
+    setErreur(null);
+    const fd = new FormData();
+    poserAgence(fd, agence);
+    start(async () => {
+      const r = await avenantDelegation(immeubleId, String(m._id), {
+        hai: prix.hai ?? 0, nv: prix.nv ?? 0, honos: prix.honos ?? 0, motif: motif.trim() || undefined, dateEffet: effet,
+      }, fd);
+      if (!r.ok) { setErreur(r.message); return; }
+      setFait({ a: r.avenant, numero: r.numero });
+      if (r.pdfEchec) setErreur(`L'avenant est rédigé, mais son PDF n'a pas pu être fabriqué : ${r.pdfEchec}`);
+      router.refresh();
+    });
+  };
+
+  const ligne = fait ?? (enAttente ? { a: enAttente, numero: String(m.numero ?? "") } : null);
+  return (
+    <Modale
+      titre={`Avenant de prix à la délégation${m.numero ? ` n° ${String(m.numero)}` : ""}`}
+      onFermer={onFermer}
+      largeur={780}
+      pied={(
+        <>
+          <button type="button" className="fbtn" onClick={onFermer}>{fait ? "Fermer" : "Annuler — le prix ne change pas"}</button>
+          {!ligne && (
+            <button type="button" className="kgo" disabled={pending || !!refusPrix || memePrix} onClick={generer}>
+              <span className="ch">›</span> {pending ? "Génération de l'avenant…" : "Générer l'avenant"}
+            </button>
+          )}
+        </>
+      )}
+    >
+      {ligne ? (
+        <div className="px-mandat">
+          <b>{fait ? `Avenant n° ${ligne.a.n} généré` : `L'avenant n° ${ligne.a.n} attend sa signature`}</b> — le prix de la délégation et de la fiche
+          ne changera qu&apos;au dépôt de l&apos;avenant signé par l&apos;agence délégante. Il reste dans l&apos;onglet Mandats, sous la délégation.
+          <LigneAvenant a={ligne.a} m={{ ...m, numero: ligne.numero || m.numero }} mandatId={String(m._id)} immeubleId={immeubleId}
+            onSigne={() => { router.refresh(); onFermer(); }} />
+        </div>
+      ) : (
+        <>
+          <p className="dlg-note" style={{ margin: "0 0 12px" }}>
+            Un avenant à la délégation se signe entre l&apos;agence délégante et France Immeuble. Le propriétaire n&apos;y est pas
+            partie : l&apos;avenant rappelle à l&apos;agence de modifier son propre mandat dans les mêmes termes.
+          </p>
+          <div className="dlg-grille">
+            <div className="dlg-prix">
+              <span className="dlg-prix-t">Nouveau prix <i>· aujourd&apos;hui {euros(lu(m.prix_hai))} HAI, {euros(lu(m.prix_nv))} net vendeur</i></span>
+              <div className="mdt-prix">
+                <CaseDlg label="Prix HAI" unite="€" v={prix.hai} pilote={pilote("hai")} onChange={saisir("hai")} fort />
+                <span className="op sep">dont</span>
+                <CaseDlg label="Net vendeur" unite="€" v={prix.nv} pilote={pilote("nv")} onChange={saisir("nv")} />
+                <span className="op">+</span>
+                <CaseDlg label="Honoraires TTC" unite="€" v={prix.honos} pilote={pilote("honos")} onChange={saisir("honos")} />
+                <span className="op sep">soit</span>
+                <CaseDlg label="Taux du net vendeur" unite="%" v={prix.taux} pilote={pilote("taux")} onChange={saisir("taux")} decimal />
+              </div>
+              {pilotes.length > 0 && refusPrix && <i className="chp-e">{refusPrix}</i>}
+            </div>
+            <Champ libelle="Prise d'effet">
+              <input className="mi" type="date" value={effet} onChange={(e) => setEffet(e.target.value)} />
+            </Champ>
+            <Champ libelle="Motif" aide="Facultatif, imprimé dans l'avenant.">
+              <input className="mi" value={motif} onChange={(e) => setMotif(e.target.value)} placeholder="Retour du marché, accord du propriétaire…" />
+            </Champ>
+          </div>
+          <ChampsAgence a={agence} onChange={setAgence} replie={!!agence.nom && !!agence.representant} />
+        </>
+      )}
+      {erreur && <div className="dif-simu">{erreur}</div>}
+    </Modale>
+  );
+}
+
+/** « Avenant de prix » sur la ligne d'une délégation signée. */
+export function AvenantDelegation({ immeubleId, m }: { immeubleId: string; m: Doc }) {
+  const [ouvert, setOuvert] = useState(false);
+  return (
+    <>
+      <button className="fbtn" type="button" onClick={() => setOuvert(true)}
+        title="Rédiger un avenant à la délégation pour changer le prix">Avenant de prix</button>
+      {ouvert && <FenetreAvenantDelegation immeubleId={immeubleId} m={m} onFermer={() => setOuvert(false)} />}
     </>
   );
 }

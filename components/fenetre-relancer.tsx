@@ -81,7 +81,7 @@ export function FenetreRelancer({ agentSlug, seul, onFermer }: {
   const texteGenere = (l: LigneRelancer, type: TypeRelance): Texte => {
     const coches = piecesCochees(l, type);
     return messageProprio(type, {
-      civilite: l.proprio?.civilite, nom: l.proprio?.nomFamille, ville: l.ville, statut: l.statut,
+      civilite: l.proprio?.civilite, nom: l.proprio?.nomFamille, ville: l.ville, adresse: l.adresseComplete, statut: l.statut,
       agentPrenom: signataire?.nom, agentTel: signataire?.tel, estimationLe: l.estimationLe, n: l.avisN,
     }, piecesDe(l, type).filter((p) => coches.has(p.cle)).map((p) => ({ libelle: p.libelle, groupe: p.groupe })));
   };

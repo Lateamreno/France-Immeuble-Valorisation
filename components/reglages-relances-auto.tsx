@@ -23,7 +23,8 @@ export function ReglagesRelancesAuto() {
 
   const relire = () => etatRelancesAuto().then((e) => {
     setEtat(e);
-    setDepuis((d) => d || (e.reglage.depuis ? new Date(e.reglage.depuis).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }) : aujourdhui()));
+    /* MAV, 17/12 : tous les dossiers encore en vente, quelle que soit leur date. */
+    setDepuis((d) => d || (e.reglage.depuis ? new Date(e.reglage.depuis).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }) : "tous"));
   }).catch(() => undefined);
   useEffect(() => { void relire(); }, []);
 
@@ -32,14 +33,14 @@ export function ReglagesRelancesAuto() {
 
   const voir = () => start(async () => {
     setMsg(null);
-    const x = await apercuRelancesAuto(depuis ? `${depuis}T00:00:00+01:00` : undefined);
+    const x = await apercuRelancesAuto(depuis === "tous" ? "tous" : depuis ? `${depuis}T00:00:00+01:00` : undefined);
     if (x.ok) setApercu(x.apercu); else setMsg({ ok: false, texte: x.message });
   });
   const basculer = async () => {
     const allumer = !r.active;
     if (allumer) {
       const oui = await confirmer(
-        `Allumer les relances automatiques ? Chaque jour ouvré à 9 h 30, les dossiers envoyés depuis le ${depuis.split("-").reverse().join("/")} et restés sans réponse seront relancés à J+2, +2, +3 et +4 jours ouvrés, par le relais, au nom de l'agent qui a envoyé le dossier. Personne qui a répondu ne reçoit rien.`,
+        `Allumer les relances automatiques ? Chaque jour ouvré à 9 h 30, ${depuis === "tous" ? "tous les dossiers envoyés sur un bien encore en vente" : `les dossiers envoyés depuis le ${depuis.split("-").reverse().join("/")}`} et restés sans réponse seront relancés à J+2, J+4, J+7, puis chaque lundi tant que le bien est en vente — en un seul e-mail par personne le lundi —, par le relais, au nom de l'agent qui a envoyé le dossier. Personne qui a répondu ne reçoit rien.`,
         { titre: "Relances automatiques", oui: "Allumer" },
       );
       if (!oui) return;
@@ -55,10 +56,10 @@ export function ReglagesRelancesAuto() {
     <>
       <h2 className="fsub" id="relances-auto">Relances automatiques des dossiers envoyés</h2>
       <p className="rgl-aide">
-        Un dossier envoyé et resté sans réponse est relancé tout seul à J+2, puis +2, +3 et +4 jours ouvrés depuis la relance
-        précédente ; la 4<sup>e</sup>{" "}change d&apos;objet et demande seulement si l&apos;on peut classer. Jamais de relance à
-        quelqu&apos;un qui a répondu (e-mail, SMS, carte RCS) : c&apos;est revérifié juste avant chaque envoi. Une personne reçoit
-        un seul e-mail par jour, qui liste ses dossiers. Classer reste à la main.
+        Un dossier envoyé et resté sans réponse est relancé tout seul à J+2, J+4 et J+7, puis chaque lundi tant que le bien est
+        en vente (MAV, 17/12). Le lundi, une personne reçoit un seul e-mail qui numérote tous ses dossiers ; sa réponse qui cite
+        un numéro ou une ville est rattachée au bon bien. Chaque relance demande si l&apos;on peut archiver. Jamais de relance à
+        quelqu&apos;un qui a répondu (e-mail, SMS, carte RCS) : c&apos;est revérifié juste avant chaque envoi. Classer reste à la main.
       </p>
       <ul className="rgl-env">
         <li className={`rgl-env-l ${r.active ? "ok" : "info"}`}>
@@ -66,7 +67,7 @@ export function ReglagesRelancesAuto() {
           <span>
             <b>{r.active ? "Allumées" : "Éteintes"}</b>
             {r.active
-              ? <> — dossiers envoyés depuis le {jj(r.depuis)}{r.par ? `, allumées par ${r.par} le ${jj(r.le)}` : ""}.</>
+              ? <> — {r.depuis ? `dossiers envoyés depuis le ${jj(r.depuis)}` : "tous les dossiers des biens en vente"}{r.par ? `, allumées par ${r.par} le ${jj(r.le)}` : ""}.</>
               : <> — rien ne part d&apos;office{r.le ? ` (éteintes le ${jj(r.le)}${r.par ? ` par ${r.par}` : ""})` : ""}.</>}
           </span>
         </li>
@@ -75,10 +76,17 @@ export function ReglagesRelancesAuto() {
       {etat.mav && (
         <div className="ptl-gestes">
           <label className="rgl-aide" style={{ display: "inline-flex", gap: 6, alignItems: "center", margin: 0 }}>
+            <input type="checkbox" checked={depuis === "tous"} disabled={pending || r.active}
+              onChange={(e) => { setDepuis(e.target.checked ? "tous" : aujourdhui()); setApercu(null); }} />
+            Tous les dossiers des biens en vente
+          </label>
+          {depuis !== "tous" && (
+          <label className="rgl-aide" style={{ display: "inline-flex", gap: 6, alignItems: "center", margin: 0 }}>
             Dossiers envoyés depuis le
             <input type="date" style={{ padding: "4px 6px", border: "1px solid var(--line, #d0d5dd)", borderRadius: 4 }} value={depuis} max={aujourdhui()} disabled={pending || r.active}
               onChange={(e) => { setDepuis(e.target.value); setApercu(null); }} />
           </label>
+          )}
           <button type="button" className="fadd" disabled={pending} onClick={voir}>
             {pending ? "Calcul…" : "Voir ce qui partirait aujourd'hui"}
           </button>
@@ -95,7 +103,7 @@ export function ReglagesRelancesAuto() {
           <ul>
             <li>
               {apercu.salves.reduce((n, s) => n + s.mails, 0)} e-mail(s) :{" "}
-              {[1, 2, 3, 4].filter((k) => apercu.parEtape[k]).map((k) => `${apercu.parEtape[k]} en ${k}${k === 1 ? "re" : "e"} relance`).join(", ") || "aucune relance due"}
+              {Object.keys(apercu.parEtape).map(Number).sort((a, b) => a - b).filter((k) => apercu.parEtape[k]).map((k) => `${apercu.parEtape[k]} en ${k}${k === 1 ? "re" : "e"} relance`).join(", ") || "aucune relance due"}
               {apercu.salves.length > 0 && <> — {apercu.salves.map((s) => `${s.agentNom ?? "?"} : ${s.mails}`).join(", ")}</>}
             </li>
             {apercu.reportees > 0 && <li>{apercu.reportees} 4<sup>e</sup> relance(s) reportée(s) au jour ouvré suivant (la même personne reçoit déjà une relance aujourd&apos;hui).</li>}
@@ -118,7 +126,7 @@ export function ReglagesRelancesAuto() {
             </div>
           ))}
           {!apercu.exemples.length && <p className="rgl-aide">Aucune relance ne serait due aujourd&apos;hui avec cette date de départ.</p>}
-          <p className="rgl-aide">Le dernier dossier en PDF est joint à chaque e-mail, comme pour une relance groupée.</p>
+          <p className="rgl-aide">Le dernier dossier en PDF est joint quand l&apos;e-mail ne porte qu&apos;un dossier ; l&apos;e-mail du lundi qui en réunit plusieurs n&apos;a que les liens transfer.it.</p>
         </div>
       )}
 

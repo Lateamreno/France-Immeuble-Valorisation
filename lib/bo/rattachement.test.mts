@@ -1,4 +1,4 @@
-import { choisirParObjet, jetonsCites, messageIdDuJeton, type Indice } from "./rattachement.ts";
+import { choisirParObjet, dossiersCites, jetonsCites, messageIdDuJeton, sansCitation, type Indice } from "./rattachement.ts";
 
 let ko = 0;
 const ok = (cond: boolean, quoi: string) => { if (!cond) ko++; console.log(`${cond ? "✓" : "✗"} ${quoi}`); };
@@ -38,5 +38,23 @@ ok(choisirParObjet("Re: Relance Immeuble vide à Paris 18 - 1 M€", paris)?.ref
 console.log("— Jeton —");
 const id = messageIdDuJeton("ab12cd34ef56", "agence.france-immeuble.fr");
 ok(jetonsCites({ de: "x@y.fr", inReplyTo: id })[0] === "ab12cd34ef56", "le jeton revient de l'In-Reply-To");
+
+console.log("\n— Réponse à une relance groupée (MAV, 17/12) —");
+{
+  const g = [
+    { ref: { propositionId: "p1", immeubleId: "i1" }, rang: 1, villes: ["Corbeil-Essonnes"], rues: ["Feray"] },
+    { ref: { propositionId: "p2", immeubleId: "i2" }, rang: 2, villes: ["Paris 18e", "Paris 18"], rues: ["Damrémont"] },
+    { ref: { propositionId: "p3", immeubleId: "i3" }, rang: 3, villes: ["Melun"], rues: ["Saint-Ambroise"] },
+  ];
+  const ids = (c?: string) => dossiersCites(c, g).map((d) => d.ref.propositionId).join(",");
+  ok(ids("Bonjour, le 2 m'intéresse.") === "p2", "« le 2 »");
+  ok(ids("Je suis intéressé par le n°3") === "p3", "« n°3 »");
+  ok(ids("2") === "p2", "« 2 » seul");
+  ok(ids("Celui de Corbeil-Essonnes, oui. Les autres non.") === "p1", "la ville");
+  ok(ids("Les dossiers 1 et 3 m'intéressent") === "p1,p3", "deux numéros");
+  ok(ids("Merci, je regarde et je reviens vers vous") === "", "rien de cité");
+  ok(ids("Pas intéressé.\n\nLe 17 déc. 2026, Romain a écrit :\n> 1. Corbeil-Essonnes\n> 2. Paris 18e") === "", "la citation de notre e-mail ne compte pas");
+  ok(sansCitation("Oui\n> 1. Melun").trim() === "Oui", "sans citation");
+}
 
 if (ko) { console.log(`\n${ko} échec(s)`); process.exit(1); }
