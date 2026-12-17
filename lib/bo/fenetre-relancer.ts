@@ -233,6 +233,8 @@ export type ContexteProprio = {
   civilite?: string;
   nom?: string;
   ville?: string;
+  /** L'adresse du bien, pour l'objet de la demande de documents (#683). */
+  adresse?: string;
   statut: number;
   agentPrenom?: string;
   agentNom?: string;
@@ -265,10 +267,9 @@ export function messageProprio(
   const lignes: string[] = [salutation(c), ""];
   let objet = `${imm.charAt(0).toUpperCase()}${imm.slice(1)}`;
   const libelles = pieces.map((p) => (typeof p === "string" ? p : p.libelle));
-  const envoi = "Vous pouvez me les adresser en réponse à ce message, en pièces jointes ou par un lien de téléchargement.";
+  /* #684 (MAV, 16/12) : plus de phrase « en pièces jointes ou par un lien » — « ça paraît logique ». */
   const liste = () => {
     lignes.push(...(libelles.length ? libelles.map((p) => `- ${p}`) : ["- (aucune pièce cochée)"]), "");
-    lignes.push(envoi);
   };
   switch (type) {
     case "avis": {
@@ -313,7 +314,8 @@ export function messageProprio(
       }
       break;
     case "docs-appel":
-      objet = `Les documents de ${imm}`;
+      /* #683 (MAV, 16/12) : « RE : Demande de documents pour estimation de votre immeuble sis <adresse> ». */
+      objet = `RE : Demande de documents pour estimation de votre immeuble${c.adresse?.trim() ? ` sis ${c.adresse.trim()}` : ville ? ` de ${ville}` : ""}`;
       lignes.push(`Suite à notre échange téléphonique, voici les documents qui me permettront d'étudier ${imm} :`, "");
       liste();
       break;

@@ -536,7 +536,8 @@ body:has(.dv.nu) .fadd, body:has(.dv.nu) .fchip { display: none; }
 .dc-titre { display: flex; align-items: baseline; gap: 3mm; margin: 6mm 8mm 0; padding: 3mm 5mm; background: var(--dv-carte); border-radius: 2mm; border-left: .8mm solid var(--dv-or); font-size: 13pt; }
 .dc-titre b { color: var(--dv-or-clair); text-transform: uppercase; letter-spacing: .06em; font-size: 11pt; }
 .dc-titre span { font-weight: 700; }
-.dc-cv-ph { margin-top: 4mm !important; height: 128mm !important; }
+.dc-cv-ph { margin-top: 4mm !important; height: 120mm !important; }
+.dc-cv-adr { margin: 3mm 8mm 0; text-align: center; font-size: 13pt; font-weight: 700; letter-spacing: .01em; }
 .dc-grp { display: grid; gap: 3mm; margin: 5mm 8mm 0; }
 .dc-gr { background: var(--dv-carte); border-radius: 2mm; padding: 2.5mm 2mm 3.5mm; }
 .dc-gr .t { display: block; text-align: center; font-size: 9pt; font-weight: 800; color: var(--dv-or-clair); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 2mm; }

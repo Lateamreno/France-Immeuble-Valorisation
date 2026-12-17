@@ -174,3 +174,14 @@ test("lien (#594) : coller le lien ne touche qu'au lien, pas aux retouches", () 
   const insere = insererLienDossier("Bonjour,\n\nTexte.\n\nCordialement\n\nX", "https://transfer.it/t/CCC");
   assert.ok(insere.indexOf("https://transfer.it/t/CCC") < insere.indexOf("Cordialement"));
 });
+
+test("Un local commercial n'est pas un immeuble (#690)", () => {
+  const b = { ville: "Paris", codePostal: "75018", surfaceCarrez: 124, prixHai: 892500, occupation: 100, rentaPotentielle: 6.5, destinations: ["Commerce"], enCopro: true };
+  assert.match(objetCommercialisation(b), /^Local commercial à vendre à Paris \(75\)/);
+  const m = messageCommercialisation(b, "");
+  assert.match(m, /le dossier d'un local commercial à Paris \(75018\) d'une surface de 124 m²/);
+  assert.match(m, /Le local est loué, pour un rendement brut potentiel de 6,5 %/);
+  assert.doesNotMatch(m, /un immeuble|L'immeuble/i);
+  // Un immeuble entier reste un immeuble.
+  assert.match(objetCommercialisation({ ...b, enCopro: false }), /^Immeuble à vendre/);
+});

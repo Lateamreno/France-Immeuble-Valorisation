@@ -646,7 +646,7 @@ function Vignette({ c }: { c: KCard }) {
   );
 }
 
-function Bloc({ b, mock, agents }: { b: KBloc; mock?: boolean; agents?: { id: string; name: string }[] }) {
+function Bloc({ b, mock, agents, recherche }: { b: KBloc; mock?: boolean; agents?: { id: string; name: string }[]; recherche?: boolean }) {
   const [open, setOpen] = useState(b.openDefault);
   /* Colonnes repliées / dépliées EXPLICITEMENT par l'agent. Deux ensembles
      plutôt qu'un booléen : le pli par défaut n'est pas le même sur téléphone
@@ -659,7 +659,8 @@ function Bloc({ b, mock, agents }: { b: KBloc; mock?: boolean; agents?: { id: st
   /* `null` au rendu serveur : le CSS décide, comme avant. Ensuite, chaque
      colonne porte son état explicitement, et la rotation ne le change plus. */
   const telDepart = useSyncExternalStore(sansAbonnement, lireTelAuChargement, () => null);
-  const ouverte = (cle: string) => deplies.has(cle) || (!plies.has(cle) && !(telDepart ?? estTel()));
+  const avecResultat = (cle: string) => !!recherche && (b.cols.find((c) => c.key === cle)?.cards.length ?? 0) > 0;
+  const ouverte = (cle: string) => deplies.has(cle) || (!plies.has(cle) && (avecResultat(cle) || !(telDepart ?? estTel())));
   const basculerCol = (cle: string) => {
     const ouverteMaintenant = ouverte(cle);
     setPlies((s) => { const n = new Set(s); if (ouverteMaintenant) n.add(cle); else n.delete(cle); return n; });
@@ -693,7 +694,10 @@ function Bloc({ b, mock, agents }: { b: KBloc; mock?: boolean; agents?: { id: st
         <div className="cols">
           {b.cols.map((col) => (
             <div
-              className={`col${telDepart === null
+              className={`col${recherche && col.cards.length > 0 && !plies.has(col.key)
+                /* #681 (MAV, 16/12) : pendant une recherche, ce qui ressort se voit tout de suite. */
+                ? " deplie"
+                : telDepart === null
                 ? `${plies.has(col.key) ? " plie" : ""}${deplies.has(col.key) ? " deplie" : ""}`
                 : ouverte(col.key) ? " deplie" : " plie"}`}
               key={col.key}
@@ -783,8 +787,9 @@ export function DashboardBlocs({ blocs, mock, agents, recherche = "" }: {
           <Link className="dash-filtre-x" href="/">✕ Tout afficher</Link>
         </div>
       )}
+      {/* #681 : la clé porte la recherche — le bloc qui a des résultats s'ouvre à chaque recherche. */}
       {vus.map((b) => (
-        <Bloc key={b.key} b={b} mock={mock} agents={agents} />
+        <Bloc key={`${b.key}|${mots.join(" ")}`} b={b} mock={mock} agents={agents} recherche={mots.length > 0} />
       ))}
     </div>
   );

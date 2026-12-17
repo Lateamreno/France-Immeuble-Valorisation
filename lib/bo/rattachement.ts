@@ -21,6 +21,8 @@ export type Enveloppe = {
   entetes?: Record<string, string>;
   /** Date du message, ISO. */
   date?: string;
+  /** Le texte du message (MAV, 17/12 : départager les dossiers d'une relance groupée). */
+  corps?: string;
 };
 
 /** Ce à quoi un e-mail peut être rattaché. */
@@ -138,8 +140,9 @@ export function estEnvoiDeMasse(entetes: Record<string, string> = {}): boolean {
 /* ------------------------------------------------------ la reconnaissance --- */
 
 export type Recherches = {
-  /** Retrouve le mail sortant du BO qui portait ce jeton. */
-  parJeton: (jeton: string) => Promise<{ ref: Reference; contactId?: string } | null>;
+  /** Retrouve le mail sortant du BO qui portait ce jeton. Une relance groupée
+   *  (plusieurs biens) rend ses dossiers, dans l'ordre de l'e-mail. */
+  parJeton: (jeton: string) => Promise<{ ref: Reference; contactId?: string } | { groupe: DossierGroupe[]; contactId?: string } | null>;
   /** Retrouve un contact par son adresse (déjà normalisée). */
   parAdresse: (adresse: string) => Promise<{ id: string; nom?: string } | null>;
   /** Les affaires en cours d'un contact. */
@@ -156,6 +159,46 @@ export type Indice = {
   /** Date de la dernière relance de la proposition, ISO (16/11). */
   relanceLe?: string;
 };
+
+/** Un dossier d'une relance groupée : son rang dans la liste de l'e-mail et de quoi le reconnaître. */
+export type DossierGroupe = { ref: Reference; rang?: number; villes: string[]; rues: string[] };
+
+/** Le texte écrit par la personne, sans la citation de notre e-mail en dessous. */
+export function sansCitation(corps: string): string {
+  const lignes = corps.split(/\r?\n/);
+  const out: string[] = [];
+  for (const l of lignes) {
+    if (/^\s*>/.test(l)) break;
+    if (/^\s*(le |on ).{0,120}(a écrit|wrote)\s*:?\s*$/i.test(l)) break;
+    if (/^\s*-{2,}\s*(original message|message d'origine)/i.test(l)) break;
+    if (/^\s*(de|from)\s*:\s*.+@/i.test(l)) break;
+    out.push(l);
+  }
+  return out.join("\n");
+}
+
+/**
+ * Une réponse à une relance groupée (MAV, 17/12 : « s'ils répondent sur
+ * plusieurs sujets, comment traiter cela pour que ça reste propre ? ») : les
+ * dossiers y sont numérotés ; la réponse qui cite un numéro (« le 2 », « n°2 »,
+ * « dossier 2 ») ou une ville, une rue de la liste désigne ces dossiers.
+ * Rend ceux qui sont cités, dans l'ordre de la liste — rien si aucun.
+ */
+export function dossiersCites(corps: string | undefined, groupe: DossierGroupe[]): DossierGroupe[] {
+  const t = reduire(sansCitation(corps ?? ""));
+  if (!t) return [];
+  const mot = (v: string) => new RegExp(`(^| )${reduire(v)}( |$)`);
+  const cites = new Set<DossierGroupe>();
+  for (const d of groupe) {
+    /* « le 2 », « n°2 », « dossier 2 », « numéro 2 », ou un « 2 » en tête de réponse. */
+    if (d.rang !== undefined && new RegExp(`(^| )(le|la|les|et|n|no|numero|dossier|dossiers|immeuble|bien) ${d.rang}( |$)|^${d.rang}( |$)`).test(t)) cites.add(d);
+    if (d.villes.some((v) => reduire(v).length >= 3 && mot(v).test(t))) cites.add(d);
+    if (d.rues.some((v) => reduire(v).length >= 5 && mot(v).test(t))) cites.add(d);
+  }
+  /* Une ville commune à tous ne désigne personne. */
+  const res = groupe.filter((d) => cites.has(d));
+  return res.length === groupe.length && groupe.length > 1 ? [] : res;
+}
 
 /** Combien de jours une réponse peut suivre la relance à laquelle elle répond. */
 export const JOURS_REPONSE_RELANCE = 21;
@@ -248,6 +291,26 @@ export async function reconnaitre(env: Enveloppe, r: Recherches): Promise<Reconn
   // 1. Le fil — mécanique, aucune interprétation.
   for (const jeton of jetonsCites(env)) {
     const trouve = await r.parJeton(jeton);
+    if (trouve && "groupe" in trouve) {
+      /* Une relance groupée : le texte de la réponse désigne le dossier. */
+      const cites = dossiersCites(env.corps, trouve.groupe);
+      if (cites.length === 1) {
+        return {
+          niveau: "fil",
+          raison: `Réponse à une relance de ${trouve.groupe.length} dossiers — elle cite ${cites[0].rang ? `le n° ${cites[0].rang}` : "ce bien"}`,
+          contactId: trouve.contactId, ref: cites[0].ref, certain: true,
+        };
+      }
+      return {
+        niveau: "a_choisir",
+        raison: cites.length > 1
+          ? `Réponse à une relance de ${trouve.groupe.length} dossiers — elle en cite ${cites.length} : à répartir`
+          : `Réponse à une relance de ${trouve.groupe.length} dossiers — aucun n'est cité : à attribuer`,
+        contactId: trouve.contactId,
+        candidats: (cites.length > 1 ? cites : trouve.groupe).map((d) => d.ref),
+        certain: false,
+      };
+    }
     if (trouve) {
       return {
         niveau: "fil",

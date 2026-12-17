@@ -117,6 +117,17 @@ export async function reponsesDes(
   return out;
 }
 
+/** Les biens en vente (statuts 5 et 6, pas archivés) : ceux dont les dossiers se relancent. */
+export async function biensEnVente(): Promise<string[]> {
+  const rows = await lignes<{ id: string; data: Record<string, unknown> }>(
+    `bo_immeuble?select=id,data->Statut,data->archived&or=(data->>Statut.like.5*,data->>Statut.like.6*)&limit=2000`,
+  );
+  return rows.filter((r) => {
+    const d = r as unknown as { archived?: unknown };
+    return d.archived !== true && d.archived !== "true";
+  }).map((r) => r.id);
+}
+
 /* ----------------------------------------------------- Le plan du jour */
 
 export type Garde = {
@@ -143,9 +154,13 @@ export async function analyserRelances(
   opts: { agentRequis: boolean; immeubles?: Set<string> } = { agentRequis: true },
 ): Promise<{ dues: Due[]; gardes: Garde[]; parEtape: Record<number, number>; immeubles: Map<string, ImmeubleRelance> }> {
   const { relancesDues } = await import("./relances-actions");
-  /* Tout ce qui est « Envoyée » dans la fenêtre, déjà débarrassé des biens
-     hors vente ou engagés, des offres déposées et des contacts supprimés. */
-  const bilan = await relancesDues(0, FENETRE_AUTO, opts.immeubles ? [...opts.immeubles] : undefined);
+  /* Tout ce qui est « Envoyée », déjà débarrassé des biens hors vente ou
+     engagés, des offres déposées et des contacts supprimés. MAV, 17/12 : la
+     cadence court tant que le bien est en vente, quelle que soit l'ancienneté
+     du dossier — la lecture se limite donc aux biens en vente (statuts 5 et
+     6), sinon 22 000 propositions « Envoyée » passeraient par le serveur. */
+  const cibles = opts.immeubles ? [...opts.immeubles] : await biensEnVente();
+  const bilan = await relancesDues(0, FENETRE_AUTO, cibles);
   const lignesDues = bilan.clients.flatMap((c) => c.immeubles.map((i) => ({ c, i })))
     .filter(({ i }) => !opts.immeubles || opts.immeubles.has(i.immeubleId));
   const props = await docsParIds("bo_proposition", lignesDues.flatMap(({ i }) => [i.propositionId, ...i.autresIds]));

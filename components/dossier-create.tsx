@@ -10,6 +10,7 @@ import { euros, S } from "@/lib/format";
 import { apercuPdfDossier, createDossier, etatCartesDossier, genererPdfDossier, updateBien } from "@/lib/bo/actions";
 import { enCopropriete, locataireLocalDe } from "@/lib/bo/lot-copro";
 import { LienDossier } from "@/components/lien-dossier";
+import { lienPdfBo, nomPdfDossier } from "@/lib/bo/lien-dossier";
 import { bloquants, manquesDossier } from "@/lib/bo/completude";
 import { descriptifAVerifier, descriptifAuto } from "@/lib/bo/descriptif";
 import { useRouter } from "next/navigation";
@@ -338,6 +339,14 @@ export function AddDossierButton({ b }: { b: BienData }) {
                   <a className="lnk" href={pdf.url} target="_blank" rel="noreferrer">
                     Ouvrir le PDF ({pdf.ko} ko)
                   </a>
+                  {/* #682 (MAV, 16/12) : le télécharger tout de suite, pour le
+                      déposer dans le Drive puis sur transfer.it. */}
+                  <a className="fadd dos-dl" href={lienPdfBo(pdf.url, nomPdfDossier(S(b.im.adresse_ville) || undefined, prochaine), true)} download>
+                    Télécharger le PDF
+                  </a>
+                  <span className="fine">
+                    Pensez à le déposer dans le Drive du bien, avec les photos et les plans : c&apos;est de là qu&apos;ils partent sur transfer.it.
+                  </span>
                   <Link className="lnk" target="_blank"
                     href={`/bien/${immeubleId}/dossier/apercu?hai=${vHai}&pct=${vPct}&v=${prochaine}`}>
                     Ouvrir la version imprimable
@@ -361,9 +370,16 @@ export function AddDossierButton({ b }: { b: BienData }) {
             <div style={{ fontSize: 13, lineHeight: 1.7 }}>
               Dossier <b>V{version}</b> généré ✓<br />
               {pdf ? (
-                <a className="lnk" href={pdf.url} target="_blank" rel="noreferrer">
-                  Ouvrir le PDF ({pdf.ko} ko)
-                </a>
+                <>
+                  <a className="lnk" href={pdf.url} target="_blank" rel="noreferrer">
+                    Ouvrir le PDF ({pdf.ko} ko)
+                  </a>
+                  {" "}
+                  {/* #689 (MAV, 17/12) : « un bouton pour télécharger le dossier ». */}
+                  <a className="fadd dos-dl" href={lienPdfBo(pdf.url, nomPdfDossier(S(b.im.adresse_ville) || undefined, version), true)} download>
+                    Télécharger le PDF
+                  </a>
+                </>
               ) : errPdf ? (
                 <span style={{ color: "var(--red)" }}>PDF impossible : {errPdf}</span>
               ) : (

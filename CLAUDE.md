@@ -689,6 +689,36 @@ réponses relues dans sa base) :
   carte dit « Relancé le … · n relances sans réponse », l'historique au
   survol.
 
+**Nouvelle cadence, tranchée par MAV le 17/12** (revirement de la cadence
+J+2, +2, +3, +4 jours ouvrés et de la 4e « puis-je classer ? ») : « toutes
+les relances de dossier envoyé à J+2, J+4 et J+7, puis toutes les semaines ;
+après J+7, grouper toutes les relances d'un client sur un e-mail ».
+- `etapeDue` (`lib/bo/relances-auto.ts`, pur, testé) : jours **calendaires**
+  depuis l'envoi (`joursDepuis`, heure de Paris), relances 1 à 3 à J+2, J+4,
+  J+7 (`JOURS_DEBUT`), envoyées un jour ouvré ; ensuite **chaque lundi**
+  (premier jour ouvré de la semaine, `premierJourOuvreDeLaSemaine`), au moins
+  six jours après la précédente, **tant que le bien est en vente** (statut 5
+  ou 6, non archivé : `biensEnVente`). Plus de 4e « puis-je classer ? » :
+  chaque relance demande déjà si l'on peut archiver (`messageClasser` reste
+  dans le code, plus appelé).
+- **Périmètre au départ : tous les dossiers des biens encore en vente** (MAV),
+  pas seulement ceux envoyés après l'allumage — case « Tous les dossiers des
+  biens en vente » de Réglages › Envois (`depuis = "tous"`). Essai à blanc du
+  17/12 sur les vraies fiches : ~300 relances le jour même, ~670 e-mails le
+  premier lundi (jusqu'à 8 dossiers par e-mail) ; ~1 670 dossiers gardés faute
+  de lien transfer.it valable. **Interrupteur toujours éteint** : MAV l'allume.
+- **Le lundi, un e-mail par personne** réunit tous ses dossiers dus, **numérotés**,
+  avec « Pour me répondre sur l'un d'eux, il suffit d'indiquer son numéro »
+  (`messageRelance`) ; un e-mail groupé ne joint pas les PDF (liens seuls,
+  sinon la pièce dépasserait le raisonnable). Chaque proposition garde son
+  rang dans l'e-mail (`relance_rang`).
+- **Rattacher une réponse à un e-mail groupé** (question de MAV, 17/12) : le
+  jeton du Message-ID désigne le groupe ; `dossiersCites`
+  (`lib/bo/rattachement.ts`, pur, testé) lit la réponse sans la citation : un
+  numéro (« le 2 », « dossier 3 », « 2 » en tête), une ville ou une rue d'un
+  seul des dossiers → rattachée à lui ; sinon, « à choisir » parmi les seuls
+  dossiers de cet e-mail (Mails), pas parmi tout le fichier.
+
 **Lot 2 codé le 04/12 : Victoire Vauclair, les vendeurs** (MAV, 04/12 :
 « automatique pour les vendeurs avec Victoire, et avec les acquéreurs
 automatique direct » ; « une vraie boîte »). `lib/bo/victoire.ts` (pur,
@@ -1898,6 +1928,25 @@ local, I2 pour l'immeuble ; artifact « Emplacement et annonces »).**
   un bandeau orange le dit dans l'onglet, et la fabrication du dossier le
   signale sans bloquer (« Le quartier n'a pas été relevé », `completude.ts`).
   Le bloc du local garde ses chiffres à 150 m, la station et « Le secteur ».
+- **Lot du 17/12 (retours #680 à #690 et demandes de MAV).** Couverture du
+  dossier d'un local : l'adresse **sous la photo**, le bandeau ne dit plus que
+  « Local commercial ». Recherche du locataire au dessin de la recherche de
+  société de la fiche contact (#686), lien **Fiche Pappers** sur chaque
+  résultat et sur le SIREN retenu. « Le local » : **atouts libres** en plus
+  des dix-sept (#688, « + Ajouter un atout » : nom et précision ; le dossier
+  en garde six au plus, ceux du catalogue d'abord — `atoutsDuDossier`). Ce
+  qui est obligatoire au dossier porte une astérisque (#687 : « Paiement du
+  loyer », bloquant). Fenêtre Nouveau dossier : « Télécharger le PDF » et le
+  rappel de le déposer dans le Drive pour transfer.it (#682, #689). E-mail
+  de commercialisation d'un local : « un local commercial », plus « immeuble
+  de commerce » (#690, `designation`, `mail-commercialisation.ts`).
+  Ailleurs : la date d'entrée de l'état locatif se tape, sans calendrier,
+  en grand (#680, `ChampDate calendrier={false}`) ; une recherche au tableau
+  de bord déplie les blocs et colonnes qui ont un résultat (#681) ; la flèche
+  d'une carte en attente remonte contre la frise (#685) ; « Documents après un
+  appel » : objet « RE : Demande de documents pour estimation de votre
+  immeuble sis <adresse> », sans la phrase « en pièces jointes ou par un
+  lien » (#683, #684).
 - **Le locataire du dossier d'un local** (MAV, 17/12 : « trop de cases […]
   toutes en hauteur ») : six cases au plus — enseigne, activité, création,
   capital, chiffre d'affaires, résultat ; ni effectif ni taux d'effort —
@@ -2112,6 +2161,30 @@ et les avenants **en cascade** sous leur mandat avec leurs gestes. « Aperçu
 de l'avenant » (`/avenant/apercu/imprimer?hai=…`) compose l'avenant en
 mémoire, rien n'est écrit. **Docusign n'est pas branché** : le PDF part de
 Docusign à la main, le BO trace l'envoi.
+
+**Avenant à une délégation reçue (MAV, 17/12).** « Il faut que je puisse
+modifier le prix des délégations de mandat par avenant, même quand ce n'est
+pas nous qui avons édité de base la délégation. » Revirement : jusque-là
+l'avenant d'une délégation « se faisait chez l'agence mandante ».
+- Onglet Mandats, ligne d'une délégation signée en cours : **« Avenant de
+  prix »** (`AvenantDelegation`, `components/delegation.tsx`) — nouveau prix
+  (les quatre cases liées), prise d'effet, motif, et **l'agence délégante**
+  (raison sociale, SIREN, siège, carte, représentant, n° et date de son
+  mandat), gardée sur la délégation (`agence`, aussi saisissable dans
+  « Modifier »). `avenantDelegation` (`lib/bo/actions.ts`) l'enregistre puis
+  passe par la même chaîne que les mandats (`avenantDepuisPrix`, PDF,
+  `LigneAvenant` en cascade sous la délégation, dépôt signé →
+  `marquerAvenantSigne` réécrit le prix de la délégation et de la fiche).
+- Le document (`redigerAvenantDelegation`, `lib/bo/avenant-doc.ts`) se signe
+  **entre l'agence délégante (le Délégant) et France Immeuble (le
+  Délégataire)** ; le propriétaire n'y est pas partie — l'avenant dit que le
+  Délégant déclare son accord et doit modifier son propre mandat dans les
+  mêmes termes. Il rappelle le partage des honoraires (part du Délégataire au
+  nouveau prix) et s'inscrit au registre en marge de la délégation
+  (`n°-A1`). Ce que le BO ignore de l'agence s'imprime en pointillés.
+- Fenêtre « Nouveau prix » sous une délégation : « Générer l'avenant », comme
+  sous un mandat ; la case « l'agence a fait son avenant : changer le prix
+  sans le nôtre » reste, avec une remarque obligatoire.
 
 ## 10 quinquies. Propositions : ce qu'elles deviennent (23/11/26)
 

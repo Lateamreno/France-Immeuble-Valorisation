@@ -292,7 +292,9 @@ export function messageRelance(c: ClientRelance, agent?: { nom?: string; tel?: s
      est joint au message quoi qu'il arrive. */
   const ligne = (i: ImmeubleRelance) =>
     `${i.resume || `${i.libelle}${i.prix ? ` — ${i.prix}` : ""}`}${i.lien && !i.lienPerime ? `. Dossier, photos et plans : ${i.lien}` : "."}`;
-  const liste = c.immeubles.map((i) => `  • ${ligne(i)}`).join("\n");
+  /* Numérotés (MAV, 17/12) : la réponse qui cite un numéro est rattachée au
+     bon bien (lib/bo/rattachement.ts, `dossiersCites`). */
+  const liste = c.immeubles.map((i, k) => `  ${k + 1}. ${ligne(i)}`).join("\n");
   return [
     `Bonjour,`,
     ``,
@@ -309,7 +311,7 @@ export function messageRelance(c: ClientRelance, agent?: { nom?: string; tel?: s
        ou puis-je l'archiver ? » */
     un
       ? `Avez-vous eu le temps de l'étudier ? Souhaitez-vous avancer sur ce dernier ou puis-je l'archiver ?`
-      : `Avez-vous eu le temps de les étudier ? Souhaitez-vous avancer sur l'un d'eux, ou puis-je les archiver ?`,
+      : `Avez-vous eu le temps de les étudier ? Souhaitez-vous avancer sur l'un d'eux, ou puis-je les archiver ? Pour me répondre sur l'un d'eux, il suffit d'indiquer son numéro.`,
     ``,
     /* MAV, 28/09 : « Cordialement », sans virgule ; retour #441 : « France
        Immeuble » ; MAV, 10/12 : Prénom NOM, téléphone à espaces. */

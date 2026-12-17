@@ -56,6 +56,8 @@ export type LigneRelancer = {
   id: string;
   libelle: string;
   ville?: string;
+  /** « 12 rue Damrémont, 75018 Paris » : l'objet de la demande de documents (#683). */
+  adresseComplete?: string;
   statut: number;
   phase: Phase;
   rangement: Rangement | null;
@@ -221,6 +223,7 @@ export async function donneesRelancer(agentId: string | undefined, seul?: string
     const nomFamille = S(owner?.nom);
     out.push({
       id, statut, phase: phaseDe(statut), rangement, ville,
+      adresseComplete: [adresse, [S(im.adresse_zipcode), ville].filter(Boolean).join(" ")].filter(Boolean).join(", ") || undefined,
       libelle: [ville && `${ville}${S(im.adresse_dpt) ? ` (${S(im.adresse_dpt)})` : ""}`, adresse].filter(Boolean).join(" — ") || "Immeuble",
       proprio: owner ? {
         contactId: String(owner._id), nom: [prenom, nomFamille].filter(Boolean).join(" ") || "Propriétaire",

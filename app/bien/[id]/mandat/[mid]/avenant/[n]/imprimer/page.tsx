@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { getAgentFiche, getMandat } from "@/lib/bubble/server";
 import { lireAvenants, lireMandants, prixEnVigueur } from "@/lib/mandat";
-import { redigerAvenantPrix } from "@/lib/bo/avenant-doc";
+import { redigerAvenantDelegation, redigerAvenantPrix } from "@/lib/bo/avenant-doc";
 import { AvenantDoc } from "@/components/avenant-doc";
 import { BarreImpression } from "@/components/barre-impression";
 import "../../../../../../../mandat-doc.css";
@@ -57,25 +57,25 @@ export default async function ImprimerAvenant({
     };
   }
 
-  const { doc, trous } = redigerAvenantPrix({
-    m,
-    im: d.im ?? {},
-    lots: d.lots,
-    mandants: lireMandants(m),
-    negociateur: d.agent
-      ? {
-          nom: d.agent.name,
-          email: S(a?.email) || undefined,
-          tel: S(a?.["portable (TXT)"]) || S(a?.portable) || undefined,
-        }
-      : undefined,
-  }, numero);
+  const negociateur = d.agent
+    ? {
+        nom: d.agent.name,
+        email: S(a?.email) || undefined,
+        tel: S(a?.["portable (TXT)"]) || S(a?.portable) || undefined,
+      }
+    : undefined;
+  /* MAV, 17/12 : une délégation reçue se modifie aussi par avenant — entre
+     l'agence délégante et France Immeuble, sans le propriétaire. */
+  const delegation = m.delegation === true || S(m.Type) === "Délégation";
+  const { doc, trous } = delegation
+    ? redigerAvenantDelegation({ m, im: d.im ?? {}, negociateur }, numero)
+    : redigerAvenantPrix({ m, im: d.im ?? {}, lots: d.lots, mandants: lireMandants(m), negociateur }, numero);
 
   return (
     <>
       {!nu && (
-        <BarreImpression retour={`/bien/${id}/mandat/${mid}`} fiches={[id, mid]}>
-          {essai ? "Aperçu, rien n'est enregistré · " : ""}{doc.titre} · mandat n° {doc.numeroMandat}
+        <BarreImpression retour={delegation ? `/bien/${id}?ecran=mandats` : `/bien/${id}/mandat/${mid}`} fiches={[id, mid]}>
+          {essai ? "Aperçu, rien n'est enregistré · " : ""}{doc.titre} · {delegation ? "délégation" : "mandat"} n° {doc.numeroMandat}
           {trous.length > 0 ? ` · ${trous.length} information(s) manquante(s)` : ""}
         </BarreImpression>
       )}

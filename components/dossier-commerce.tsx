@@ -115,10 +115,12 @@ export function CouvertureCommerce({ d }: { d: DossierVente }) {
             <p>{d.agent.tel}<br />{d.agent.email}</p>
           </div>
         </div>
-        <div className="dc-titre"><b>Local commercial</b><span>{c.adresse}</span></div>
+        <div className="dc-titre"><b>Local commercial</b></div>
         <div className="dv-cv-photo dc-cv-ph">
           {d.photoPrincipale ? <img src={d.photoPrincipale} alt="" /> : <span className="dv-vide">Photo principale à ajouter</span>}
         </div>
+        {/* MAV, 17/12 : l'adresse sous la photo. */}
+        <div className="dc-cv-adr">{c.adresse}</div>
         <div className="dc-grp" style={{ gridTemplateColumns: `repeat(${groupes.length}, minmax(0, 1fr))` }}>
           {groupes.map((g) => (
             <div key={g.t} className="dc-gr"><span className="t">{g.t}</span><div style={{ gridTemplateColumns: `repeat(${g.x.length}, 1fr)` }}>{g.x}</div></div>

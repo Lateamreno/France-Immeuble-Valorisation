@@ -28,7 +28,7 @@ export async function apercuRelancesAuto(depuis?: string): Promise<{ ok: true; a
   try {
     const { planDuJour, lireReglageAuto } = await import("./relances-auto-serveur");
     const r = await lireReglageAuto();
-    const plan = await planDuJour(new Date(), { ...r, depuis: depuis || r.depuis || new Date().toISOString() });
+    const plan = await planDuJour(new Date(), { ...r, depuis: depuis === "tous" ? undefined : depuis || r.depuis || new Date().toISOString() });
     const tous = plan.salves.flatMap((s) => s.mails);
     const exemple = (genre: "relance" | "classer", multi: boolean) => {
       const m = tous.find((x) => x.auto?.genre === genre && (x.immeubleIds?.length ?? 1) > 1 === multi);
@@ -56,10 +56,11 @@ export async function reglerRelancesAuto(active: boolean, depuis?: string) {
   if (!(await estMav())) return { ok: false as const, message: "Seul Marc-Antoine allume ou éteint les relances automatiques." };
   const { lireReglageAuto, ecrireReglageAuto } = await import("./relances-auto-serveur");
   const avant = await lireReglageAuto();
-  const d = depuis && /^\d{4}-\d{2}-\d{2}$/.test(depuis) ? `${depuis}T00:00:00+01:00` : avant.depuis ?? new Date().toISOString();
+  /* « tous » (MAV, 17/12) : tous les dossiers des biens en vente, sans borne. */
+  const d = depuis === "tous" ? undefined : depuis && /^\d{4}-\d{2}-\d{2}$/.test(depuis) ? `${depuis}T00:00:00+01:00` : avant.depuis ?? new Date().toISOString();
   const c = await compteCourant().catch(() => null);
   await ecrireReglageAuto({ ...avant, active, depuis: d, par: c?.email ?? undefined, le: new Date().toISOString() });
-  console.log(`[relances auto] ${active ? "allumées" : "éteintes"} par ${c?.email ?? "?"}, dossiers depuis ${d}`);
+  console.log(`[relances auto] ${active ? "allumées" : "éteintes"} par ${c?.email ?? "?"}, dossiers ${d ? `depuis ${d}` : "des biens en vente, sans borne"}`);
   revalidatePath("/reglages");
   return { ok: true as const };
 }

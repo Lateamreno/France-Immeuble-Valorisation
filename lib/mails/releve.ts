@@ -130,7 +130,31 @@ export function recherchesSupabase(): Recherches {
           `bo_proposition?select=data&data->>relance_jeton=eq.${encodeURIComponent(jeton)}&limit=20`,
         );
         const ims = [...new Set(ps.map((x) => String(x.data.IMMEUBLE ?? "")))];
-        if (ps.length === 0 || ims.length !== 1) return null;
+        if (ps.length === 0) return null;
+        if (ims.length > 1) {
+          /* Une relance groupée (MAV, 17/12) : ses dossiers, dans l'ordre de
+             l'e-mail, pour que le texte de la réponse désigne le bon. */
+          const biens = await sb<{ id: string; data: Record<string, unknown> }>(
+            `bo_immeuble?select=id,data&id=in.(${ims.map((x) => `"${x}"`).join(",")})`,
+          );
+          const bMap = new Map(biens.map((b) => [b.id, b.data]));
+          const { villeArrondissement } = await import("@/lib/ville");
+          const parBien = new Map<string, Record<string, unknown>>();
+          for (const x of ps) if (!parBien.has(String(x.data.IMMEUBLE))) parBien.set(String(x.data.IMMEUBLE), x.data);
+          const groupe = [...parBien.entries()].map(([im, p]) => {
+            const b = bMap.get(im) ?? {};
+            const ville = typeof b.adresse_ville === "string" ? b.adresse_ville : "";
+            const arr = villeArrondissement(b.adresse_ville, b.adresse_zipcode);
+            return {
+              ref: { propositionId: String(p._id), immeubleId: im },
+              rang: typeof p.relance_rang === "number" ? p.relance_rang : undefined,
+              villes: [arr, /^paris$/i.test(ville) ? null : ville].filter((v): v is string => !!v),
+              rues: [typeof b.adresse_rue === "string" ? b.adresse_rue.replace(/^(rue|avenue|boulevard|bd|place|quai|allée|impasse|chemin|cours|route)\s+(de la |du |des |de l'|de |d')?/i, "") : ""].filter(Boolean),
+            };
+          }).sort((a, b) => (a.rang ?? 99) - (b.rang ?? 99));
+          const p0 = ps[0].data;
+          return { groupe, contactId: typeof p0.ACHETEUR === "string" ? p0.ACHETEUR : undefined };
+        }
         const p = [...ps].sort((a, b) => String(b.data.date_envoi ?? "").localeCompare(String(a.data.date_envoi ?? "")))[0].data;
         return {
           ref: { propositionId: String(p._id), immeubleId: ims[0] || undefined },
@@ -382,6 +406,7 @@ async function releverUne(c: ARelever, r: Recherches, max: number, finAvant: num
             [...parse.headers.entries()].map(([k, v]) => [k.toLowerCase(), String(v)]),
           ),
           date: (parse.date ?? new Date()).toISOString(),
+          corps: corpsTexte(parse).slice(0, 20000),
         };
 
         const rec = await reconnaitre(env, r);

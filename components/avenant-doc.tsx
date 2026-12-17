@@ -31,7 +31,7 @@ export function AvenantDoc({ d, nu }: { d: DocAvenant; nu?: boolean }) {
           <H2 n={1}>Les parties</H2>
           <article className="pty pty-a">
             <header className="pty-h">
-              <span className="pty-k">Mandataire</span>
+              <span className="pty-k">{d.fiRole ?? "Mandataire"}</span>
               <span className="pty-sep">—</span>
               <span className="pty-role">Titulaire de la carte professionnelle · Agent d’entremise</span>
             </header>
@@ -74,7 +74,7 @@ export function AvenantDoc({ d, nu }: { d: DocAvenant; nu?: boolean }) {
             <div className="pcard">
               <span className="plab">Prix net vendeur</span>
               <span className="pval">{d.prixVignettes.nv}</span>
-              <span className="pnote">Revient au Mandant</span>
+              <span className="pnote">{d.prixVignettes.noteNv ?? "Revient au Mandant"}</span>
             </div>
             <div className="pop">+</div>
             <div className="pcard">
@@ -102,7 +102,7 @@ export function AvenantDoc({ d, nu }: { d: DocAvenant; nu?: boolean }) {
             <thead>
               <tr>
                 <th>Élément du prix</th>
-                <th className="num">Au mandat (avant)</th>
+                <th className="num">{d.colonneAvant ?? "Au mandat (avant)"}</th>
                 <th className="num">Par le présent avenant</th>
               </tr>
             </thead>

@@ -436,7 +436,11 @@ export async function envoyerRelances(
          choisir ». Elle porte désormais le sien, comme une estimation. */
       const { nouveauJeton, messageIdDuJeton } = await import("./rattachement");
       const jeton = nouveauJeton();
-      const attachments = (e.immeubleIds ?? [])
+      /* MAV, 17/12 : la relance hebdomadaire réunit tous les dossiers d'une
+         personne ; avec un PDF par dossier, l'e-mail pèserait des dizaines de
+         mégaoctets. Groupée et automatique : les liens transfer.it seuls. */
+      const sansPdf = !!e.auto && (e.immeubleIds?.length ?? 0) > 1;
+      const attachments = (sansPdf ? [] : e.immeubleIds ?? [])
         .map((id) => pieces.get(id))
         .filter((p): p is { nom: string; contenu: Buffer; type: string } => !!p)
         .map((p) => ({ filename: p.nom, content: p.contenu, contentType: p.type }));
@@ -483,6 +487,9 @@ export async function envoyerRelances(
             /* Ce que la relève cherchera dans la réponse : le jeton, et l'objet
                à défaut (une messagerie qui perd l'In-Reply-To). */
             relance_jeton: jeton, relance_objet: e.objet,
+            /* Le numéro du dossier dans la liste d'une relance groupée (MAV,
+               17/12) : la réponse qui le cite est rattachée au bon bien. */
+            relance_rang: (e.immeubleIds?.length ?? 0) > 1 ? (e.immeubleIds!.indexOf(String(avant.IMMEUBLE ?? "")) + 1) || null : null,
             relances_n: n,
             relances: [...historique, { le: now, n, objet: e.objet, auto: !!e.auto, ...(e.auto ? { genre: e.auto.genre } : {}) }].slice(-10),
             ...(e.auto ? { relance_auto_le: now } : {}),

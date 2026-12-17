@@ -4659,7 +4659,19 @@ export async function marquerMandatSigne(
  * délégation reçue dans son propre registre des mandats (Hoguet). Pas de
  * mandant, pas de prix : ils sont chez l'agence délégante.
  */
-type DelegationSaisie = { date: string; nv: number; hai: number; taux: number; honos: number; partage: number };
+type DelegationSaisie = { date: string; nv: number; hai: number; taux: number; honos: number; partage: number; agence?: Record<string, string> };
+
+/** L'agence délégante (MAV, 17/12) : facultative, elle sert aux avenants. */
+const CLES_AGENCE = ["nom", "siren", "adresse", "carte", "representant", "mandatNumero", "mandatDate"] as const;
+function lireAgenceSaisie(fd: FormData): Record<string, string> | undefined {
+  if (!CLES_AGENCE.some((k) => fd.has(`agence_${k}`))) return undefined;
+  const a: Record<string, string> = {};
+  for (const k of CLES_AGENCE) {
+    const v = String(fd.get(`agence_${k}`) ?? "").trim().slice(0, 300);
+    if (v) a[k] = v;
+  }
+  return a;
+}
 
 function lireDelegation(fd: FormData): DelegationSaisie | string {
   const date = String(fd.get("date") ?? "").trim();
@@ -4677,7 +4689,7 @@ function lireDelegation(fd: FormData): DelegationSaisie | string {
   if (!(partage > 0 && partage <= 100)) return "Le partage des honoraires est un pourcentage entre 1 et 100.";
   return {
     date, nv: Math.round(prix.nv), hai: Math.round(prix.hai), taux: Math.round(prix.taux * 100) / 100,
-    honos: Math.round(prix.honos), partage: Math.round(partage * 100) / 100,
+    honos: Math.round(prix.honos), partage: Math.round(partage * 100) / 100, agence: lireAgenceSaisie(fd),
   };
 }
 
@@ -4719,6 +4731,7 @@ export async function ajouterDelegation(immeubleId: string, fd: FormData) {
         honos_taux: s.taux,
         honos_ttc: s.honos,
         partage_honos_pct: s.partage,
+        ...(s.agence && Object.keys(s.agence).length ? { agence: s.agence } : {}),
         pdf_signed: pdf,
         locked: true,
         "Created Date": now,
@@ -4757,6 +4770,7 @@ export async function modifierDelegation(mandatId: string, immeubleId: string, f
         honos_taux: s.taux,
         honos_ttc: s.honos,
         partage_honos_pct: s.partage,
+        ...(s.agence ? { agence: s.agence } : {}),
         ...(pdf ? { pdf_signed: pdf } : {}),
         "Modified Date": new Date().toISOString(),
       },
@@ -4918,6 +4932,7 @@ export async function genererAvenant(immeubleId: string, mandatId: string, n: nu
     if (!m) throw new Error("Mandat introuvable.");
     if (!lireAvenants(m).some((a) => a.n === n)) throw new Error(`Avenant n° ${n} introuvable.`);
     const numero = m.numero ? String(m.numero) : mandatId.slice(-6);
+    const deleg = m.delegation === true || String(m.Type ?? "") === "Délégation";
     /* Chemin neuf à chaque génération, comme pour le mandat : le relais sert
        les fichiers en « immutable », et chaque version doit rester lisible. */
     const horodatage = now.replace(/[-:]/g, "").replace(/\..+$/, "");
@@ -4937,7 +4952,7 @@ export async function genererAvenant(immeubleId: string, mandatId: string, n: nu
       p_doc: cleanPatch({
         IMMEUBLE: immeubleId,
         MANDAT: mandatId,
-        name: `Avenant ${n} au mandat ${numero}`,
+        name: deleg ? `Avenant ${n} à la délégation ${numero}` : `Avenant ${n} au mandat ${numero}`,
         file_name: `Avenant-${numero}-A${n}.pdf`,
         path,
         format: "application/pdf",
@@ -4969,7 +4984,7 @@ export async function genererAvenant(immeubleId: string, mandatId: string, n: nu
 export async function avenantDepuisPrix(
   immeubleId: string,
   mandatId: string,
-  e: { hai: number; nv: number; honos: number; motif?: string },
+  e: { hai: number; nv: number; honos: number; motif?: string; dateEffet?: string },
 ) {
   try {
     const m = await bqOne("bo_mandat", mandatId);
@@ -4982,7 +4997,7 @@ export async function avenantDepuisPrix(
       const taux = e.nv > 0 ? Math.round((e.honos / e.nv) * 10000) / 100 : undefined;
       const r = await creerAvenantPrix(mandatId, immeubleId, {
         apres: { hai: Math.round(e.hai), nv: Math.round(e.nv), honos: Math.round(e.honos), taux },
-        dateEffet: new Date().toISOString().slice(0, 10),
+        dateEffet: e.dateEffet && /^\d{4}-\d{2}-\d{2}/.test(e.dateEffet) ? e.dateEffet.slice(0, 10) : new Date().toISOString().slice(0, 10),
         motif: e.motif,
       });
       if (!r.ok) throw new Error(r.message);
@@ -4996,6 +5011,40 @@ export async function avenantDepuisPrix(
       ok: true as const, avenant, numero: m2?.numero ? String(m2.numero) : "",
       pdfEchec: g.ok ? undefined : g.message,
     };
+  } catch (err) {
+    return { ok: false as const, message: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/**
+ * L'avenant d'une délégation reçue (MAV, 17/12 : « même quand ce n'est pas
+ * nous qui avons édité de base la délégation »). L'agence délégante se
+ * complète au passage — elle est une partie de l'avenant —, puis l'avenant
+ * est rédigé et son PDF fabriqué, comme pour un mandat. Le prix de la
+ * délégation et de la fiche ne change qu'au dépôt de l'avenant signé.
+ */
+export async function avenantDelegation(
+  immeubleId: string,
+  mandatId: string,
+  e: { hai: number; nv: number; honos: number; motif?: string; dateEffet?: string },
+  fdAgence: FormData,
+) {
+  try {
+    const m = await bqOne("bo_mandat", mandatId);
+    if (!m || !(m.delegation === true || String(m.Type ?? "") === "Délégation")) throw new Error("Délégation introuvable.");
+    const refus = refusPrixDelegation({
+      hai: e.hai, nv: e.nv, honos: e.honos, taux: e.nv > 0 ? (e.honos / e.nv) * 100 : NaN,
+    });
+    if (refus) throw new Error(refus);
+    const agence = lireAgenceSaisie(fdAgence);
+    if (agence) {
+      await rpc("bo_patch_doc", {
+        p_table: "bo_mandat",
+        p_id: mandatId,
+        p_patch: { agence, "Modified Date": new Date().toISOString() },
+      });
+    }
+    return await avenantDepuisPrix(immeubleId, mandatId, e);
   } catch (err) {
     return { ok: false as const, message: err instanceof Error ? err.message : String(err) };
   }
@@ -6693,6 +6742,7 @@ export async function biensPourProposition(immeubleIds: string[]): Promise<BienP
         /* Retour #594 : loyers potentiels ÷ (prix HAI + travaux). */
         rentaPotentielle: c?.rentaPotentielle ?? rendementPotentiel(loyersMax * 12, prixHai, n(im.fin_travaux)),
         destinations: lots.map((l) => s(l.Destination)).filter(Boolean),
+        enCopro: im.en_copropriete === true,
         agentNom: agent?.name,
         agentTel: agent?.tel,
       },

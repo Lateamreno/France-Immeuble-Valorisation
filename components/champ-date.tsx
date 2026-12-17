@@ -44,12 +44,14 @@ const masque = (v: string) => {
   return `${c.slice(0, 2)}/${c.slice(2, 4)}/${c.slice(4)}`;
 };
 
-export function ChampDate({ valeur, onChange, placeholder = "jj/mm/aaaa", classe = "min" }: {
+export function ChampDate({ valeur, onChange, placeholder = "jj/mm/aaaa", classe = "min", calendrier = true }: {
   /** Date ISO `aaaa-mm-jj`, ou chaîne vide. */
   valeur: string;
   onChange: (iso: string) => void;
   placeholder?: string;
   classe?: string;
+  /** #680 (MAV, 15/12) : dans l'état locatif, la saisie seule, sans calendrier — la date se lit en grand. */
+  calendrier?: boolean;
 }) {
   const [texte, setTexte] = useState(() => versFr(valeur));
   /* La valeur peut changer ailleurs (calendrier, annulation d'une saisie) : le
@@ -74,7 +76,7 @@ export function ChampDate({ valeur, onChange, placeholder = "jj/mm/aaaa", classe
   const complet = texte === "" || !!versIso(texte);
 
   return (
-    <span className="cdate">
+    <span className={`cdate${calendrier ? "" : " sans-cal"}`}>
       <input
         className={`${classe}${complet ? "" : " ko"}`} value={texte} inputMode="numeric"
         placeholder={placeholder} maxLength={10}
@@ -82,13 +84,13 @@ export function ChampDate({ valeur, onChange, placeholder = "jj/mm/aaaa", classe
         onBlur={() => { if (texte && !versIso(texte)) setTexte(versFr(valeur)); }}
       />
       {/* Le calendrier natif : son champ est masqué, seul son picto reste. */}
-      <label className="cdate-cal" title="Choisir dans le calendrier">
+      {calendrier && <label className="cdate-cal" title="Choisir dans le calendrier">
         <svg viewBox="0 0 24 24" aria-hidden>
           <rect x="3.5" y="5" width="17" height="15" rx="2" />
           <path d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
         </svg>
         <input type="date" value={valeur} onChange={(e) => onChange(e.target.value)} />
-      </label>
+      </label>}
     </span>
   );
 }

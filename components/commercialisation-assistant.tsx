@@ -149,6 +149,7 @@ export function AssistantCommercialisation({
       /* Retour #594 : loyers potentiels annuels ÷ (prix HAI + travaux). */
       rentaPotentielle: c?.rentaPotentielle ?? rendementPotentiel(loyersMax * 12, prixHai, travaux),
       destinations: b.lots.map((l) => String(l.Destination ?? "")).filter(Boolean),
+      enCopro: b.im.en_copropriete === true,
       agentNom: expediteur.nom,
       agentTel: expediteur.tel,
     };

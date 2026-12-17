@@ -1,6 +1,6 @@
 import { joursOuvresDepuis, jourOuvre, dateParis } from "./creneau-legal.ts";
 import {
-  aRepondu, etapeDue, heureDePassage, messageClasser, objetClasser, partager, phraseRelances, relancesFaites,
+  aRepondu, etapeDue, heureDePassage, joursDepuis, messageClasser, objetClasser, partager, phraseRelances, premierJourOuvreDeLaSemaine, relancesFaites,
 } from "./relances-auto.ts";
 
 let ko = 0;
@@ -24,16 +24,27 @@ const p = (o: Record<string, unknown> = {}) => ({
   Statut: "Envoyée", mail_adresse: "x@y.fr", date_envoi: "2026-12-01T10:00:00Z", ...o,
 });
 const jeudi = j("2026-12-03T09:00:00Z");
+/* MAV, 17/12 : J+2, J+4, J+7 puis chaque lundi, tant que le bien est en vente. */
 const r1 = etapeDue(p(), jeudi);
-ok("etape" in r1 && r1.etape === 1 && !r1.finale, "envoyé mardi, jeudi : 1re relance");
-ok("raison" in etapeDue(p(), j("2026-12-02T09:00:00Z")), "mercredi : trop tôt");
+ok("etape" in r1 && r1.etape === 1 && !r1.hebdo, "envoyé mardi 01/12, jeudi (J+2) : 1re relance");
+ok("raison" in etapeDue(p(), j("2026-12-02T09:00:00Z")), "mercredi (J+1) : trop tôt");
 const r2 = etapeDue(p({ relances_n: 1, date_last_relance: "2026-12-03T09:00:00Z" }), j("2026-12-07T09:00:00Z"));
-ok("etape" in r2 && r2.etape === 2, "relancé jeudi, lundi (2 ouvrés) : 2e");
-const r3 = etapeDue(p({ relances_n: 2, date_last_relance: "2026-12-07T09:00:00Z" }), j("2026-12-09T09:00:00Z"));
-ok("raison" in r3, "3e : 2 ouvrés ne suffisent pas (3 demandés)");
-const r4 = etapeDue(p({ relances_n: 3, date_last_relance: "2026-12-10T09:00:00Z" }), j("2026-12-16T09:00:00Z"));
-ok("etape" in r4 && r4.etape === 4 && r4.finale, "4e après 4 ouvrés : la finale");
-ok("raison" in etapeDue(p({ relances_n: 4, date_last_relance: "2026-12-10T09:00:00Z" }), j("2027-01-16T09:00:00Z")), "après la 4e : plus rien");
+ok("etape" in r2 && r2.etape === 2, "J+4 tombé un samedi : rattrapé le lundi");
+ok("raison" in etapeDue(p({ relances_n: 1, date_last_relance: "2026-12-03T09:00:00Z" }), j("2026-12-04T09:00:00Z")), "vendredi (J+3) : la 2e attend J+4");
+const r3 = etapeDue(p({ relances_n: 2, date_last_relance: "2026-12-07T09:00:00Z" }), j("2026-12-08T09:00:00Z"));
+ok("etape" in r3 && r3.etape === 3, "mardi 08 (J+7) : 3e relance");
+ok("raison" in etapeDue(p({ relances_n: 2, date_last_relance: "2026-12-08T08:00:00Z" }), j("2026-12-08T10:00:00Z")), "déjà relancé aujourd'hui : rien");
+ok("raison" in etapeDue(p({ relances_n: 3, date_last_relance: "2026-12-08T09:00:00Z" }), j("2026-12-11T09:00:00Z")), "vendredi : l'hebdomadaire attend le lundi");
+ok("raison" in etapeDue(p({ relances_n: 3, date_last_relance: "2026-12-11T09:00:00Z" }), j("2026-12-14T09:00:00Z")), "lundi, relancé vendredi : moins d'une semaine");
+const r4 = etapeDue(p({ relances_n: 3, date_last_relance: "2026-12-08T09:00:00Z" }), j("2026-12-14T09:00:00Z"));
+ok("etape" in r4 && r4.etape === 4 && r4.hebdo && !r4.finale, "lundi 14 : 1re hebdomadaire");
+const r5 = etapeDue(p({ relances_n: 9, date_last_relance: "2026-12-14T09:00:00Z" }), j("2026-12-21T09:00:00Z"));
+ok("etape" in r5 && r5.etape === 10, "pas de fin : la 10e part encore le lundi suivant");
+ok(premierJourOuvreDeLaSemaine(j("2027-03-30T09:00:00Z")), "lundi de Pâques férié : le mardi est le jour de l'hebdomadaire");
+ok(!premierJourOuvreDeLaSemaine(j("2026-12-15T09:00:00Z")), "un mardi ordinaire : non");
+const vieux = etapeDue(p({ date_envoi: "2025-03-01T10:00:00Z", relances_n: 1, date_last_relance: "2025-03-05T10:00:00Z" }), j("2026-12-14T09:00:00Z"));
+ok("etape" in vieux && vieux.hebdo, "un vieux dossier encore en vente : directement l'hebdomadaire, sans repasser par J+4");
+ok(joursDepuis(j("2026-12-01T23:30:00Z"), j("2026-12-03T08:00:00Z")) === 1, "jours calendaires lus à Paris");
 ok("raison" in etapeDue(p({ stop_relances_yn: true }), jeudi), "relances coupées : rien");
 ok("raison" in etapeDue(p({ Statut: "Intéressé" }), jeudi), "un retour noté : rien");
 ok("raison" in etapeDue(p({ mail_adresse: "" }), jeudi), "sans adresse : rien");
