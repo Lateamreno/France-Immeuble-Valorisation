@@ -596,6 +596,19 @@ Pas intéressé), réponse depuis le compte du site — devient une ligne de
 - Toutes sonnent (son « réponse », dans components/sons.tsx).
 - Le tri des propositions du bien suit le dernier retour, tous canaux
   (retour #437 étendu le 12/11).
+- **Remercier depuis la réponse (#691, MAV, 17/12)** : « répondre directement
+  depuis le BO au client pour le remercier, avec un bouton qui génère le mail
+  automatique […] dans un petit popup, pas dans l'onglet e-mail ». Bouton
+  « Remercier » sur chaque réponse (cloche, fiche du bien, tableau de bord :
+  `LigneReponse`, `components/cloche.tsx`) : une petite fenêtre préremplie —
+  « Bonjour Monsieur NOM, / Merci beaucoup pour votre retour, c'est bien
+  noté. » et la signature commune (`messageRemerciement`,
+  `objetRemerciement`, `lib/bo/remerciement.ts`, purs, testés) —, retouchable ;
+  « Envoyer et traiter » (`envoyerRemerciement`, `lib/bo/reponses-actions.ts`)
+  part de la boîte de la personne connectée (boîte obligatoire), **dans le fil**
+  de l'e-mail reçu quand la réponse en est un (`inReplyTo` / `references` via
+  `envoyerPourAgent`), objet « RE : … » sans doublon ; note au suivi du contact,
+  réponse traitée. Un contact supprimé ou sans e-mail : refusé.
 - **Réponses aux relances (16/11)** : la relance partait sans jeton, sa
   réponse restait « à choisir » et ne sonnait pas (32 réponses en souffrance
   depuis le 25/09). Chaque relance porte désormais un jeton dans son

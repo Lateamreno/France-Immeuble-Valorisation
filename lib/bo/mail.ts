@@ -481,6 +481,9 @@ export async function envoyerPourAgent(
      *  part pas. Sans boîte branchée, on refuse au lieu de passer par une
      *  adresse de service que le destinataire ne connaît pas. */
     boiteObligatoire?: boolean;
+    /** Répondre dans le fil d'un message reçu (retour #691) : sa boîte seulement. */
+    inReplyTo?: string;
+    references?: string[];
   },
 ): Promise<{
   messageId: string;
@@ -509,6 +512,8 @@ export async function envoyerPourAgent(
         texte: m.text,
         html: m.html,
         messageId: m.messageIdPour?.(domaine),
+        inReplyTo: m.inReplyTo,
+        references: m.references,
         pieces: m.attachments,
         sansCopie: m.copieEnvoyes === false,
       });
