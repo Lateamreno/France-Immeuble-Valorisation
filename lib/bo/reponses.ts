@@ -152,6 +152,23 @@ export async function reponsesDuBien(immeubleId: string): Promise<Reponse[]> {
   return habiller(await sb<Ligne>(`fi_reponse?select=${CHAMPS}${SANS}&immeuble_id=eq.${encodeURIComponent(immeubleId)}&traite_le=is.null&order=recu_le.desc&limit=200`));
 }
 
+/** Une réponse et, si c'est un e-mail, le message reçu (pour répondre dans son fil, #691). */
+export async function reponseEtMessage(id: string): Promise<{
+  ligne: Ligne & { source_table: string | null; source_id: string | null };
+  mail?: { message_id: string | null; objet: string | null; references_: string[] | string | null; de: string | null };
+} | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const [ligne] = await sb<Ligne & { source_table: string | null; source_id: string | null }>(
+    `fi_reponse?select=${CHAMPS},source_table,source_id&id=eq.${id}&limit=1`,
+  );
+  if (!ligne) return null;
+  if (ligne.source_table !== "fi_mail_entrant" || !ligne.source_id) return { ligne };
+  const [mail] = await sb<{ message_id: string | null; objet: string | null; references_: string[] | string | null; de: string | null }>(
+    `fi_mail_entrant?select=message_id,objet,references_,de&id=eq.${encodeURIComponent(ligne.source_id)}&limit=1`,
+  );
+  return { ligne, mail };
+}
+
 /** « Traité » : la réponse quitte la cloche, la fiche et le tableau de bord. */
 export async function marquerTraitees(ids: string[], par: string | null): Promise<void> {
   const propres = ids.filter((x) => /^[0-9a-f-]{36}$/i.test(x));

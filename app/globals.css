@@ -10616,3 +10616,10 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 .dif-noms-auto i { font-style: normal; background: #f3efe3; color: var(--slate); border-radius: 10px; padding: 2px 8px; }
 .dif-noms-l { display: flex; gap: 8px; }
 .dif-noms-l .mi { flex: 1; }
+
+/* Remercier un acquéreur depuis la cloche (#691). */
+.rep-merci { display: grid; gap: 8px; }
+.rep-merci-a { font-size: 13px; color: var(--slate); }
+.rep-merci-a i { color: var(--slate-2); font-style: normal; }
+.rep-merci textarea.mi { font: inherit; line-height: 1.45; resize: vertical; }
+.rep-merci-n { margin: 0; font-size: 12px; color: var(--slate-2); }

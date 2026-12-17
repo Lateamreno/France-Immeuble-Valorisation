@@ -13,9 +13,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useQuestion } from "@/components/modale";
+import { Modale, useQuestion } from "@/components/modale";
 import { VignetteContact } from "@/components/vignette-contact";
-import { chargerMesReponses, compterMesReponses, noterEtTraiter, refuserEtTraiter, traiterReponses } from "@/lib/bo/reponses-actions";
+import { chargerMesReponses, compterMesReponses, envoyerRemerciement, noterEtTraiter, preparerRemerciement, refuserEtTraiter, traiterReponses } from "@/lib/bo/reponses-actions";
 import type { Canal, Reponse } from "@/lib/bo/reponses";
 
 export const CANAUX: Record<Canal, { court: string; ton: string }> = {
@@ -57,6 +57,7 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
   const [pending, start] = useTransition();
   const [ouvert, setOuvert] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [merci, setMerci] = useState(false);
   const c = CANAUX[r.canal];
   const avecTexte = r.texte && (r.canal === "email" || r.canal === "sms" || r.canal === "site");
   const prevenir = () => { window.dispatchEvent(new Event("bo:reponses")); onFait(); };
@@ -96,6 +97,11 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
         {!r.traiteLe && (
           <div className="rep-gestes">
             <button type="button" className="rep-b ok" disabled={pending} onClick={() => geste(() => traiterReponses([r.id], r.immeubleId))}>Traité</button>
+            {/* #691 (MAV, 17/12) : remercier sans quitter la liste, dans une petite fenêtre. */}
+            {(r.contact?.email || r.canal === "email") && (
+              <button type="button" className="rep-b" disabled={pending} onClick={() => setMerci(true)}
+                title="Un e-mail prérempli « merci pour votre retour », à relire avant l'envoi">Remercier</button>
+            )}
             <button type="button" className="rep-b" disabled={pending} onClick={async () => {
               const t = await saisir(`Ce que ${r.contact?.nom ?? "l'acquéreur"} a répondu (la note va sur la proposition) :`, {
                 titre: "Noter un retour", oui: "Noter et traiter", obligatoire: true, multiligne: true, placeholder: "Il veut visiter la semaine prochaine…",
@@ -120,7 +126,50 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
         {erreur && <span className="rep-err" role="alert">{erreur}</span>}
       </div>
       {question}
+      {merci && <FenetreRemerciement r={r} onFermer={() => setMerci(false)} onEnvoye={() => { setMerci(false); prevenir(); }} />}
     </div>
+  );
+}
+
+/** La petite fenêtre du remerciement (#691) : préremplie, retouchable, envoyée de la boîte de l'agent. */
+function FenetreRemerciement({ r, onFermer, onEnvoye }: { r: Reponse; onFermer: () => void; onEnvoye: () => void }) {
+  const [m, setM] = useState<{ to: string; objet: string; corps: string; dansLeFil: boolean } | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  useEffect(() => {
+    let vivant = true;
+    preparerRemerciement(r.id)
+      .then((x) => { if (!vivant) return; if (x.ok) setM(x); else setErreur(x.message); })
+      .catch((e) => { if (vivant) setErreur(e instanceof Error ? e.message : String(e)); });
+    return () => { vivant = false; };
+  }, [r.id]);
+  return (
+    <Modale titre={`Remercier ${r.contact?.nom ?? "l'acquéreur"}`} onFermer={onFermer} largeur={560} fermeDehors={false}
+      pied={(
+        <>
+          <button type="button" className="fbtn" onClick={onFermer}>Annuler</button>
+          <button type="button" className="kgo" disabled={pending || !m || !m.corps.trim()}
+            onClick={() => start(async () => {
+              setErreur(null);
+              const res = await envoyerRemerciement(r.id, { objet: m!.objet, corps: m!.corps });
+              if (!res.ok) { setErreur(res.message); return; }
+              onEnvoye();
+            })}>
+            <span className="ch">›</span> {pending ? "Envoi…" : "Envoyer et traiter"}
+          </button>
+        </>
+      )}>
+      {!m && !erreur && <p className="rep-merci-n">Préparation du message…</p>}
+      {m && (
+        <div className="rep-merci">
+          <div className="rep-merci-a">À : <b>{m.to}</b>{m.dansLeFil && <i> · en réponse à son e-mail</i>}</div>
+          <input className="mi" value={m.objet} onChange={(e) => setM({ ...m, objet: e.target.value })} aria-label="Objet" />
+          <textarea className="mi" rows={9} value={m.corps} onChange={(e) => setM({ ...m, corps: e.target.value })} aria-label="Message" />
+          <p className="rep-merci-n">Part de votre boîte e-mail, noté au suivi du contact ; la réponse passe en « Traité ».</p>
+        </div>
+      )}
+      {erreur && <p className="rep-err" role="alert">{erreur}</p>}
+    </Modale>
   );
 }
 
