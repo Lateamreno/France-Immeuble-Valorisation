@@ -584,6 +584,14 @@ export async function recapSalveRelances(r: {
   programmePour?: string;
   /** Les RCS de la commercialisation, programmés ou partis (MAV, 09/11). */
   rcs?: { etat: "programme" | "parti" | "echec"; quand?: string; numeros: number; texte?: string; repli?: string; erreur?: string };
+  /**
+   * Relances automatiques (MAV, 18/12 : « envoie le récap aux commerciaux et
+   * à moi-même, avec les adresses e-mail et le message de ce que tu envoies ») :
+   * chaque message distinct et ses destinataires, à la place du seul premier.
+   */
+  messages?: { objet: string; corps: string; destinataires: string[] }[];
+  /** Une copie du récapitulatif à ces adresses (MAV pour les relances automatiques). */
+  copieA?: string[];
 }): Promise<{ ok: boolean; adresse?: string; message?: string }> {
   const mail = await import("@/lib/bo/mail");
   const adresse = await mail.adresseCopieCachee(r.agentId);
@@ -624,11 +632,23 @@ export async function recapSalveRelances(r: {
     bilanRcs ? `RCS : ${bilanRcs}.` : `SMS : ${bilanSms}.`,
     `Route : ${r.voie === "masse" ? `relais SendGrid${r.expediteur ? `, expéditeur ${r.expediteur}` : ""}` : "votre boîte"}.`,
     ``,
-    `Objet ${differe ? "programmé" : "envoyé"} : ${r.objet}`,
-    ``,
-    `--- Message ${differe ? "programmé" : "envoyé"} ---`,
-    r.corps.trim(),
-    `--- fin du message ---`,
+    ...(r.messages?.length
+      ? r.messages.flatMap((m, i) => [
+          `=== Message ${i + 1} / ${r.messages!.length} — ${m.destinataires.length} destinataire${m.destinataires.length > 1 ? "s" : ""} ===`,
+          ...m.destinataires.map((d) => `  • ${d}`),
+          ``,
+          `Objet : ${m.objet}`,
+          ``,
+          m.corps.trim(),
+          ``,
+        ])
+      : [
+          `Objet ${differe ? "programmé" : "envoyé"} : ${r.objet}`,
+          ``,
+          `--- Message ${differe ? "programmé" : "envoyé"} ---`,
+          r.corps.trim(),
+          `--- fin du message ---`,
+        ]),
     ...(r.smsTexte ? [``, `--- SMS envoyé ---`, r.smsTexte.trim(), `--- fin du SMS ---`] : []),
     ...(r.rcs?.texte ? [``, `--- Texte de la carte RCS ---`, r.rcs.texte.trim(), `--- fin de la carte ---`] : []),
     ...(r.rcs?.repli ? [``, `--- SMS de repli (téléphones sans RCS) ---`, r.rcs.repli.trim(), `--- fin du SMS de repli ---`] : []),
@@ -636,23 +656,30 @@ export async function recapSalveRelances(r: {
     r.journal.length ? `Échecs et remarques (${r.journal.length}) :` : `Aucun échec.`,
     ...r.journal.slice(0, 60).map((l) => `  • ${l}`),
     ...(r.journal.length > 60 ? [`  … et ${r.journal.length - 60} de plus, voir Mails › Salves.`] : []),
-    ``,
-    `Destinataires (${r.destinataires.length}) :`,
-    ...r.destinataires.map((d) => `  • ${d}`),
+    ...(r.messages?.length ? [] : [``, `Destinataires (${r.destinataires.length}) :`, ...r.destinataires.map((d) => `  • ${d}`)]),
     ``,
     differe
       ? `Ce récapitulatif est envoyé automatiquement par le back-office dès que la salve est confiée à SendGrid.`
       : `Ce récapitulatif est envoyé automatiquement par le back-office à la fin de chaque salve de relances.`,
   ];
   const texte = lignes.join("\n");
+  /* La copie (MAV) part par la route commune ; son échec ne retient pas le récapitulatif de l'agent. */
+  const copier = async () => {
+    for (const c of (r.copieA ?? []).filter((x) => x && x.toLowerCase() !== adresse.toLowerCase())) {
+      await mail.envoyerMail({ to: c, subject: sujet, text: texte })
+        .catch((e) => console.error("[relances] copie du récapitulatif non envoyée", c, e instanceof Error ? e.message : e));
+    }
+  };
   try {
     await mail.envoyerPourAgent(r.agentId, { to: adresse, subject: sujet, text: texte, copieEnvoyes: false });
+    await copier();
     return { ok: true, adresse };
   } catch (e1) {
     if (!mail.masseConfiguree()) return { ok: false, message: e1 instanceof Error ? e1.message : String(e1) };
     try {
       const a = await agentExpediteur(r.agentId);
       await mail.envoyerEnMasse({ to: adresse, subject: sujet, text: texte, replyTo: a.email, agent: a });
+      await copier();
       return { ok: true, adresse };
     } catch (e2) {
       return { ok: false, message: e2 instanceof Error ? e2.message : String(e2) };

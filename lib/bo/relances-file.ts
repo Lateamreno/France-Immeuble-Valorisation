@@ -481,6 +481,21 @@ async function rcsDeCommercialisation(commId: string): Promise<{
   return undefined;
 }
 
+/** MAV reçoit la copie du récapitulatif de chaque salve de relances automatiques (18/12). */
+const COPIE_RELANCES_AUTO = "ma.voci@france-immeuble.fr";
+
+/** Les messages distincts d'une salve et leurs destinataires, dans l'ordre de la salve. */
+export function messagesDeLaSalve(mails: EnvoiMail[]): { objet: string; corps: string; destinataires: string[] }[] {
+  const out = new Map<string, { objet: string; corps: string; destinataires: string[] }>();
+  for (const m of mails) {
+    const cle = `${m.objet}\u0000${m.corps}`;
+    const g = out.get(cle) ?? { objet: m.objet, corps: m.corps, destinataires: [] };
+    g.destinataires.push(m.email);
+    out.set(cle, g);
+  }
+  return [...out.values()];
+}
+
 /** Le récapitulatif dans la boîte de l'agent, une fois, à la fin. */
 async function recapituler(l: SalveLigne) {
   if (l.recap) return;
@@ -503,6 +518,7 @@ async function recapituler(l: SalveLigne) {
         ? ((l.charge as ChargeCommercialisation).destinataires ?? [])
         : [...l.mails.map((m) => m.email), ...l.sms.filter((s) => s.tel).map((s) => `${s.libelle} (SMS)`)],
       arretee: l.statut !== "terminee", smsTexte: l.sms_texte ?? undefined,
+      ...(l.charge?.auto ? { messages: messagesDeLaSalve(l.mails), copieA: [COPIE_RELANCES_AUTO] } : {}),
     });
     recap = r.ok ? `Récapitulatif envoyé à ${r.adresse}.` : `Récapitulatif non envoyé : ${r.message ?? "?"}`;
   } catch (e) {

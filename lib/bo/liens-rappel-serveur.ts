@@ -4,7 +4,7 @@ import "server-only";
  *
  * Chaque jour ouvré, à partir de 8 h de Paris (rattrapé jusqu'à midi), le
  * cron de chaque minute fait un passage : pour chaque bien en vente (statut 5
- * ou 6, non archivé), le lien du dernier dossier. Un lien qui expire dans
+ * ou 6, non archivé, pas en attente, mandat en cours), le lien du dernier dossier. Un lien qui expire dans
  * sept jours ou moins, ou qui est périmé, part dans un e-mail à l'agent du
  * bien — celui du mandat en cours, sinon celui de la fiche. Chaque palier ne
  * part qu'une fois par date de lien (`lien_alertes` sur le dossier).
@@ -19,6 +19,7 @@ import { fetchAll, getAgents } from "@/lib/bubble/server";
 import { adresseImmeuble } from "@/lib/mandat";
 import { tousLesComptes } from "@/lib/auth/comptes";
 import { derniersDossiers } from "@/lib/bo/piece-dossier";
+import { biensEnVente } from "@/lib/bo/relances-auto-serveur";
 import { dateParis, jourOuvre, minutesParis } from "@/lib/bo/creneau-legal";
 import { alertesDues, objetAlerte, sansLien, texteAlerte, type AlerteLien, type BienLien } from "@/lib/bo/liens-rappel";
 
@@ -49,7 +50,9 @@ export async function biensEtLiens(): Promise<BienLien[]> {
     if (/recherche/i.test(S(m.Type) ?? "")) continue;
     for (const id of L(m.IMMEUBLEs)) if (S(m.AGENT)) agentDuMandat.set(id, S(m.AGENT));
   }
-  const vivants = immeubles.filter((im) => im.archived !== true);
+  /* Pas en attente, mandat en cours non échu (MAV, 18/12) : la règle des relances. */
+  const enVente = new Set(await biensEnVente());
+  const vivants = immeubles.filter((im) => im.archived !== true && enVente.has(String(im._id)));
   const dossiers = await derniersDossiers(vivants.map((im) => String(im._id)));
   return vivants.map((im) => {
     const id = String(im._id);
