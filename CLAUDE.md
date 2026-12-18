@@ -632,6 +632,34 @@ Pas intéressé), réponse depuis le compte du site — devient une ligne de
   sa ligne **même dans un texte retouché** (`avecDossiers`,
   `lib/bo/remerciement.ts`, pur, testé), le paragraphe disparaît avec le
   dernier.
+- **Répondre comme à son e-mail, depuis « Traité » et « Refuser » aussi (MAV,
+  18/12)**. Le bouton devient « Répondre ». La réponse part avec **son message
+  cité dessous** (« Le 18/12/2026 à 10:12, Jean Dupont <…> a écrit : » puis
+  « > … », `citation` / `avecCitation`, `lib/bo/interesse.ts`, purs, testés ;
+  sa propre citation ôtée par `sansCitation`), montré à part dans la fenêtre.
+  **« Traité »** ouvre la même fenêtre quand on peut écrire au contact, avec
+  « Traiter sans répondre » ; **« Refuser »** l'ouvre d'office une fois le
+  refus fait (« Fermer sans répondre »), sans la question d'avant. Sur un
+  « intéressé » par SMS ou RCS, la fenêtre propose le message « intéressé »
+  ci-dessous plutôt qu'un merci (sauf s'il est déjà parti d'office).
+- **E-mail d'office à qui répond « intéressé » (MAV, 18/12)** : « aux gens qui
+  tapent 1 ou écrivent intéressé par RCS, depuis la boîte de l'agent, pas
+  SendGrid […] on leur renvoie le lien et le dossier et on leur demande s'ils
+  sont disponibles pour échanger dans la journée ». Exception voulue à la
+  validation humaine (§7.1), comme les relances automatiques. `estInteresse`
+  (bouton RCS « Intéressé », ou SMS « 1 », « oui », « intéressé », phrase
+  courte qui ne le nie pas), `messageInteresse` (texte fixe, PDF joint, lien
+  transfer.it, signature commune), `lib/bo/interesse.ts` ; envoi
+  `passageInteresses` (`lib/bo/interesse-serveur.ts`, cron de chaque minute),
+  **de la boîte de l'agent du dossier** (boîte obligatoire), entre 8 h et 20 h
+  du lundi au samedi hors fériés, une fois par dossier et par semaine, pour les
+  réponses reçues depuis la mise en ligne (`DEPUIS`) et de moins de trois
+  jours. Rien ne part pour un contact supprimé ou sans e-mail, un bien qui
+  n'est plus à proposer, un dossier sans PDF ni lien. La réponse garde ce qui
+  est parti ou pourquoi rien n'est parti (`fi_reponse.auto_mail`,
+  `auto_mail_le`, migration `reponses_mail_interesse`) ; la cloche l'affiche
+  sous la réponse (« E-mail envoyé … », texte au clic), et une note va au
+  suivi du contact. La réponse reste **à traiter**.
 - **Réponses aux relances (16/11)** : la relance partait sans jeton, sa
   réponse restait « à choisir » et ne sonnait pas (32 réponses en souffrance
   depuis le 25/09). Chaque relance porte désormais un jeton dans son

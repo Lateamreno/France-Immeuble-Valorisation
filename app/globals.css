@@ -10633,3 +10633,12 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 /* Matching vide parce que tous l'ont déjà reçu (MAV, 18/12) : on le dit. */
 .fempty.ac-vide-deja { max-width: 620px; margin: 18px auto; text-align: left; line-height: 1.5; color: var(--slate); background: var(--cream, #faf7f0); border: 1px solid var(--line, #e3e0d8); border-radius: 8px; padding: 12px 14px; }
 .fempty.ac-vide-deja b { color: var(--ink, #1f1f1f); }
+
+/* L'e-mail parti d'office après un « intéressé » (MAV, 18/12). */
+.rep-auto { display: block; text-align: left; width: 100%; margin-top: 4px; padding: 6px 8px; border: 1px solid var(--line, #e3e0d8); border-left: 3px solid #2f7d4f; border-radius: 6px; background: var(--cream, #faf7f0); font-size: 12.5px; color: var(--slate); cursor: pointer; }
+.rep-auto b { color: #2f7d4f; font-weight: 600; }
+.rep-auto-t { display: block; white-space: pre-wrap; margin-top: 6px; color: var(--ink, #1f1f1f); }
+.rep-auto-n { display: block; margin-top: 4px; font-size: 12px; color: var(--slate-2); }
+/* Son message cité sous la réponse. */
+.rep-merci-cite button { background: none; border: 0; padding: 0; font-size: 12.5px; color: var(--slate); cursor: pointer; }
+.rep-merci-cite pre { margin: 6px 0 0; max-height: 180px; overflow: auto; white-space: pre-wrap; font: 12.5px/1.45 inherit; font-family: inherit; color: var(--slate); background: var(--cream, #faf7f0); border-left: 3px solid var(--line, #e3e0d8); padding: 8px 10px; border-radius: 4px; }

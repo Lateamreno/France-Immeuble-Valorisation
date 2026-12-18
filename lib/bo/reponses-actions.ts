@@ -10,6 +10,13 @@ import {
   compterReponses, marquerTraitees, reponseEtMessage, reponsesDe, reponsesDuBien, traiterProposition,
 } from "@/lib/bo/reponses";
 import { messageRemerciement, objetRemerciement } from "@/lib/bo/remerciement";
+import { avecCitation, citation, estInteresse, messageInteresse } from "@/lib/bo/interesse";
+import { sansCitation } from "@/lib/bo/rattachement";
+import type { MailRecu } from "@/lib/bo/reponses";
+
+/** Son message cité sous la réponse, « comme si je répondais à son e-mail » (MAV, 18/12). */
+const citationDe = (m?: MailRecu) =>
+  m && S(m.corps) ? citation({ de: S(m.de), deNom: S(m.de_nom), recuLe: S(m.recu_le), texte: sansCitation(String(m.corps)) }) : "";
 
 const moi = async () => (await compteCourant())?.agent_id ?? null;
 
@@ -92,12 +99,33 @@ export async function preparerRemerciement(reponseId: string) {
   const autres = r.ligne.contact_id
     ? await autresDossiersSansReponse(r.ligne.contact_id, r.ligne.immeuble_id).catch(() => [])
     : [];
+  const politesse = await politesseDe(r.ligne.contact_id ?? "");
+  /* Un « intéressé » par SMS ou RCS : le message qui renvoie le lien et propose
+     d'échanger dans la journée (MAV, 18/12), plutôt qu'un simple merci. */
+  let corps = messageRemerciement(politesse, { nom: agent?.name, tel: agent?.tel }, autres);
+  let objet = objetRemerciement(S(r.mail?.objet), bien);
+  if (!r.mail && !r.ligne.auto_mail?.envoye_le && estInteresse(r.ligne.canal, r.ligne.texte) && r.ligne.immeuble_id) {
+    const [{ derniersDossiers }, { lienDuDossier }, { resumeDepuisDoc, objetDepuisDoc }, { getBien }] = await Promise.all([
+      import("@/lib/bo/piece-dossier"), import("@/lib/bo/lien-dossier"), import("@/lib/bo/resume-immeuble"), import("@/lib/bubble/server"),
+    ]);
+    const [b, dossiers] = await Promise.all([getBien(r.ligne.immeuble_id).catch(() => null), derniersDossiers([r.ligne.immeuble_id])]);
+    if (b) {
+      const d = dossiers.get(r.ligne.immeuble_id);
+      const l = lienDuDossier(d);
+      const resume = resumeDepuisDoc(b.im, { dossier: d });
+      corps = messageInteresse(politesse, { resume, lien: l && !l.aRemplacer ? l.url : undefined, pdf: false }, { nom: agent?.name, tel: agent?.tel });
+      objet = objetDepuisDoc(b.im, d) || objet;
+    }
+  }
+  const cite = citationDe(r.mail);
   return {
     ok: true as const,
     to,
-    objet: objetRemerciement(S(r.mail?.objet), bien),
-    corps: messageRemerciement(await politesseDe(r.ligne.contact_id ?? ""), { nom: agent?.name, tel: agent?.tel }, autres),
+    objet,
+    corps,
     autres,
+    /** Son message, cité sous la réponse à l'envoi (montré à part dans la fenêtre). */
+    cite,
     dansLeFil: !!r.mail?.message_id,
   };
 }
@@ -121,7 +149,7 @@ export async function envoyerRemerciement(reponseId: string, m: { objet: string;
   try {
     const { envoyerPourAgent } = await import("@/lib/bo/mail");
     await envoyerPourAgent(agentId ?? undefined, {
-      to, subject: m.objet.trim(), text: m.corps, boiteObligatoire: true,
+      to, subject: m.objet.trim(), text: avecCitation(m.corps, citationDe(r.mail)), boiteObligatoire: true,
       inReplyTo: mid, references: mid ? [...refs, mid] : undefined,
     });
   } catch (e) {
