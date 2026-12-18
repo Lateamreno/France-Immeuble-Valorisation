@@ -692,14 +692,17 @@ Pas intéressé), réponse depuis le compte du site — devient une ligne de
   (`autresDossiersSansReponse`, 15 au plus) ; une même personne ne reçoit
   jamais deux fois de suite la même (`choisirVersion`). La phrase sur sa
   recherche ne sort qu'avec plus de cinq autres dossiers, ou aucun, et au plus
-  une fois par mois (`avecPhraseRecherche`). `passageNon`
+  une fois par mois (`avecPhraseRecherche`). Sans autre dossier ni cette
+  phrase, une dernière ligne propre à chaque version (« Je reviens vers vous
+  dès qu'un dossier correspond à votre recherche. », MAV, 18/12) : l'e-mail
+  ne finit jamais sur le merci seul. `passageNon`
   (`lib/bo/merci-non-serveur.ts`, cron de chaque minute) : 8 h – 20 h, lundi au
   samedi hors fériés ; les « non » d'une personne attendent dix minutes et
   partent en un e-mail ; un e-mail par personne et par semaine ; **de la boîte
   de l'agent** (boîte obligatoire), copie dans ses « Envoyés ». Un « non » écrit
   par SMS refuse la proposition comme le bouton (`refuserPasInteresse`).
-  **L'e-mail parti, la réponse passe « traitée »** (`traite_par` = `auto`) —
-  c'est le temps gagné ; sans boîte ou sans e-mail, elle reste à traiter.
+  **L'e-mail parti, la réponse passe « traitée »** (`traite_par` = `auto`,
+  confirmé par MAV le 18/12) — c'est le temps gagné ; sans boîte ou sans e-mail, elle reste à traiter.
   `fi_reponse.auto_mail` garde le texte (`type` = `merci_non`, `version`,
   `phrase`), une note va au suivi. Réponses reçues depuis le 18/12 à 18 h.
 - **Réponses aux relances (16/11)** : la relance partait sans jeton, sa

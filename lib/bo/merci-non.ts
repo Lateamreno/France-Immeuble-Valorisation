@@ -116,12 +116,20 @@ export function messageNon(m: MerciNon): string {
       ? "Votre recherche a peut-être évolué depuis : n'hésitez pas à me le dire, je ciblerai mes envois en conséquence."
       : "N'hésitez pas à me l'indiquer si votre recherche a changé, pour que je puisse l'adapter et mieux cibler mes prochains envois.";
 
+  /* Ni autre dossier ni phrase sur la recherche (déjà dite dans le mois) :
+     une dernière ligne, pour ne pas finir sur le merci seul (MAV, 18/12). */
+  const seul = m.version === "B"
+    ? "Je vous tiens informé dès qu'un bien pourrait vous intéresser."
+    : m.version === "D"
+      ? "Je ne manquerai pas de vous faire signe pour le prochain dossier qui vous correspond."
+      : "Je reviens vers vous dès qu'un dossier correspond à votre recherche.";
+
   return [
     `${(m.politesse ?? "").trim() || "Bonjour"},`,
     "",
     merci,
     ...(autres.length ? ["", intro, "", ...autres.map(ligneDossier)] : []),
-    ...(m.phraseRecherche ? ["", fin] : []),
+    ...(m.phraseRecherche ? ["", fin] : autres.length ? [] : ["", seul]),
     "",
     ...signatureMail({ nom: m.agent?.nom, tel: m.agent?.tel }),
   ].join("\n");
