@@ -1372,6 +1372,21 @@ découpe (phases) reste sous « Opérations ».
 - La **scission** (étape 2 ci-dessus, en preview depuis le 22/11) passe en
   ligne avec ce lot.
 
+**Maquette du mode Détail, réponses de MAV du 18/12 au soir** (captures
+d'essai faites dans le BO sur des données d'exemple :
+`app/decoupe/maquette`, `app/decoupe/acquereurs`, branche de travail seule,
+**ne pas livrer**) :
+- **Une carte par lot dès la commercialisation**, sous son immeuble. Nanterre
+  (découpe lancée, mandat n° 2106) sert d'exemple.
+- **L'immeuble encore proposé en bloc apparaît dans les deux tableaux de
+  bord** (Bloc et Détail).
+- **Les honoraires de montage comptent dans le réalisé.** Partage : l'agent
+  qui a **rentré le mandat** a droit à **20 %** des honoraires de montage ;
+  l'**agent vendeur** d'un lot n'a **rien** sur le montage.
+- Questions reformulées, en attente : qui entre dans « À démarcher » (clic
+  « Démarcher » depuis Prospection, recommandé), les initiales d'une carte de
+  lot (agent du mandat ou agent vendeur), la liste des dix étapes.
+
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
 Demande de MAV (20/11) : « remplir la constructibilité par IA quand on fait les
