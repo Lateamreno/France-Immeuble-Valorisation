@@ -30,6 +30,8 @@ export type CriteresBien = {
   /** Les types de locataire lus hors état locatif : activité et NAF du
    *  locataire d'un bien en copropriété (MAV, 18/12). */
   activites?: string[];
+  /** Un bien en copropriété vendu seul (`en_copropriete`). */
+  enCopro?: boolean;
   /** Les loyers annuels POTENTIELS (un lot vide compte pour son loyer HC max)
    *  et les surfaces, destination par destination — la règle « pro » du
    *  02/11 en a besoin. Absents, la règle ne tranche que sur les logements. */
@@ -47,6 +49,9 @@ export type CriteresBien = {
     /** Les types de locataire des lots (crèche, restaurant…), lus dans le
      *  type et le commentaire de chaque lot (`activitesDuLot`, MAV, 18/12). */
     activites?: string[];
+    /** Le nombre de lots principaux (ni cave, ni parking, ni annexe, ni lot
+     *  rattaché) : un seul, le bien se vend comme un lot unique (MAV, 18/12). */
+    principaux?: number;
   };
 };
 
@@ -162,6 +167,11 @@ export type ExclusionsRecherche = {
    *  restaurants pour un client ») — `ACTIVITES_LOCATAIRE`. */
   locataires?: string[];
 };
+
+/** Un bien vendu seul : en copropriété, ou un seul lot principal. */
+export function venduSeul(bien: CriteresBien): boolean {
+  return bien.enCopro === true || bien.repartition?.principaux === 1;
+}
 
 /** Les types de locataire d'un bien : ses lots, et le locataire de la page Bail. */
 export function activitesDu(bien: CriteresBien): string[] {
@@ -321,10 +331,12 @@ function exclu(bien: CriteresBien, e: ExclusionsRecherche | undefined): boolean 
     const g = bas(bien.region);
     if (e.regions.map(bas).includes(g)) return true;
   }
-  /* Un seul lot loué à une crèche suffit à écarter l'immeuble. Un locataire
-     dont on ne connaît pas l'activité (type « Autre », sans commentaire)
-     n'écarte rien. */
-  if (e.locataires && e.locataires.length > 0) {
+  /* Revirement de MAV le 18/12 : « c'est pour les lots uniques. On ne les
+     exclut pas des immeubles qui peuvent contenir un de ces locataires. » Ne
+     vaut que pour un bien vendu seul : en copropriété, fiche de lot, ou un
+     seul lot principal à l'état locatif. Un locataire dont on ne connaît pas
+     l'activité (type « Autre », sans commentaire) n'écarte rien. */
+  if (e.locataires && e.locataires.length > 0 && venduSeul(bien)) {
     const acts = activitesDu(bien).map(bas);
     if (e.locataires.map(bas).some((x) => acts.includes(x))) return true;
   }

@@ -24,6 +24,7 @@ import "server-only";
 
 import { estInteresse, messageInteresse, objetInteresse } from "@/lib/bo/interesse";
 import { horsCreneauLegal, minutesParis } from "@/lib/bo/creneau-legal";
+import { estNon } from "@/lib/bo/merci-non";
 
 const SB_URL = process.env.SUPABASE_URL ?? "https://sojtmhdrzmdbtqborxsi.supabase.co";
 const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -70,6 +71,8 @@ export async function passageInteresses(maintenant = new Date()): Promise<{ envo
   let envoyes = 0, sautes = 0;
   for (const r of reps) {
     if (!estInteresse(r.canal, r.texte)) {
+      /* Un « non » est pour l'e-mail de remerciement (`passageNon`), qui le prend. */
+      if (estNon(r.canal, r.texte)) continue;
       /* Un SMS qui ne dit pas « intéressé » : marqué pour ne plus être relu. */
       if (await prendre(r.id)) await noter(r.id, { hors_sujet: true });
       continue;

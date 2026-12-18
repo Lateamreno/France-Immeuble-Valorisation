@@ -679,6 +679,29 @@ Pas intéressé), réponse depuis le compte du site — devient une ligne de
   `auto_mail_le`, migration `reponses_mail_interesse`) ; la cloche l'affiche
   sous la réponse (« E-mail envoyé … », texte au clic), et une note va au
   suivi du contact. La réponse reste **à traiter**.
+- **E-mail d'office à qui répond « pas intéressé » (MAV, 18/12)** : « pour
+  ceux qui répondent négativement par SMS ce serait bien que l'e-mail soit
+  envoyé automatiquement car ça prend beaucoup de temps à traiter. Il doit
+  toujours partir de la boîte e-mail des agents. » Bouton RCS « Pas
+  intéressé » (ou « 2 » au repli) et SMS courts qui disent non (`estNon` :
+  « 2 », « non », « pas intéressé », « pas pour moi »… ; une question ou un
+  long message se lit à la main). **Trois versions validées par MAV**, A (la
+  sienne), B et D (`messageNon`, `objetNon`, `lib/bo/merci-non.ts`, purs,
+  testés) : merci, à quoi sert sa réponse (les retours aux propriétaires,
+  moins de relances), puis son avis sur les autres dossiers sans réponse
+  (`autresDossiersSansReponse`, 15 au plus) ; une même personne ne reçoit
+  jamais deux fois de suite la même (`choisirVersion`). La phrase sur sa
+  recherche ne sort qu'avec plus de cinq autres dossiers, ou aucun, et au plus
+  une fois par mois (`avecPhraseRecherche`). `passageNon`
+  (`lib/bo/merci-non-serveur.ts`, cron de chaque minute) : 8 h – 20 h, lundi au
+  samedi hors fériés ; les « non » d'une personne attendent dix minutes et
+  partent en un e-mail ; un e-mail par personne et par semaine ; **de la boîte
+  de l'agent** (boîte obligatoire), copie dans ses « Envoyés ». Un « non » écrit
+  par SMS refuse la proposition comme le bouton (`refuserPasInteresse`).
+  **L'e-mail parti, la réponse passe « traitée »** (`traite_par` = `auto`) —
+  c'est le temps gagné ; sans boîte ou sans e-mail, elle reste à traiter.
+  `fi_reponse.auto_mail` garde le texte (`type` = `merci_non`, `version`,
+  `phrase`), une note va au suivi. Réponses reçues depuis le 18/12 à 18 h.
 - **Réponses aux relances (16/11)** : la relance partait sans jeton, sa
   réponse restait « à choisir » et ne sonnait pas (32 réponses en souffrance
   depuis le 25/09). Chaque relance porte désormais un jeton dans son
@@ -2494,7 +2517,11 @@ quand `peutReviser()` est faux).
   Exclusions › « Locataires exclus » : Crèche, Restaurant, Café / bar,
   Alimentation, Coiffure / beauté, Pharmacie / santé, Banque / assurance,
   Association (`ACTIVITES_LOCATAIRE`, colonne `locataires` de
-  `fi_recherche_exclusion`). Un seul lot de ce type écarte l'immeuble. Le BO
+  `fi_recherche_exclusion`). **Revirement de MAV le 18/12 au soir** : « c'est
+  pour les lots uniques, on ne les exclut pas des immeubles qui peuvent
+  contenir un de ces locataires » — l'exclusion ne vaut que pour un bien vendu
+  seul (`venduSeul` : `en_copropriete`, fiche de lot, ou un seul lot principal
+  à l'état locatif, `repartition.principaux`). Le BO
   n'a pas de case « activité » : il lit le **type du lot** et son
   **commentaire** à l'état locatif (lots autres que logement, cave, parking,
   annexe ; une négation — « pas de restaurant », « ancien restaurant » — ne
