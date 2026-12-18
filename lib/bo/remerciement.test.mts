@@ -1,13 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { avecDossiers, messageRemerciement, objetRemerciement } from "./remerciement.ts";
+import { avecDossiers, messageRemerciement, objetRemerciement, sujetConversation } from "./remerciement.ts";
 
-test("l'objet répond au message reçu, sans doubler le RE (#691)", () => {
-  assert.equal(objetRemerciement("Immeuble Montreuil (93)"), "RE : Immeuble Montreuil (93)");
-  assert.equal(objetRemerciement("Re: Immeuble Montreuil"), "RE : Immeuble Montreuil");
-  assert.equal(objetRemerciement("Re : Relance murs commerciaux"), "RE : Relance murs commerciaux");
-  assert.equal(objetRemerciement("RE: Re : TR: Dossier"), "RE : Dossier");
+test("l'objet : celui de son e-mail, comme une messagerie (MAV, 18/12)", () => {
+  assert.equal(objetRemerciement("Immeuble Montreuil (93)"), "RE: Immeuble Montreuil (93)");
+  assert.equal(objetRemerciement("Re: RE : Local commercial à vendre"), "Re: RE : Local commercial à vendre");
+  assert.equal(objetRemerciement("RE : Relance murs commerciaux"), "RE : Relance murs commerciaux");
+  assert.equal(objetRemerciement("TR: Dossier"), "RE: TR: Dossier");
   assert.equal(objetRemerciement(undefined, "Montreuil (93)"), "Votre retour — Montreuil (93)");
+  assert.equal(sujetConversation("Re: RE : TR: Local commercial"), "Local commercial");
 });
 
 test("le message : la politesse, le merci, la signature commune", () => {

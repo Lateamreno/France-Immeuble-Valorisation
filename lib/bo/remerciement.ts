@@ -4,13 +4,22 @@
 // merci beaucoup pour votre retour, c'est bien noté. » Pur, testé.
 import { signatureMail } from "../signature";
 
-/** « RE : <objet reçu> », sans doubler le « RE » ; à défaut, le bien. */
+/**
+ * L'objet d'une réponse, comme le fait une messagerie (MAV, 18/12 : « je veux
+ * que ce soit la réponse à son e-mail ») : l'objet reçu tel quel s'il commence
+ * déjà par une marque de réponse (« Re: », « RE : », « Réf. : », « AW: »…),
+ * sinon « RE: » devant. On ne le réécrit pas : Gmail et Outlook rangent la
+ * conversation d'après lui. À défaut d'objet reçu, le bien.
+ */
 export function objetRemerciement(objetRecu?: string, bien?: string): string {
   const o = (objetRecu ?? "").trim();
-  /* Tous les « Re : », « RE: », « TR : » de tête ôtés, puis un seul « RE : ». */
-  if (o) return `RE : ${o.replace(/^((re|tr|fw|fwd)\s*:\s*)+/i, "")}`;
+  if (o) return /^(re|r[ée]f\.?|aw|sv|antw)\s*:/i.test(o) ? o : `RE: ${o}`;
   return bien ? `Votre retour — ${bien}` : "Votre retour";
 }
+
+/** Le sujet de la conversation, sans ses marques de réponse ni de transfert (en-tête « Thread-Topic »). */
+export const sujetConversation = (objet: string) =>
+  objet.trim().replace(/^((re|r[ée]f\.?|aw|sv|antw|tr|fw|fwd)\s*:\s*)+/i, "").trim();
 
 /**
  * Un autre dossier envoyé au même acquéreur, resté sans réponse (MAV, 18/12 :

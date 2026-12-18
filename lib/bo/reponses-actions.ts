@@ -9,7 +9,7 @@ import { compteCourant } from "@/lib/auth/comptes";
 import {
   compterReponses, marquerTraitees, reponseEtMessage, reponsesDe, reponsesDuBien, traiterProposition,
 } from "@/lib/bo/reponses";
-import { messageRemerciement, objetRemerciement } from "@/lib/bo/remerciement";
+import { messageRemerciement, objetRemerciement, sujetConversation } from "@/lib/bo/remerciement";
 import { avecCitation, citation, estInteresse, messageInteresse } from "@/lib/bo/interesse";
 import { sansCitation } from "@/lib/bo/rattachement";
 import type { MailRecu } from "@/lib/bo/reponses";
@@ -151,6 +151,8 @@ export async function envoyerRemerciement(reponseId: string, m: { objet: string;
     await envoyerPourAgent(agentId ?? undefined, {
       to, subject: m.objet.trim(), text: avecCitation(m.corps, citationDe(r.mail)), boiteObligatoire: true,
       inReplyTo: mid, references: mid ? [...refs, mid] : undefined,
+      /* La conversation d'Outlook (MAV, 18/12 : « que ce soit la réponse à son e-mail »). */
+      entetes: mid ? { "Thread-Topic": sujetConversation(S(r.mail?.objet) ?? m.objet) } : undefined,
     });
   } catch (e) {
     return { ok: false as const, message: e instanceof Error ? e.message : String(e) };

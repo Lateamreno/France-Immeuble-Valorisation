@@ -484,6 +484,8 @@ export async function envoyerPourAgent(
     /** Répondre dans le fil d'un message reçu (retour #691) : sa boîte seulement. */
     inReplyTo?: string;
     references?: string[];
+    /** En-têtes en plus, portés par la boîte de l'agent seulement. */
+    entetes?: Record<string, string>;
   },
 ): Promise<{
   messageId: string;
@@ -516,6 +518,7 @@ export async function envoyerPourAgent(
         references: m.references,
         pieces: m.attachments,
         sansCopie: m.copieEnvoyes === false,
+        entetes: m.entetes,
       });
     } catch (e) {
       throw new Error(`Boîte ${b.adresse} (${b.smtp.host}) : ${e instanceof Error ? e.message : String(e)}`);
