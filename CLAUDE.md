@@ -619,6 +619,19 @@ Pas intéressé), réponse depuis le compte du site — devient une ligne de
   `fi_mail_entrant.boite` et `uid`) : « qu'il ne reste pas en non lu alors que
   j'ai répondu ». Un message déplacé depuis la relève n'a plus son UID : rien
   n'est marqué, sans erreur.
+- **Le remerciement demande aussi l'avis sur les autres dossiers (MAV,
+  18/12)** : « demande en plus leur avis sur tous les immeubles sur lesquels
+  ils n'ont pas répondu. Des cases à cocher pour enlever certains immeubles,
+  qui enlèveront la phrase dans le texte ». Après le merci : « Je profite de ce
+  message pour vous demander votre avis sur les autres dossiers que je vous ai
+  adressés : » puis une puce par bien (la ligne des relances et son lien
+  transfer.it valable). Les dossiers : propositions « Envoyée » du contact,
+  relances non coupées, bien encore à proposer (`biensEnVente`), sans réponse
+  ni offre, hors le bien de la réponse (`autresDossiersSansReponse`,
+  `lib/bo/remerciement-serveur.ts`). Cochés au départ ; une case décochée ôte
+  sa ligne **même dans un texte retouché** (`avecDossiers`,
+  `lib/bo/remerciement.ts`, pur, testé), le paragraphe disparaît avec le
+  dernier.
 - **Réponses aux relances (16/11)** : la relance partait sans jeton, sa
   réponse restait « à choisir » et ne sonnait pas (32 réponses en souffrance
   depuis le 25/09). Chaque relance porte désormais un jeton dans son

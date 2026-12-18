@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTran
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Modale, useQuestion } from "@/components/modale";
+import { avecDossiers, type AutreDossier } from "@/lib/bo/remerciement";
 import { VignetteContact } from "@/components/vignette-contact";
 import { chargerMesReponses, compterMesReponses, envoyerRemerciement, noterEtTraiter, preparerRemerciement, refuserEtTraiter, traiterReponses } from "@/lib/bo/reponses-actions";
 import type { Canal, Reponse } from "@/lib/bo/reponses";
@@ -147,13 +148,25 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
 
 /** La petite fenêtre du remerciement (#691) : préremplie, retouchable, envoyée de la boîte de l'agent. */
 function FenetreRemerciement({ r, onFermer, onEnvoye }: { r: Reponse; onFermer: () => void; onEnvoye: () => void }) {
-  const [m, setM] = useState<{ to: string; objet: string; corps: string; dansLeFil: boolean } | null>(null);
+  const [m, setM] = useState<{ to: string; objet: string; corps: string; dansLeFil: boolean; autres: AutreDossier[] } | null>(null);
+  /* Les autres dossiers sans réponse (MAV, 18/12) : décocher ôte sa ligne du texte, même retouché. */
+  const [coches, setCoches] = useState<Set<string>>(new Set());
+  const basculer = (id: string) => {
+    if (!m) return;
+    const n = new Set(coches);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    setCoches(n);
+    setM({ ...m, corps: avecDossiers(m.corps, m.autres.filter((a) => n.has(a.immeubleId))) });
+  };
   const [erreur, setErreur] = useState<string | null>(null);
   const [pending, start] = useTransition();
   useEffect(() => {
     let vivant = true;
     preparerRemerciement(r.id)
-      .then((x) => { if (!vivant) return; if (x.ok) setM(x); else setErreur(x.message); })
+      .then((x) => {
+        if (!vivant) return;
+        if (x.ok) { setM(x); setCoches(new Set(x.autres.map((a) => a.immeubleId))); } else setErreur(x.message);
+      })
       .catch((e) => { if (vivant) setErreur(e instanceof Error ? e.message : String(e)); });
     return () => { vivant = false; };
   }, [r.id]);
@@ -178,7 +191,18 @@ function FenetreRemerciement({ r, onFermer, onEnvoye }: { r: Reponse; onFermer: 
         <div className="rep-merci">
           <div className="rep-merci-a">À : <b>{m.to}</b>{m.dansLeFil && <i> · en réponse à son e-mail</i>}</div>
           <input className="mi" value={m.objet} onChange={(e) => setM({ ...m, objet: e.target.value })} aria-label="Objet" />
-          <textarea className="mi" rows={9} value={m.corps} onChange={(e) => setM({ ...m, corps: e.target.value })} aria-label="Message" />
+          {m.autres.length > 0 && (
+            <fieldset className="rep-merci-autres">
+              <legend>Lui demander son avis sur {m.autres.length > 1 ? `ses ${m.autres.length} autres dossiers sans réponse` : "son autre dossier sans réponse"}</legend>
+              {m.autres.map((a) => (
+                <label key={a.immeubleId}>
+                  <input type="checkbox" checked={coches.has(a.immeubleId)} onChange={() => basculer(a.immeubleId)} />
+                  <span>{a.resume}{!a.lien && <i> · sans lien transfer.it</i>}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <textarea className="mi" rows={m.autres.length ? 13 : 9} value={m.corps} onChange={(e) => setM({ ...m, corps: e.target.value })} aria-label="Message" />
           <p className="rep-merci-n">Part de votre boîte e-mail, noté au suivi du contact ; la réponse passe en « Traité » et son e-mail reçu en « lu ».</p>
         </div>
       )}
