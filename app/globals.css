@@ -10629,3 +10629,7 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 .rep-merci-autres i { color: var(--slate-2); font-style: normal; }
 .rep-merci textarea.mi { font: inherit; line-height: 1.45; resize: vertical; }
 .rep-merci-n { margin: 0; font-size: 12px; color: var(--slate-2); }
+
+/* Matching vide parce que tous l'ont déjà reçu (MAV, 18/12) : on le dit. */
+.fempty.ac-vide-deja { max-width: 620px; margin: 18px auto; text-align: left; line-height: 1.5; color: var(--slate); background: var(--cream, #faf7f0); border: 1px solid var(--line, #e3e0d8); border-radius: 8px; padding: 12px 14px; }
+.fempty.ac-vide-deja b { color: var(--ink, #1f1f1f); }

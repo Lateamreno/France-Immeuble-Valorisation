@@ -961,7 +961,18 @@ function Resultats({
         </div>
       )}
 
-      {liste.length === 0 && <div className="fempty">Aucun acquéreur dans cette vue.</div>}
+      {/* MAV, 18/12 (Damrémont) : un matching rouvert après la commercialisation
+          du matin ne gardait personne — tous l'avaient déjà reçu — et l'écran
+          ne disait que « Aucun acquéreur dans cette vue », bouton grisé. */}
+      {liste.length === 0 && vue === "matchees" && r.acquereurs.length === 0 && r.filtres.exclureDejaVus && d.dejaRecus.length > 0 ? (
+        <div className="fempty ac-vide-deja">
+          <b>Personne de nouveau à qui l&apos;envoyer.</b> Les acquéreurs qui correspondent à ce bien l&apos;ont déjà reçu
+          ({d.dejaRecus.length} contact{d.dejaRecus.length > 1 ? "s" : ""} au total) : ils sont exclus de cette commercialisation.
+          Vos envois précédents sont dans l&apos;historique des commercialisations.
+          <br />Pour aller plus loin : « Relancer une recherche » en élargissant les critères, ou en cochant
+          « Renvoyer aussi à ceux qui l&apos;ont déjà reçu » — sinon « Abandonner ».
+        </div>
+      ) : liste.length === 0 && <div className="fempty">Aucun acquéreur dans cette vue.</div>}
       <div className="ac-grid">
         {liste.slice(0, 300).map((a) => (
           <CarteAcquereur
