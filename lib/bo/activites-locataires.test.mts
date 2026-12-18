@@ -45,14 +45,17 @@ test("le locataire d'un local : activité et code NAF", () => {
 
 test("exclure les crèches et les restaurants d'une recherche", () => {
   const e = { destinations: [], villes: [], departements: [], regions: [], locataires: ["Crèche", "Restaurant"] };
-  const bien = (activites: string[], loc: string[] = []): CriteresBien => ({
+  const bien = (activites: string[], loc: string[] = [], principaux = 1): CriteresBien => ({
     immeubleId: "i", departement: "75",
-    repartition: { revenus: { Logement: 80000, Commerce: 20000 }, surfaces: {}, activites },
+    repartition: { revenus: { Commerce: 20000 }, surfaces: {}, activites, principaux },
     activites: loc,
   });
-  assert.equal(correspond({}, bien(["Crèche"]), e), false, "un lot loué à une crèche écarte l'immeuble");
+  assert.equal(correspond({}, bien(["Crèche"]), e), false, "un lot unique loué à une crèche est écarté");
   assert.equal(correspond({}, bien(["Café / bar"]), e), true, "un café ne l'écarte pas");
   assert.equal(correspond({}, bien([]), e), true, "un locataire inconnu n'écarte rien");
   assert.equal(correspond({}, bien([], ["Restaurant"]), e), false, "le locataire d'un local compte aussi");
   assert.equal(correspond({}, bien(["Crèche"]), { ...e, locataires: [] }), true, "sans exclusion, rien ne change");
+  /* Revirement de MAV le 18/12 : seulement pour un bien vendu seul. */
+  assert.equal(correspond({}, bien(["Crèche"], [], 6), e), true, "un immeuble de six lots dont une crèche n'est pas écarté");
+  assert.equal(correspond({}, { ...bien(["Restaurant"], [], 3), enCopro: true }, e), false, "un bien en copropriété vendu seul l'est");
 });

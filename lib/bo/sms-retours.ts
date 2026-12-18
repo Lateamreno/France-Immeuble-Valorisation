@@ -297,6 +297,9 @@ async function refuserParRcs(propositionId: string, canal: string) {
   }
 }
 
+/** Le même refus pour un « non » écrit par SMS (e-mail d'office, MAV, 18/12). */
+export const refuserPasInteresse = (propositionId: string, canal: string) => refuserParRcs(propositionId, canal);
+
 /**
  * Les événements du webhook RCS (MailingVox, 02/11) : un lot de cent au plus.
  *

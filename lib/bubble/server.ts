@@ -3285,6 +3285,7 @@ export async function getAcheteurs(immeubleId: string): Promise<AcheteursData | 
       /* Le locataire d'un bien en copropriété, pour l'exclusion par type de
          locataire (MAV, 18/12) ; ceux des lots sont dans `repartition`. */
       activites: activitesDuLocataire(im.locataire_local),
+      enCopro: im.en_copropriete === true,
     },
   };
 }
@@ -3732,6 +3733,7 @@ export function critereBien(im: Record<string, unknown>): CriteresBien {
     cibles: Array.isArray(im.Cibles) ? (im.Cibles as string[]) : [],
     lot: typeof im.lot_de === "string" && im.lot_de !== "",
     activites: activitesDuLocataire(im.locataire_local),
+    enCopro: im.en_copropriete === true,
   };
 }
 
@@ -3774,6 +3776,7 @@ export async function repartitionDes(ids: string[]): Promise<Map<string, NonNull
       if (loyer <= 0 && !["cave", "parking", "annexe"].includes(d.toLowerCase())) r.loyersIncomplets = true;
       /* Le type de locataire (crèche, restaurant…), pour les exclusions d'une
          recherche (MAV, 18/12). */
+      if (!["cave", "parking", "annexe"].includes(d.toLowerCase()) && situationLot(l.Type_bail) !== "rattache") r.principaux = (r.principaux ?? 0) + 1;
       const acts = activitesDuLot(l);
       if (acts.length) r.activites = [...new Set([...(r.activites ?? []), ...acts])];
       out.set(im, r);
@@ -3797,7 +3800,7 @@ const CHAMPS_IMMEUBLE_CRITERES = [
   "Statut", "prix_hai_estim", "date_last_est", "ESTIMATIONs", "Cibles", "Destination_principale", "Destinations",
   "adresse_dpt", "adresse_ville", "adresse_zipcode", "adresse_numero_rue", "adresse_rue", "fin_renta_ba",
   "occupation_lots", "prix_hai", "surface_carrez", "fin_renta_bm", "fin_loyers_an_max", "fin_travaux", "lot_de",
-  "standby_Statut", "locataire_local",
+  "standby_Statut", "locataire_local", "en_copropriete",
 ];
 
 /** Les biens qu'on peut proposer (retour #660) : commercialisés (5 ou 6), pas

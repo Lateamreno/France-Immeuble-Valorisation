@@ -780,9 +780,10 @@ export function ModaleRechercheEdition({
                   </Champ>
                   {exLocataires.length > 0 && (
                     <p className="rm-aide">
-                      Un seul lot loué à ce type de locataire écarte l&apos;immeuble. Le BO le lit dans
-                      le type du lot et son commentaire à l&apos;état locatif : un lot « Autre » sans
-                      commentaire n&apos;écarte rien.
+                      Ne vaut que pour un bien vendu seul (un local en copropriété, ou un bien d&apos;un
+                      seul lot) : un immeuble qui compte un de ces locataires parmi d&apos;autres lots
+                      reste proposé. Le BO le lit dans le type du lot et son commentaire à l&apos;état
+                      locatif : un lot « Autre » sans commentaire n&apos;écarte rien.
                     </p>
                   )}
                 </div>

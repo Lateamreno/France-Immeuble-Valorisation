@@ -101,6 +101,7 @@ export function Acheteurs({ b, d, hist }: { b: BienData; d: AcheteursData | null
       repartition: d.criteres.repartition,
       lot: d.criteres.lot,
       activites: d.criteres.activites,
+      enCopro: d.criteres.enCopro,
     };
     /* MAV, 13/11 — Sin-le-Noble : le matching de mars, rouvert tel quel, a
        renvoyé le bien aux 170 acquéreurs de mars, dont des recherches qui ne

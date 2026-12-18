@@ -20,6 +20,7 @@ import { passageDuJour } from "@/lib/bo/relances-auto-serveur";
 import { passageVictoire } from "@/lib/bo/victoire-serveur";
 import { passageLiens } from "@/lib/bo/liens-rappel-serveur";
 import { passageInteresses } from "@/lib/bo/interesse-serveur";
+import { passageNon } from "@/lib/bo/merci-non-serveur";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -53,6 +54,8 @@ export async function GET(req: NextRequest) {
     const liens = await passageLiens().catch((e) => ({ rien: `erreur : ${String(e)}` }));
     // L'e-mail aux acquéreurs qui ont répondu « intéressé » par SMS ou RCS (MAV, 18/12), de la boîte de l'agent.
     const interesses = await passageInteresses().catch((e) => ({ rien: `erreur : ${String(e)}` }));
+    // Le remerciement d'office à qui répond « pas intéressé » (MAV, 18/12), de la boîte de l'agent.
+    const non = await passageNon().catch((e) => ({ rien: `erreur : ${String(e)}` }));
     return Response.json({
       relances: etat ? { salve: etat.id, statut: etat.statut, mails: etat.mails, sms: etat.sms } : null,
       campagne,
@@ -63,6 +66,7 @@ export async function GET(req: NextRequest) {
       victoire,
       liens,
       interesses,
+      non,
     });
   } catch (e) {
     return Response.json({ erreur: e instanceof Error ? e.message : String(e) }, { status: 500 });
