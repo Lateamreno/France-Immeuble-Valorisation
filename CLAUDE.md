@@ -609,6 +609,16 @@ Pas intéressé), réponse depuis le compte du site — devient une ligne de
   de l'e-mail reçu quand la réponse en est un (`inReplyTo` / `references` via
   `envoyerPourAgent`), objet « RE : … » sans doublon ; note au suivi du contact,
   réponse traitée. Un contact supprimé ou sans e-mail : refusé.
+- **Après un refus, proposer de remercier (MAV, 18/12)** : « quand je les
+  refuse, qu'il me propose d'écrire un e-mail pour remercier du retour ». Le
+  bouton « Refuser » d'une réponse, une fois le refus fait, demande « Écrire
+  à … pour le remercier de son retour ? » et ouvre la même petite fenêtre (la
+  ligne reste affichée tant qu'elle est ouverte). **L'e-mail reçu passe en
+  « lu » et « répondu »** dans la boîte qui l'a reçu dès que le remerciement
+  part (`marquerRecuLu`, `lib/mails/marquer-recu.ts`, d'après
+  `fi_mail_entrant.boite` et `uid`) : « qu'il ne reste pas en non lu alors que
+  j'ai répondu ». Un message déplacé depuis la relève n'a plus son UID : rien
+  n'est marqué, sans erreur.
 - **Réponses aux relances (16/11)** : la relance partait sans jeton, sa
   réponse restait « à choisir » et ne sonnait pas (32 réponses en souffrance
   depuis le 25/09). Chaque relance porte désormais un jeton dans son

@@ -58,6 +58,9 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
   const [ouvert, setOuvert] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [merci, setMerci] = useState(false);
+  /* La fenêtre de remerciement ouverte juste après un refus : la liste ne se recharge qu'à sa fermeture. */
+  const [apresRefus, setApresRefus] = useState(false);
+  const peutRemercier = !!(r.contact?.email || r.canal === "email");
   const c = CANAUX[r.canal];
   const avecTexte = r.texte && (r.canal === "email" || r.canal === "sms" || r.canal === "site");
   const prevenir = () => { window.dispatchEvent(new Event("bo:reponses")); onFait(); };
@@ -98,7 +101,7 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
           <div className="rep-gestes">
             <button type="button" className="rep-b ok" disabled={pending} onClick={() => geste(() => traiterReponses([r.id], r.immeubleId))}>Traité</button>
             {/* #691 (MAV, 17/12) : remercier sans quitter la liste, dans une petite fenêtre. */}
-            {(r.contact?.email || r.canal === "email") && (
+            {peutRemercier && (
               <button type="button" className="rep-b" disabled={pending} onClick={() => setMerci(true)}
                 title="Un e-mail prérempli « merci pour votre retour », à relire avant l'envoi">Remercier</button>
             )}
@@ -118,7 +121,16 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
                 });
                 if (!motif) return;
                 if (!(await confirmer(`Refuser la proposition de ${r.contact?.nom ?? "cet acquéreur"} ? Ses relances seront coupées.`, { titre: "Refuser", oui: "Refuser", danger: true }))) return;
-                geste(() => refuserEtTraiter({ propositionId: r.propositionId, immeubleId: r.immeubleId!, motif }));
+                setErreur(null);
+                const res = await refuserEtTraiter({ propositionId: r.propositionId, immeubleId: r.immeubleId!, motif })
+                  .catch((e) => ({ ok: false as const, message: e instanceof Error ? e.message : String(e) }));
+                if (!res.ok) { setErreur(("message" in res && res.message) || "Échec."); return; }
+                /* MAV, 18/12 : après un refus, proposer de remercier du retour. La
+                   ligne reste affichée tant que la fenêtre est ouverte. */
+                if (peutRemercier && await confirmer(`Écrire à ${r.contact?.nom ?? "l'acquéreur"} pour le remercier de son retour ?`, {
+                  titre: "Proposition refusée", oui: "Écrire l'e-mail", non: "Non merci",
+                })) { setApresRefus(true); setMerci(true); return; }
+                prevenir();
               }}>Refuser</button>
             )}
           </div>
@@ -126,7 +138,9 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
         {erreur && <span className="rep-err" role="alert">{erreur}</span>}
       </div>
       {question}
-      {merci && <FenetreRemerciement r={r} onFermer={() => setMerci(false)} onEnvoye={() => { setMerci(false); prevenir(); }} />}
+      {merci && <FenetreRemerciement r={r}
+        onFermer={() => { setMerci(false); if (apresRefus) { setApresRefus(false); prevenir(); } }}
+        onEnvoye={() => { setMerci(false); setApresRefus(false); prevenir(); }} />}
     </div>
   );
 }
@@ -165,7 +179,7 @@ function FenetreRemerciement({ r, onFermer, onEnvoye }: { r: Reponse; onFermer: 
           <div className="rep-merci-a">À : <b>{m.to}</b>{m.dansLeFil && <i> · en réponse à son e-mail</i>}</div>
           <input className="mi" value={m.objet} onChange={(e) => setM({ ...m, objet: e.target.value })} aria-label="Objet" />
           <textarea className="mi" rows={9} value={m.corps} onChange={(e) => setM({ ...m, corps: e.target.value })} aria-label="Message" />
-          <p className="rep-merci-n">Part de votre boîte e-mail, noté au suivi du contact ; la réponse passe en « Traité ».</p>
+          <p className="rep-merci-n">Part de votre boîte e-mail, noté au suivi du contact ; la réponse passe en « Traité » et son e-mail reçu en « lu ».</p>
         </div>
       )}
       {erreur && <p className="rep-err" role="alert">{erreur}</p>}

@@ -137,6 +137,12 @@ export async function envoyerRemerciement(reponseId: string, m: { objet: string;
     }).catch((err) => console.error("[remerciement] suivi non écrit", err));
   }
   await marquerTraitees([reponseId], agentId);
+  /* L'e-mail reçu passe en « lu » (et « répondu ») dans la boîte qui l'a reçu
+     (MAV, 18/12) : il ne reste pas en non lu alors qu'on y a répondu. */
+  if (r.mail) {
+    const { marquerRecuLu } = await import("@/lib/mails/marquer-recu");
+    await marquerRecuLu(r.mail);
+  }
   if (r.ligne.immeuble_id) revalidatePath(`/bien/${r.ligne.immeuble_id}`);
   revalidatePath("/");
   return { ok: true as const, message: `Envoyé à ${to}.` };
