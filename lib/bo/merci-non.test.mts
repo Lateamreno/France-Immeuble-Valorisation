@@ -48,10 +48,14 @@ test("le message de MAV (version A)", () => {
   assert.match(m, /Cordialement\n\nMarc-Antoine VOCI\nFrance Immeuble\n06 30 76 83 81/);
 });
 
-test("sans autres dossiers, sans phrase : merci et signature", () => {
+test("sans autres dossiers, sans phrase : le merci et une dernière ligne", () => {
   const m = messageNon({ version: "D", lieux: ["Sens (89)"], sms: false, autres: [], phraseRecherche: false });
   assert.equal(m.split("\n")[2], "Merci pour votre retour sur Sens (89). C'est ce qui nous permet de répondre précisément aux propriétaires, et de vous relancer moins souvent.");
-  assert.ok(!/autres dossiers|recherche/.test(m));
+  assert.equal(m.split("\n")[4], "Je ne manquerai pas de vous faire signe pour le prochain dossier qui vous correspond.");
+  assert.ok(!/autres dossiers|évolué/.test(m));
+  assert.match(messageNon({ version: "A", lieux: ["Sens (89)"], sms: true, autres: [], phraseRecherche: true }), /recherche a changé/);
+  assert.ok(!/Je reviens vers vous/.test(messageNon({ version: "A", lieux: ["Sens (89)"], sms: true, autres: [], phraseRecherche: true })), "pas les deux");
+  assert.ok(!/Je reviens vers vous/.test(messageNon({ version: "A", lieux: ["Sens (89)"], sms: true, autres: [{ immeubleId: "x", resume: "Grigny (91)" }], phraseRecherche: false })), "pas avec une liste");
 });
 
 test("un seul autre dossier : le singulier", () => {
