@@ -30,25 +30,25 @@ export default async function MaquetteDetail() {
   const agN = agents.find((a) => a.id === "1565404488771x470475486480623740");
   const N = agN ? { rv: true, rvText: agN.initials, rvCouleur: agN.color } : A;
   const PHOTOS_LOTS = ["f1689001624591x948977615930958600", "f1689001631652x527932421775223940", "f1689001635621x898901401849614600", "f1689001650950x575895515367841540"];
-  /* Prix : le « prix moyen » HAI de la grille prévisionnelle (deux avis d'agences). */
+  /* Prix : ceux du mandat n° 2106 (HAI), le plus haut des deux avis d'agences de la grille. */
   const LOTS_N: [number, string, number, number, number, string, number][] = [
-    [1, "T3", 1, 57.91, 1180, "D", 299625], [2, "T2", 1, 42.68, 978, "E", 230375], [3, "T2", 1, 47.94, 995, "F", 256125],
-    [4, "T3", 2, 58.2, 1020, "E", 302250], [5, "T2", 2, 42.79, 1033, "E", 233000], [6, "T2", 2, 48.13, 900, "E", 258750],
-    [7, "T3", 3, 58.1, 1180, "E", 304875], [8, "T2", 3, 42.36, 825, "E", 235625], [9, "T2", 3, 48.26, 915, "F", 258750],
+    [1, "T3", 1, 57.91, 1180, "D", 300000], [2, "T2", 1, 42.68, 978, "E", 235000], [3, "T2", 1, 47.94, 995, "F", 257250],
+    [4, "T3", 2, 58.2, 1020, "E", 304500], [5, "T2", 2, 42.79, 1033, "E", 235000], [6, "T2", 2, 48.13, 900, "E", 262500],
+    [7, "T3", 3, 58.1, 1180, "E", 309750], [8, "T2", 3, 42.36, 825, "E", 236250], [9, "T2", 3, 48.26, 915, "F", 262500],
   ];
   const eur = (n: number) => `${n.toLocaleString("fr-FR")} €`;
   const etg = (e: number) => (e === 0 ? "RDC" : e === 1 ? "1er étage" : `${e}e étage`);
   const m2 = (x: number) => x.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
   const NANTERRE: KCard[] = [
     carte({ id: "nan", villeNom: "Nanterre", dpt: "92", contact: "INDIVISION", ...N, statutNum: 4, photoUrl: ph("f1695203873546x396746248502564200"),
-      prix: "2 825 255 €", fee: "11 lots", pastille: { texte: "11 lots à préparer", ton: "or" }, perf: { occupation: 100 } }),
+      prix: "2 912 590 €", fee: "15 lots", pastille: { texte: "11 lots à préparer", ton: "or" }, perf: { occupation: 91 } }),
     ...LOTS_N.map(([n, t, e, s2, loyer, dpe, prix], i) => carte({ id: `nan${n}`, villeNom: "Nanterre", dpt: "92", lotDe: "nan",
       lot: `Lot ${n} — ${t}, ${etg(e)}, ${m2(s2)} m² · loué ${loyer.toLocaleString("fr-FR")} €/mois`,
       contact: "INDIVISION", ...N, statutNum: 4, prix: eur(prix), photoUrl: i < PHOTOS_LOTS.length ? ph(PHOTOS_LOTS[i]) : undefined,
       pastille: { texte: `DPE ${dpe}`, ton: dpe === "F" ? "rouge" : undefined }, perf: { occupation: 100, rentaPot: Math.round(loyer * 12 / prix * 1000) / 10, prixM2: prix / s2 },
       manque: i < PHOTOS_LOTS.length ? ["Dossier"] : ["Photos", "Dossier"] })),
-    carte({ id: "nan10", villeNom: "Nanterre", dpt: "92", lotDe: "nan", lot: "Lot 101 — Commerce, RDC et sous-sol, 186,2 m² · loué", contact: "INDIVISION", ...N, statutNum: 4, prix: eur(310045), perf: { occupation: 100, rentaPot: 8.8 }, manque: ["Photos", "Dossier"] }),
-    carte({ id: "nan11", villeNom: "Nanterre", dpt: "92", lotDe: "nan", lot: "Lot 102 — Commerce, RDC, 35,7 m² · loué", contact: "INDIVISION", ...N, statutNum: 4, prix: eur(135835), perf: { occupation: 100, rentaPot: 7.8 }, manque: ["Photos", "Dossier"] }),
+    carte({ id: "nan10", villeNom: "Nanterre", dpt: "92", lotDe: "nan", lot: "Lot 101 — Commerce, RDC et sous-sol, 186,2 m² · libre", contact: "INDIVISION", ...N, statutNum: 4, prix: eur(320840), perf: { occupation: 0 }, manque: ["Photos", "Dossier"] }),
+    carte({ id: "nan11", villeNom: "Nanterre", dpt: "92", lotDe: "nan", lot: "Lot 102 — Commerce, RDC, 35,7 m² · loué", contact: "INDIVISION", ...N, statutNum: 4, prix: eur(147000), perf: { occupation: 100, rentaPot: 7.2 }, manque: ["Photos", "Dossier"] }),
   ];
 
   const blocs: KBloc[] = [
