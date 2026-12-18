@@ -86,11 +86,18 @@ export async function preparerRemerciement(reponseId: string) {
     const b = await getBien(r.ligne.immeuble_id).catch(() => null);
     bien = b ? [S(b.im.adresse_ville), S(b.im.adresse_zipcode)?.slice(0, 2)].filter(Boolean).join(" (") + (S(b.im.adresse_zipcode) ? ")" : "") : undefined;
   }
+  /* Les autres dossiers qu'il a reçus et laissés sans réponse (MAV, 18/12) :
+     cochés au départ, une case par bien pour en ôter la ligne. */
+  const { autresDossiersSansReponse } = await import("@/lib/bo/remerciement-serveur");
+  const autres = r.ligne.contact_id
+    ? await autresDossiersSansReponse(r.ligne.contact_id, r.ligne.immeuble_id).catch(() => [])
+    : [];
   return {
     ok: true as const,
     to,
     objet: objetRemerciement(S(r.mail?.objet), bien),
-    corps: messageRemerciement(await politesseDe(r.ligne.contact_id ?? ""), { nom: agent?.name, tel: agent?.tel }),
+    corps: messageRemerciement(await politesseDe(r.ligne.contact_id ?? ""), { nom: agent?.name, tel: agent?.tel }, autres),
+    autres,
     dansLeFil: !!r.mail?.message_id,
   };
 }
