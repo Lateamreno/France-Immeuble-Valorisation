@@ -62,7 +62,6 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
      « Traité » (avec « Traiter sans répondre ») ou juste après un refus. La
      ligne reste affichée tant qu'elle est ouverte ; la liste se recharge à sa
      fermeture. */
-  const [merci, setMerci] = useState<null | "repondre" | "traiter" | "refus">(null);
   const [voirAuto, setVoirAuto] = useState(false);
   const peutRemercier = !!(r.contact?.email || r.canal === "email");
   const c = CANAUX[r.canal];
@@ -114,10 +113,10 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
           <div className="rep-gestes">
             {/* MAV, 18/12 : « si je clique sur traiter j'aimerais pouvoir répondre à l'e-mail ». */}
             <button type="button" className="rep-b ok" disabled={pending}
-              onClick={() => (peutRemercier ? setMerci("traiter") : geste(() => traiterReponses([r.id], r.immeubleId)))}>Traité</button>
+              onClick={() => (peutRemercier ? ouvrirReponse(r, "traiter") : geste(() => traiterReponses([r.id], r.immeubleId)))}>Traité</button>
             {/* #691 (MAV, 17/12) : répondre sans quitter la liste, dans une petite fenêtre. */}
             {peutRemercier && (
-              <button type="button" className="rep-b" disabled={pending} onClick={() => setMerci("repondre")}
+              <button type="button" className="rep-b" disabled={pending} onClick={() => ouvrirReponse(r, "repondre")}
                 title="Un e-mail prérempli, dans le fil de son message, à relire avant l'envoi">Répondre</button>
             )}
             <button type="button" className="rep-b" disabled={pending} onClick={async () => {
@@ -143,7 +142,7 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
                 /* MAV, 18/12 : le refus fait, la fenêtre de réponse s'ouvre d'office
                    pour remercier du retour (« sinon la fenêtre se ferme et je ne
                    peux plus lui répondre »). */
-                if (peutRemercier) { setMerci("refus"); return; }
+                if (peutRemercier) { ouvrirReponse(r, "refus"); return; }
                 prevenir();
               }}>Refuser</button>
             )}
@@ -152,10 +151,35 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
         {erreur && <span className="rep-err" role="alert">{erreur}</span>}
       </div>
       {question}
-      {merci && <FenetreRemerciement r={r} mode={merci}
-        onFermer={() => { const m = merci; setMerci(null); if (m === "refus") prevenir(); }}
-        onFait={() => { setMerci(null); prevenir(); }} />}
+
     </div>
+  );
+}
+
+type ModeReponse = "repondre" | "traiter" | "refus";
+/* MAV, 18/12 : « j'ai cliqué sur refuser, ça fait une fenêtre qui a fini par
+   disparaître avant que je fasse quoi que ce soit ». La fenêtre vivait dans la
+   ligne de la réponse : une fois la réponse traitée, la liste se rechargeait,
+   la ligne disparaissait et la fenêtre avec. Elle vit désormais dans la
+   cloche du menu, montée sur toutes les pages, qui ne se recharge jamais. */
+const EVT_REPONDRE = "bo:repondre";
+function ouvrirReponse(r: Reponse, mode: ModeReponse) {
+  window.dispatchEvent(new CustomEvent(EVT_REPONDRE, { detail: { r, mode } }));
+}
+
+function HoteReponse() {
+  const [ouverte, setOuverte] = useState<{ r: Reponse; mode: ModeReponse } | null>(null);
+  useEffect(() => {
+    const ouvrir = (e: Event) => setOuverte((e as CustomEvent<{ r: Reponse; mode: ModeReponse }>).detail);
+    window.addEventListener(EVT_REPONDRE, ouvrir);
+    return () => window.removeEventListener(EVT_REPONDRE, ouvrir);
+  }, []);
+  if (!ouverte) return null;
+  const prevenir = () => window.dispatchEvent(new Event("bo:reponses"));
+  return (
+    <FenetreRemerciement key={ouverte.r.id + ouverte.mode} r={ouverte.r} mode={ouverte.mode}
+      onFermer={() => { const m = ouverte.mode; setOuverte(null); if (m === "refus") prevenir(); }}
+      onFait={() => { setOuverte(null); prevenir(); }} />
   );
 }
 
@@ -306,6 +330,7 @@ export function Cloche() {
         Réponses
         {total > 0 && <span className="rail-badge">{total > 99 ? "99+" : total}</span>}
       </button>
+      <HoteReponse />
       {ouvert && monte && createPortal(
         <div ref={panneau} className="rep-panneau" role="dialog" aria-label="Réponses des acquéreurs">
           <div className="rep-h">

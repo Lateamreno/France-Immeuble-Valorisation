@@ -13,6 +13,7 @@
  */
 import { useState, useTransition } from "react";
 import { majLienDossier } from "@/lib/bo/actions";
+import { Copier } from "@/components/copier";
 import { dateLien, expirationParDefaut, lienDuDossier, lienValide, PREAVIS_LIEN_JOURS, VALIDITE_LIEN_JOURS } from "@/lib/bo/lien-dossier";
 
 export function LienDossier({ immeubleId, dossier, ouvert = false, compact = false, titre, onEnregistre }: {
@@ -61,6 +62,8 @@ export function LienDossier({ immeubleId, dossier, ouvert = false, compact = fal
                 title={etat.url}>
                 Lien transfer.it {etat.perime ? "périmé" : etat.bientot ? "à remplacer" : "✓"}
               </a>
+              {/* #692 (MAV, 18/12) : copier le lien d'un clic. */}
+              <Copier valeur={etat.url} titre="Copier le lien transfer.it" petit />
               <span className={`ldos-d${etat.perime ? " perime" : etat.bientot ? " bientot" : ""}`}>
                 {etat.expireLe
                   ? etat.perime

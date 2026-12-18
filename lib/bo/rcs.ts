@@ -21,7 +21,7 @@ import { departement } from "@/lib/diffusion";
 import { etatLien, lienDuDossier } from "./lien-dossier";
 import { chiffresDossier } from "./chiffres-dossier";
 import { NUMERO_STOP } from "./sms";
-import { introVersCarte, longueurRepli, refusRepli, titreVersCarte, TITRE_MAX } from "./rcs-texte";
+import { introVersCarte, longueurRepli, natureCopro, refusRepli, titreVersCarte, TITRE_MAX } from "./rcs-texte";
 export { longueurRepli };
 
 const BASE = "https://v3.mailingvox.com/api";
@@ -136,6 +136,10 @@ export async function preparerCarte(
   const ville = villeArrondissement(im.adresse_ville, cp) ?? S(im.adresse_ville) ?? "";
   const dept = departement(cp) || S(im.adresse_dpt) || "";
   const type = typeCarte(im.Destinations);
+  /* #694 : un bien en copropriété vendu seul se nomme par son lot, pas « immeuble ». */
+  const copro = im.en_copropriete === true
+    ? natureCopro((await lire<{ d: string | null }>(`bo_lot?select=d:data->>Destination&data->>IMMEUBLE=eq.${enc}&limit=50`)).map((l) => l.d ?? "").filter(Boolean))
+    : null;
   /* MAV (02/11) : « Immeuble d'habitation · Paris 18ème (75) - Prix HAI ». */
 
   /* Le dossier qui part : celui de la commercialisation, sinon le dernier qui
@@ -161,7 +165,7 @@ export async function preparerCarte(
   const renta = c?.rentaPotentielle ?? N(im.fin_renta_bm);
   const prixHai = c?.prixHai ?? N(im.prix_hai);
 
-  const titreAuto = (`${natureCarte(type)} · ${ville}${dept ? ` (${dept})` : ""}`
+  const titreAuto = (`${copro?.titre ?? natureCarte(type)} · ${ville}${dept ? ` (${dept})` : ""}`
     + (prixHai ? ` - ${fr(Math.round(prixHai))} € HAI` : "")).slice(0, TITRE_MAX);
   /* MAV (12/11) : « modifier les RCS dans la commercialisation, notamment le titre ». */
   const titre = envoi.titre?.trim() ? titreVersCarte(envoi.titre) || titreAuto : titreAuto;
@@ -171,10 +175,11 @@ export async function preparerCarte(
 
   const lignes = [
     surface ? `Surface : ${fr(Math.round(surface))} m²` : null,
-    renta ? `Renta potentielle : ${fr(renta, 1)} %` : null,
+    /* #693 : « Renta » tout court quand l'actuelle est la même au dixième près. */
+    renta ? `${c?.rentaActuelle !== undefined && fr(c.rentaActuelle, 1) === fr(renta, 1) ? "Renta" : "Renta potentielle"} : ${fr(renta, 1)} %` : null,
     prixHai ? `Prix HAI : ${fr(Math.round(prixHai))} €` : null,
   ].filter(Boolean);
-  const introCarte = envoi.intro?.trim() ? introVersCarte(envoi.intro) : INTRO;
+  const introCarte = envoi.intro?.trim() ? introVersCarte(envoi.intro) : copro ? INTRO.replace("un immeuble", copro.article) : INTRO;
   const suite = [
     lignes.join("<br>"),
     [sig.nom, telAffiche].filter(Boolean).join("<br>"),
@@ -191,7 +196,7 @@ export async function preparerCarte(
      premiers quand la place manque ; puis le type de bien ; le lien en dernier. */
   const k = prixHai ? `${fr(Math.round(prixHai / 1000))} k€ HAI` : "";
   const lieuCourt = `${ville}${dept ? ` (${dept})` : ""}`;
-  const lieu = `${type} ${lieuCourt}`;
+  const lieu = `${copro?.titre ?? type} ${lieuCourt}`;
   const r = renta ? `renta ${fr(renta, 1)}%` : "";
   const m2 = surface ? `${fr(Math.round(surface))} m2` : "";
   const suiteDe = (...morceaux: string[]) => morceaux.filter(Boolean).join(", ");
