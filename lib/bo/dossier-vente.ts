@@ -570,7 +570,8 @@ function lignesLots(lots: Record<string, unknown>[], travaux: number) {
     .sort((a, b) => a - b);
   const etat = !rangs.length ? ""
     : rangs[0] === rangs[rangs.length - 1] ? ETATS_LOT[rangs[0]][1]
-      : `${ETATS_LOT[rangs[0]][1]} à ${ETATS_LOT[rangs[rangs.length - 1]][1].toLowerCase()}`;
+      /* MAV, 18/12 : « À rénover à rénové » ne se comprenait pas. */
+      : `De « ${ETATS_LOT[rangs[0]][1].toLowerCase()} » à « ${ETATS_LOT[rangs[rangs.length - 1]][1].toLowerCase()} »`;
   const libelle = usage.every((l) => S(l.Destination) === "Logement") ? "Appartements" : "Lots";
   return { libelle, etat, travaux };
 }
