@@ -95,6 +95,9 @@ export const AGENTS = [
  * des entrées grisées.
  */
 export const NAV_DECOUPE: NavItem[] = [
+  /* Vente au détail (MAV, 18/12/26) : le tableau de bord suit les lots, un
+     immeuble découpé ou une maison vendue seule ; l'avancement des
+     opérations de découpe (phases, bloc / découpe) est sous « Opérations ». */
   { href: "/decoupe", label: "Dashboard" },
   { href: "/decoupe/operations", label: "Opérations" },
   { href: "/mails", label: "Mails" },

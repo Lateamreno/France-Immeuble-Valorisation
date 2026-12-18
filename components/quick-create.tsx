@@ -121,6 +121,15 @@ function NewImmeubleModal({ agents, onClose }: { agents: Agent[]; onClose: () =>
      type du bien (commerce, logement, cave…) ne se demande pas : il se lit
      dans l'état locatif. */
   const [copro, setCopro] = useState(false);
+  /* La vente au détail (MAV, 18/12) : une maison ou un appartement vendu
+     seul, surtout par les portails, suivi dans le tableau de bord du mode
+     « Détail ». Un appartement est en copropriété, une maison non. */
+  const [detail, setDetail] = useState(false);
+  const choisir = (quoi: "immeuble" | "copro" | "maison" | "appart") => {
+    setDetail(quoi === "maison" || quoi === "appart");
+    setCopro(quoi === "copro" || quoi === "appart");
+  };
+  const quoi = detail ? (copro ? "appart" : "maison") : copro ? "copro" : "immeuble";
 
   const pret = !!adresse?.ville && !!source;
 
@@ -145,6 +154,7 @@ function NewImmeubleModal({ agents, onClose }: { agents: Agent[]; onClose: () =>
                   proprietaireId: proprio?.id,
                   source,
                   enCopropriete: copro,
+                  venteDetail: detail,
                   geo: adresse.lat !== undefined && adresse.lon !== undefined
                     ? { lat: adresse.lat, lon: adresse.lon, label: adresse.label }
                     : undefined,
@@ -153,16 +163,21 @@ function NewImmeubleModal({ agents, onClose }: { agents: Agent[]; onClose: () =>
                 router.push(`/bien/${id}`);
               })
             }
-          ><span className="ch">›</span> {copro ? "Créer le bien" : "Créer l'immeuble"}</button>
+          ><span className="ch">›</span> {copro || detail ? "Créer le bien" : "Créer l'immeuble"}</button>
         </>
       }
     >
       <Ligne icone={ICA.immeuble} titre="Que vend-on ?"
-        resume={<Resume>{copro ? "Un bien en copropriété" : "Un immeuble entier"}</Resume>}>
+        resume={<Resume>{{ immeuble: "Un immeuble entier", copro: "Un bien en copropriété", maison: "Une maison (vente au détail)", appart: "Un appartement (vente au détail)" }[quoi]}</Resume>}>
         <div className="seg">
-          <button type="button" className={!copro ? "on" : undefined} onClick={() => setCopro(false)}>Un immeuble entier</button>
-          <button type="button" className={copro ? "on" : undefined} onClick={() => setCopro(true)}>Un bien en copropriété</button>
+          <button type="button" className={quoi === "immeuble" ? "on" : undefined} onClick={() => choisir("immeuble")}>Un immeuble entier</button>
+          <button type="button" className={quoi === "copro" ? "on" : undefined} onClick={() => choisir("copro")}>Un bien en copropriété</button>
         </div>
+        <div className="seg" style={{ marginTop: 6 }}>
+          <button type="button" className={quoi === "maison" ? "on" : undefined} onClick={() => choisir("maison")}>Une maison</button>
+          <button type="button" className={quoi === "appart" ? "on" : undefined} onClick={() => choisir("appart")}>Un appartement</button>
+        </div>
+        {detail && <p className="mhint" style={{ margin: "6px 0 0" }}>Vente au détail : suivi dans le tableau de bord du mode « Détail », pas chez les immeubles.</p>}
       </Ligne>
       <Ligne icone={ICA.repere} titre="Adresse" manque={!adresse?.ville && "Indiquez l'adresse de l'immeuble"}>
         <AdresseInput autoFocus onChoisir={setAdresse} />

@@ -24,6 +24,7 @@ import { derniersDossiers } from "@/lib/bo/piece-dossier";
 import { correspond, destinationsDesLots, type CriteresBien } from "@/lib/bo/matching";
 import { lireExclusionsDe, toutesLesExclusions } from "@/lib/bo/exclusions";
 import { activitesDuLocataire, activitesDuLot } from "@/lib/bo/activites-locataires";
+import { estDetail } from "@/lib/bo/vente-detail";
 import { codeDepartement, regionDe } from "@/lib/geo-fr";
 import { adresseComplete, villeArrondissement } from "@/lib/ville";
 import { ficheLotDe, type FicheLot } from "@/lib/bo/scission";
@@ -556,7 +557,7 @@ export async function getDashboardLive(
     "ESTIMATIONs", "standby_Statut", "adresse_dpt", "adresse_numero_rue", "adresse_rue", "adresse_ville",
     "adresse_zipcode", "fin_renta_ba", "fin_renta_bm", "fin_loyers_an", "fin_loyers_an_max", "fin_travaux", "occupation_lots",
     "photo_main_compressed", "prix_hai", "prix_hai_m", "surface_carrez",
-    "date_contact_form", "fin_charges_total", "CHARGEs", "lot_de", "lot_libelle",
+    "date_contact_form", "fin_charges_total", "CHARGEs", "lot_de", "lot_libelle", "vente_detail",
     /* La pastille de Victoire et sa vue (10/12) : sans cette clé, la fiche
        arrivait sans son champ `victoire` et la pastille ne s'affichait jamais. */
     "victoire",
@@ -659,6 +660,8 @@ export async function getDashboardLive(
          relances en cours, et ce qu'elle a rendu ou terminé tant que l'agent
          n'a pas cliqué « C'est noté ». */
       if (vueVictoire) return dansLaVueVictoire(i.victoire as Victoire | undefined);
+      /* La vente au détail a son tableau de bord (mode « Détail », MAV 18/12). */
+      if (estDetail(i)) return false;
       if (tous || i.AGENT === agent.id) return true;
       const st = statutOf(i);
       /* L'agent de l'acquéreur voit aussi la vente dans son tableau de bord. */
@@ -3281,7 +3284,7 @@ export async function getAcheteurs(immeubleId: string): Promise<AcheteursData | 
       cibles: Array.isArray(im.Cibles) ? (im.Cibles as string[]) : [],
       repartition,
       /* Une fiche de lot ne part qu'aux recherches qui acceptent les lots (§7.11). */
-      lot: typeof im.lot_de === "string" && im.lot_de !== "",
+      lot: estDetail(im),
       /* Le locataire d'un bien en copropriété, pour l'exclusion par type de
          locataire (MAV, 18/12) ; ceux des lots sont dans `repartition`. */
       activites: activitesDuLocataire(im.locataire_local),
@@ -3500,6 +3503,90 @@ export async function listOperations(): Promise<OperationDecoupe[]> {
       lotsLibres: c?.libres ?? 0,
     };
   });
+}
+
+/* ---------- Vente au détail (MAV, 18/12/26) ---------- */
+
+/**
+ * Les opérations de la vente au détail : les fiches nées d'une scission
+ * (`lot_de`) réunies sous leur immeuble, et les biens créés pour être vendus
+ * seuls (`vente_detail` : une maison, un appartement). Archivées comprises,
+ * pour que les lots vendus restent comptés tant que l'immeuble ne l'est pas.
+ */
+export async function getVenteDetail(): Promise<import("@/lib/bo/vente-detail").OperationDetail[]> {
+  const { regrouperOperations, rangStatut } = await import("@/lib/bo/vente-detail");
+  const champs = ["Statut", "archived", "lot_de", "lot_libelle", "vente_detail", "prix_hai", "adresse_ville",
+    "adresse_dpt", "adresse_numero_rue", "adresse_rue"];
+  const [deLots, seuls] = await Promise.all([
+    fetchAll("immeuble", [{ key: "lot_de", constraint_type: "is not empty", value: "" }], 2000, undefined, champs).catch(() => []),
+    fetchAll("immeuble", [{ key: "vente_detail", constraint_type: "equals", value: true }], 500, undefined, champs).catch(() => []),
+  ]);
+  const fiches = [...new Map([...deLots, ...seuls].map((i) => [String(i._id), i])).values()];
+  if (!fiches.length) return [];
+  const ids = fiches.map((i) => String(i._id));
+  const parentsIds = [...new Set(fiches.map((i) => S2(i.lot_de)).filter(Boolean))];
+  const [parents, photos, dossiers, offres, visites, lots] = await Promise.all([
+    parIds("immeuble", parentsIds, 100, ["archived", "adresse_ville", "adresse_dpt", "adresse_numero_rue", "adresse_rue"]),
+    parLots(ids, 100, (lot) => fetchAll("photo", [{ key: "IMMEUBLE", constraint_type: "in", value: lot }], 3000, undefined, ["IMMEUBLE", "Type"]).catch(() => [])),
+    parLots(ids, 100, (lot) => fetchAll("dossier", [{ key: "IMMEUBLE", constraint_type: "in", value: lot }], 1000, undefined, ["IMMEUBLE"]).catch(() => [])),
+    fetchAll("offre", undefined, 2000, undefined, ["IMMEUBLEs", "Statut", "prix", "prix_hai", "montant"]).catch(() => []),
+    parLots(ids, 100, (lot) => fetchAll("visite", [{ key: "IMMEUBLE", constraint_type: "in", value: lot }], 1000, undefined, ["IMMEUBLE", "date", "Statut"]).catch(() => [])),
+    parLots(ids, 100, (lot) => fetchAll("lot", [{ key: "IMMEUBLE", constraint_type: "in", value: lot }], 3000, undefined, ["IMMEUBLE", "Destination", "Type_bail", "loyer", "Type_dpe"]).catch(() => [])),
+  ]);
+  const compte = (rows: Record<string, unknown>[], filtre: (r: Record<string, unknown>) => boolean = () => true) => {
+    const m = new Map<string, number>();
+    for (const r of rows) if (filtre(r)) m.set(String(r.IMMEUBLE ?? ""), (m.get(String(r.IMMEUBLE ?? "")) ?? 0) + 1);
+    return m;
+  };
+  /* Une photo, pas un plan (les plans ont leur onglet, §7.16). */
+  const nbPhotos = compte(photos, (p) => String(p.Type ?? "") !== "Plan");
+  const nbDossiers = compte(dossiers);
+  const visitesPar = new Map<string, string[]>();
+  for (const v of visites) {
+    const date = S2(v.date);
+    if (String(v.Statut ?? "") === "Annulée" || !date) continue;
+    const k = String(v.IMMEUBLE ?? "");
+    visitesPar.set(k, [...(visitesPar.get(k) ?? []), date]);
+  }
+  const vendus = new Map<string, number>();
+  for (const o of offres) {
+    if (String(o.Statut ?? "") !== "Vendu") continue;
+    const prix = [o.prix_hai, o.prix, o.montant].find((x) => typeof x === "number" && (x as number) > 0) as number | undefined;
+    for (const id of (o.IMMEUBLEs as string[] | undefined) ?? []) if (prix) vendus.set(id, prix);
+  }
+  const lotsPar = new Map<string, Record<string, unknown>[]>();
+  for (const l of lots) lotsPar.set(String(l.IMMEUBLE ?? ""), [...(lotsPar.get(String(l.IMMEUBLE ?? "")) ?? []), l]);
+  const logement = (d: string) => ["logement", "habitation"].some((x) => d.toLowerCase().startsWith(x));
+
+  const parentMap = new Map(parents.filter((p) => p.archived !== true).map((p) => [String(p._id), {
+    titre: [p.adresse_numero_rue, p.adresse_rue].filter(Boolean).join(" ") || S2(p.adresse_ville) || "Immeuble",
+    sousTitre: S2(p.adresse_ville) ? `${S2(p.adresse_ville)}${S2(p.adresse_dpt) ? ` (${S2(p.adresse_dpt)})` : ""}` : undefined,
+  }]));
+  const visibles = fiches.filter((i) => {
+    const parent = S2(i.lot_de);
+    /* Un lot dont l'immeuble est archivé sort avec lui ; un bien seul archivé sort aussi. */
+    return parent ? parentMap.has(parent) : i.archived !== true;
+  });
+  const ville = (i: Record<string, unknown>) => S2(i.adresse_ville) ? `${S2(i.adresse_ville)}${S2(i.adresse_dpt) ? ` (${S2(i.adresse_dpt)})` : ""}` : "";
+  return regrouperOperations(visibles.map((i) => {
+    const id = String(i._id);
+    const ls = lotsPar.get(id) ?? [];
+    const logements = ls.filter((l) => logement(String(l.Destination ?? "")));
+    return {
+      id,
+      lotDe: S2(i.lot_de) || undefined,
+      libelle: S2(i.lot_libelle) || [S2(i.adresse_rue) ? [i.adresse_numero_rue, i.adresse_rue].filter(Boolean).join(" ") : "", ville(i)].filter(Boolean).join(", ") || "Bien",
+      statut: rangStatut(i.Statut),
+      archive: i.archived === true,
+      prix: typeof i.prix_hai === "number" && i.prix_hai > 0 ? i.prix_hai : undefined,
+      prixVendu: vendus.get(id),
+      photos: nbPhotos.get(id) ?? 0,
+      dossier: (nbDossiers.get(id) ?? 0) > 0,
+      dpeManquant: logements.length > 0 && logements.some((l) => !S2(l.Type_dpe)),
+      loue: ls.some((l) => situationLot(l.Type_bail) === "loue" || (typeof l.loyer === "number" && l.loyer > 0)),
+      visites: visitesPar.get(id) ?? [],
+    };
+  }), parentMap);
 }
 
 /* ---------- Diffusion Plein Bail ---------- */
@@ -3731,7 +3818,7 @@ export function critereBien(im: Record<string, unknown>): CriteresBien {
       ? toutes
       : typeof im.Destination_principale === "string" ? [im.Destination_principale as string] : [],
     cibles: Array.isArray(im.Cibles) ? (im.Cibles as string[]) : [],
-    lot: typeof im.lot_de === "string" && im.lot_de !== "",
+    lot: estDetail(im),
     activites: activitesDuLocataire(im.locataire_local),
     enCopro: im.en_copropriete === true,
   };
@@ -3800,7 +3887,7 @@ const CHAMPS_IMMEUBLE_CRITERES = [
   "Statut", "prix_hai_estim", "date_last_est", "ESTIMATIONs", "Cibles", "Destination_principale", "Destinations",
   "adresse_dpt", "adresse_ville", "adresse_zipcode", "adresse_numero_rue", "adresse_rue", "fin_renta_ba",
   "occupation_lots", "prix_hai", "surface_carrez", "fin_renta_bm", "fin_loyers_an_max", "fin_travaux", "lot_de",
-  "standby_Statut", "locataire_local", "en_copropriete",
+  "standby_Statut", "locataire_local", "en_copropriete", "vente_detail",
 ];
 
 /** Les biens qu'on peut proposer (retour #660) : commercialisés (5 ou 6), pas

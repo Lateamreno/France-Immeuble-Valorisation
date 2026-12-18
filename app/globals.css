@@ -10688,3 +10688,33 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 /* Son message cité sous la réponse. */
 .rep-merci-cite button { background: none; border: 0; padding: 0; font-size: 12.5px; color: var(--slate); cursor: pointer; }
 .rep-merci-cite pre { margin: 6px 0 0; max-height: 180px; overflow-y: auto; overflow-x: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; line-height: 1.45; font-family: inherit; color: var(--slate); background: var(--cream, #faf7f0); border-left: 3px solid var(--line, #e3e0d8); padding: 8px 10px; border-radius: 4px; }
+
+/* ====== Vente au détail (MAV, 18/12) : une opération, ses lots par étape ===== */
+.vdt-vide { text-align: left; max-width: 680px; padding: 18px 20px; }
+.vdt-vide p { margin: 8px 0 4px; }
+.vdt-vide ul { margin: 0; padding-left: 18px; line-height: 1.6; }
+.vdt-op { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px 14px; margin-bottom: 14px; }
+.vdt-op-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 10px; }
+.vdt-op-n { font-family: var(--font-title); font-size: 16px; font-weight: 700; color: var(--slate); text-decoration: none; }
+.vdt-op-n:hover { text-decoration: underline; }
+.vdt-op-v { font-size: 13px; color: var(--gray-txt); }
+.vdt-op-c { font-size: 12.5px; color: var(--gray-lt); }
+.vdt-op-ca { margin-left: auto; font-size: 12.5px; color: var(--gray-txt); position: relative; padding-bottom: 6px; min-width: 170px; }
+.vdt-op-ca b { color: var(--slate); font-family: var(--font-title); }
+.vdt-op-ca i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--green); border-radius: 2px; }
+.vdt-op-ca::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--line); border-radius: 2px; z-index: 0; }
+.vdt-op-ca i { z-index: 1; }
+.vdt-cols { display: grid; grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 8px; overflow-x: auto; }
+.vdt-col { min-width: 0; background: #faf9f6; border-radius: 5px; padding: 8px; }
+.vdt-col h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 700; color: var(--gray-txt); text-transform: uppercase; letter-spacing: .03em; display: flex; justify-content: space-between; }
+.vdt-col h4 span { color: var(--slate); }
+.vdt-lot { display: block; background: #fff; border: 1px solid var(--line); border-left: 3px solid var(--gold-bo, #b8954a); border-radius: 0 4px 4px 0; padding: 6px 8px; margin-bottom: 6px; font-size: 12.5px; color: var(--slate); text-decoration: none; }
+.vdt-lot:hover { border-color: var(--slate); }
+.vdt-lot b { display: block; font-weight: 600; line-height: 1.3; }
+.vdt-lot span { display: block; color: var(--gray-txt); margin-top: 2px; }
+.vdt-lot .vdt-manque { color: var(--orange, #c77700); }
+.vdt-loue { font-style: normal; font-size: 11px; background: #eef2fb; color: #3b5bab; border-radius: 8px; padding: 0 6px; margin-left: 6px; }
+.vdt-lot.vdt-offre { border-left-color: var(--orange, #c77700); }
+.vdt-lot.vdt-vendu { border-left-color: var(--green, #3aa72a); }
+.vdt-lot.vdt-preparer { border-left-color: var(--line); }
+@media (max-width: 900px) { .vdt-cols { grid-template-columns: repeat(5, minmax(140px, 1fr)); } .vdt-op-ca { margin-left: 0; } }

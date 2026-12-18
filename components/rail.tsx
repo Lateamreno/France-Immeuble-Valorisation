@@ -89,9 +89,9 @@ export function Rail({ mode = "bloc", direction = true, mav = false, nom, connec
         <button type="button" className={decoupe ? undefined : "on"} disabled={pending}
           onClick={() => basculer("bloc")}>Bloc</button>
         <button type="button" className={decoupe ? "on" : undefined} disabled={pending}
-          onClick={() => basculer("decoupe")}>Découpe</button>
+          onClick={() => basculer("decoupe")}>Détail</button>
       </div>
-      <div className="modelab">{decoupe ? "Opérations de découpe" : "Vente en bloc"}</div>
+      <div className="modelab">{decoupe ? "Vente au détail" : "Vente en bloc"}</div>
 
       {/* Les réponses des acquéreurs (MAV, 12/11) : en tête du menu, toujours visibles. */}
       <Suspense fallback={null}><Cloche /></Suspense>

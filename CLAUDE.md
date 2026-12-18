@@ -1333,6 +1333,37 @@ artifact « Vente au détail », six questions ouvertes, rien de codé) :
   plans ; la **taxe foncière passe dans la partie copropriété** (avec les
   charges).
 
+**Vente au détail, lot 1 (18/12/26, cadrage validé par MAV : « Valider et
+lancer », mes recommandations retenues).** Le mode du menu « Découpe »
+devient **« Détail »** (« Vente au détail ») : son tableau de bord (`/decoupe`,
+`components/vente-detail.tsx`, `getVenteDetail`) range les fiches de détail
+par **opération** — un immeuble découpé et ses lots, ou un bien vendu seul —
+en cinq étapes : à préparer (ce qui manque : prix, photos, dossier, DPE),
+en ligne, visites (30 jours), offre · compromis, vendu ; en tête, l'avancement
+et le réalisé sur le visé (`etapeDetail`, `regrouperOperations`,
+`lib/bo/vente-detail.ts`, pur, testé). L'avancement des opérations de
+découpe (phases) reste sous « Opérations ».
+- **Fiche de détail** (`estDetail`) : née d'une scission (`lot_de`), ou créée
+  comme telle (`vente_detail` : « Une maison » / « Un appartement » à la
+  création, ou la case « Vente au détail » de la puce sous le prix). Elle
+  **quitte le tableau de bord des immeubles** et ne part qu'aux recherches qui
+  acceptent les lots (`CriteresBien.lot` = `estDetail`).
+- **Le site France Immeuble (MAV, 18/12)** : « aucun lot à la découpe, loué
+  ou non, ne doit aller sur notre site, sauf les murs occupés, qui iront dans
+  la partie du site qui correspond aux murs occupés » (`horsSite`, dans
+  `statutSite`). Plein Bail : les lots loués seulement (lot 3).
+- **Dossier du logement (lot 2)** : la page Copropriété et les Conditions
+  fusionnent en **« Conditions financières et copropriété »**, qui récapitule
+  tout (MAV, 18/12).
+- Décisions retenues : menu « Vente au détail » ; base des particuliers
+  gardée **trois ans** après le dernier échange ; la maison se vend dans cet
+  espace ; **publication bloquée sans DPE** pour un logement ; ordre :
+  lot 1 tableau de bord et scission en ligne, lot 2 dossier du logement,
+  lot 3 portails lot par lot et base des particuliers, lot 4 propositions
+  multi-lots et offre au locataire.
+- La **scission** (étape 2 ci-dessus, en preview depuis le 22/11) passe en
+  ligne avec ce lot.
+
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
 Demande de MAV (20/11) : « remplir la constructibilité par IA quand on fait les

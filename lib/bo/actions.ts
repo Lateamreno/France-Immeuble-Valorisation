@@ -1483,6 +1483,8 @@ export type LotCoproPatch = Partial<{
   en_copropriete: boolean;
   /** Immeuble entier placé sous le régime de la copropriété (cadrage du 11/12). */
   immeuble_copro: boolean;
+  /** Vendu au détail : une maison, un appartement (MAV, 18/12, lib/bo/vente-detail.ts). */
+  vente_detail: boolean;
   bail_local: BailLocal;
   locataire_local: LocataireLocal;
   copro: Copro;
@@ -1502,6 +1504,7 @@ export async function updateLotCopro(immeubleId: string, patch: LotCoproPatch) {
   const clean: Record<string, unknown> = {};
   if (patch.en_copropriete !== undefined) clean.en_copropriete = patch.en_copropriete === true;
   if (patch.immeuble_copro !== undefined) clean.immeuble_copro = patch.immeuble_copro === true;
+  if (patch.vente_detail !== undefined) clean.vente_detail = patch.vente_detail === true;
   for (const k of ["bail_local", "locataire_local", "copro", "emp_commerce"] as const) {
     const v = patch[k];
     if (v && typeof v === "object" && !Array.isArray(v)) clean[k] = v;
@@ -2130,6 +2133,8 @@ export async function createImmeuble(input: {
   source?: string;
   /** Un bien en copropriété (CLAUDE.md §7.11) ; absent = un immeuble entier. */
   enCopropriete?: boolean;
+  /** Une maison ou un appartement vendu au détail (MAV, 18/12). */
+  venteDetail?: boolean;
   /** Adresse géocodée choisie dans les suggestions (retour #59). */
   geo?: { lat: number; lon: number; label: string };
 }) {
@@ -2152,6 +2157,7 @@ export async function createImmeuble(input: {
       // lisent les listes et les stats.
       source: input.source,
       en_copropriete: input.enCopropriete === true ? true : undefined,
+      vente_detail: input.venteDetail === true ? true : undefined,
       "Created Date": now,
       "Modified Date": now,
     }),
