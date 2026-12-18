@@ -642,6 +642,17 @@ Pas intéressé), réponse depuis le compte du site — devient une ligne de
   refus fait (« Fermer sans répondre »), sans la question d'avant. Sur un
   « intéressé » par SMS ou RCS, la fenêtre propose le message « intéressé »
   ci-dessous plutôt qu'un merci (sauf s'il est déjà parti d'office).
+  **La vraie réponse à son e-mail (MAV, 18/12 : « je ne veux pas que ça fasse
+  comme si c'était une réponse, je veux que ce soit la réponse à son e-mail »
+  — dans son fil chez lui, et dans le mien).** Elle part de la boîte de la
+  personne connectée avec `In-Reply-To` et `References` (son Message-ID et
+  les siens), copie dans « Envoyés », son e-mail marqué lu et répondu ; l'objet
+  est désormais **celui de son e-mail, tel quel** s'il commence déjà par une
+  marque de réponse (« Re: », « RE : », « Réf. : »…), sinon « RE: » devant
+  (`objetRemerciement`) — revirement du #691, qui réécrivait l'objet en
+  « RE : … » et pouvait sortir la réponse de la conversation chez Gmail ou
+  Outlook. En-tête `Thread-Topic` (`sujetConversation`, passé par
+  `envoyerPourAgent` › `entetes`) pour la conversation d'Outlook.
 - **E-mail d'office à qui répond « intéressé » (MAV, 18/12)** : « aux gens qui
   tapent 1 ou écrivent intéressé par RCS, depuis la boîte de l'agent, pas
   SendGrid […] on leur renvoie le lien et le dossier et on leur demande s'ils

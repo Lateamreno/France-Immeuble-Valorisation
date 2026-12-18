@@ -852,6 +852,8 @@ export async function envoyerDepuis(b: Boite, m: {
   /** Retour #479 : pas de copie dans « Envoyés » (commercialisation, relances,
    *  salves) — seule la correspondance y a sa place. */
   sansCopie?: boolean;
+  /** En-têtes en plus (« Thread-Topic » d'une réponse, qu'Outlook lit pour la conversation). */
+  entetes?: Record<string, string>;
 }) {
   const redirection = process.env.MAIL_REDIRECT?.trim();
   const t = nodemailer.createTransport({
@@ -875,6 +877,7 @@ export async function envoyerDepuis(b: Boite, m: {
     references: m.references?.length ? m.references.join(" ") : undefined,
     messageId: m.messageId,
     attachments: m.pieces?.length ? m.pieces : undefined,
+    headers: m.entetes,
   };
   const info = await t.sendMail(options);
 
