@@ -14,6 +14,7 @@
 // Module serveur seulement.
 import "server-only";
 import { dateParis } from "./creneau-legal";
+import { mandatsParImmeuble, proposable } from "./a-proposer";
 import {
   FENETRE_AUTO, aRepondu, etapeDue, heureDePassage, messageClasser, objetClasser, partager,
 } from "./relances-auto";
@@ -118,13 +119,22 @@ export async function reponsesDes(
 }
 
 /** Les biens en vente (statuts 5 et 6, pas archivés) : ceux dont les dossiers se relancent. */
-export async function biensEnVente(): Promise<string[]> {
-  const rows = await lignes<{ id: string; data: Record<string, unknown> }>(
-    `bo_immeuble?select=id,data->Statut,data->archived&or=(data->>Statut.like.5*,data->>Statut.like.6*)&limit=2000`,
-  );
+export async function biensEnVente(maintenant = new Date()): Promise<string[]> {
+  const [rows, mandats] = await Promise.all([
+    lignes<{ id: string; data: Record<string, unknown> }>(
+      `bo_immeuble?select=id,data&or=(data->>Statut.like.5*,data->>Statut.like.6*)&limit=2000`,
+    ),
+    lignes<{ data: Record<string, unknown> }>(`bo_mandat?select=data&data->>Statut=eq.En%20cours&limit=5000`),
+  ]);
+  /* MAV, 18/12 : « Brueil le mandat est fini, je ne peux pas le commercialiser,
+     et Drancy est en pause : pas de relances pour les dossiers en attente ou
+     au mandat expiré. » La règle des biens à proposer (#660) : statut 5 ou 6,
+     pas en attente, un mandat de vente ou une délégation en cours et non échu. */
+  const parIm = mandatsParImmeuble(mandats.map((m) => m.data));
   return rows.filter((r) => {
-    const d = r as unknown as { archived?: unknown };
-    return d.archived !== true && d.archived !== "true";
+    const d = r.data ?? {};
+    if (d.archived === true || d.archived === "true") return false;
+    return proposable(d, parIm.get(r.id) ?? [], maintenant);
   }).map((r) => r.id);
 }
 

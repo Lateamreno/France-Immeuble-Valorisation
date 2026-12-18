@@ -719,7 +719,18 @@ après J+7, grouper toutes les relances d'un client sur un e-mail ».
   biens en vente » de Réglages › Envois (`depuis = "tous"`). Essai à blanc du
   17/12 sur les vraies fiches : ~300 relances le jour même, ~670 e-mails le
   premier lundi (jusqu'à 8 dossiers par e-mail) ; ~1 670 dossiers gardés faute
-  de lien transfer.it valable. **Allumé le 17/12 à 18 h 37 à la demande de MAV**
+  de lien transfer.it valable.
+  **Pas de relance sur un bien en attente ou sans mandat vivant** (MAV, 18/12 :
+  « Brueil le mandat est fini […] et Drancy est en pause ») : `biensEnVente`
+  (`relances-auto-serveur.ts`) suit la règle des biens à proposer
+  (`proposable`, `lib/bo/a-proposer.ts`) — statut 5 ou 6, pas en attente,
+  mandat de vente ou délégation « En cours » non échu. L'alerte des liens
+  transfer.it lit la même liste.
+  **Le récapitulatif de chaque salve automatique** (MAV, 18/12) va à l'agent
+  qui signe **et en copie à MAV**, et donne chaque message distinct avec ses
+  destinataires (`messagesDeLaSalve`, `relances-file.ts` ; `messages`,
+  `copieA` de `recapSalveRelances`). Premier passage, 18/12 : 233 e-mails
+  (299 dossiers), 26 gardés. **Allumé le 17/12 à 18 h 37 à la demande de MAV**
   (« allume les relances automatiques »), sans date de départ ; premier passage
   le vendredi 18/12 à 9 h 30. Victoire reste éteinte.
 - **Le lundi, un e-mail par personne** réunit tous ses dossiers dus, **numérotés**,
