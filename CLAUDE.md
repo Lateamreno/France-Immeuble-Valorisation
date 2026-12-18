@@ -631,9 +631,12 @@ Pas intéressé), réponse depuis le compte du site — devient une ligne de
   `lib/bo/remerciement-serveur.ts`). Cochés au départ ; une case décochée ôte
   sa ligne **même dans un texte retouché** (`avecDossiers`,
   `lib/bo/remerciement.ts`, pur, testé), le paragraphe disparaît avec le
-  dernier. La liste se reconnaît **à ses puces**, pas à sa phrase d'annonce
-  (MAV, 18/12 : une phrase réécrite à la main faisait ajouter une seconde
-  liste à chaque case touchée) ; la phrase de l'agent est gardée.
+  dernier. **La liste du BO** (MAV, 18/12 : une phrase réécrite à la main
+  faisait ajouter une seconde liste à chaque case touchée) : celle qu'annonce
+  la phrase du BO, sinon la dernière liste faite des seuls dossiers du contact
+  (sa phrase réécrite est gardée). **Une liste écrite par l'agent** (#696,
+  « deux dossiers très similaires : … ») ne bouge jamais. La fenêtre fait
+  820 px et rien n'en déborde (#696).
 - **Répondre comme à son e-mail, depuis « Traité » et « Refuser » aussi (MAV,
   18/12)**. Le bouton devient « Répondre ». La réponse part avec **son message
   cité dessous** (« Le 18/12/2026 à 10:12, Jean Dupont <…> a écrit : » puis

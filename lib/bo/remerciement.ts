@@ -69,31 +69,47 @@ export function messageRemerciement(
  * paragraphe des autres dossiers est retiré puis remis à sa place (avant
  * « Cordialement », sinon à la fin), le reste du texte ne bouge pas.
  */
-export function avecDossiers(texte: string, choisis: AutreDossier[]): string {
+export function avecDossiers(texte: string, choisis: AutreDossier[], tous: AutreDossier[] = choisis): string {
   const lignes = texte.split("\n");
-  /* La liste se reconnaît à ses puces, pas à la phrase qui l'introduit : MAV
-     réécrit souvent cette phrase (18/12, « Suite à notre conversation, je me
-     permets de vous envoyer… »), et le BO, qui ne la retrouvait plus, ajoutait
-     une seconde liste à chaque case touchée. Toutes les puces partent ; la
-     liste revient à la place de la première, sous la phrase de l'agent si
-     elle est à lui. */
-  let place = -1;
-  let introAgent: string | undefined;
+  /* Quelle liste est celle du BO ? (MAV, 18/12)
+     1. Celle qu'annonce la phrase du BO (« Je profite de ce message… ») ; s'il
+        y en a deux, elles ne font qu'une.
+     2. Sinon — la phrase a été réécrite (« Suite à notre conversation, je me
+        permets de vous envoyer… ») —, la dernière liste faite des seuls
+        dossiers de ce contact ; la phrase de l'agent est gardée.
+     Toute autre liste est à l'agent (« deux dossiers parisiens très
+     similaires : … ») et ne bouge pas. Avant, une phrase réécrite faisait
+     ajouter une seconde liste à chaque case touchée. */
+  type Bloc = { intro: number; debut: number; fin: number };
+  const blocs: Bloc[] = [];
   for (let i = 0; i < lignes.length; ) {
     if (!EST_PUCE.test(lignes[i])) { i++; continue; }
-    let debut = i, fin = i;
+    let fin = i;
     while (fin < lignes.length && EST_PUCE.test(lignes[fin])) fin++;
-    /* La phrase juste au-dessus, si elle annonce la liste (« … : »). */
-    const avant = debut > 0 ? lignes[debut - 1] : "";
-    if (EST_INTRO.test(avant) || /:\s*$/.test(avant)) {
-      if (place < 0 && !EST_INTRO.test(avant)) introAgent = avant;
-      debut--;
+    const intro = i > 0 && (EST_INTRO.test(lignes[i - 1]) || /:\s*$/.test(lignes[i - 1])) ? i - 1 : -1;
+    blocs.push({ intro, debut: i, fin });
+    i = fin;
+  }
+  const resumes = tous.map((d) => d.resume.trim()).filter(Boolean);
+  const duBO = (b: Bloc) => lignes.slice(b.debut, b.fin).every((l) => resumes.some((r) => l.includes(r)));
+  let miens = blocs.filter((b) => b.intro >= 0 && EST_INTRO.test(lignes[b.intro]));
+  if (!miens.length) {
+    const dernier = [...blocs].reverse().find(duBO);
+    miens = dernier ? [dernier] : [];
+  }
+  let place = -1;
+  let introAgent: string | undefined;
+  /* Du bas vers le haut, pour que les indices restent justes. */
+  for (const b of [...miens].reverse()) {
+    let debut = b.debut, fin = b.fin;
+    if (b.intro >= 0) {
+      if (!EST_INTRO.test(lignes[b.intro])) introAgent = lignes[b.intro];
+      debut = b.intro;
     }
     /* La ligne vide qui suivait le paragraphe part avec lui. */
     if (fin < lignes.length && !lignes[fin].trim()) fin++;
     lignes.splice(debut, fin - debut);
-    if (place < 0) place = debut;
-    i = debut;
+    place = debut;
   }
   if (place < 0) {
     /* Une phrase d'annonce restée seule (toutes les cases décochées puis une recochée). */

@@ -39,24 +39,40 @@ test("la phrase d'annonce réécrite par l'agent : jamais deux listes (MAV, 18/1
   const a = { immeubleId: "a", resume: "Sarcelles (95)" };
   const b = { immeubleId: "b", resume: "Cannes-Écluse (77)" };
   const c = { immeubleId: "c", resume: "Montereau-Fault-Yonne (77)" };
+  const tous = [a, b, c];
   const agent = { nom: "Marc-Antoine Voci", tel: "0630768381" };
   const sienne = "Suite à notre conversation, je me permets de vous envoyer quelques dossiers. Un petit retour serait parfait  :";
-  const m = messageRemerciement("Bonjour Monsieur DUPONT", agent, [a, b, c])
+  const m = messageRemerciement("Bonjour Monsieur DUPONT", agent, tous)
     .replace(/Je profite de ce message[^\n]*/, sienne);
   // Décocher Cannes-Écluse : une seule liste, sous SA phrase.
-  const un = avecDossiers(m, [a, c]);
+  const un = avecDossiers(m, [a, c], tous);
   assert.equal((un.match(/• Sarcelles/g) ?? []).length, 1);
   assert.doesNotMatch(un, /Cannes|Je profite de ce message/);
-  assert.match(un, new RegExp(`${sienne.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\n  • Sarcelles \\(95\\)\\.\\n  • Montereau`));
+  assert.ok(un.includes(`${sienne}\n  • Sarcelles (95).\n  • Montereau`));
   // Recocher : toujours une seule liste.
-  const re = avecDossiers(un, [a, b, c]);
+  const re = avecDossiers(un, tous, tous);
   assert.equal((re.match(/• Sarcelles/g) ?? []).length, 1);
   assert.match(re, /• Cannes-Écluse/);
-  // Un texte qui a déjà deux listes (celui de MAV) se répare au premier clic.
-  const double = `${un.replace(/\n\nCordialement/, "\n\nJe profite de ce message pour vous demander votre avis sur les autres dossiers que je vous ai adressés :\n  • Sarcelles (95).\n  • Cannes-Écluse (77).\n\nCordialement")}`;
-  const repare = avecDossiers(double, [a, c]);
-  assert.equal((repare.match(/• Sarcelles/g) ?? []).length, 1);
-  assert.doesNotMatch(repare, /Cannes|Je profite/);
   // Tout décocher : ni liste ni phrase d'annonce.
-  assert.doesNotMatch(avecDossiers(m, []), /•|Un petit retour/);
+  assert.doesNotMatch(avecDossiers(m, [], tous), /•|Un petit retour/);
+});
+
+test("une liste écrite par l'agent ne bouge pas (#696, M. SEBAG)", () => {
+  const a = { immeubleId: "a", resume: "Grigny (91), 725 m²" };
+  const b = { immeubleId: "b", resume: "Paris (75), 742 m²" };
+  const c = { immeubleId: "c", resume: "Paris (75), 129 m²" };
+  const tous = [a, b, c];
+  const agent = { nom: "Marc-Antoine Voci", tel: "0630768381" };
+  const sienne = "On commercialise deux dossiers parisiens très similaires que vous connaissez peut-être :\n  • Paris (75), 742 m².\n  • Paris (75), 129 m².\n\nPour info, le propriétaire est prêt à négocier.";
+  const m = messageRemerciement("Bonjour Monsieur SEBAG", agent, [a, b])
+    .replace("c'est bien noté.", `c'est bien noté. ${sienne}`);
+  // Il décoche Paris 742 : la liste du BO perd sa ligne, la sienne garde les deux.
+  const x = avecDossiers(m, [a], tous);
+  assert.ok(x.includes(sienne), "sa liste et son paragraphe intacts");
+  assert.match(x, /sur l'autre dossier que je vous ai adressé :\n  • Grigny/);
+  assert.equal((x.match(/• Paris \(75\), 742/g) ?? []).length, 1, "seule sa ligne reste");
+  // Il coche Paris 129 : il entre dans la liste du BO, la sienne ne bouge pas.
+  const y = avecDossiers(x, [a, c], tous);
+  assert.ok(y.includes(sienne));
+  assert.match(y, /les autres dossiers que je vous ai adressés :\n  • Grigny \(91\), 725 m²\.\n  • Paris \(75\), 129 m²\./);
 });

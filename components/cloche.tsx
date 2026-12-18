@@ -196,7 +196,7 @@ function FenetreRemerciement({ r, mode, onFermer, onFait }: {
     const n = new Set(coches);
     if (n.has(id)) n.delete(id); else n.add(id);
     setCoches(n);
-    setM({ ...m, corps: avecDossiers(m.corps, m.autres.filter((a) => n.has(a.immeubleId))) });
+    setM({ ...m, corps: avecDossiers(m.corps, m.autres.filter((a) => n.has(a.immeubleId)), m.autres) });
   };
   const [erreur, setErreur] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -211,7 +211,7 @@ function FenetreRemerciement({ r, mode, onFermer, onFait }: {
     return () => { vivant = false; };
   }, [r.id]);
   return (
-    <Modale titre={`${mode === "refus" ? "Refusé — répondre à" : "Répondre à"} ${r.contact?.nom ?? "l'acquéreur"}`} onFermer={onFermer} largeur={600} fermeDehors={false}
+    <Modale titre={`${mode === "refus" ? "Refusé — répondre à" : "Répondre à"} ${r.contact?.nom ?? "l'acquéreur"}`} onFermer={onFermer} largeur={820} fermeDehors={false}
       pied={(
         <>
           <button type="button" className="fbtn" onClick={onFermer}>{mode === "refus" ? "Fermer sans répondre" : "Annuler"}</button>
@@ -246,7 +246,7 @@ function FenetreRemerciement({ r, mode, onFermer, onFait }: {
               ))}
             </fieldset>
           )}
-          <textarea className="mi" rows={m.autres.length ? 13 : 9} value={m.corps} onChange={(e) => setM({ ...m, corps: e.target.value })} aria-label="Message" />
+          <textarea className="mi" rows={m.autres.length ? 16 : 11} value={m.corps} onChange={(e) => setM({ ...m, corps: e.target.value })} aria-label="Message" />
           {/* MAV, 18/12 : « comme si je répondais à son e-mail » — son message part cité dessous. */}
           {m.cite && (
             <div className="rep-merci-cite">

@@ -10622,11 +10622,16 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 .dif-noms-l .mi { flex: 1; }
 
 /* Remercier un acquéreur depuis la cloche (#691). */
-.rep-merci { display: grid; gap: 8px; }
+/* #696 (MAV, 18/12) : « l'affichage bug, la fenêtre peut prendre plus de place
+   en largeur ». Une colonne de grille garde la largeur de son contenu le plus
+   long : l'objet, le message et la citation débordaient de la fenêtre. */
+.rep-merci { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.rep-merci > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.rep-merci .mi { width: 100%; box-sizing: border-box; }
 .rep-merci-a { font-size: 13px; color: var(--slate); }
 .rep-merci-a i { color: var(--slate-2); font-style: normal; }
 /* Les autres dossiers sans réponse (MAV, 18/12) : une case par bien. */
-.rep-merci-autres { border: 1px solid var(--line, #e3e0d8); border-radius: 8px; padding: 8px 10px 6px; margin: 0; display: grid; gap: 4px; max-height: 180px; overflow-y: auto; }
+.rep-merci-autres { border: 1px solid var(--line, #e3e0d8); border-radius: 8px; padding: 8px 10px 6px; margin: 0; min-inline-size: 0; display: grid; gap: 4px; max-height: 180px; overflow-y: auto; }
 .rep-merci-autres legend { font-size: 12.5px; color: var(--slate); padding: 0 4px; }
 .rep-merci-autres label { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.35; cursor: pointer; }
 .rep-merci-autres input { margin-top: 2px; flex: none; }
@@ -10645,4 +10650,4 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 .rep-auto-n { display: block; margin-top: 4px; font-size: 12px; color: var(--slate-2); }
 /* Son message cité sous la réponse. */
 .rep-merci-cite button { background: none; border: 0; padding: 0; font-size: 12.5px; color: var(--slate); cursor: pointer; }
-.rep-merci-cite pre { margin: 6px 0 0; max-height: 180px; overflow: auto; white-space: pre-wrap; font: 12.5px/1.45 inherit; font-family: inherit; color: var(--slate); background: var(--cream, #faf7f0); border-left: 3px solid var(--line, #e3e0d8); padding: 8px 10px; border-radius: 4px; }
+.rep-merci-cite pre { margin: 6px 0 0; max-height: 180px; overflow-y: auto; overflow-x: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; line-height: 1.45; font-family: inherit; color: var(--slate); background: var(--cream, #faf7f0); border-left: 3px solid var(--line, #e3e0d8); padding: 8px 10px; border-radius: 4px; }
