@@ -58,9 +58,12 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
   const [pending, start] = useTransition();
   const [ouvert, setOuvert] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
-  const [merci, setMerci] = useState(false);
-  /* La fenêtre de remerciement ouverte juste après un refus : la liste ne se recharge qu'à sa fermeture. */
-  const [apresRefus, setApresRefus] = useState(false);
+  /* La fenêtre de réponse (MAV, 18/12) : ouverte par « Répondre », par
+     « Traité » (avec « Traiter sans répondre ») ou juste après un refus. La
+     ligne reste affichée tant qu'elle est ouverte ; la liste se recharge à sa
+     fermeture. */
+  const [merci, setMerci] = useState<null | "repondre" | "traiter" | "refus">(null);
+  const [voirAuto, setVoirAuto] = useState(false);
   const peutRemercier = !!(r.contact?.email || r.canal === "email");
   const c = CANAUX[r.canal];
   const avecTexte = r.texte && (r.canal === "email" || r.canal === "sms" || r.canal === "site");
@@ -98,13 +101,24 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
             « {r.texte} »
           </button>
         )}
+        {/* MAV, 18/12 : l'e-mail parti d'office après un « intéressé », lisible comme une réponse. */}
+        {r.autoMail?.envoyeLe && (
+          <button type="button" className={`rep-auto${voirAuto ? " ouvert" : ""}`} onClick={() => setVoirAuto((v) => !v)}
+            title={voirAuto ? "Replier" : "Lire l'e-mail envoyé"}>
+            <b>E-mail envoyé {ilYa(r.autoMail.envoyeLe)}</b> à {r.autoMail.a} — {r.autoMail.objet}
+            {voirAuto && <span className="rep-auto-t">{r.autoMail.texte}</span>}
+          </button>
+        )}
+        {r.autoMail?.saute && <span className="rep-auto-n">Pas d&apos;e-mail envoyé d&apos;office : {r.autoMail.saute}.</span>}
         {!r.traiteLe && (
           <div className="rep-gestes">
-            <button type="button" className="rep-b ok" disabled={pending} onClick={() => geste(() => traiterReponses([r.id], r.immeubleId))}>Traité</button>
-            {/* #691 (MAV, 17/12) : remercier sans quitter la liste, dans une petite fenêtre. */}
+            {/* MAV, 18/12 : « si je clique sur traiter j'aimerais pouvoir répondre à l'e-mail ». */}
+            <button type="button" className="rep-b ok" disabled={pending}
+              onClick={() => (peutRemercier ? setMerci("traiter") : geste(() => traiterReponses([r.id], r.immeubleId)))}>Traité</button>
+            {/* #691 (MAV, 17/12) : répondre sans quitter la liste, dans une petite fenêtre. */}
             {peutRemercier && (
-              <button type="button" className="rep-b" disabled={pending} onClick={() => setMerci(true)}
-                title="Un e-mail prérempli « merci pour votre retour », à relire avant l'envoi">Remercier</button>
+              <button type="button" className="rep-b" disabled={pending} onClick={() => setMerci("repondre")}
+                title="Un e-mail prérempli, dans le fil de son message, à relire avant l'envoi">Répondre</button>
             )}
             <button type="button" className="rep-b" disabled={pending} onClick={async () => {
               const t = await saisir(`Ce que ${r.contact?.nom ?? "l'acquéreur"} a répondu (la note va sur la proposition) :`, {
@@ -126,11 +140,10 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
                 const res = await refuserEtTraiter({ propositionId: r.propositionId, immeubleId: r.immeubleId!, motif })
                   .catch((e) => ({ ok: false as const, message: e instanceof Error ? e.message : String(e) }));
                 if (!res.ok) { setErreur(("message" in res && res.message) || "Échec."); return; }
-                /* MAV, 18/12 : après un refus, proposer de remercier du retour. La
-                   ligne reste affichée tant que la fenêtre est ouverte. */
-                if (peutRemercier && await confirmer(`Écrire à ${r.contact?.nom ?? "l'acquéreur"} pour le remercier de son retour ?`, {
-                  titre: "Proposition refusée", oui: "Écrire l'e-mail", non: "Non merci",
-                })) { setApresRefus(true); setMerci(true); return; }
+                /* MAV, 18/12 : le refus fait, la fenêtre de réponse s'ouvre d'office
+                   pour remercier du retour (« sinon la fenêtre se ferme et je ne
+                   peux plus lui répondre »). */
+                if (peutRemercier) { setMerci("refus"); return; }
                 prevenir();
               }}>Refuser</button>
             )}
@@ -139,16 +152,19 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
         {erreur && <span className="rep-err" role="alert">{erreur}</span>}
       </div>
       {question}
-      {merci && <FenetreRemerciement r={r}
-        onFermer={() => { setMerci(false); if (apresRefus) { setApresRefus(false); prevenir(); } }}
-        onEnvoye={() => { setMerci(false); setApresRefus(false); prevenir(); }} />}
+      {merci && <FenetreRemerciement r={r} mode={merci}
+        onFermer={() => { const m = merci; setMerci(null); if (m === "refus") prevenir(); }}
+        onFait={() => { setMerci(null); prevenir(); }} />}
     </div>
   );
 }
 
 /** La petite fenêtre du remerciement (#691) : préremplie, retouchable, envoyée de la boîte de l'agent. */
-function FenetreRemerciement({ r, onFermer, onEnvoye }: { r: Reponse; onFermer: () => void; onEnvoye: () => void }) {
-  const [m, setM] = useState<{ to: string; objet: string; corps: string; dansLeFil: boolean; autres: AutreDossier[] } | null>(null);
+function FenetreRemerciement({ r, mode, onFermer, onFait }: {
+  r: Reponse; mode: "repondre" | "traiter" | "refus"; onFermer: () => void; onFait: () => void;
+}) {
+  const [m, setM] = useState<{ to: string; objet: string; corps: string; dansLeFil: boolean; autres: AutreDossier[]; cite: string } | null>(null);
+  const [voirCite, setVoirCite] = useState(true);
   /* Les autres dossiers sans réponse (MAV, 18/12) : décocher ôte sa ligne du texte, même retouché. */
   const [coches, setCoches] = useState<Set<string>>(new Set());
   const basculer = (id: string) => {
@@ -171,16 +187,20 @@ function FenetreRemerciement({ r, onFermer, onEnvoye }: { r: Reponse; onFermer: 
     return () => { vivant = false; };
   }, [r.id]);
   return (
-    <Modale titre={`Remercier ${r.contact?.nom ?? "l'acquéreur"}`} onFermer={onFermer} largeur={560} fermeDehors={false}
+    <Modale titre={`${mode === "refus" ? "Refusé — répondre à" : "Répondre à"} ${r.contact?.nom ?? "l'acquéreur"}`} onFermer={onFermer} largeur={600} fermeDehors={false}
       pied={(
         <>
-          <button type="button" className="fbtn" onClick={onFermer}>Annuler</button>
+          <button type="button" className="fbtn" onClick={onFermer}>{mode === "refus" ? "Fermer sans répondre" : "Annuler"}</button>
+          {mode === "traiter" && (
+            <button type="button" className="fbtn" disabled={pending}
+              onClick={() => start(async () => { await traiterReponses([r.id], r.immeubleId); onFait(); })}>Traiter sans répondre</button>
+          )}
           <button type="button" className="kgo" disabled={pending || !m || !m.corps.trim()}
             onClick={() => start(async () => {
               setErreur(null);
               const res = await envoyerRemerciement(r.id, { objet: m!.objet, corps: m!.corps });
               if (!res.ok) { setErreur(res.message); return; }
-              onEnvoye();
+              onFait();
             })}>
             <span className="ch">›</span> {pending ? "Envoi…" : "Envoyer et traiter"}
           </button>
@@ -203,6 +223,13 @@ function FenetreRemerciement({ r, onFermer, onEnvoye }: { r: Reponse; onFermer: 
             </fieldset>
           )}
           <textarea className="mi" rows={m.autres.length ? 13 : 9} value={m.corps} onChange={(e) => setM({ ...m, corps: e.target.value })} aria-label="Message" />
+          {/* MAV, 18/12 : « comme si je répondais à son e-mail » — son message part cité dessous. */}
+          {m.cite && (
+            <div className="rep-merci-cite">
+              <button type="button" onClick={() => setVoirCite((v) => !v)}>{voirCite ? "▾" : "▸"} Son message, cité sous votre réponse</button>
+              {voirCite && <pre>{m.cite}</pre>}
+            </div>
+          )}
           <p className="rep-merci-n">Part de votre boîte e-mail, noté au suivi du contact ; la réponse passe en « Traité » et son e-mail reçu en « lu ».</p>
         </div>
       )}

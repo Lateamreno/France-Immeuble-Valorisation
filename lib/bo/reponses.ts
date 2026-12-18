@@ -38,11 +38,14 @@ export type Reponse = {
   bien?: { libelle: string; prix?: string };
   /** Le statut de la proposition (« Envoyée », « Refusée (sans offre) »…). */
   statut?: string;
+  /** L'e-mail parti d'office après un « intéressé » (MAV, 18/12), ou pourquoi rien n'est parti. */
+  autoMail?: { a?: string; objet?: string; texte?: string; envoyeLe?: string; saute?: string };
 };
 
 type Ligne = {
   id: string; proposition_id: string; immeuble_id: string | null; contact_id: string | null; agent_id: string | null;
   canal: Canal; texte: string | null; recu_le: string; traite_le: string | null;
+  auto_mail?: { a?: string; objet?: string; texte?: string; envoye_le?: string; saute?: string; hors_sujet?: boolean } | null;
 };
 
 async function sb<T>(chemin: string, init?: RequestInit): Promise<T[]> {
@@ -94,6 +97,9 @@ async function habiller(lignes: Ligne[]): Promise<Reponse[]> {
       } : undefined,
       bien: b ? { libelle: [lieu(ville, cp), S(b.adresse_rue)].filter(Boolean).join(" · ") || "Bien", prix: euros(b.prix_hai) } : undefined,
       statut: pMap.get(l.proposition_id),
+      autoMail: l.auto_mail && !l.auto_mail.hors_sujet
+        ? { a: l.auto_mail.a, objet: l.auto_mail.objet, texte: l.auto_mail.texte, envoyeLe: l.auto_mail.envoye_le, saute: l.auto_mail.saute }
+        : undefined,
     };
   });
 }
@@ -112,7 +118,7 @@ function lieu(ville?: string, cp?: string): string | undefined {
  *  Le téléchargement reste noté sur la proposition, il ne notifie plus. */
 const SANS = "&canal=neq.rcs_dossier";
 
-const CHAMPS = "id,proposition_id,immeuble_id,contact_id,agent_id,canal,texte,recu_le,traite_le";
+const CHAMPS = "id,proposition_id,immeuble_id,contact_id,agent_id,canal,texte,recu_le,traite_le,auto_mail";
 
 /**
  * Les réponses d'un agent : à traiter d'abord (les plus récentes en tête),
@@ -156,6 +162,8 @@ export async function reponsesDuBien(immeubleId: string): Promise<Reponse[]> {
 export type MailRecu = {
   message_id: string | null; objet: string | null; references_: string[] | string | null; de: string | null;
   boite?: string | null; uid?: number | null;
+  /** Pour le citer sous la réponse (MAV, 18/12). */
+  de_nom?: string | null; recu_le?: string | null; corps?: string | null;
 };
 
 /** Une réponse et, si c'est un e-mail, le message reçu (pour répondre dans son fil, #691). */
@@ -170,7 +178,7 @@ export async function reponseEtMessage(id: string): Promise<{
   if (!ligne) return null;
   if (ligne.source_table !== "fi_mail_entrant" || !ligne.source_id) return { ligne };
   const [mail] = await sb<MailRecu>(
-    `fi_mail_entrant?select=message_id,objet,references_,de,boite,uid&id=eq.${encodeURIComponent(ligne.source_id.split(":")[0])}&limit=1`,
+    `fi_mail_entrant?select=message_id,objet,references_,de,boite,uid,de_nom,recu_le,corps&id=eq.${encodeURIComponent(ligne.source_id.split(":")[0])}&limit=1`,
   );
   return { ligne, mail };
 }

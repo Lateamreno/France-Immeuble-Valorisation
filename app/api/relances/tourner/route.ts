@@ -19,6 +19,7 @@ import { envoyerRecapitulatifs } from "@/lib/bo/reponses";
 import { passageDuJour } from "@/lib/bo/relances-auto-serveur";
 import { passageVictoire } from "@/lib/bo/victoire-serveur";
 import { passageLiens } from "@/lib/bo/liens-rappel-serveur";
+import { passageInteresses } from "@/lib/bo/interesse-serveur";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,6 +51,8 @@ export async function GET(req: NextRequest) {
     const reponses = await envoyerRecapitulatifs().catch((e) => ({ erreur: String(e) }));
     // Les liens transfer.it qui arrivent à expiration (MAV, 18/12) : un e-mail à l'agent, jours ouvrés, 8 h – 12 h.
     const liens = await passageLiens().catch((e) => ({ rien: `erreur : ${String(e)}` }));
+    // L'e-mail aux acquéreurs qui ont répondu « intéressé » par SMS ou RCS (MAV, 18/12), de la boîte de l'agent.
+    const interesses = await passageInteresses().catch((e) => ({ rien: `erreur : ${String(e)}` }));
     return Response.json({
       relances: etat ? { salve: etat.id, statut: etat.statut, mails: etat.mails, sms: etat.sms } : null,
       campagne,
@@ -59,6 +62,7 @@ export async function GET(req: NextRequest) {
       auto,
       victoire,
       liens,
+      interesses,
     });
   } catch (e) {
     return Response.json({ erreur: e instanceof Error ? e.message : String(e) }, { status: 500 });
