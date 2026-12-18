@@ -185,3 +185,13 @@ test("Un local commercial n'est pas un immeuble (#690)", () => {
   // Un immeuble entier reste un immeuble.
   assert.match(objetCommercialisation({ ...b, enCopro: false }), /^Immeuble à vendre/);
 });
+
+test("#693 : rendement tout court quand l'actuel égale le potentiel", async () => {
+  const { motRendement } = await import("./mail-commercialisation.ts");
+  assert.equal(motRendement({ renta: 6.5, rentaPotentielle: 6.5 }), "rendement brut");
+  assert.equal(motRendement({ renta: 6.49, rentaPotentielle: 6.5 }), "rendement brut");
+  assert.equal(motRendement({ renta: 5.2, rentaPotentielle: 6.5 }), "rendement brut potentiel");
+  assert.equal(motRendement({ rentaPotentielle: 6.5 }), "rendement brut potentiel");
+  assert.equal(phraseRendement({ occupation: 100, renta: 6.5, rentaPotentielle: 6.5, enCopro: true, destinations: ["Commerce"] }),
+    "Le local est loué, pour un rendement brut de 6,5 %.");
+});

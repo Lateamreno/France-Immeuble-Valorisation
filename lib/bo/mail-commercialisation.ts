@@ -170,18 +170,31 @@ export function rendementPotentiel(loyersPotentielsAn: number, prixHai?: number,
  * phrase : mieux vaut se taire qu'annoncer l'actuel à sa place (c'était le cas
  * de Paris 18, vide, annoncé à 1,2 %).
  */
+/**
+ * « rendement brut potentiel », ou « rendement brut » tout court quand
+ * l'actuel est le même au dixième près (#693, MAV, 18/12 : « si le rendement
+ * actuel est égal au potentiel, ne mets pas rendement potentiel, dis juste
+ * rendement »).
+ */
+export function motRendement(b: BienMail): string {
+  const ra = nb(b.renta);
+  const rp = nb(b.rentaPotentielle);
+  return ra !== undefined && rp !== undefined && fr(ra) === fr(rp) ? "rendement brut" : "rendement brut potentiel";
+}
+
 export function phraseRendement(b: BienMail): string | undefined {
   const occ = nb(b.occupation);
   const rp = nb(b.rentaPotentielle);
   if (rp === undefined) return undefined;
   const sujet = designation(b).sujet;
+  const mot = motRendement(b);
   if (occ !== undefined && occ <= 0) {
-    return `${sujet} est actuellement vide, pour un rendement brut potentiel de ${fr(rp)} %.`;
+    return `${sujet} est actuellement vide, pour un ${mot} de ${fr(rp)} %.`;
   }
   if (occ === undefined || occ >= 100) {
-    return `${sujet} est ${b.enCopro ? "loué" : "intégralement loué"}, pour un rendement brut potentiel de ${fr(rp)} %.`;
+    return `${sujet} est ${b.enCopro ? "loué" : "intégralement loué"}, pour un ${mot} de ${fr(rp)} %.`;
   }
-  return `${sujet} est loué à ${fr(occ)} %, pour un rendement brut potentiel de ${fr(rp)} %.`;
+  return `${sujet} est loué à ${fr(occ)} %, pour un ${mot} de ${fr(rp)} %.`;
 }
 
 /**
@@ -216,7 +229,7 @@ export function messageCommercialisationPlusieurs(
       `· ${designation(b).article.replace(/^(un|des) /, (m) => m[0].toUpperCase() + m.slice(1))} à ${ou}`,
       surface !== undefined ? `${fr(Math.round(surface), 0)} m²` : "",
       prix !== undefined ? `${fr(Math.round(prix), 0)} € HAI` : "",
-      nb(b.rentaPotentielle) !== undefined ? `${fr(nb(b.rentaPotentielle)!)} % de rendement brut potentiel` : "",
+      nb(b.rentaPotentielle) !== undefined ? `${fr(nb(b.rentaPotentielle)!)} % de ${motRendement(b)}` : "",
     ].filter(Boolean).join(", ");
     return [tete, lien ? `  Dossier, photos et plans : ${lien}` : "", ""];
   });

@@ -31,3 +31,16 @@ export function refusRepli(t: string, numeroStop = "36200"): string | null {
   if (!/STOP\s*\d{5}/i.test(t)) return `le SMS de repli doit garder la mention « STOP ${numeroStop} »`;
   return null;
 }
+
+/**
+ * Un bien en copropriété vendu seul n'est pas un immeuble (#694, MAV, 18/12 :
+ * « tu parles d'immeuble, y compris dans le titre, alors que c'est un local
+ * commercial »). Sa nature se lit à l'état locatif, son premier lot d'usage.
+ */
+export function natureCopro(destinationsLots: string[]): { titre: string; article: string } {
+  const d = destinationsLots.find((x) => !/^(cave|parking|annexe)/i.test(x)) ?? destinationsLots[0] ?? "";
+  if (/commerce/i.test(d)) return { titre: "Local commercial", article: "un local commercial" };
+  if (/bureau/i.test(d)) return { titre: "Bureaux", article: "des bureaux" };
+  if (/logement|habitation|appartement|maison/i.test(d)) return { titre: "Logement", article: "un logement" };
+  return { titre: "Local", article: "un local" };
+}

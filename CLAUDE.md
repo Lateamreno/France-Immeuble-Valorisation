@@ -653,6 +653,14 @@ Pas intéressé), réponse depuis le compte du site — devient une ligne de
   « RE : … » et pouvait sortir la réponse de la conversation chez Gmail ou
   Outlook. En-tête `Thread-Topic` (`sujetConversation`, passé par
   `envoyerPourAgent` › `entetes`) pour la conversation d'Outlook.
+  **La fenêtre de réponse vit dans la cloche du menu** (MAV, 18/12 : « j'ai
+  cliqué sur refuser […] une fenêtre qui a fini par disparaître avant que je
+  fasse quoi que ce soit ») : elle était posée dans la ligne de la réponse ;
+  une fois la réponse traitée, la liste se rechargeait et l'emportait.
+  `ouvrirReponse` (événement `bo:repondre`) → `HoteReponse`, monté dans
+  `Cloche` (le menu, présent sur toutes les pages). #695 : dans le bloc du
+  tableau de bord, une réponse traitée faisait s'étirer sa voisine et ses
+  boutons (`.rep-l`, `.rep-c`, `.rep-gestes` alignés en haut).
 - **E-mail d'office à qui répond « intéressé » (MAV, 18/12)** : « aux gens qui
   tapent 1 ou écrivent intéressé par RCS, depuis la boîte de l'agent, pas
   SendGrid […] on leur renvoie le lien et le dossier et on leur demande s'ils
@@ -2109,6 +2117,15 @@ local, I2 pour l'immeuble ; artifact « Emplacement et annonces »).**
   un bandeau orange le dit dans l'onglet, et la fabrication du dossier le
   signale sans bloquer (« Le quartier n'a pas été relevé », `completude.ts`).
   Le bloc du local garde ses chiffres à 150 m, la station et « Le secteur ».
+- **Retours du 18/12 (#692 à #694).** #692 : bouton « copier » à côté du
+  lien transfer.it d'un dossier (`components/lien-dossier.tsx`, `Copier`).
+  #693 : « rendement » tout court quand l'actuel égale le potentiel au dixième
+  près — e-mail de commercialisation (`motRendement`,
+  `lib/bo/mail-commercialisation.ts`) et carte RCS (« Renta »). #694 : la carte
+  RCS et son SMS de repli d'un bien en copropriété vendu seul disent « Local
+  commercial », « Bureaux », « Logement », plus « Immeuble » — titre, intro
+  (« un local commercial correspondant à votre recherche ») et repli
+  (`natureCopro`, `lib/bo/rcs-texte.ts`, pur, testé).
 - **Lot du 17/12 (retours #680 à #690 et demandes de MAV).** Couverture du
   dossier d'un local : l'adresse **sous la photo**, le bandeau ne dit plus que
   « Local commercial ». Recherche du locataire au dessin de la recherche de

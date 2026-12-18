@@ -9782,7 +9782,11 @@ body.page-connexion { margin: 0; min-height: 100vh; background: #f1f2f3; }
   width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
   background: var(--dark); color: #fff; font: 600 11px var(--font-title);
 }
-.rep-c { display: grid; gap: 4px; min-width: 0; }
+.rep-c { display: grid; gap: 4px; min-width: 0; align-content: start; }
+/* #695 (MAV, 18/12) : une réponse traitée quittait le bloc du tableau de bord,
+   sa voisine s'étirait sur la hauteur de la rangée et ses boutons avec. */
+.rep-l { align-items: start; }
+.rep-gestes { align-items: flex-start; }
 .rep-1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
 .rep-nom { font-weight: 700; color: var(--slate); font-size: 13.5px; }
 a.rep-nom { text-decoration: underline; text-decoration-color: var(--gray-lt); text-underline-offset: 2px; }
