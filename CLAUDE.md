@@ -1333,8 +1333,16 @@ artifact « Vente au détail », six questions ouvertes, rien de codé) :
   plans ; la **taxe foncière passe dans la partie copropriété** (avec les
   charges).
 
-**Vente au détail, lot 1 (18/12/26, cadrage validé par MAV : « Valider et
-lancer », mes recommandations retenues).** Le mode du menu « Découpe »
+**Vente au détail, lot 1 — codé sur la branche de travail, PAS en ligne,
+mis en pause par MAV le 18/12 au soir** (« attends avant de coder quoi que ce
+soit, j'ai envie de voir où est-ce que ce sera et à quoi ça ressemblera […]
+les biens qui peuvent potentiellement y être, les immeubles à démarcher […]
+pas de répartition par agent ») : maquette du mode « Détail » de bout en
+bout (prospection, montage, commercialisation, ventes ; choix de l'agent ;
+dix étapes proposées) dans l'artifact « Vente au détail », six questions
+ouvertes. Ce qui suit décrit l'essai de la branche, à reprendre après ses
+réponses. (Cadrage du 18/12 : « Valider et lancer », mes recommandations
+retenues.) Le mode du menu « Découpe »
 devient **« Détail »** (« Vente au détail ») : son tableau de bord (`/decoupe`,
 `components/vente-detail.tsx`, `getVenteDetail`) range les fiches de détail
 par **opération** — un immeuble découpé et ses lots, ou un bien vendu seul —
