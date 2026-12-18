@@ -5,6 +5,7 @@
 import { colonneApres } from "./colonnes";
 import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { ecrireExclusions, lireExclusions } from "@/lib/bo/exclusions";
+import { ACTIVITES_LOCATAIRE } from "@/lib/bo/activites-locataires";
 import type { NiveauLot } from "@/lib/bo/ponderation";
 import { lireRegistreCopro, type CoproRegistre } from "@/lib/bo/registre-copro";
 import { lireLocataires, type LocataireTrouve } from "@/lib/bo/recherche-locataire";
@@ -6925,6 +6926,8 @@ export type SaisieRecherche = {
     villes: string[];
     departements: string[];
     regions: string[];
+    /** Types de locataire refusés : crèche, restaurant… (MAV, 18/12). */
+    locataires?: string[];
   };
 };
 
@@ -7018,6 +7021,7 @@ export async function enregistrerRecherche(
     villes: saisie.exclusions.villes,
     departements: saisie.exclusions.departements,
     regions: saisie.exclusions.regions,
+    locataires: (saisie.exclusions.locataires ?? []).filter((x) => (ACTIVITES_LOCATAIRE as readonly string[]).includes(x)),
   });
 
   /* Retour #602 : le compte du site suit la recherche tout de suite. Une

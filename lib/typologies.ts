@@ -15,6 +15,7 @@ export const TYPES_PAR_DESTINATION: Record<string, string[]> = {
     "Boulangerie", "Café", "Charcuterie", "Concession", "Epicerie", "Fromagerie",
     "Magasin d'ameublement", "Magasin de vetements", "Pharmacie", "Pizzeria",
     "Poissonnerie", "Poste", "Restaurant", "Salon de coiffure", "Supermarche", "Association",
+    "Crèche",
   ],
   Bureau: ["Bureaux", "Plateau", "Local d'activites", "Show-room"],
   Logistique: ["Atelier", "Espace de stockage", "Local d'activites", "Reserve", "Sous-sol"],

@@ -32,6 +32,7 @@ import { Copier } from "@/components/copier";
 import { CIBLES } from "@/lib/referentiels";
 import { DEPARTEMENTS, REGIONS, departementsDe } from "@/lib/geo-fr";
 import { aPlatVille, arrondissementsPredits, etiquetteVille } from "@/lib/bo/villes";
+import { ACTIVITES_LOCATAIRE } from "@/lib/bo/activites-locataires";
 
 /** Une commune proposée à la frappe. */
 type VillePredite = { nom: string; departement: string; population?: number };
@@ -479,6 +480,7 @@ export function ModaleRechercheEdition({
   const [exVilles, setExVilles] = useState<string[]>([]);
   const [exDpts, setExDpts] = useState<string[]>([]);
   const [exRegions, setExRegions] = useState<string[]>([]);
+  const [exLocataires, setExLocataires] = useState<string[]>([]);
   const [voirExclusions, setVoirExclusions] = useState(false);
 
   /* Les exclusions ne sont pas sur la carte : elles vivent dans une table à
@@ -492,7 +494,8 @@ export function ModaleRechercheEdition({
       setExVilles(e.villes);
       setExDpts(e.departements);
       setExRegions(e.regions);
-      if (e.destinations.length || e.villes.length || e.departements.length || e.regions.length) {
+      setExLocataires(e.locataires);
+      if (e.destinations.length || e.villes.length || e.departements.length || e.regions.length || e.locataires.length) {
         setVoirExclusions(true);
       }
     });
@@ -520,17 +523,19 @@ export function ModaleRechercheEdition({
         exclusions: {
           destinations: exDest, villes: exVilles,
           departements: exDpts, regions: exRegions,
+          locataires: exLocataires,
         },
       };
       const id = await enregistrerRecherche(saisie, agentId);
       onEnregistre({ id, creation });
     });
 
-  const nbExclusions = exDest.length + exVilles.length + exDpts.length + exRegions.length;
+  const nbExclusions = exDest.length + exVilles.length + exDpts.length + exRegions.length + exLocataires.length;
 
   const DEST_OPT = DESTINATIONS.map((d) => ({ cle: d.cle, nom: d.cle }));
   const DPT_OPT = DEPARTEMENTS.map((d) => ({ cle: d.code, nom: d.nom }));
   const REG_OPT = REGIONS.map((r) => ({ cle: r, nom: r }));
+  const LOC_OPT = ACTIVITES_LOCATAIRE.map((a) => ({ cle: a, nom: a }));
   /* Version C (#601) : un seul champ « Où » — la prédiction trouve une région,
      un département (par son code ou son nom) ; le reste est une ville. */
   const LIEU_OPT = [...REG_OPT, ...DPT_OPT];
@@ -751,6 +756,20 @@ export function ModaleRechercheEdition({
                       }}
                       placeholder="Une région, un département ou une ville à écarter" />
                   </Champ>
+                  {/* MAV, 18/12 : « exclure les crèches et les restaurants pour
+                      un client ». Lu dans le type et le commentaire de chaque
+                      lot de l'état locatif (et le locataire d'un local). */}
+                  <Champ libelle="Locataires exclus">
+                    <ChoixMultiple options={LOC_OPT} valeur={exLocataires} onChange={setExLocataires}
+                      placeholder="Crèche, Restaurant…" />
+                  </Champ>
+                  {exLocataires.length > 0 && (
+                    <p className="rm-aide">
+                      Un seul lot loué à ce type de locataire écarte l&apos;immeuble. Le BO le lit dans
+                      le type du lot et son commentaire à l&apos;état locatif : un lot « Autre » sans
+                      commentaire n&apos;écarte rien.
+                    </p>
+                  )}
                 </div>
               )}
             </div>

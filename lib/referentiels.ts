@@ -36,7 +36,7 @@ export const TYPES_LOT = [
   "Agence de voyages", "Agence immobiliere", "Association", "Assurance", "Banque", "Boucherie",
   "Boulangerie", "Café", "Charcuterie", "Concession", "Epicerie", "Fromagerie",
   "Magasin d'ameublement", "Magasin de vetements", "Pharmacie", "Pizzeria", "Poissonnerie",
-  "Poste", "Restaurant", "Salon de coiffure", "Supermarche",
+  "Poste", "Restaurant", "Salon de coiffure", "Supermarche", "Crèche",
   // Annexes
   "Cave", "Box", "Parking", "WC", "Autre",
 ];
