@@ -1316,6 +1316,23 @@ décisions ») :
   validée. Bloc « sous offre », offre sur plusieurs lots, lot proposé d'abord
   au locataire : validés.
 
+**Vente au détail — réponses de MAV du 18/12 au soir** (cadrage en cours :
+artifact « Vente au détail », six questions ouvertes, rien de codé) :
+- Un **public à part** pour les lots à la découpe, souvent vides, et pour une
+  maison à vendre : une partie du BO dédiée, vente **quasi exclusivement sur
+  Leboncoin et SeLoger**, peu ou pas de relances à la base ; une **base
+  d'acquéreurs séparée** (« faut vraiment que ce soit séparé »), rarement
+  récurrents. L'occasion d'approfondir le **tableau de bord de la découpe**.
+- Plusieurs lots d'un immeuble pour une même personne : **un e-mail, tous les
+  lots** (une proposition par lot pour le suivi).
+- Lot occupé avant la fin du délai du locataire : **proposable avec la réserve
+  du droit de préemption** ; seule l'acceptation d'une offre attend la purge.
+- Le dossier joint est **celui du lot**, différent de l'habituel : comme celui
+  d'un lot de copropriété, mais pour un logement vide **ni locataire ni état
+  financier** — axé sur les photos, la proximité des commerces et écoles, les
+  plans ; la **taxe foncière passe dans la partie copropriété** (avec les
+  charges).
+
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
 Demande de MAV (20/11) : « remplir la constructibilité par IA quand on fait les
