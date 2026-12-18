@@ -248,7 +248,7 @@ export function Card({
             </>
           ) : tuiles}
 
-          {etape === 2 && c.manque && (
+          {(etape === 2 || c.lot) && c.manque && (
             <div className="kmq">
               {c.manque.length > 0 ? (
                 <><b>Manque</b>{c.manque.map((m) => <span key={m} className="ko">× {m}</span>)}</>

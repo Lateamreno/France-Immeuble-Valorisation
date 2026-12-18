@@ -99,7 +99,10 @@ export const NAV_DECOUPE: NavItem[] = [
      immeuble découpé ou une maison vendue seule ; l'avancement des
      opérations de découpe (phases, bloc / découpe) est sous « Opérations ». */
   { href: "/decoupe", label: "Dashboard" },
+  { href: "/prospection", label: "Prospection" },
   { href: "/decoupe/operations", label: "Opérations" },
+  { href: "/decoupe/acquereurs", label: "Acquéreurs" },
+  { href: "/decoupe/annonces", label: "Annonces" },
   { href: "/mails", label: "Mails" },
   { href: "/contacts", label: "Contacts" },
 ];

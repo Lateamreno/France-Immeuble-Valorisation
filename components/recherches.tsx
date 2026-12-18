@@ -22,8 +22,9 @@ type Vue = "en_cours" | "en_attente" | "archivees";
 const VUES: readonly Vue[] = ["en_cours", "en_attente", "archivees"];
 
 export function EcranRecherches({
-  premieres, total, agents,
+  premieres, total, agents, titre = "Recherches",
 }: {
+  titre?: string;
   /** Les premières cartes, servies avec la page : de quoi lire tout de suite. */
   premieres: RechercheCard[];
   /** Combien il y en a en tout, pour dire ce qui arrive encore. */
@@ -38,6 +39,7 @@ export function EcranRecherches({
   useEffect(() => {
     let vivant = true;
     setTout(null);
+    if (premieres.length >= total) return;
     chargerToutesRecherches().then((l) => { if (vivant) setTout(l); }).catch(() => undefined);
     return () => { vivant = false; };
   }, [premieres]);
@@ -159,7 +161,7 @@ export function EcranRecherches({
   return (
     <div className="lstx">
       <div className="lstx-top">
-        <h1 className="lstx-titre">Recherches</h1>
+        <h1 className="lstx-titre">{titre}</h1>
         {/* Retour #332 — « quand on clique sur créer une recherche il faut la
             modale de recherche qui va créer la recherche pour le client. » */}
         <button type="button" className="lstx-add" onClick={() => setEdition({})}>
