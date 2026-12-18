@@ -57,6 +57,11 @@ export type Reconnaissance = {
   candidats?: Reference[];
   /** Vrai quand le rattachement ne demande aucune confirmation. */
   certain: boolean;
+  /**
+   * Réponse à un e-mail qui portait plusieurs dossiers, sans en désigner un
+   * seul : chaque dossier de `candidats` reçoit sa notification (MAV, 18/12).
+   */
+  groupe?: boolean;
 };
 
 /* ------------------------------------------------------------- adresses --- */
@@ -301,14 +306,20 @@ export async function reconnaitre(env: Enveloppe, r: Recherches): Promise<Reconn
           contactId: trouve.contactId, ref: cites[0].ref, certain: true,
         };
       }
+      /* Plusieurs dossiers cités, ou aucun : la réponse va à chacun d'eux
+         (revirement de MAV le 18/12 : « il faut que tu mettes la notification
+         avec le retour de ce gars-là à chaque commercial, pour qu'il puisse
+         noter le retour sur son bien »). Avant, elle restait « à choisir ». */
+      const vises = cites.length > 1 ? cites : trouve.groupe;
       return {
-        niveau: "a_choisir",
+        niveau: "fil",
         raison: cites.length > 1
-          ? `Réponse à une relance de ${trouve.groupe.length} dossiers — elle en cite ${cites.length} : à répartir`
-          : `Réponse à une relance de ${trouve.groupe.length} dossiers — aucun n'est cité : à attribuer`,
+          ? `Réponse à une relance de ${trouve.groupe.length} dossiers — elle en cite ${cites.length} : une notification à chacun`
+          : `Réponse à une relance de ${trouve.groupe.length} dossiers — aucun n'est cité : une notification à chacun`,
         contactId: trouve.contactId,
-        candidats: (cites.length > 1 ? cites : trouve.groupe).map((d) => d.ref),
-        certain: false,
+        candidats: vises.map((d) => d.ref),
+        certain: true,
+        groupe: true,
       };
     }
     if (trouve) {

@@ -448,6 +448,7 @@ async function releverUne(c: ARelever, r: Recherches, max: number, finAvant: num
             dossier_id: rec.ref?.dossierId ?? null,
             mandat_id: rec.ref?.mandatId ?? null,
             candidats: rec.candidats ?? [],
+            groupe: rec.groupe ?? false,
           }]),
         });
         /* Rien en retour = la ligne existait déjà : la relève est rejouable,

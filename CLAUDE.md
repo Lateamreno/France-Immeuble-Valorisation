@@ -729,8 +729,32 @@ après J+7, grouper toutes les relances d'un client sur un e-mail ».
   jeton du Message-ID désigne le groupe ; `dossiersCites`
   (`lib/bo/rattachement.ts`, pur, testé) lit la réponse sans la citation : un
   numéro (« le 2 », « dossier 3 », « 2 » en tête), une ville ou une rue d'un
-  seul des dossiers → rattachée à lui ; sinon, « à choisir » parmi les seuls
-  dossiers de cet e-mail (Mails), pas parmi tout le fichier.
+  seul des dossiers → rattachée à lui ; ~~sinon, « à choisir » parmi les seuls
+  dossiers de cet e-mail (Mails)~~ — **revirement de MAV le 18/12** : « il faut
+  que tu mettes la notification avec le retour de ce gars-là à chaque
+  commercial, pour qu'il puisse noter le retour sur son bien ». Une réponse qui
+  cite plusieurs dossiers, ou aucun, devient une réponse **à chacun** : une
+  ligne de `fi_reponse` par dossier visé (les cités, sinon tous ceux de
+  l'e-mail), chacune chez l'agent de son bien, texte précédé de « [Réponse
+  commune à n dossiers] ». `reconnaitre` rend `groupe: true` et les
+  `candidats` ; la relève l'écrit sur `fi_mail_entrant.groupe` ; le
+  déclencheur `fi_reponse_mail` (migration `reponses_groupees_chaque_dossier`)
+  crée les lignes, `source_id` = « id du mail:proposition ». Chaque dossier
+  visé compte comme ayant répondu (plus de relance automatique dessus).
+
+**Liens transfer.it à expiration (MAV, 18/12 : « envoie un e-mail à chaque
+commercial quand ses liens arrivent à expiration pour qu'il les modifie »).**
+Sans lien valable, la relance automatique d'un dossier ne part pas.
+`lib/bo/liens-rappel.ts` (pur, testé), `liens-rappel-serveur.ts`
+(`passageLiens`), dans le cron de chaque minute : un passage par jour ouvré,
+de 8 h à midi (Paris), verrou `fi_lien_alerte_jour`. Biens au statut 5 ou 6
+non archivés, lien du dernier dossier ; agent du mandat en cours, sinon de la
+fiche, sinon MAV. Deux alertes par date de lien : à **sept jours** de
+l'expiration (« j7 ») et une fois **périmé** (« fin »), marquées sur le
+dossier (`lien_alertes`, marque posée avant l'envoi, rendue s'il échoue) ; un
+nouveau lien, une nouvelle date, le compteur repart. L'e-mail (interne, à
+l'agent) liste aussi ses autres biens en vente **sans aucun lien** — qui, eux,
+ne déclenchent jamais un e-mail à eux seuls.
 
 **Lot 2 codé le 04/12 : Victoire Vauclair, les vendeurs** (MAV, 04/12 :
 « automatique pour les vendeurs avec Victoire, et avec les acquéreurs

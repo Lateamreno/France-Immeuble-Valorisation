@@ -1,4 +1,4 @@
-import { choisirParObjet, dossiersCites, jetonsCites, messageIdDuJeton, sansCitation, type Indice } from "./rattachement.ts";
+import { choisirParObjet, dossiersCites, jetonsCites, messageIdDuJeton, reconnaitre, sansCitation, type Indice, type Recherches } from "./rattachement.ts";
 
 let ko = 0;
 const ok = (cond: boolean, quoi: string) => { if (!cond) ko++; console.log(`${cond ? "✓" : "✗"} ${quoi}`); };
@@ -55,6 +55,29 @@ console.log("\n— Réponse à une relance groupée (MAV, 17/12) —");
   ok(ids("Merci, je regarde et je reviens vers vous") === "", "rien de cité");
   ok(ids("Pas intéressé.\n\nLe 17 déc. 2026, Romain a écrit :\n> 1. Corbeil-Essonnes\n> 2. Paris 18e") === "", "la citation de notre e-mail ne compte pas");
   ok(sansCitation("Oui\n> 1. Melun").trim() === "Oui", "sans citation");
+}
+
+console.log("\n— Réponse groupée sans dossier unique : une notification à chacun (MAV, 18/12) —");
+{
+  const g = [
+    { ref: { propositionId: "p1", immeubleId: "i1" }, rang: 1, villes: ["Corbeil-Essonnes"], rues: [] },
+    { ref: { propositionId: "p2", immeubleId: "i2" }, rang: 2, villes: ["Melun"], rues: [] },
+    { ref: { propositionId: "p3", immeubleId: "i3" }, rang: 3, villes: ["Sens"], rues: [] },
+  ];
+  const r = {
+    parJeton: async () => ({ groupe: g, contactId: "c1" }),
+    parAdresse: async () => null,
+    affairesDe: async () => [],
+  } as unknown as Recherches;
+  const env = (corps: string) => ({ de: "x@y.fr", inReplyTo: messageIdDuJeton("ab12cd34ef56", "agence.france-immeuble.fr"), corps });
+  const un = await reconnaitre(env("Le 2 m'intéresse"), r);
+  ok(un.ref?.propositionId === "p2" && !un.groupe, "un seul dossier cité : rattachée à lui seul");
+  const aucun = await reconnaitre(env("Merci, pas pour moi"), r);
+  ok(aucun.groupe === true && aucun.niveau === "fil" && aucun.candidats?.map((c) => c.propositionId).join(",") === "p1,p2,p3",
+    "aucun cité : les trois dossiers notifiés");
+  const deux = await reconnaitre(env("Le 1 et le 3 m'intéressent"), r);
+  ok(deux.groupe === true && deux.candidats?.map((c) => c.propositionId).join(",") === "p1,p3", "deux cités : ces deux-là seulement");
+  ok(!deux.ref, "pas de dossier unique sur la réponse elle-même");
 }
 
 if (ko) { console.log(`\n${ko} échec(s)`); process.exit(1); }
