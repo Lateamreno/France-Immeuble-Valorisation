@@ -152,10 +152,16 @@ export async function reponsesDuBien(immeubleId: string): Promise<Reponse[]> {
   return habiller(await sb<Ligne>(`fi_reponse?select=${CHAMPS}${SANS}&immeuble_id=eq.${encodeURIComponent(immeubleId)}&traite_le=is.null&order=recu_le.desc&limit=200`));
 }
 
+/** Le message reçu derrière une réponse : son fil, et où il dort (boîte relevée, UID) pour le marquer lu. */
+export type MailRecu = {
+  message_id: string | null; objet: string | null; references_: string[] | string | null; de: string | null;
+  boite?: string | null; uid?: number | null;
+};
+
 /** Une réponse et, si c'est un e-mail, le message reçu (pour répondre dans son fil, #691). */
 export async function reponseEtMessage(id: string): Promise<{
   ligne: Ligne & { source_table: string | null; source_id: string | null };
-  mail?: { message_id: string | null; objet: string | null; references_: string[] | string | null; de: string | null };
+  mail?: MailRecu;
 } | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const [ligne] = await sb<Ligne & { source_table: string | null; source_id: string | null }>(
@@ -163,8 +169,8 @@ export async function reponseEtMessage(id: string): Promise<{
   );
   if (!ligne) return null;
   if (ligne.source_table !== "fi_mail_entrant" || !ligne.source_id) return { ligne };
-  const [mail] = await sb<{ message_id: string | null; objet: string | null; references_: string[] | string | null; de: string | null }>(
-    `fi_mail_entrant?select=message_id,objet,references_,de&id=eq.${encodeURIComponent(ligne.source_id.split(":")[0])}&limit=1`,
+  const [mail] = await sb<MailRecu>(
+    `fi_mail_entrant?select=message_id,objet,references_,de,boite,uid&id=eq.${encodeURIComponent(ligne.source_id.split(":")[0])}&limit=1`,
   );
   return { ligne, mail };
 }
