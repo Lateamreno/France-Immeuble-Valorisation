@@ -34,3 +34,29 @@ test("les autres dossiers sans réponse : un paragraphe, et les cases qui l'ajus
   const re = avecDossiers(retouche, [b]);
   assert.match(re, /je vous rappelle demain\.\n\nJe profite de ce message pour vous demander votre avis sur l'autre dossier que je vous ai adressé :\n  • Sens \(89\), 479 m², 9 %, 840 k€ HAI\.\n\nCordialement/);
 });
+
+test("la phrase d'annonce réécrite par l'agent : jamais deux listes (MAV, 18/12)", () => {
+  const a = { immeubleId: "a", resume: "Sarcelles (95)" };
+  const b = { immeubleId: "b", resume: "Cannes-Écluse (77)" };
+  const c = { immeubleId: "c", resume: "Montereau-Fault-Yonne (77)" };
+  const agent = { nom: "Marc-Antoine Voci", tel: "0630768381" };
+  const sienne = "Suite à notre conversation, je me permets de vous envoyer quelques dossiers. Un petit retour serait parfait  :";
+  const m = messageRemerciement("Bonjour Monsieur DUPONT", agent, [a, b, c])
+    .replace(/Je profite de ce message[^\n]*/, sienne);
+  // Décocher Cannes-Écluse : une seule liste, sous SA phrase.
+  const un = avecDossiers(m, [a, c]);
+  assert.equal((un.match(/• Sarcelles/g) ?? []).length, 1);
+  assert.doesNotMatch(un, /Cannes|Je profite de ce message/);
+  assert.match(un, new RegExp(`${sienne.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\n  • Sarcelles \\(95\\)\\.\\n  • Montereau`));
+  // Recocher : toujours une seule liste.
+  const re = avecDossiers(un, [a, b, c]);
+  assert.equal((re.match(/• Sarcelles/g) ?? []).length, 1);
+  assert.match(re, /• Cannes-Écluse/);
+  // Un texte qui a déjà deux listes (celui de MAV) se répare au premier clic.
+  const double = `${un.replace(/\n\nCordialement/, "\n\nJe profite de ce message pour vous demander votre avis sur les autres dossiers que je vous ai adressés :\n  • Sarcelles (95).\n  • Cannes-Écluse (77).\n\nCordialement")}`;
+  const repare = avecDossiers(double, [a, c]);
+  assert.equal((repare.match(/• Sarcelles/g) ?? []).length, 1);
+  assert.doesNotMatch(repare, /Cannes|Je profite/);
+  // Tout décocher : ni liste ni phrase d'annonce.
+  assert.doesNotMatch(avecDossiers(m, []), /•|Un petit retour/);
+});

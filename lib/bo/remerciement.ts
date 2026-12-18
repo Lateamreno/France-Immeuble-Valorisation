@@ -71,21 +71,44 @@ export function messageRemerciement(
  */
 export function avecDossiers(texte: string, choisis: AutreDossier[]): string {
   const lignes = texte.split("\n");
-  const debut = lignes.findIndex((l) => EST_INTRO.test(l));
-  let place: number;
-  if (debut >= 0) {
-    let fin = debut + 1;
+  /* La liste se reconnaît à ses puces, pas à la phrase qui l'introduit : MAV
+     réécrit souvent cette phrase (18/12, « Suite à notre conversation, je me
+     permets de vous envoyer… »), et le BO, qui ne la retrouvait plus, ajoutait
+     une seconde liste à chaque case touchée. Toutes les puces partent ; la
+     liste revient à la place de la première, sous la phrase de l'agent si
+     elle est à lui. */
+  let place = -1;
+  let introAgent: string | undefined;
+  for (let i = 0; i < lignes.length; ) {
+    if (!EST_PUCE.test(lignes[i])) { i++; continue; }
+    let debut = i, fin = i;
     while (fin < lignes.length && EST_PUCE.test(lignes[fin])) fin++;
+    /* La phrase juste au-dessus, si elle annonce la liste (« … : »). */
+    const avant = debut > 0 ? lignes[debut - 1] : "";
+    if (EST_INTRO.test(avant) || /:\s*$/.test(avant)) {
+      if (place < 0 && !EST_INTRO.test(avant)) introAgent = avant;
+      debut--;
+    }
     /* La ligne vide qui suivait le paragraphe part avec lui. */
     if (fin < lignes.length && !lignes[fin].trim()) fin++;
     lignes.splice(debut, fin - debut);
-    place = debut;
-  } else {
-    const sig = lignes.findIndex((l) => /^Cordialement\b/.test(l.trim()));
-    place = sig >= 0 ? sig : lignes.length;
+    if (place < 0) place = debut;
+    i = debut;
+  }
+  if (place < 0) {
+    /* Une phrase d'annonce restée seule (toutes les cases décochées puis une recochée). */
+    const intro = lignes.findIndex((l) => EST_INTRO.test(l));
+    if (intro >= 0) {
+      lignes.splice(intro, intro + 1 < lignes.length && !lignes[intro + 1].trim() ? 2 : 1);
+      place = intro;
+    } else {
+      const sig = lignes.findIndex((l) => /^Cordialement\b/.test(l.trim()));
+      place = sig >= 0 ? sig : lignes.length;
+    }
   }
   const bloc = blocAutres(choisis);
   if (bloc.length) {
+    if (introAgent) bloc[0] = introAgent;
     const avant = place > 0 && lignes[place - 1].trim() ? [""] : [];
     lignes.splice(place, 0, ...avant, ...bloc, "");
   }
