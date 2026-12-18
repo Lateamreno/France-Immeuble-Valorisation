@@ -1383,9 +1383,23 @@ d'essai faites dans le BO sur des données d'exemple :
 - **Les honoraires de montage comptent dans le réalisé.** Partage : l'agent
   qui a **rentré le mandat** a droit à **20 %** des honoraires de montage ;
   l'**agent vendeur** d'un lot n'a **rien** sur le montage.
-- Questions reformulées, en attente : qui entre dans « À démarcher » (clic
-  « Démarcher » depuis Prospection, recommandé), les initiales d'une carte de
-  lot (agent du mandat ou agent vendeur), la liste des dix étapes.
+- **Prospection dans les deux modes** (Bloc et Détail).
+- **Montage en trois colonnes** : recherche des prestataires, réalisation des
+  prestations choisies, offre aux locataires.
+- **Une carte par lot avec sa propre photo** (photos rattachées au lot).
+- **Recherche d'un acquéreur de lot** (« penser acquéreur de lots
+  individuels ») : type de bien (appartement, maison, commerce), nombre de
+  chambres pour l'habitation, critères (balcon, étage, ascenseur, cave,
+  parking…), budget, surface ; pas de rendement ni d'occupation à l'investisseur.
+- MAV veut **générer dans le BO** la proposition commerciale de découpe (outil
+  d'artifact qu'il utilisait), le contrat de mission de structuration, le
+  mandat exclusif par lots, la grille de prix, le comparatif des devis, le
+  courrier d'information aux locataires : modèles reçus le 18/12 (Nanterre).
+- Grille prévisionnelle de Nanterre (deux avis d'agences, prix moyen HAI,
+  valeurs libres) : 2 825 255 € HAI, 2 690 719 € net vendeur, commerces
+  numérotés 101 et 102.
+- En attente : qui entre dans « À démarcher » (clic recommandé), le tableau
+  de bord d'un agent (ses opérations, puis les lots qu'il vend : recommandé).
 
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
