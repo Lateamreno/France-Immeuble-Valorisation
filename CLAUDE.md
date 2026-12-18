@@ -2489,6 +2489,20 @@ quand `peutReviser()` est faux).
   l'arrondissement dans le code postal (`memeVille`, `lib/bo/villes.ts`) ; sans
   code postal, il n'écarte pas. « Paris (75) » et l'ancien « Paris » valent
   pour tous les arrondissements.
+- **Exclure un type de locataire (MAV, 18/12 : « je veux pouvoir exclure les
+  crèches et les restaurants pour un client »)**. Fenêtre de la recherche ›
+  Exclusions › « Locataires exclus » : Crèche, Restaurant, Café / bar,
+  Alimentation, Coiffure / beauté, Pharmacie / santé, Banque / assurance,
+  Association (`ACTIVITES_LOCATAIRE`, colonne `locataires` de
+  `fi_recherche_exclusion`). Un seul lot de ce type écarte l'immeuble. Le BO
+  n'a pas de case « activité » : il lit le **type du lot** et son
+  **commentaire** à l'état locatif (lots autres que logement, cave, parking,
+  annexe ; une négation — « pas de restaurant », « ancien restaurant » — ne
+  classe pas), et pour un bien en copropriété l'activité et le NAF du
+  locataire (`activitesDuLot`, `activitesDuLocataire`,
+  `lib/bo/activites-locataires.ts`, pur, testé ; `repartitionDes` porte
+  `activites`). Un lot « Autre » sans commentaire n'écarte rien. Type de lot
+  « Crèche » ajouté aux commerces.
 - **Formation** (#639, #640) : le cours suit le mandat **imprimé**
   (`lib/bo/mandat-doc.ts`), qui a une clause pénale : refus sans motif
   légitime d'un acquéreur présenté aux conditions du mandat, vente sans nous

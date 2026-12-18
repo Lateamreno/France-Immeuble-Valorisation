@@ -27,10 +27,12 @@ export type Exclusions = {
   villes: string[];
   departements: string[];
   regions: string[];
+  /** Types de locataire refusés : crèche, restaurant… (MAV, 18/12). */
+  locataires: string[];
 };
 
 export const EXCLUSIONS_VIDES: Exclusions = {
-  destinations: [], villes: [], departements: [], regions: [],
+  destinations: [], villes: [], departements: [], regions: [], locataires: [],
 };
 
 const liste = (v: unknown) =>
@@ -41,6 +43,7 @@ const normaliser = (r: Record<string, unknown> | undefined): Exclusions => ({
   villes: liste(r?.villes),
   departements: liste(r?.departements),
   regions: liste(r?.regions),
+  locataires: liste(r?.locataires),
 });
 
 /** Les exclusions d'une recherche, vides quand rien n'a été saisi. */
@@ -68,7 +71,7 @@ export async function lireExclusionsDe(ids: string[]): Promise<Map<string, Exclu
     const lot = uniques.slice(i, i + 300);
     const url =
       `${SB_URL}/rest/v1/fi_recherche_exclusion` +
-      `?select=recherche_id,destinations,villes,departements,regions` +
+      `?select=recherche_id,destinations,villes,departements,regions,locataires` +
       `&recherche_id=in.(${lot.map((x) => `"${x}"`).join(",")})`;
     const res = await fetch(url, {
       headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
@@ -90,7 +93,7 @@ export async function toutesLesExclusions(): Promise<Map<string, Exclusions>> {
   const out = new Map<string, Exclusions>();
   if (!SB_KEY) return out;
   const res = await fetch(
-    `${SB_URL}/rest/v1/fi_recherche_exclusion?select=recherche_id,destinations,villes,departements,regions&limit=10000`,
+    `${SB_URL}/rest/v1/fi_recherche_exclusion?select=recherche_id,destinations,villes,departements,regions,locataires&limit=10000`,
     { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` }, cache: "no-store" },
   ).catch(() => null);
   if (!res?.ok) return out;
@@ -99,9 +102,9 @@ export async function toutesLesExclusions(): Promise<Map<string, Exclusions>> {
 }
 
 /** Enregistre les exclusions d'une recherche ; une ligne toute vide est effacée. */
-export async function ecrireExclusions(rechercheId: string, e: Exclusions) {
+export async function ecrireExclusions(rechercheId: string, e: Omit<Exclusions, "locataires"> & { locataires?: string[] }) {
   if (!SB_KEY) return;
-  const vide = !e.destinations.length && !e.villes.length && !e.departements.length && !e.regions.length;
+  const vide = !e.destinations.length && !e.villes.length && !e.departements.length && !e.regions.length && !e.locataires?.length;
   const entetes = {
     apikey: SB_KEY,
     Authorization: `Bearer ${SB_KEY}`,
@@ -124,6 +127,7 @@ export async function ecrireExclusions(rechercheId: string, e: Exclusions) {
       villes: e.villes,
       departements: e.departements,
       regions: e.regions,
+      locataires: e.locataires ?? [],
       updated_at: new Date().toISOString(),
     }),
   }).catch(() => null);

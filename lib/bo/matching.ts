@@ -30,6 +30,9 @@ export type CriteresBien = {
   /** La fiche est celle d'un lot vendu à part (§7.11) : elle ne part qu'aux
    *  recherches qui acceptent les lots de copropriété. */
   lot?: boolean;
+  /** Les types de locataire lus hors état locatif : activité et NAF du
+   *  locataire d'un bien en copropriété (MAV, 18/12). */
+  activites?: string[];
   /** Les loyers annuels POTENTIELS (un lot vide compte pour son loyer HC max)
    *  et les surfaces, destination par destination — la règle « pro » du
    *  02/11 en a besoin. Absents, la règle ne tranche que sur les logements. */
@@ -44,6 +47,9 @@ export type CriteresBien = {
      *  mis à part (retour #634) ; un lot au bail « n.c. » mais au loyer saisi
      *  est occupé. Absente quand l'immeuble n'a aucun lot principal. */
     occupation?: number;
+    /** Les types de locataire des lots (crèche, restaurant…), lus dans le
+     *  type et le commentaire de chaque lot (`activitesDuLot`, MAV, 18/12). */
+    activites?: string[];
   };
 };
 
@@ -155,7 +161,15 @@ export type ExclusionsRecherche = {
   villes: string[];
   departements: string[];
   regions: string[];
+  /** Types de locataire refusés (MAV, 18/12 : « exclure les crèches et les
+   *  restaurants pour un client ») — `ACTIVITES_LOCATAIRE`. */
+  locataires?: string[];
 };
+
+/** Les types de locataire d'un bien : ses lots, et le locataire de la page Bail. */
+export function activitesDu(bien: CriteresBien): string[] {
+  return [...new Set([...(bien.repartition?.activites ?? []), ...(bien.activites ?? [])])];
+}
 
 export type FiltresMatch = {
   /** Grades acquéreur retenus (A, B, C, D). Vide = tous. */
@@ -309,6 +323,13 @@ function exclu(bien: CriteresBien, e: ExclusionsRecherche | undefined): boolean 
   if (e.regions.length > 0 && bien.region) {
     const g = bas(bien.region);
     if (e.regions.map(bas).includes(g)) return true;
+  }
+  /* Un seul lot loué à une crèche suffit à écarter l'immeuble. Un locataire
+     dont on ne connaît pas l'activité (type « Autre », sans commentaire)
+     n'écarte rien. */
+  if (e.locataires && e.locataires.length > 0) {
+    const acts = activitesDu(bien).map(bas);
+    if (e.locataires.map(bas).some((x) => acts.includes(x))) return true;
   }
   return false;
 }

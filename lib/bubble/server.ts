@@ -23,6 +23,7 @@ import { nomPdfDossier, urlPdfDossier } from "@/lib/bo/lien-dossier";
 import { derniersDossiers } from "@/lib/bo/piece-dossier";
 import { correspond, destinationsDesLots, type CriteresBien } from "@/lib/bo/matching";
 import { lireExclusionsDe, toutesLesExclusions } from "@/lib/bo/exclusions";
+import { activitesDuLocataire, activitesDuLot } from "@/lib/bo/activites-locataires";
 import { codeDepartement, regionDe } from "@/lib/geo-fr";
 import { adresseComplete, villeArrondissement } from "@/lib/ville";
 import { ficheLotDe, type FicheLot } from "@/lib/bo/scission";
@@ -3281,6 +3282,9 @@ export async function getAcheteurs(immeubleId: string): Promise<AcheteursData | 
       repartition,
       /* Une fiche de lot ne part qu'aux recherches qui acceptent les lots (§7.11). */
       lot: typeof im.lot_de === "string" && im.lot_de !== "",
+      /* Le locataire d'un bien en copropriété, pour l'exclusion par type de
+         locataire (MAV, 18/12) ; ceux des lots sont dans `repartition`. */
+      activites: activitesDuLocataire(im.locataire_local),
     },
   };
 }
@@ -3727,6 +3731,7 @@ export function critereBien(im: Record<string, unknown>): CriteresBien {
       : typeof im.Destination_principale === "string" ? [im.Destination_principale as string] : [],
     cibles: Array.isArray(im.Cibles) ? (im.Cibles as string[]) : [],
     lot: typeof im.lot_de === "string" && im.lot_de !== "",
+    activites: activitesDuLocataire(im.locataire_local),
   };
 }
 
@@ -3742,7 +3747,7 @@ export async function repartitionDes(ids: string[]): Promise<Map<string, NonNull
   const nb = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() && Number.isFinite(Number(v)) ? Number(v) : undefined);
   for (let i = 0; i < uniques.length; i += 80) {
     const lots = await fetchAll("lot", [{ key: "IMMEUBLE", constraint_type: "in", value: uniques.slice(i, i + 80) }], 20000, undefined,
-      ["IMMEUBLE", "Destination", "loyer", "loyer_max", "surface_carrez", "surface_sol", "Type_bail"]).catch(() => []);
+      ["IMMEUBLE", "Destination", "loyer", "loyer_max", "surface_carrez", "surface_sol", "Type_bail", "Type_lot", "commentaire"]).catch(() => []);
     /* Retour #634 (MAV, 25/11) : « l'occupation, tu l'as faite au nombre de
        lots alors que les annexes (caves, parkings) ne devraient pas compter ».
        Même règle que l'annonce Plein Bail : lots principaux seulement, sans
@@ -3767,6 +3772,10 @@ export async function repartitionDes(ids: string[]): Promise<Map<string, NonNull
       if (surface > 0) r.surfaces[d] = (r.surfaces[d] ?? 0) + surface;
       /* Un lot de vrai type sans loyer : la part se lira en surface (MAV, 12/11). */
       if (loyer <= 0 && !["cave", "parking", "annexe"].includes(d.toLowerCase())) r.loyersIncomplets = true;
+      /* Le type de locataire (crèche, restaurant…), pour les exclusions d'une
+         recherche (MAV, 18/12). */
+      const acts = activitesDuLot(l);
+      if (acts.length) r.activites = [...new Set([...(r.activites ?? []), ...acts])];
       out.set(im, r);
     }
     for (const [im, c] of compte) {
@@ -3788,7 +3797,7 @@ const CHAMPS_IMMEUBLE_CRITERES = [
   "Statut", "prix_hai_estim", "date_last_est", "ESTIMATIONs", "Cibles", "Destination_principale", "Destinations",
   "adresse_dpt", "adresse_ville", "adresse_zipcode", "adresse_numero_rue", "adresse_rue", "fin_renta_ba",
   "occupation_lots", "prix_hai", "surface_carrez", "fin_renta_bm", "fin_loyers_an_max", "fin_travaux", "lot_de",
-  "standby_Statut",
+  "standby_Statut", "locataire_local",
 ];
 
 /** Les biens qu'on peut proposer (retour #660) : commercialisés (5 ou 6), pas
