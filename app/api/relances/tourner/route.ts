@@ -18,6 +18,7 @@ import { tournerRcsProgrammes } from "@/lib/bo/rcs-programmes";
 import { envoyerRecapitulatifs } from "@/lib/bo/reponses";
 import { passageDuJour } from "@/lib/bo/relances-auto-serveur";
 import { passageVictoire } from "@/lib/bo/victoire-serveur";
+import { passageLiens } from "@/lib/bo/liens-rappel-serveur";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,6 +48,8 @@ export async function GET(req: NextRequest) {
     const recits = await tournerOrdreRecits().catch((e) => ({ erreur: String(e) }));
     // Le récapitulatif des réponses d'acquéreurs, à 8 h et 14 h (MAV, 12/11) : sinon rien.
     const reponses = await envoyerRecapitulatifs().catch((e) => ({ erreur: String(e) }));
+    // Les liens transfer.it qui arrivent à expiration (MAV, 18/12) : un e-mail à l'agent, jours ouvrés, 8 h – 12 h.
+    const liens = await passageLiens().catch((e) => ({ rien: `erreur : ${String(e)}` }));
     return Response.json({
       relances: etat ? { salve: etat.id, statut: etat.statut, mails: etat.mails, sms: etat.sms } : null,
       campagne,
@@ -55,6 +58,7 @@ export async function GET(req: NextRequest) {
       reponses,
       auto,
       victoire,
+      liens,
     });
   } catch (e) {
     return Response.json({ erreur: e instanceof Error ? e.message : String(e) }, { status: 500 });
