@@ -1425,6 +1425,17 @@ d'essai faites dans le BO sur des données d'exemple :
   préférés** (un fixe par lot ferait trop perdre ; une grille forfaitaire par
   tranche de prix est son autre option), et **un rappel dans le mandat** pour
   que la clause ne se perde pas.
+- **Estimation bloc et estimation de découpe (MAV, 19/12)** : l'étude de
+  découpe se fait sur la même fiche que l'estimation bloc, dans le BO classique.
+  **Deux PDF dans le même e-mail** au propriétaire, et chacune peut aussi partir
+  **seule**. **La grille de prix** doit figurer quelque part : proposé, en page
+  de l'estimation de découpe (prix lot par lot) et comme document à part de
+  l'opération. La découpe reprend la structure de la proposition V2 de Nanterre
+  (bloc contre découpe, frais, formules de montage, déroulé, bilan net
+  vendeur), honoraires de vente à 5 % du net vendeur.
+- **Un immeuble trouvé par l'agent** : barre du bas › Immeuble (et Contact),
+  comme aujourd'hui ; en mode Détail, la fenêtre aura une case « À prospecter
+  en découpe » qui le range dans le « À prospecter » de l'agent connecté.
 - **L'écran de l'opération** : la fiche du bien avec son rail de droite (MAV :
   « pratique, la sidebar de droite »), une entrée « Découpe » et ses
   sous-entrées, et un **récapitulatif des documents** (« un menu de recap
