@@ -1421,7 +1421,10 @@ d'essai faites dans le BO sur des données d'exemple :
   de mission de structuration** plutôt que dans le mandat. À rédiger comme la
   rémunération d'un service (préparation et notification de l'offre, suivi
   jusqu'à l'acte), pas comme une commission sur la vente au locataire, et à
-  faire valider par un avocat avant usage.
+  faire valider par un avocat avant usage. MAV, 19/12 : **service rendu, 4 %
+  préférés** (un fixe par lot ferait trop perdre ; une grille forfaitaire par
+  tranche de prix est son autre option), et **un rappel dans le mandat** pour
+  que la clause ne se perde pas.
 - **L'écran de l'opération** : la fiche du bien avec son rail de droite (MAV :
   « pratique, la sidebar de droite »), une entrée « Découpe » et ses
   sous-entrées, et un **récapitulatif des documents** (« un menu de recap
