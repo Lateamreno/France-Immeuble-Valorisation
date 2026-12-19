@@ -1411,6 +1411,17 @@ d'essai faites dans le BO sur des données d'exemple :
   propose le **net vendeur** ; honoraires **charge vendeur** (le prix HAI des
   tiers les contient), payés par le propriétaire, **réduits de 20 %** si le
   locataire achète (mandat 2106 : 4 % au lieu de 5 %).
+  **Légalité vérifiée le 19/12** (arrêts de la Cour de cassation, pas un avis
+  d'avocat) : offre au net vendeur sans mention d'honoraires = obligatoire
+  (3e civ., 17 déc. 2008, n° 07-15.943) ; HAI charge vendeur aux tiers = sans
+  risque tant que le prix de l'acte reste ≥ net notifié ; **les 4 % dus par le
+  vendeur quand son locataire achète sont incertains** (3e civ., 3 juil. 2013,
+  n° 12-19.442 : le locataire « n'a pas à être présenté par l'agent »).
+  **MAV, 19/12 : si c'est permis, mettre cette rémunération dans le contrat
+  de mission de structuration** plutôt que dans le mandat. À rédiger comme la
+  rémunération d'un service (préparation et notification de l'offre, suivi
+  jusqu'à l'acte), pas comme une commission sur la vente au locataire, et à
+  faire valider par un avocat avant usage.
 - **L'écran de l'opération** : la fiche du bien avec son rail de droite (MAV :
   « pratique, la sidebar de droite »), une entrée « Découpe » et ses
   sous-entrées, et un **récapitulatif des documents** (« un menu de recap
