@@ -1398,8 +1398,23 @@ d'essai faites dans le BO sur des données d'exemple :
 - Grille prévisionnelle de Nanterre (deux avis d'agences, prix moyen HAI,
   valeurs libres) : 2 825 255 € HAI, 2 690 719 € net vendeur, commerces
   numérotés 101 et 102.
-- En attente : qui entre dans « À démarcher » (clic recommandé), le tableau
-  de bord d'un agent (ses opérations, puis les lots qu'il vend : recommandé).
+- **« À prospecter » (MAV, 19/12)** : dans le BO Bloc, MAV trie les immeubles
+  et les met « à prospecter en découpe » d'un bouton, en les **attribuant à un
+  agent** ; ils arrivent dans « À prospecter » du tableau de bord Détail de cet
+  agent. **Un immeuble ne quitte pas le BO Bloc** : il est dans les deux, même
+  fiche, chacun remplit l'autre.
+- **Honoraires de la proposition de découpe : 5 % du net vendeur** (comme le
+  mandat), pas du HAI.
+- **Le tableau de bord Détail montre tout** à l'agent (ses opérations et les
+  lots qu'il vend).
+- **Offre au locataire** (MAV, 19/12, de mémoire, légalité demandée) : on lui
+  propose le **net vendeur** ; honoraires **charge vendeur** (le prix HAI des
+  tiers les contient), payés par le propriétaire, **réduits de 20 %** si le
+  locataire achète (mandat 2106 : 4 % au lieu de 5 %).
+- **L'écran de l'opération** : la fiche du bien avec son rail de droite (MAV :
+  « pratique, la sidebar de droite »), une entrée « Découpe » et ses
+  sous-entrées, et un **récapitulatif des documents** (« un menu de recap
+  comme ça c'est top »).
 
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 

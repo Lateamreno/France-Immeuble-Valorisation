@@ -55,10 +55,10 @@ export default async function MaquetteDetail() {
     {
       key: "prospection", titre: "PROSPECTION", icon: "in", nred: 2, nsq: 9, openDefault: true,
       cols: [
-        { key: "demarcher", titre: "Immeubles à démarcher", icon: "building", count: 4, cards: [
-          carte({ id: "d1", villeNom: "Colombes", dpt: "92", contact: "SCI DES ACACIAS", ...A, statutNum: 2, date: "12/12/26", note: "Courrier envoyé, rappel prévu le 21/12", loyerAn: "118 k€", surface: "642 m²", perf: { occupation: 82 }, pastille: { texte: "11 lots", ton: "or" }, action: { label: "Démarcher" } }),
-          carte({ id: "d2", villeNom: "Vincennes", dpt: "94", contact: "SCI VILLA DAUMESNIL", ...B, statutNum: 2, date: "09/12/26", note: "Gérant joint, rappeler après les fêtes", loyerAn: "74 k€", surface: "410 m²", perf: { occupation: 100 }, pastille: { texte: "8 lots", ton: "or" }, action: { label: "Démarcher" } }),
-          carte({ id: "d3", villeNom: "Bagnolet", dpt: "93", contact: "SARL FONCIÈRE GAMBETTA", ...A, statutNum: 2, date: "15/12/26", note: "Repéré : détenu depuis 1987, mono-propriété", loyerAn: "61 k€", surface: "380 m²", perf: { occupation: 67 }, pastille: { texte: "6 lots", ton: "or" }, action: { label: "Démarcher" } }),
+        { key: "demarcher", titre: "À prospecter", icon: "building", count: 4, cards: [
+          carte({ id: "d1", villeNom: "Colombes", dpt: "92", contact: "SCI DES ACACIAS", ...A, statutNum: 2, date: "12/12/26", note: "Courrier envoyé, rappel prévu le 21/12", loyerAn: "118 k€", surface: "642 m²", perf: { occupation: 82 }, pastille: { texte: "11 lots", ton: "or" }, action: { label: "Contacté" } }),
+          carte({ id: "d2", villeNom: "Vincennes", dpt: "94", contact: "SCI VILLA DAUMESNIL", ...B, statutNum: 2, date: "09/12/26", note: "Gérant joint, rappeler après les fêtes", loyerAn: "74 k€", surface: "410 m²", perf: { occupation: 100 }, pastille: { texte: "8 lots", ton: "or" }, action: { label: "Contacté" } }),
+          carte({ id: "d3", villeNom: "Bagnolet", dpt: "93", contact: "SARL FONCIÈRE GAMBETTA", ...A, statutNum: 2, date: "15/12/26", note: "Repéré : détenu depuis 1987, mono-propriété", loyerAn: "61 k€", surface: "380 m²", perf: { occupation: 67 }, pastille: { texte: "6 lots", ton: "or" }, action: { label: "Contacté" } }),
         ] },
         { key: "estim-decoupe", titre: "Estimations de découpe", icon: "spread", count: 3, cards: [
           carte({ id: "e1", villeNom: "Maisons-Alfort", dpt: "94", contact: "M. BERTRAND", ...B, statutNum: 2, loyerAn: "104 k€", surface: "455 m²", date: "16/12/26", note: "Estimation envoyée : bloc 1,9 M€, découpe 2,6 M€", prix: "2 600 000 €", fee: "découpe", action: { label: "Mandat" } }),

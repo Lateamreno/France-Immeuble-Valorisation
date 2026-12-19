@@ -217,8 +217,10 @@ type MemoEst = { mode: EcranEstimation["mode"]; eid?: string };
 const sansAbonnement = () => () => {};
 
 export function BienFiche({
-  b, contenu, contenuLabel, contenuIcone, contenuFige, operation, secteur, envoiActif, ouvrir, cleEcran,
+  b, contenu, contenuLabel, contenuIcone, contenuFige, operation, secteur, envoiActif, ouvrir, cleEcran, railDecoupe,
 }: {
+  /** ESSAI (maquette vente au détail) : sous-entrées « Découpe » du rail. */
+  railDecoupe?: { label: string; on?: boolean }[];
   b: BienData;
   /** Opération de découpe ouverte sur cet immeuble, s'il y en a une. */
   operation?: OperationDecoupe | null;
@@ -791,6 +793,12 @@ export function BienFiche({
               >✕</Link>
             </div>
           )}
+          {contenu && railDecoupe?.map((r) => (
+            <button key={r.label} type="button" className={`srow2 sub${r.on ? " on" : ""}`}>
+              <span className="sic2"><svg viewBox="0 0 24 24">{I.folder}</svg></span>
+              {r.label}
+            </button>
+          ))}
           {/* L'estimation ouverte : une entrée du rail comme les autres. On
               passe à l'état locatif et on revient, rien n'a bougé (#125). */}
           {est && !contenu && (
