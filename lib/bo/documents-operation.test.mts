@@ -19,7 +19,22 @@ test("les pièces faites, à faire, attendues", () => {
   assert.equal(e.dtg.etat, "fait");
   assert.equal(e.diagnostics.etat, "attendu");
   assert.equal(e.courriers.etat, "a_faire");
-  assert.match(e.mandat.detail, /1 mandat en cours/);
+  // Un mandat en bloc en cours ne compte pas pour le mandat par lots.
+  assert.equal(e.mandat.etat, "a_faire");
+  assert.equal(e.mandat.mandat, undefined);
+});
+
+test("le mandat par lots : créé à faire signer, puis fait", () => {
+  const cree = Object.fromEntries(piecesOperation([], [{ _id: "m1", par_lots: true, Statut: "A rédiger", numero: 2140 }], 2).map((x) => [x.cle, x]));
+  assert.equal(cree.mandat.etat, "a_faire");
+  assert.deepEqual(cree.mandat.mandat, { id: "m1", numero: "2140" });
+  assert.match(cree.mandat.detail, /n° 2140 créé/);
+  const signe = Object.fromEntries(piecesOperation(
+    [{ _id: "p", MANDAT: "m1", file_name: "Mandat-2140.pdf", path: "q" }],
+    [{ _id: "m1", par_lots: true, Statut: "En cours", numero: 2140, date_signature: "2026-12-22" }, { _id: "m0", par_lots: true, Statut: "Annulé" }], 2,
+  ).map((x) => [x.cle, x]));
+  assert.equal(signe.mandat.etat, "fait");
+  assert.equal(signe.mandat.docs[0].nom, "Mandat-2140.pdf");
 });
 
 test("sans lot occupé, pas de courrier à faire", () => {

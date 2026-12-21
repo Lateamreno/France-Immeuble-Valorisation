@@ -10791,3 +10791,13 @@ body:has(.dos.nu) .salve-pastille, body:has(.dos.nu) .salve-panneau { display: n
 .dcd-form fieldset label span { width: 80px; color: var(--gray-txt); }
 .dcd-form fieldset input { flex: 1; min-width: 0; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; font: inherit; }
 .dcd-form .coche { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+
+/* Mandat par lots : la grille de l'onglet Prix (lot C). */
+.mlt{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0 10px}
+.mlt th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted,#7a7a7a);padding:6px 8px;border-bottom:1px solid var(--line,#e5e2da)}
+.mlt td{padding:6px 8px;border-bottom:1px solid var(--line,#efece5)}
+.mlt .n{text-align:right;white-space:nowrap}
+.mlt tfoot td{font-weight:700;border-top:2px solid var(--ink,#333);border-bottom:none}
+.mlt tr.vide td{color:#b4651c}
+.mlt-act{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:6px 0}
+.mlt-le{font-size:12px;color:var(--muted,#7a7a7a)}

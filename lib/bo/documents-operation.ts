@@ -20,7 +20,9 @@ export type PieceOperation = {
   detail: string;
   docs: { id: string; nom: string; path: string; le: string }[];
   /** Où le faire dans la fiche, quand le BO sait le faire. */
-  ecran?: "estimations" | "decoupe-documents" | "decoupe-locataires" | "mandats";
+  ecran?: "estimations" | "decoupe-documents" | "decoupe-locataires" | "mandats" | "mandat-lots";
+  /** Le mandat par lots déjà créé : sa page s'ouvre d'un clic. */
+  mandat?: { id: string; numero: string };
 };
 
 type Doc = Record<string, unknown>;
@@ -52,9 +54,21 @@ export function piecesOperation(
   pieces.push({ cle: "contrat", titre: "Contrat de mission de structuration", etat: fait(contrat) ?? "a_faire", ecran: "decoupe-documents",
     detail: contrat.length ? "Projet à faire signer" : "Honoraires de montage, frais, échéancier", docs: contrat.map(versDoc) });
 
-  const signes = mandats.filter((m) => /en cours|sign/i.test(S(m.Statut)) && !/annul|expir/i.test(S(m.Statut)));
-  pieces.push({ cle: "mandat", titre: "Mandat exclusif de vente par lots", etat: "a_venir", ecran: "mandats",
-    detail: signes.length ? `${signes.length} mandat${signes.length > 1 ? "s" : ""} en cours sur la fiche — la version par lots arrive au prochain lot` : "Arrive au prochain lot (registre des mandats)", docs: [] });
+  /* Le mandat par lots : un mandat du registre qui porte `par_lots` (lot C).
+     Fait une fois signé ; créé mais pas signé, il reste à faire. */
+  const parLots = recents(mandats.filter((m) => m.par_lots === true && !/annul/i.test(S(m.Statut))));
+  const ml = parLots[0];
+  const signe = !!ml && (!!S(ml.date_signature) || /en cours|vendu/i.test(S(ml.Statut)));
+  const pdfs = ml ? recents(documents.filter((d) => S(d.MANDAT) === S(ml._id))) : [];
+  pieces.push({
+    cle: "mandat", titre: "Mandat exclusif de vente par lots",
+    etat: signe ? "fait" : "a_faire", ecran: "mandat-lots",
+    mandat: ml ? { id: S(ml._id), numero: S(ml.numero) } : undefined,
+    detail: !ml ? "Un seul mandat pour tous les lots, aux prix de la grille de l'opération"
+      : signe ? `Mandat n° ${S(ml.numero) || "—"} signé`
+      : `Mandat ${S(ml.numero) ? `n° ${S(ml.numero)}` : "sans numéro"} créé — ${S(ml.Statut) || "en rédaction"}, à faire signer`,
+    docs: pdfs.map(versDoc),
+  });
 
   const courriers = marques("courriers");
   pieces.push({ cle: "courriers", titre: "Courriers d'information aux locataires", etat: occupes === 0 ? "a_venir" : fait(courriers) ?? "a_faire", ecran: "decoupe-locataires",

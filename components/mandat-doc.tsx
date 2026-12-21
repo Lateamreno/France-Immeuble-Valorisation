@@ -211,7 +211,7 @@ export function MandatDoc({ d, nu }: { d: DocMandat; nu?: boolean }) {
           </div>
 
           <Registre lignes={d.prixRegistre} />
-          <p>{d.prixNote}</p>
+          <p><T t={d.prixNote} /></p>
         </div>
         <Pied n={2} total={P} />
       </section>
@@ -358,6 +358,60 @@ export function MandatDoc({ d, nu }: { d: DocMandat; nu?: boolean }) {
         <Pied n={5} total={P} />
       </section>
 
+      {/* ------------------------- Mandat par lots : la grille des prix */}
+      {/* Elle fait partie intégrante du mandat : paraphée et comptée dans les
+          pages, à la différence du formulaire de rétractation. */}
+      {d.grille && d.grille.pages.map((lignes, i) => (
+        <section className="page" key={`g${i}`}>
+          <Entete refEntete={d.refEntete} />
+          <div className="pc">
+            {i === 0 && (
+              <>
+                <H2 n="A">Annexe — Grille des prix par lot</H2>
+                <p className="intro">
+                  Prix de vente honoraires d’agence inclus (HAI), prix net vendeur et honoraires TTC de chaque lot, soit {d.grille!.taux} TTC du prix net vendeur,
+                  à la charge du vendeur. Pour un lot occupé, le prix notifié au locataire est le prix net vendeur.
+                </p>
+              </>
+            )}
+            <table className="tbl tbl-lots">
+              <thead>
+                <tr>
+                  <th>Lot</th>
+                  <th>Occupation</th>
+                  <th className="num">Net vendeur</th>
+                  <th className="num">Honoraires TTC</th>
+                  <th className="num">Prix HAI</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lignes.map((l, j) => (
+                  <tr key={j}>
+                    <td>{l.libelle}</td>
+                    <td>{l.occupation}</td>
+                    <td className="num">{l.nv}</td>
+                    <td className="num">{l.honos}</td>
+                    <td className="num">{l.hai}</td>
+                  </tr>
+                ))}
+              </tbody>
+              {i === d.grille!.pages.length - 1 && (
+                <tfoot>
+                  <tr>
+                    <td>Total</td>
+                    <td />
+                    <td className="num">{d.grille!.totaux.nv}</td>
+                    <td className="num">{d.grille!.totaux.honos}</td>
+                    <td className="num">{d.grille!.totaux.hai}</td>
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+          <Pied n={6 + i} total={P} />
+        </section>
+      ))}
+
       {/* -------------------------------------------------------- Annexe */}
       {/* Toujours générée, quel que soit le mode de signature : le mandat est
           conclu à distance, le délai de quatorze jours de l'article L.221-18
@@ -367,7 +421,7 @@ export function MandatDoc({ d, nu }: { d: DocMandat; nu?: boolean }) {
       <section className="page">
         <Entete refEntete={d.refEntete} />
         <div className="pc">
-          <H2 n="A">Annexe — Formulaire de rétractation</H2>
+          <H2 n={d.grille ? "B" : "A"}>Annexe — Formulaire de rétractation</H2>
           {d.annexeIntro.map((p, i) => <p className="intro" key={i}>{p}</p>)}
           <div className="coupon">
             <div className="coupon-t">Formulaire de rétractation</div>

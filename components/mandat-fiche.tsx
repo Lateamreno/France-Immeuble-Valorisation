@@ -32,6 +32,7 @@ import {
   type Avenant, type ChampPrix, type Mandant, type Mode, type Prix, type Societe,
 } from "@/lib/mandat";
 import { AdresseInput } from "@/components/adresse-input";
+import { OngletPrixLots } from "@/components/mandat-lots";
 import {
   proprietairesPm, type ProprietairePM, type ResultatProprietaires,
 } from "@/lib/bo/proprio-actions";
@@ -286,7 +287,7 @@ export function MandatFiche({ d, bareme, ouvrirAvenant }: {
         <div className="mdt-id">
           <span className="t">
             {S(m.Type) || "Vente"} {S(m.Type_exclu)}
-            {dureeExclu(m) ? ` (${dureeExclu(m)} j)` : ""}
+            {m.par_lots === true ? " par lots" : dureeExclu(m) ? ` (${dureeExclu(m)} j)` : ""}
           </span>
           <span className={numero ? "n on" : "n"}>{numero ? `# ${numero}` : "Pas de numéro"}</span>
           {euros(m.honos_ttc) && <span className="h">◈ {euros(m.honos_ttc)}</span>}
@@ -407,9 +408,10 @@ export function MandatFiche({ d, bareme, ouvrirAvenant }: {
           <OngletObjet m={m} im={im} lots={lots} parcelles={d.parcelles} geo={d.geo ?? null}
             mandatId={mandatId} immeubleId={immeubleId} locked={locked} />
         )}
-        {tab === "Prix" && (
-          <OngletPrix m={m} lots={lots} mandatId={mandatId} immeubleId={immeubleId} locked={locked}
-            bareme={bareme} ouvrirAvenant={avenantDemande} />
+        {tab === "Prix" && (m.par_lots === true
+          ? <OngletPrixLots m={m} mandatId={mandatId} immeubleId={immeubleId} locked={locked} />
+          : <OngletPrix m={m} lots={lots} mandatId={mandatId} immeubleId={immeubleId} locked={locked}
+              bareme={bareme} ouvrirAvenant={avenantDemande} />
         )}
         {tab === "Conditions" && (
           <OngletConditions m={m} mandatId={mandatId} immeubleId={immeubleId} locked={locked} />

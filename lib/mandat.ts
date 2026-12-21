@@ -10,6 +10,7 @@
 //   3. Le prix a quatre cases et deux degrés de liberté. On résout selon les
 //      deux dernières cases touchées (retour #104).
 
+import { lireGrilleMandat } from "./bo/mandat-lots";
 import { group } from "./format";
 import { RATTACHE } from "./referentiels";
 import { honorairesBareme, honorairesDepuisNv, netVendeurDepuisHai, ventilerHai, type Tranche } from "./bareme";
@@ -875,6 +876,9 @@ export function manques(
   if (!S(m.description)) push("descriptif", "Descriptif du bien", "Objet");
   if (!N(m.prix_nv)) push("prix", "Prix net vendeur", "Prix");
   if (!N(m.honos_ttc)) push("honos", "Montant des honoraires", "Prix");
+  /* Mandat par lots : chaque lot doit avoir son prix (lot C). */
+  const gl = lireGrilleMandat(m);
+  if (gl && gl.sansPrix.length) push("prix_lots", `Prix ${gl.sansPrix.length > 1 ? "des lots" : "du lot"} ${gl.sansPrix.join(", ")}`, "Prix");
   if (!S(m.date_effet)) push("date", "Date de prise d'effet", "Conditions");
   if (!N(m["durée_tot_month"])) push("duree", "Durée du mandat", "Conditions");
 

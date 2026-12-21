@@ -1578,9 +1578,57 @@ le contrat de mission et les courriers aux locataires.**
   lot ; ses annexes (financement) ne sont pas reprises.
 - Essayé de bout en bout sur un immeuble d'essai (supprimé ensuite, fichiers
   compris) : contrat 8 pages, courriers 4 pages.
-- Tranches suivantes : mandat exclusif par lots (registre, rappel de
-  l'article 8 bis), offre au locataire, comparatif des devis et messages aux
-  prestataires.
+- Tranches suivantes : ~~mandat exclusif par lots~~ (livré, ci-dessous), offre
+  au locataire, comparatif des devis et messages aux prestataires.
+
+**Lot C, deuxième tranche, livrée le 21/12 : le mandat exclusif de vente par
+lots.** Un seul mandat pour tous les lots, chacun à son prix (Nanterre,
+mandat n° 2106).
+- **Un mandat du registre comme les autres** (`bo_mandat`, numéro réservé par
+  la base depuis la page du mandat, `bo_reserve_mandat_numero`) qui porte
+  `par_lots: true` et la grille **figée** `grille_lots` (une ligne par unité de
+  vente : lot et annexes vendues avec lui, occupation, net vendeur, honoraires,
+  HAI), `grille_lots_le`. `prix_nv`, `honos_ttc`, `prix_hai` = les totaux ;
+  `Charge_hono` = Vendeur, toujours (§8.2) ; `Type_exclu` = Exclusif par
+  défaut. Calcul pur et testé : `lib/bo/mandat-lots.ts` (`grilleMandat`,
+  `lireGrilleMandat`, honoraires = HAI − HAI ÷ (1 + taux), 5 % du net vendeur).
+- **Créé depuis Découpe › Pièces du dossier** (ligne « Mandat exclusif de vente
+  par lots » : « Aperçu », « Créer », puis « Ouvrir le mandat ») :
+  `creerMandatParLots` (`lib/bo/actions.ts`) passe par `createMandat`
+  (mandants repris du mandat précédent ou du propriétaire), puis pose la grille
+  de l'opération (`grilleMandatDeLOperation`, `mandatParLotsEnMemoire`,
+  `lib/bo/operation-documents-serveur.ts` : estimation de découpe, sinon prix
+  retenus ; durées, cadastre et publication du mandat de référence). Il naît
+  « Attente infos », **sans numéro** ; un lot sans prix est un manque de
+  l'onglet Prix (`manques`, `lib/mandat.ts`).
+- **Aperçu sans rien écrire** : `/bien/<id>/mandat-lots/apercu/imprimer`
+  compose le mandat en mémoire — aucun numéro consommé.
+- **Page du mandat, onglet Prix** (`OngletPrixLots`, `components/mandat-lots.tsx`) :
+  la grille figée et ses totaux, « Reprendre la grille de l'opération »
+  (`reprendreGrilleMandat`, refusé une fois le mandat verrouillé), lien vers
+  l'estimation de découpe. L'en-tête dit « Vente Exclusif par lots ».
+- **Le document** : le même moteur que le mandat en bloc
+  (`redigerMandatBloc`, `components/mandat-doc.tsx`), qui lit la grille :
+  titre « Mandat exclusif de vente par lots », « Vente lot par lot », un
+  paragraphe de plus à la désignation (mise en copropriété, unités de vente,
+  numérotation et tantièmes définitifs constatés par avenant après l'EDD),
+  prix totaux en vignettes (sans le registre des prix), puis la clause : prix
+  par lot selon la grille, offre possible sur plusieurs lots, honoraires
+  charge vendeur dus lot par lot à chaque acte, **prix notifié au locataire =
+  net vendeur non majoré**, et **le rappel de l'article 8 bis** — « si un lot
+  est acquis par son locataire en place, aucun honoraire n'est dû au titre du
+  présent mandat pour ce lot ; seule s'applique, le cas échéant, la
+  rémunération de l'article 8 bis du contrat de mission » (absent sans lot
+  occupé). **Annexe « Grille des prix par lot »** après les signatures,
+  paraphée et comptée dans les pages (`pagesGrilleMandat` : 26 lignes puis
+  32) ; le formulaire de rétractation devient l'annexe B.
+- Pas encore : avenant de prix d'un lot sous mandat signé (l'avenant de baisse
+  de prix vise le mandat entier), case « par lots » sur un mandat existant.
+  **Nanterre** : ses mandats n° 2080 (bloc) et 2106 (signé hors du BO) ne sont
+  pas marqués « par lots » et n'ont pas été touchés.
+- Essayé de bout en bout sur un immeuble d'essai (supprimé ensuite) :
+  création, onglet Prix, PDF de 7 pages sans débordement ; **aucun numéro
+  réservé**, le registre n'a pas bougé.
 
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 

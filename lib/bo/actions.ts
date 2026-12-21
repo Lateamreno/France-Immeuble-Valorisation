@@ -8370,3 +8370,59 @@ export async function enregistrerReglagesCourrier(immeubleId: string, r: {
   });
   revalidatePath(`/bien/${immeubleId}`);
 }
+
+/**
+ * Crée le mandat exclusif de vente par lots de l'immeuble (lot C) : un mandat
+ * du registre comme les autres — mandants repris du mandat précédent ou du
+ * propriétaire par `createMandat` —, qui porte en plus la grille de
+ * l'opération figée (`par_lots`, `grille_lots`), ses totaux comme prix, la
+ * charge vendeur (§8.2) et l'exclusivité. Le numéro se réserve ensuite depuis
+ * la page du mandat, comme pour tout mandat.
+ */
+export async function creerMandatParLots(immeubleId: string): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
+  try {
+    const b = await getBien(immeubleId);
+    if (!b) throw new Error("Fiche introuvable.");
+    const { mandatParLotsEnMemoire } = await import("./operation-documents-serveur");
+    const m = mandatParLotsEnMemoire(b);
+    if (!(Number(m.prix_hai) > 0)) {
+      throw new Error("Aucun lot n'a de prix : enregistrer d'abord l'estimation de découpe, ou les prix retenus de l'état locatif.");
+    }
+    const id = await createMandat(immeubleId, String(b.im.AGENT ?? ""), { Type: "Vente", Type_personne: "Personne physique" });
+    const { date_effet: _d, ...reste } = m;
+    await rpc("bo_patch_doc", {
+      p_table: "bo_mandat", p_id: id,
+      p_patch: cleanPatch({ ...reste, grille_lots_le: new Date().toISOString() }),
+    });
+    rafraichirMandat(id, immeubleId);
+    return { ok: true, id };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Reprend la grille de l'opération sur un mandat par lots encore en rédaction. */
+export async function reprendreGrilleMandat(mandatId: string, immeubleId: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const m = await bqOne("bo_mandat", mandatId);
+    if (!m || m.par_lots !== true) throw new Error("Ce mandat n'est pas un mandat par lots.");
+    const { verrou } = await import("@/lib/mandat");
+    const motif = verrou(m);
+    if (motif) throw new Error(motif);
+    const b = await getBien(immeubleId);
+    if (!b) throw new Error("Fiche introuvable.");
+    const { grilleMandatDeLOperation } = await import("./operation-documents-serveur");
+    const g = grilleMandatDeLOperation(b);
+    await rpc("bo_patch_doc", {
+      p_table: "bo_mandat", p_id: mandatId,
+      p_patch: {
+        grille_lots: g.lignes, prix_nv: g.totaux.nv, honos_ttc: g.totaux.honos, prix_hai: g.totaux.hai,
+        honos_taux: g.taux, Charge_hono: "Vendeur", grille_lots_le: new Date().toISOString(),
+      },
+    });
+    rafraichirMandat(mandatId, immeubleId);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+  }
+}

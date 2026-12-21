@@ -288,3 +288,8 @@ body:has(.mdoc.nu) html, body:has(.mdoc.nu) { background: #fff; }
   height: 4.8mm; padding: 0 4mm; line-height: 1;
   font-weight: 800;
 }
+
+/* Mandat par lots : la grille des prix en annexe (lot C). Une ligne par lot,
+   montants sur une ligne. */
+.tbl-lots td.num,.tbl-lots th.num{white-space:nowrap}
+.tbl-lots td{padding:1.6mm 2.4mm}
