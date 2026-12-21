@@ -140,7 +140,7 @@ export function CourriersLocatairesDoc({ courriers, r, c, nu }: { courriers: Cou
 
             <div className="cadre">
               <b className="t">VOTRE INTERLOCUTEUR</b>
-              {c.agent.nom} — France Immeuble<br />
+              {c.agent.nom === "France Immeuble" ? "France Immeuble" : `${c.agent.nom} — France Immeuble`}<br />
               {[c.agent.tel && `Téléphone ${c.agent.tel}`, c.agent.portable && `Portable ${c.agent.portable}`].filter(Boolean).join(" · ")}{(c.agent.tel || c.agent.portable) && <br />}
               {c.agent.email && <>Courriel {c.agent.email}<br /></>}
               Adresse 66, avenue des Champs-Élysées — 75008 Paris
