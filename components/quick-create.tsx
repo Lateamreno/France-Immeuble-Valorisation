@@ -150,7 +150,6 @@ function NewImmeubleModal({ agents, onClose }: { agents: Agent[]; onClose: () =>
                   proprietaireId: proprio?.id,
                   source,
                   enCopropriete: copro,
-                  venteDetail: detail,
                   geo: adresse.lat !== undefined && adresse.lon !== undefined
                     ? { lat: adresse.lat, lon: adresse.lon, label: adresse.label }
                     : undefined,
@@ -163,21 +162,16 @@ function NewImmeubleModal({ agents, onClose }: { agents: Agent[]; onClose: () =>
                 router.push(`/bien/${id}`);
               })
             }
-          ><span className="ch">›</span> {copro || detail ? "Créer le bien" : "Créer l'immeuble"}</button>
+          ><span className="ch">›</span> {copro ? "Créer le bien" : "Créer l'immeuble"}</button>
         </>
       }
     >
       <Ligne icone={ICA.immeuble} titre="Que vend-on ?"
-        resume={<Resume>{{ immeuble: "Un immeuble entier", copro: "Un bien en copropriété", maison: "Une maison (vente au détail)", appart: "Un appartement (vente au détail)" }[quoi]}</Resume>}>
+        resume={<Resume>{copro ? "Un bien en copropriété" : "Un immeuble entier"}</Resume>}>
         <div className="seg">
-          <button type="button" className={quoi === "immeuble" ? "on" : undefined} onClick={() => choisir("immeuble")}>Un immeuble entier</button>
-          <button type="button" className={quoi === "copro" ? "on" : undefined} onClick={() => choisir("copro")}>Un bien en copropriété</button>
+          <button type="button" className={!copro ? "on" : undefined} onClick={() => setCopro(false)}>Un immeuble entier</button>
+          <button type="button" className={copro ? "on" : undefined} onClick={() => setCopro(true)}>Un bien en copropriété</button>
         </div>
-        <div className="seg" style={{ marginTop: 6 }}>
-          <button type="button" className={quoi === "maison" ? "on" : undefined} onClick={() => choisir("maison")}>Une maison</button>
-          <button type="button" className={quoi === "appart" ? "on" : undefined} onClick={() => choisir("appart")}>Un appartement</button>
-        </div>
-        {detail && <p className="mhint" style={{ margin: "6px 0 0" }}>Vente au détail : suivi dans le tableau de bord du mode « Détail », pas chez les immeubles.</p>}
       </Ligne>
       {!copro && (
         <Ligne icone={ICA.immeuble} titre="Vente au détail"
