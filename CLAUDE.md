@@ -1478,6 +1478,54 @@ bord Détail.** (Rien de la maquette — `app/decoupe/maquette`,
   statut ou phase depuis la fiche efface l'étape enregistrée (`majOperation`).
   Pas encore de retour en arrière par le menu d'une carte.
 
+**Lot B, livré le 21/12 : l'estimation de découpe et la grille de prix.**
+- **Sur la fiche, sous la liste des estimations** (Documents › Estimations,
+  `EstimationDecoupeBloc`, `components/estimation-decoupe.tsx`) : « Faire
+  l'estimation de découpe » ouvre la grille par **unité de vente** — un lot et
+  les caves ou parkings rattachés (« Rattaché à un lot » ou « vendu avec »),
+  les annexes libres à part (`unitesDeVente`). Prix HAI : le prix retenu de la
+  vue Valeurs, à défaut la **prédiction de l'étude de découpe** (valeur libre,
+  arrondie au millier) ; une case remplie ici prime, pour cette estimation
+  seulement (elle n'écrit pas `prix_retenu`). Puis le prix en bloc (net
+  vendeur au barème), les frais d'opération (prix médians de la V2 :
+  géomètre 6 000, notaire 3 500, DTG 2 100, DPE 1 750, 375 € par lot, 150 €
+  par lot occupé, syndic 200 € par lot et par an sur 18 mois, évictions 0) et
+  les deux formules (forfaitaire : 2 000 € par lot occupé, 1 500 € par lot
+  libre, 5 000 € à la signature, 5 % du net vendeur ; au succès : 5 000 € et
+  7 % du net vendeur), tous retouchables. Saisie gardée en mémoire (§10 nonies,
+  écran `estimation-decoupe`).
+- **Calcul pur et testé** (`lib/bo/estimation-decoupe.ts`) : honoraires de
+  vente = HAI − HAI ÷ (1 + taux) — **sur le net vendeur**, la V2 de Nanterre
+  les prenait sur le HAI ; bilan bloc / forfaitaire / au succès, gains, lignes
+  sans prix signalées et non comptées.
+- **« Enregistrer et fabriquer les PDF »** (`fabriquerEstimationDecoupe`,
+  `lib/bo/actions.ts`) garde le tout sur la fiche (`estimation_decoupe`) et
+  range au coffre **deux PDF** (`bo_app_document`, `decoupe` = `estimation` /
+  `grille`, chemin `estimations-decoupe/<bien>/<horodatage>-…pdf`) : 
+  l'estimation (`/bien/<id>/estimation-decoupe/imprimer`, 7 pages : écart de
+  valeur, deux voies et obligations, frais et travaux, mission et formules,
+  déroulé signé de l'agent, bilan, grille) et la **grille seule** (`?quoi=grille`).
+  La grille se pagine d'elle-même (`pagesGrille`), les annexes vendues seules
+  d'une même nature tiennent sur une ligne. `?apercu=1` montre l'estimation
+  telle qu'elle sortirait de l'état locatif, sans rien écrire.
+  `components/estimation-decoupe-doc.tsx`, `app/estimation-decoupe.css`.
+- **Envoi, chacune seule ou les deux ensemble** : « Écrire au propriétaire »
+  (cases estimation / grille) ouvre l'e-mail flottant (`ouvrirRedaction`),
+  pièces jointes, texte prérempli, signature commune, rien ne part sans le
+  clic ; l'étape d'envoi de l'**estimation bloc** propose « Joindre
+  l'estimation de découpe » et « Joindre la grille de prix » : deux PDF dans
+  le même e-mail.
+- Pas dans le document : la réduction de 20 % des honoraires quand le
+  locataire achète (phrase de la V2), en attente de l'avis d'avocat et du
+  contrat de mission.
+- Défauts trouvés en chemin : la pastille d'une salve en cours (« Relances
+  automatiques du … ») s'imprimait dans les PDF fabriqués pendant la salve —
+  masquée à l'impression (`@media print`) ; la page imprimée relisait la fiche
+  en cache juste après l'écriture (« Aucune estimation de découpe sur cette
+  fiche ») — elle relit `estimation_decoupe` sans cache.
+- Essayé de bout en bout sur un immeuble d'essai (supprimé ensuite, fichiers
+  compris) ; l'envoi lui-même n'a pas été fait.
+
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
 Demande de MAV (20/11) : « remplir la constructibilité par IA quand on fait les

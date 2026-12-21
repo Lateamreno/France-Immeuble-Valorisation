@@ -72,6 +72,7 @@ import { ecartsDossierMandat, mandatDeReference } from "@/lib/bo/chiffres-dossie
 import { ajouterProprietaire, definirSocieteDetentrice, retirerProprietaire } from "@/lib/bo/societes-actions";
 import { sousTitreSociete } from "@/lib/societes";
 import { ModaleOffre, ModaleProposition, ModaleVisite } from "@/components/actions-rapides";
+import { EstimationDecoupeBloc } from "@/components/estimation-decoupe";
 import { ModaleRechercheEdition, type DepartRecherche } from "@/components/recherche-modale";
 import {
   couperRelances, departRechercheDeProposition, marquerRelances,
@@ -2044,6 +2045,9 @@ function EstimationsSection({ b, onNeuve, onOuvrir, enCours, erreur, ouverte, on
         );
       })}
       {b.estimations.length === 0 && <div className="fempty">Aucune estimation.</div>}
+      {/* Vente au détail, lot B (MAV, 19/12) : l'estimation de découpe se fait
+          sur la même fiche que l'estimation bloc. */}
+      <EstimationDecoupeBloc b={b} />
       {aSupprimer && (
         <SupprimerEstimation
           immeubleId={immeubleId}

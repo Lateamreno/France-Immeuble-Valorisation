@@ -10676,3 +10676,49 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
   margin-left: 4px; padding: 0 6px; border-radius: 9px; font-weight: 600; font-size: 10.5px;
   background: #f4ede0; color: #8a6a2b;
 }
+
+/* Vente au détail, lot B : l'estimation de découpe sous les estimations. */
+.edcb { margin-top: 18px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.edcb-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; }
+.edcb-h b { display: block; font-family: var(--font-title); font-size: 14px; }
+.edcb-h span { font-size: 12.5px; color: var(--gray-txt); }
+.edcb-c { border-top: 1px solid var(--line); padding: 12px 14px 14px; }
+.edcb-t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.edcb-t th { text-align: left; font-size: 11px; color: var(--gray-txt); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.edcb-t td { padding: 4px 6px; border-bottom: 1px solid #f1f1f1; }
+.edcb-t td i { color: var(--gray-txt); font-style: normal; font-size: 11.5px; }
+.edcb-t .n { text-align: right; white-space: nowrap; }
+.edcb-t input { width: 110px; text-align: right; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; font: inherit; }
+.edcb-t td.src { font-size: 11px; color: var(--gray-txt); white-space: nowrap; }
+.edcb-t td.src.aucun { color: #c0392b; }
+.edcb-t td.src.saisi { color: var(--gold-bo); font-weight: 600; }
+.edcb-t tr.tot td { font-weight: 700; border-top: 1.5px solid var(--gold-bo); border-bottom: 0; }
+.edcb-aide { font-size: 11.5px; color: var(--gray-txt); margin: 6px 0 0; line-height: 1.45; }
+.edcb-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 14px; }
+.edcb-g fieldset { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px 10px; margin: 0; }
+.edcb-g legend { font-size: 12px; font-weight: 700; padding: 0 4px; }
+.edcb-g label { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-top: 5px; }
+.edcb-g label span { flex: 1; min-width: 0; color: var(--slate); line-height: 1.25; }
+.edcb-g label input { width: 76px; text-align: right; padding: 3px 6px; border: 1px solid var(--line); border-radius: 4px; font: inherit; }
+.edcb-g label i { width: 84px; font-style: normal; font-size: 11px; color: var(--gray-txt); }
+.edcb-res { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 14px; }
+.edcb-res div { background: #f7f4ee; border-radius: 6px; padding: 8px 10px; }
+.edcb-res small { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--gray-txt); }
+.edcb-res b { display: block; font-family: var(--font-title); font-size: 16px; margin: 2px 0; }
+.edcb-res span { font-size: 11.5px; color: var(--gray-txt); }
+.edcb-avis { font-size: 12px; color: #9a6a00; background: #fff8e6; border-radius: 4px; padding: 6px 8px; margin: 10px 0 0; }
+.edcb-avis.rouge { color: #b02a2a; background: #fdecec; }
+.edcb-fait { font-size: 12.5px; color: #2c7a3f; margin: 10px 0 0; }
+.edcb-act { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.edcb-envoi { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--line); padding: 10px 14px; font-size: 12.5px; }
+.edcb-envoi label { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Les pastilles flottantes (salve en cours, fenêtres réduites, e-mails
+   flottants) n'ont rien à faire dans un document imprimé : le PDF est imprimé
+   avec la session de l'agent, et une salve en cours posait sa pastille sur
+   chaque page (vu le 21/12 sur l'estimation de découpe). */
+@media print {
+  .salve-pastille, .salve-panneau, .fen-dock, .mail-flot { display: none !important; }
+}
+body:has(.edc.nu) .salve-pastille, body:has(.edc.nu) .salve-panneau,
+body:has(.dos.nu) .salve-pastille, body:has(.dos.nu) .salve-panneau { display: none !important; }
