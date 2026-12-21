@@ -77,3 +77,13 @@ test("réglages relus avec les valeurs par défaut", () => {
   assert.equal(g?.lignes[0].prixHai, 100);
   assert.equal(g?.lignes[0].source, "retenu");
 });
+
+test("grille sans estimation : les prix retenus, lot et annexes", async () => {
+  const { grilleDepuisRetenus } = await import("./estimation-decoupe.ts");
+  const g = grilleDepuisRetenus([
+    { _id: "a", numero: "1", Destination: "Logement", Type_lot: "T2", prix_retenu: "300000" },
+    { _id: "c", numero: "9", Destination: "Cave", lot_rattache: "a", prix_retenu: 5000 },
+    { _id: "b", numero: "2", Destination: "Logement", Type_lot: "T3" },
+  ]);
+  assert.deepEqual(g.map((l) => [l.id, l.prixHai, l.source]), [["a", 305000, "retenu"], ["b", 0, "aucun"]]);
+});

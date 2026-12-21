@@ -85,6 +85,7 @@ import { Copier, copierTexte } from "@/components/copier";
 import { PrixEcran } from "@/components/prix";
 import { CompteSite } from "@/components/compte-site";
 import { PasserEnDecoupe, SectionDecoupe } from "@/components/decoupe-fiche";
+import { DocumentsOperation, LocatairesOperation } from "@/components/decoupe-onglets";
 import type { OperationDecoupe } from "@/lib/bubble/server";
 import { PHASES, phase as phaseDe } from "@/lib/decoupe";
 import { useDepartUrl, useMemoireUrl } from "@/lib/etat-url";
@@ -193,7 +194,16 @@ const ONGLETS_PRIX = [
   { key: "descriptif", label: "Descriptif" },
 ] as const;
 
+/* Vente au détail, lot C (MAV, 19/12) : « une entrée Découpe et ses
+   sous-entrées, et un récapitulatif des documents ». */
+const ONGLETS_DECOUPE = [
+  { key: "avancement", label: "Avancement" },
+  { key: "documents", label: "Pièces du dossier" },
+  { key: "locataires", label: "Locataires" },
+] as const;
+
 const SOUS_ONGLETS: Partial<Record<SectionKey, readonly { key: string; label: string }[]>> = {
+  decoupe: ONGLETS_DECOUPE,
   emplacement: ONGLETS_EMPLACEMENT,
   locatif: ONGLETS_LOCATIF,
   technique: ONGLETS_TECHNIQUE,
@@ -734,8 +744,20 @@ export function BienFiche({
                   <DocumentsCoffre b={b} />
                 </>
               )}
-              {sect === "decoupe" && operation && (
+              {sect === "decoupe" && operation && (sous.decoupe ?? "avancement") === "avancement" && (
                 <SectionDecoupe o={operation} immeubleId={String(b.im._id)} />
+              )}
+              {sect === "decoupe" && operation && sous.decoupe === "documents" && (
+                <>
+                  <SectTitle icon={I.decoupe} title="Découpe · Pièces du dossier" />
+                  <DocumentsOperation b={b} onAller={(e, so) => { if (so) majSous(e as SectionKey)(so); setSect(e as SectionKey); }} />
+                </>
+              )}
+              {sect === "decoupe" && operation && sous.decoupe === "locataires" && (
+                <>
+                  <SectTitle icon={I.decoupe} title="Découpe · Locataires" />
+                  <LocatairesOperation b={b} />
+                </>
               )}
               {/* Retour #596 : « fusionner les deux et conserver un seul menu ».
                   Commercialisations ouvre l'écran complet (matchings et
@@ -877,6 +899,14 @@ export function BienFiche({
               </span>
             </button>
           )}
+          {operation && sect === "decoupe" && ONGLETS_DECOUPE.map((o) => (
+            <button key={o.key} type="button"
+              className={`srow2 sub${(sous.decoupe ?? "avancement") === o.key ? " on" : ""}`}
+              onClick={() => setSous((p) => ({ ...p, decoupe: o.key }))}>
+              <Picto nom={o.key} />
+              {o.label}
+            </button>
+          ))}
           {/* Retour #339 — « quand on clique sur un menu qui a des sous-menus,
               ça ne referme pas les sous-menus ». Documents et Acheteurs
               restaient dépliés en permanence : on lisait onze entrées pour en

@@ -1,0 +1,63 @@
+/* Contrat de mission et courriers aux locataires — documents en flux, A4.
+   Le texte s'écoule de page en page ; l'en-tête et le pied se répètent à
+   l'impression (éléments fixes). Même bronze que l'estimation de découpe. */
+
+:root { --ddc-or: #b89566; --ddc-or-fonce: #8d6b3c; --ddc-noir: #1d1d22; --ddc-gris: #6b6b72; --ddc-ligne: #e7e1d7; }
+
+body:has(.ddc) .main { margin: 0; padding: 0; }
+body:has(.ddc) .side, body:has(.ddc) .bottbar { display: none; }
+body:has(.ddc.nu) .rv-fab, body:has(.ddc.nu) .rv-chip, body:has(.ddc.nu) .rv-pin,
+body:has(.ddc.nu) .rv-zone, body:has(.ddc.nu) .brg-bar,
+body:has(.ddc.nu) .salve-pastille, body:has(.ddc.nu) .salve-panneau { display: none !important; }
+
+.ddc { background: #8c8c8c; padding: 14px 0; font-family: var(--font-body), "Lato", sans-serif; color: var(--ddc-noir);
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.ddc-feuille { width: 210mm; min-height: 297mm; margin: 0 auto 14px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.35);
+  padding: 16mm 18mm 20mm; box-sizing: border-box; font-size: 9.6pt; line-height: 1.5; position: relative; }
+.ddc-feuille + .ddc-feuille { break-before: page; }
+@page { size: A4; margin: 15mm 0 17mm; }
+@media print {
+  .ddc { background: none; padding: 0; }
+  .ddc-feuille { margin: 0; box-shadow: none; min-height: 0; padding: 0 18mm; }
+}
+
+.ddc-entete { display: flex; align-items: center; gap: 4mm; font-family: var(--font-title), sans-serif; margin-bottom: 8mm; }
+.ddc-entete b { font-size: 10pt; letter-spacing: .12em; }
+.ddc-entete b i { font-style: normal; color: var(--ddc-or); }
+.ddc-entete .tr { flex: 1; height: 1px; background: linear-gradient(90deg, var(--ddc-or), transparent); }
+.ddc-entete span { font-size: 6.5pt; letter-spacing: .16em; color: var(--ddc-gris); text-transform: uppercase; }
+
+.ddc-projet { display: inline-block; font-size: 7pt; letter-spacing: .16em; text-transform: uppercase; font-weight: 700;
+  background: var(--ddc-or); padding: 1mm 2.5mm; margin-bottom: 3mm; }
+.ddc h1 { font-family: var(--font-title), sans-serif; font-size: 15pt; line-height: 1.25; margin: 0; text-transform: uppercase; letter-spacing: .02em; }
+.ddc h1 small { display: block; font-size: 9.5pt; text-transform: none; letter-spacing: 0; color: #3a3a40; margin-top: 1mm; }
+.ddc .objet { font-weight: 700; margin: 2mm 0 6mm; color: var(--ddc-or-fonce); }
+.ddc h2 { font-family: var(--font-title), sans-serif; font-size: 10.5pt; margin: 6mm 0 2mm; break-after: avoid; }
+.ddc h2.sec { text-transform: uppercase; letter-spacing: .06em; font-size: 9.5pt; color: var(--ddc-or-fonce); border-bottom: 1px solid var(--ddc-ligne); padding-bottom: 1mm; }
+.ddc p { margin: 0 0 2.4mm; text-align: justify; }
+.ddc ul { margin: 0 0 2.4mm; padding-left: 5mm; }
+.ddc li { margin-bottom: 1.4mm; text-align: justify; }
+.ddc .partie { margin: 0 0 1mm; }
+.ddc .ligne-d { font-style: italic; color: var(--ddc-gris); margin-bottom: 3mm; }
+.ddc table { width: 100%; border-collapse: collapse; margin: 1mm 0 3mm; font-size: 8.8pt; break-inside: avoid; }
+.ddc th { background: var(--ddc-or); text-align: left; padding: 1.6mm 2.4mm; font-size: 7.4pt; text-transform: uppercase; letter-spacing: .06em; }
+.ddc td { padding: 1.6mm 2.4mm; border-bottom: 1px solid #f0ece5; vertical-align: top; }
+.ddc td.n, .ddc th.n { text-align: right; white-space: nowrap; }
+.ddc tr.tot td { font-weight: 700; border-top: 1.4px solid var(--ddc-or); }
+.ddc .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; margin-top: 6mm; break-inside: avoid; }
+.ddc .sign b { display: block; }
+.ddc .sign .case { border-bottom: 1px dotted #999; height: 16mm; margin-bottom: 2mm; }
+.ddc .sign small { color: var(--ddc-gris); }
+.ddc-pied { font-size: 6.6pt; color: var(--ddc-gris); border-top: 1px solid var(--ddc-ligne); padding-top: 2mm; margin-top: 8mm; }
+.ddc-rappel { font-size: 7pt; color: var(--ddc-or-fonce); font-style: italic; text-align: center; margin-bottom: 4mm; }
+
+/* Le courrier */
+.ddc-lettre .reflot { text-align: right; font-size: 8.5pt; color: var(--ddc-gris); margin-bottom: 6mm; }
+.ddc-lettre .reflot b { display: block; color: var(--ddc-noir); }
+.ddc-lettre .adr { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; margin-bottom: 8mm; font-size: 9pt; }
+.ddc-lettre .adr div:last-child { padding-left: 10mm; }
+.ddc-lettre .date { text-align: right; margin-bottom: 6mm; }
+.ddc-lettre .cadre { border: 1px solid var(--ddc-or); padding: 3mm 4mm; margin: 4mm 0; break-inside: avoid; }
+.ddc-lettre .cadre b.t { display: block; font-size: 7.5pt; letter-spacing: .14em; color: var(--ddc-or-fonce); margin-bottom: 1.5mm; }
+.ddc-lettre .sig { margin-top: 8mm; text-align: right; font-weight: 700; }
+.ddc-lettre .sig small { display: block; font-weight: 400; font-size: 7.5pt; letter-spacing: .1em; color: var(--ddc-gris); text-transform: uppercase; }
