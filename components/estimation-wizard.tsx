@@ -789,6 +789,13 @@ export function EstimationWizard({
   const autresDocs = b.documents.filter(
     (d) => String(d.name ?? "") !== "Dossier d'estimation" || String(d.ESTIMATION ?? "") !== estId,
   );
+  /* Vente au détail, lot B (MAV, 19/12) : « deux PDF dans le même e-mail ». La
+     dernière estimation de découpe (et sa grille) se joignent d'un clic. */
+  const derniereDecoupe = (quoi: "estimation" | "grille") => b.documents
+    .filter((d) => d.decoupe === quoi)
+    .sort((x, y) => String(y["Created Date"] ?? "").localeCompare(String(x["Created Date"] ?? "")))[0];
+  const docDecoupe = derniereDecoupe("estimation");
+  const docGrille = derniereDecoupe("grille");
 
   const envoyer = () =>
     start(async () => {
@@ -1573,6 +1580,24 @@ export function EstimationWizard({
                 </Link>
               </div>
             </div>
+            {docDecoupe && (
+              <div className="est-ml">
+                <span className="lbl" />
+                <div className="est-ch plat est-pjplus">
+                  {[{ d: docDecoupe, lib: "l'estimation de découpe" }, ...(docGrille ? [{ d: docGrille, lib: "la grille de prix" }] : [])].map(({ d, lib }) => {
+                    const id = String(d._id);
+                    const pris = pjDocs.includes(id);
+                    return (
+                      <label key={id} className={`fadd${pris ? " on" : ""}`} title={`${String(d.file_name ?? "")} — fabriquée le ${dmyfr(String(d["Created Date"] ?? ""))}`}>
+                        <input type="checkbox" checked={pris}
+                          onChange={(e) => setPjDocs((v) => e.target.checked ? [...v, id] : v.filter((x) => x !== id))} />
+                        {" "}Joindre {lib} du {dmyfr(String(d["Created Date"] ?? ""))}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             {/* Joindre en plus : les documents déjà rangés dans le coffre du
                 bien, et des fichiers pris sur le poste. */}
             <div className="est-ml">

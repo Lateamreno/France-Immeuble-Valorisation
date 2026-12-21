@@ -90,6 +90,7 @@ export const NOMS_ECRANS: Record<string, string> = {
   contact: "Fiche contact", societe: "Fiche société", charges: "Charges",
   "mandat-mandants": "Mandat · mandants", "mandat-objet": "Mandat · objet",
   "mandat-prix": "Mandat · prix", "mandat-conditions": "Mandat · conditions", reglages: "Réglages",
+  "estimation-decoupe": "Estimation de découpe",
 };
 
 export function nomEcran(cle: string): string {

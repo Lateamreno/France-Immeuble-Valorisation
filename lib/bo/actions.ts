@@ -8204,3 +8204,102 @@ export async function passerEtapeDetail(immeubleId: string, vers: string): Promi
   revalidatePath(`/bien/${immeubleId}`);
   return { ok: true };
 }
+
+/* ------------------------------------------------------------------ */
+/* Estimation de découpe (vente au détail, lot B — MAV, 19/12/26)       */
+/* ------------------------------------------------------------------ */
+
+type PdfFabrique = { documentId: string; url: string; path: string; ko: number; nom: string };
+
+/**
+ * Garde l'estimation de découpe sur la fiche (`estimation_decoupe` : la grille
+ * telle que l'agent l'a arrêtée, le prix en bloc, les frais, les formules),
+ * puis fabrique ses deux PDF — l'estimation (grille en dernière page) et la
+ * grille seule — rangés au coffre. Rien ne part : l'envoi est un autre geste.
+ */
+export async function fabriquerEstimationDecoupe(
+  immeubleId: string,
+  input: unknown,
+): Promise<{ ok: true; estimation: PdfFabrique; grille: PdfFabrique } | { ok: false; message: string }> {
+  try {
+    const { lireGardee } = await import("./estimation-decoupe");
+    const { compteCourant } = await import("@/lib/auth/comptes");
+    const moi = await compteCourant().catch(() => null);
+    const g = lireGardee({ ...(input as Record<string, unknown>), le: new Date().toISOString() });
+    if (!g || g.lignes.length === 0) return { ok: false, message: "L'état locatif n'a aucun lot à chiffrer." };
+    if (!g.lignes.some((l) => l.prixHai > 0)) return { ok: false, message: "Aucun lot n'a de prix : saisissez au moins un prix." };
+    if (!(g.bloc.hai > 0)) return { ok: false, message: "Indiquez le prix de la vente en bloc." };
+    await rpc("bo_patch_doc", {
+      p_table: "bo_immeuble", p_id: immeubleId,
+      p_patch: { estimation_decoupe: { ...g, par: moi?.agent_id || undefined } },
+    });
+    revalidatePath(`/bien/${immeubleId}`);
+
+    const { pdfDepuisUrl } = await import("./pdf");
+    const { headers } = await import("next/headers");
+    const h = await headers();
+    const hote = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+    const proto = h.get("x-forwarded-proto") ?? (hote.startsWith("localhost") ? "http" : "https");
+    if (!SB_KEY) throw new Error("SUPABASE_SERVICE_ROLE_KEY absente : upload impossible");
+    const jour = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+    const horo = Date.now();
+
+    const fabriquer = async (quoi: "estimation" | "grille"): Promise<PdfFabrique> => {
+      const pdf = await pdfDepuisUrl(
+        `${proto}://${hote}/bien/${immeubleId}/estimation-decoupe/imprimer?nu=1&quoi=${quoi}`,
+        h.get("cookie") ?? undefined,
+      );
+      const nom = quoi === "grille" ? "Grille de prix" : "Estimation de découpe";
+      const fichier = quoi === "grille" ? `Grille-de-prix-${jour}.pdf` : `Estimation-decoupe-${jour}.pdf`;
+      /* Un nom par fabrication : le coffre sert les fichiers avec un cache
+         d'un jour, et une estimation envoyée doit rester telle qu'elle est partie. */
+      const path = `estimations-decoupe/${immeubleId}/${horo}-${quoi}.pdf`;
+      const up = await fetch(`${SB_URL}/storage/v1/object/bo-files/${path}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/pdf", "x-upsert": "true" },
+        body: new Uint8Array(pdf),
+      });
+      if (!up.ok) throw new Error(`Upload storage ${up.status}: ${(await up.text()).slice(0, 200)}`);
+      const docId = newId();
+      const now = new Date().toISOString();
+      await rpc("bo_insert_doc", {
+        p_table: "bo_app_document",
+        p_id: docId,
+        p_doc: cleanPatch({
+          IMMEUBLE: immeubleId, name: nom, file_name: fichier, path, decoupe: quoi,
+          format: "application/pdf", size_kB: Math.round(pdf.length / 1024),
+          "Created Date": now, "Modified Date": now,
+        }),
+      });
+      return { documentId: docId, url: `/api/photo?s=${encodeURIComponent(path)}`, path, ko: Math.round(pdf.length / 1024), nom: fichier };
+    };
+    const estimation = await fabriquer("estimation");
+    const grille = await fabriquer("grille");
+    revalidatePath(`/bien/${immeubleId}`);
+    return { ok: true, estimation, grille };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    console.error("[estimation découpe]", message);
+    return { ok: false, message };
+  }
+}
+
+/**
+ * Ce qu'il faut pour écrire au propriétaire depuis l'écran de l'estimation de
+ * découpe : l'agent aux commandes et ses messages types, l'adresse et le nom
+ * du propriétaire, la signature commune.
+ */
+export async function contexteEnvoiDecoupe(immeubleId: string) {
+  const { contexteRedaction } = await import("./mails-actions");
+  const ctx = await contexteRedaction();
+  const im = await bqOne("bo_immeuble", immeubleId);
+  const proprio = typeof im?.PROPRIETAIRE === "string" ? await bqOne("bo_contact", im.PROPRIETAIRE).catch(() => null) : null;
+  const civ = typeof proprio?.["Civilité"] === "string" ? proprio["Civilité"] : "";
+  const nom = typeof proprio?.nom === "string" ? proprio.nom.toUpperCase() : "";
+  return {
+    agent: ctx.agent, modeles: ctx.modeles,
+    to: typeof proprio?.email === "string" ? proprio.email : "",
+    politesse: civ === "Monsieur" || civ === "Madame" ? `Bonjour ${civ} ${nom},` : "Bonjour,",
+    signature: signatureMail({ nom: ctx.agent.nom, tel: ctx.agent.telephone }),
+  };
+}
