@@ -19,6 +19,7 @@ import { etagesDepuisLots } from "@/lib/bo/etages";
 import { adresseImmeuble, descriptifManuscrit, lotOccupe, publicationWeb, synthese, type Mandant } from "@/lib/mandat";
 import { clausesPublicite, type ClausesPublicite } from "@/lib/bo/mandat-publicite";
 import { dateCivile } from "@/lib/format";
+import { libelleLigne, lireGrilleMandat, noteParLots, pagesGrilleMandat, paragrapheParLots, type LigneMandatLots } from "@/lib/bo/mandat-lots";
 
 /* ------------------------------------------------------------ Formatage */
 
@@ -248,6 +249,13 @@ export type DocMandat = {
   articles: { cle: string; num: number; titre: string }[];
   /** Nombre de pages du corps — l'annexe n'y compte pas. */
   pagesCorps: number;
+
+  /** Mandat par lots (lot C) : la grille des prix, en pages, et ses totaux. */
+  grille?: {
+    pages: { libelle: string; occupation: string; nv: string; honos: string; hai: string; aFixer: boolean }[][];
+    totaux: { nv: string; honos: string; hai: string };
+    taux: string;
+  };
 };
 
 /* --------------------------------------------------------------- Le moteur */
@@ -278,13 +286,22 @@ export function redigerMandatBloc(e: EntreeMandat): { doc: DocMandat; trous: Tro
   const trous: Trous = [];
   const { m, im, lots } = e;
   const regime = regimeDe(m.Type_exclu);
+  /* Le mandat par lots (lot C) : un seul mandat, un prix par lot, la grille en
+     annexe. Il ne change que le titre, la désignation, l'article du prix et
+     les pages de l'annexe ; durée, exclusivité, clause pénale restent celles
+     du mandat en bloc. */
+  const g = lireGrilleMandat(m);
 
   /* --- Identification --- */
   const numero = S(m.numero) || A_COMPLETER;
   const sansNumero = !S(m.numero);
   if (sansNumero) trous.push("le numéro d'inscription au registre des mandats");
 
-  const titre = regime === "exclusif" ? "Mandat de vente exclusif"
+  const titre = g
+    ? regime === "exclusif" ? "Mandat exclusif de vente par lots"
+      : regime === "semi_exclusif" ? "Mandat semi-exclusif de vente par lots"
+      : "Mandat simple de vente par lots"
+    : regime === "exclusif" ? "Mandat de vente exclusif"
     : regime === "semi_exclusif" ? "Mandat de vente semi-exclusif"
     : "Mandat de vente simple";
   /* L'en-tête du semi-exclusif porte la mention du régime : les trois
@@ -400,6 +417,14 @@ export function redigerMandatBloc(e: EntreeMandat): { doc: DocMandat; trous: Tro
       .map((p) => echappe(p).replace(/\n/g, "<br>")));
   }
 
+  if (g) {
+    /* La vente lot par lot remplace « vendu en bloc » de l'immeuble libre. */
+    const i = designation.findIndex((p) => p.includes("vendu en bloc"));
+    if (i >= 0) designation[i] = designation[i].replace(" Il est vendu en bloc, en l'état.", "");
+    designation.push(paragrapheParLots(g));
+    if (g.sansPrix.length) trous.push(`le prix ${g.sansPrix.length > 1 ? "des lots" : "du lot"} ${g.sansPrix.join(", ")}`);
+  }
+
   /* --- Composition, une ligne par destination --- */
   const avecLoyer = s.occupation !== "libre";
   /* Le regroupement DOIT employer la même clé que `synthese` — `Destination`,
@@ -433,19 +458,26 @@ export function redigerMandatBloc(e: EntreeMandat): { doc: DocMandat; trous: Tro
   };
 
   /* --- Prix et honoraires --- */
-  const nv = N(m.prix_nv) ?? 0;
-  const taux = N(m.honos_taux) ?? 5;
-  const honos = N(m.honos_ttc) ?? Math.round(nv * taux / 100);
-  const hai = N(m.prix_hai) ?? nv + honos;
+  const nv = g ? g.totaux.nv : N(m.prix_nv) ?? 0;
+  const taux = g ? g.taux : N(m.honos_taux) ?? 5;
+  const honos = g ? g.totaux.honos : N(m.honos_ttc) ?? Math.round(nv * taux / 100);
+  const hai = g ? g.totaux.hai : N(m.prix_hai) ?? nv + honos;
   // TVA 20 % incluse dans des honoraires TTC : la part de taxe vaut le sixième.
   const tva = Math.round(honos / 6 * 100) / 100;
   if (!nv) trous.push("le prix net vendeur");
 
-  const chargeVendeur = S(m.Charge_hono) === "Vendeur";
+  /* Par lots : charge vendeur, toujours (§8.2) — des lots occupés sont
+     préemptables, le prix notifié est le net vendeur. */
+  const chargeVendeur = !!g || S(m.Charge_hono) === "Vendeur";
   const aCharge = chargeVendeur ? "à la charge du vendeur" : "à la charge de l'acquéreur";
 
-  const prixParagraphe =
-    `Le prix de vente HAI, honoraires d'agence inclus, est fixé à la somme de <b>${eur(hai)}</b> (${euroEnLettres(hai)}), `
+  const prixParagraphe = g
+    ? `Les prix de vente HAI, honoraires d'agence inclus, sont fixés <b>lot par lot</b> à la grille annexée. Ils totalisent la somme de <b>${eur(hai)}</b> (${euroEnLettres(hai)}), `
+      + `se décomposant en des prix nets vendeur de <b>${eur(nv)}</b> (${euroEnLettres(nv)}) `
+      + `et des honoraires de <b>${eur(honos)}</b> (${euroEnLettres(honos)}) toutes taxes comprises, `
+      + `soit <b>${pct(taux)} TTC du prix net vendeur de chaque lot</b>, dont ${eur(tva)} (${euroEnLettres(tva)}) `
+      + `de taxe sur la valeur ajoutée, <b>à la charge du vendeur</b>.`
+    : `Le prix de vente HAI, honoraires d'agence inclus, est fixé à la somme de <b>${eur(hai)}</b> (${euroEnLettres(hai)}), `
     + `se décomposant en un prix net vendeur de <b>${eur(nv)}</b> (${euroEnLettres(nv)}) `
     + `et des honoraires de <b>${eur(honos)}</b> (${euroEnLettres(honos)}) toutes taxes comprises, `
     + `soit <b>${pct(taux)} TTC du prix net vendeur</b>, dont ${eur(tva)} (${euroEnLettres(tva)}) `
@@ -456,10 +488,15 @@ export function redigerMandatBloc(e: EntreeMandat): { doc: DocMandat; trous: Tro
     honos: eurCourt(honos),
     hai: eurCourt(hai),
     noteHonos: `${pct(taux)} TTC du net vendeur`,
-    noteHai: "Honoraires d'agence inclus · payé par l'acquéreur",
+    noteHai: g ? "Total des lots · honoraires inclus" : "Honoraires d'agence inclus · payé par l'acquéreur",
   };
+  if (g) {
+    prixVignettes.noteHonos = `${pct(taux)} TTC du net · charge vendeur`;
+  }
 
-  const prixRegistre: LigneRegistre[] = [
+  /* Par lots, les vignettes portent les totaux et la grille le détail : le
+     registre des prix redirait les mêmes trois montants. */
+  const prixRegistre: LigneRegistre[] = g ? [] : [
     { k: "Prix net vendeur", note: "Somme revenant au Mandant, hors honoraires et hors TVA si applicable", v: eur(nv) },
     {
       k: "Honoraires du Mandataire",
@@ -478,7 +515,7 @@ export function redigerMandatBloc(e: EntreeMandat): { doc: DocMandat; trous: Tro
   /* La justification de l'imputation change avec l'occupation : sur un bien
      loué, la charge vendeur protège la rémunération en cas de préemption, le
      prix notifié au locataire ne pouvant être majoré d'honoraires acquéreur. */
-  const prixNote =
+  const prixNote = g ? noteParLots(g) :
     "Les honoraires sont payables au comptant à la signature de l'acte authentique, par prélèvement sur le prix entre les mains du notaire. "
     + (s.occupation === "libre"
       ? "Le bien étant libre de toute occupation, aucun droit de préemption locatif n'est susceptible d'être exercé. Les frais d'acte et droits d'enregistrement s'ajoutent au prix de vente HAI et restent à la charge de l'acquéreur. "
@@ -743,7 +780,7 @@ export function redigerMandatBloc(e: EntreeMandat): { doc: DocMandat; trous: Tro
   const heroMeta = [
     "Immeuble de rapport",
     adresse,
-    "Vente en bloc",
+    g ? "Vente lot par lot" : "Vente en bloc",
     `Signé le ${dateLongue(signature)}`,
   ].join(" · ");
 
@@ -752,6 +789,22 @@ export function redigerMandatBloc(e: EntreeMandat): { doc: DocMandat; trous: Tro
     : regime === "semi_exclusif"
     ? `Mandat exclusif dont l'exclusivité est limitée à ${exclu.court}`
     : "Mandat sans clause d'exclusivité";
+
+  const ligneDoc = (l: LigneMandatLots) => ({
+    libelle: libelleLigne(l),
+    occupation: l.occupe ? "Occupé" : "Libre",
+    nv: l.hai ? eurCourt(l.nv) : A_COMPLETER,
+    honos: l.hai ? eurCourt(l.honos) : A_COMPLETER,
+    hai: l.hai ? eurCourt(l.hai) : A_COMPLETER,
+    aFixer: !l.hai,
+  });
+  const grilleDoc = g
+    ? {
+        pages: pagesGrilleMandat(g.lignes.map(ligneDoc)),
+        totaux: { nv: eurCourt(g.totaux.nv), honos: eurCourt(g.totaux.honos), hai: eurCourt(g.totaux.hai) },
+        taux: pct(g.taux),
+      }
+    : undefined;
 
   return {
     trous,
@@ -784,9 +837,10 @@ export function redigerMandatBloc(e: EntreeMandat): { doc: DocMandat; trous: Tro
       ],
       annexeCoupon:
         `Je vous notifie par la présente ma rétractation du mandat de vente n° ${numero} signé le ${dateCourte(signature)} `
-        + `et portant sur l'immeuble sis ${adresse}.`,
+        + `et portant sur ${g ? "les lots de " : ""}l'immeuble sis ${adresse}.`,
       art, articles,
-      pagesCorps: 5,
+      pagesCorps: 5 + (grilleDoc ? grilleDoc.pages.length : 0),
+      grille: grilleDoc,
     },
   };
 }

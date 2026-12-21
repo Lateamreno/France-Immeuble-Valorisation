@@ -8,6 +8,7 @@ import {
   calculerEstimationDecoupe, grilleDepuisRetenus, lireGardee, lireReglages, type LigneGrille,
 } from "./estimation-decoupe";
 import type { EntreeContrat } from "./contrat-mission";
+import { grilleMandat } from "./mandat-lots";
 import type { ReglagesCourrier } from "./courrier-locataires";
 
 const S = (v: unknown) => (v === undefined || v === null ? "" : String(v).trim());
@@ -87,4 +88,43 @@ export function reglagesCourrier(im: Record<string, unknown>): ReglagesCourrier 
     return { nom: S(x.nom) || undefined, tel: S(x.tel) || undefined, email: S(x.email) || undefined };
   };
   return { intro: S(o.intro) || undefined, geometre: inter(o.geometre), diagnostiqueur: inter(o.diagnostiqueur), prixIndicatif: o.prixIndicatif === true };
+}
+
+/**
+ * La grille du mandat par lots, tirée de celle de l'opération : prix HAI de
+ * l'estimation de découpe (sinon les prix retenus), ventilés au taux de vente
+ * de ses réglages (5 % du net vendeur par défaut).
+ */
+export function grilleMandatDeLOperation(b: BienData) {
+  const { lignes } = grilleDeLOperation(b);
+  const { formules } = lireReglages(lireGardee(b.im.estimation_decoupe));
+  return grilleMandat(lignes, formules.tauxForfait || 5);
+}
+
+/**
+ * Le mandat par lots tel qu'il serait créé aujourd'hui, en mémoire : pour
+ * l'aperçu (rien n'est écrit, aucun numéro n'est consommé) et comme base de
+ * la création. Conditions reprises du mandat de référence de l'immeuble
+ * (durées, cadastre, publication), exclusif par défaut, charge vendeur.
+ */
+export function mandatParLotsEnMemoire(b: BienData): Record<string, unknown> {
+  const ref = mandatDeReference(b) ?? {};
+  const g = grilleMandatDeLOperation(b);
+  const reprise = (k: string) => (ref[k] === undefined || ref[k] === null || ref[k] === "" ? undefined : ref[k]);
+  return {
+    Type: "Vente",
+    Type_exclu: "Exclusif",
+    par_lots: true,
+    grille_lots: g.lignes,
+    prix_nv: g.totaux.nv, honos_ttc: g.totaux.honos, prix_hai: g.totaux.hai, honos_taux: g.taux,
+    Charge_hono: "Vendeur",
+    "durée_tot_month": reprise("durée_tot_month") ?? 12,
+    "durée_irrevoc_days": reprise("durée_irrevoc_days") ?? 90,
+    "durée_exclu_jours": reprise("durée_exclu_jours") ?? 90,
+    ref_cadastre: reprise("ref_cadastre"),
+    surface_terrain: reprise("surface_terrain"),
+    justif_propriete: reprise("justif_propriete"),
+    publication_web_yn: reprise("publication_web_yn"),
+    date_effet: new Date().toISOString(),
+  };
 }

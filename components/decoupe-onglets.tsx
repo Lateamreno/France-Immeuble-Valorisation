@@ -11,7 +11,9 @@ import type { BienData } from "@/lib/bubble/server";
 import { piecesOperation } from "@/lib/bo/documents-operation";
 import { courriersDesLots, type ReglagesCourrier } from "@/lib/bo/courrier-locataires";
 import { grilleDepuisRetenus, lireGardee, lireReglages, unitesDeVente } from "@/lib/bo/estimation-decoupe";
-import { enregistrerReglagesCourrier, fabriquerDocumentOperation } from "@/lib/bo/actions";
+import { creerMandatParLots, enregistrerReglagesCourrier, fabriquerDocumentOperation } from "@/lib/bo/actions";
+import { useRouter } from "next/navigation";
+import { useQuestion } from "@/components/modale";
 import { useBrouillonEcran, phraseReprise } from "@/components/brouillon";
 
 const S = (v: unknown) => (v === undefined || v === null ? "" : String(v).trim());
@@ -43,6 +45,44 @@ function Fabriquer({ immeubleId, quoi, libelle }: { immeubleId: string; quoi: "c
   );
 }
 
+/**
+ * Le mandat par lots depuis la liste des pièces : aperçu sans rien écrire,
+ * création (un mandat du registre, numéro réservé ensuite depuis sa page), ou
+ * ouverture du mandat déjà créé.
+ */
+function GestesMandatLots({ immeubleId, mandat }: { immeubleId: string; mandat?: { id: string; numero: string } }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [erreur, setErreur] = useState<string | null>(null);
+  const { confirmer, question } = useQuestion();
+  if (mandat) {
+    return <Link className="fbtn" href={`/bien/${immeubleId}/mandat/${mandat.id}`}>Ouvrir le mandat</Link>;
+  }
+  /* La question se pose HORS de la transition : posée dedans, sa fenêtre
+     n'apparaissait qu'à la fin de la transition, qui l'attendait. */
+  const creer = async () => {
+    const ok = await confirmer(
+      "Un mandat exclusif, aux prix de la grille de l'opération, honoraires à la charge du vendeur. Il naît en rédaction, sans numéro : le numéro du registre se réserve depuis sa page, comme pour tout mandat.",
+      { titre: "Créer le mandat par lots ?", oui: "Créer le mandat" },
+    );
+    if (!ok) return;
+    start(async () => {
+      setErreur(null);
+      const r = await creerMandatParLots(immeubleId);
+      if (r.ok) router.push(`/bien/${immeubleId}/mandat/${r.id}`);
+      else setErreur(r.message);
+    });
+  };
+  return (
+    <>
+      <Link className="fbtn" href={`/bien/${immeubleId}/mandat-lots/apercu/imprimer`} target="_blank">Aperçu</Link>
+      <button type="button" className="fbtn" disabled={pending} onClick={creer}>{pending ? "Création…" : "Créer"}</button>
+      {erreur && <span className="dcd-ko">{erreur}</span>}
+      {question}
+    </>
+  );
+}
+
 /** Le récapitulatif des pièces de l'opération, et le contrat de mission. */
 export function DocumentsOperation({ b, onAller }: { b: BienData; onAller: (ecran: string, sous?: string) => void }) {
   const immeubleId = String(b.im._id);
@@ -70,6 +110,7 @@ export function DocumentsOperation({ b, onAller }: { b: BienData; onAller: (ecra
             {p.ecran === "estimations" && <button type="button" className="fbtn" onClick={() => onAller("estimations")}>Ouvrir</button>}
             {p.ecran === "decoupe-locataires" && <button type="button" className="fbtn" onClick={() => onAller("decoupe", "locataires")}>Ouvrir</button>}
             {p.ecran === "mandats" && <button type="button" className="fbtn" onClick={() => onAller("mandats")}>Mandats</button>}
+            {p.ecran === "mandat-lots" && <GestesMandatLots immeubleId={immeubleId} mandat={p.mandat} />}
           </div>
         ))}
       </div>
