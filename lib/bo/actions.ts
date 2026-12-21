@@ -3615,6 +3615,8 @@ export async function addOffre(
     forme?: "orale" | "email" | "ecrite";
   },
 ) {
+  /* Retour #697 (MAV, 21/12) : pas d'offre sans acquéreur rattaché. */
+  if (!input.acheteurIds?.some(Boolean)) throw new Error("Rattachez l'acquéreur qui a fait l'offre.");
   const id = newId();
   const now = new Date().toISOString();
   const honosTtc = input.honos_ttc !== undefined ? Math.round(input.honos_ttc)

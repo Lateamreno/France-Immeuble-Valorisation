@@ -29,12 +29,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { Avatar } from "@/components/avatar";
 import { Copier } from "@/components/copier";
-import { FenetreRedaction } from "@/components/mails/redaction";
+import { ouvrirRedaction } from "@/components/mails/hote-redaction";
 import { contexteRedaction } from "@/lib/bo/mails-actions";
-import { chercherContacts, type ContactTrouve } from "@/lib/bo/actions";
+import { chercherContacts } from "@/lib/bo/actions";
 
 export type VignetteData = {
   id: string;
@@ -60,6 +59,9 @@ export type VignetteData = {
   /** Compteurs inconnus (fiche construite sans eux, retour #654) : on ne les
    *  montre pas plutôt que d'afficher « 0 immeuble ». */
   sansCompteurs?: boolean;
+  /** Retour #698 : propositions, part avec retour, visites, offres. Donnés
+   *  par la liste des contacts ; absents ailleurs, ils ne s'affichent pas. */
+  activite?: { propositions: number; retours: number; visites: number; offres: number };
 };
 
 const IC_PERS = (
@@ -88,8 +90,6 @@ export function initialeEtNom(v: { nom: string; prenom?: string; nomFamille?: st
   return [prenom ? `${prenom[0].toUpperCase()}.` : "", nom.toUpperCase()].filter(Boolean).join(" ") || v.nom;
 }
 
-type Contexte = Awaited<ReturnType<typeof contexteRedaction>> & { qui: ContactTrouve | null };
-
 /**
  * Le corps de la carte de visite, partagé entre la fenêtre qui s'ouvre sous
  * la puce et la carte posée en place dans la liste des contacts (#401 bis).
@@ -107,33 +107,29 @@ type Contexte = Awaited<ReturnType<typeof contexteRedaction>> & { qui: ContactTr
  * il y a les boutons e-mail et tel »).
  */
 function useRedaction(v: VignetteData | undefined, immeuble?: string, avant?: () => void) {
-  const [mail, setMail] = useState<Contexte | "chargement" | null>(null);
+  /* MAV, 21/12 : la fenêtre vit dans l'hôte commun (barre du bas) — elle
+     reste ouverte quand on change de page, et se réduit comme dans Gmail. */
+  const [chargement, setChargement] = useState(false);
   const ecrire = () => {
-    if (!v?.email || mail) return;
+    if (!v?.email || chargement) return;
     avant?.();
-    setMail("chargement");
+    setChargement(true);
     /* Retour #371 : les champs de fusion partent de la fiche du destinataire,
        qu'on va chercher en même temps que l'agent. */
     Promise.all([
       contexteRedaction(),
       chercherContacts(v.email).then((l) => l.find((c) => c.id === v.id) ?? l[0] ?? null).catch(() => null),
     ])
-      .then(([c, qui]) => setMail({ ...c, qui }))
-      .catch(() => setMail(null));
+      .then(([c, qui]) => ouvrirRedaction({
+        agent: c.agent, modeles: c.modeles,
+        amorce: { to: v.email ?? "", objet: "", corps: "" },
+        flottante: { titre: initialeEtNom(v) },
+        destinataire: qui, immeuble,
+      }))
+      .catch(() => undefined)
+      .finally(() => setChargement(false));
   };
-  const fenetre = v && mail && mail !== "chargement" ? createPortal(
-    <FenetreRedaction
-      agent={mail.agent}
-      modeles={mail.modeles}
-      amorce={{ to: v.email ?? "", objet: "", corps: "" }}
-      flottante={{ titre: initialeEtNom(v) }}
-      destinataire={mail.qui}
-      immeuble={immeuble}
-      onClose={() => setMail(null)}
-    />,
-    document.body,
-  ) : null;
-  return { ecrire, fenetre };
+  return { ecrire, fenetre: null as React.ReactNode };
 }
 
 /** Les deux gestes du bas de la carte : Appeler, E-mail. */
@@ -195,6 +191,24 @@ function CorpsCarte({ v, fiche, copier, insigne }: { v: VignetteData; fiche: str
             {v.recherches} recherche{v.recherches > 1 ? "s" : ""}
           </Link>
         </span>}
+        {/* Retour #698 (MAV, 21/12) : ce qu'il a reçu et ce qu'il en a fait. */}
+        {v.activite && !v.sansCompteurs && (
+          <span className="cpt act">
+            <Link href={`${fiche}?onglet=propositions`} title={`${v.activite.propositions} proposition(s) reçue(s), ${v.activite.retours} avec un retour`}>
+              <svg viewBox="0 0 24 24" aria-hidden><path d="M3 11 21 3l-8 18-2-8z" /></svg>
+              {v.activite.propositions} proposition{v.activite.propositions > 1 ? "s" : ""}
+              {v.activite.propositions > 0 && <b className="taux">{Math.round((v.activite.retours / v.activite.propositions) * 100)} % de retour</b>}
+            </Link>
+            <Link href={`${fiche}?onglet=visites`} title="Ses visites (hors annulées)" className={v.activite.visites ? "" : "zero"}>
+              <svg viewBox="0 0 24 24" aria-hidden><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" /><circle cx="12" cy="12" r="2.8" /></svg>
+              {v.activite.visites} visite{v.activite.visites > 1 ? "s" : ""}
+            </Link>
+            <Link href={`${fiche}?onglet=offres`} title="Ses offres" className={v.activite.offres ? "" : "zero"}>
+              <svg viewBox="0 0 24 24" aria-hidden><path d="M17 6.5A6.5 6.5 0 1 0 17 17.5M4 10.5h9M4 13.5h9" /></svg>
+              {v.activite.offres} offre{v.activite.offres > 1 ? "s" : ""}
+            </Link>
+          </span>
+        )}
       </span>
     </span>
   );

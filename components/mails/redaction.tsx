@@ -42,8 +42,11 @@ export type Reponse = {
 };
 
 export function FenetreRedaction({
-  agent, modeles, brouillon, modele, reponse, amorce, flottante, destinataire, immeuble, pieces, onClose, onEnvoye,
+  agent, modeles, brouillon, modele, reponse, amorce, flottante, destinataire, immeuble, pieces, onClose, onEnvoye, rang = 0,
 }: {
+  /** Place parmi les fenêtres flottantes ouvertes (0 = la plus à droite),
+   *  pour qu'elles se rangent côte à côte comme dans Gmail (MAV, 21/12). */
+  rang?: number;
   /** Pièces jointes déjà dans le coffre (l'offre en PDF, #448) : montrées,
    *  et jointes à l'envoi. */
   pieces?: { nom: string; path?: string; url?: string }[];
@@ -278,7 +281,8 @@ export function FenetreRedaction({
   const titreReduit = flottante?.titre ?? (objet.trim() || a.split(",")[0]?.trim() || "Nouveau message");
   if (flottante || reduit) {
     return (
-      <div className={`mail-flot${reduit ? " reduit" : ""}`} role="dialog" aria-label={`Message à ${titreReduit}`}>
+      <div className={`mail-flot${reduit ? " reduit" : ""}`} role="dialog" aria-label={`Message à ${titreReduit}`}
+        style={rang > 0 ? { right: 24 + rang * 316 } : undefined}>
         <div className="mf-h" onClick={() => reduit && setReduit(false)}>
           <b>{titreReduit}</b>
           <span style={{ flex: 1 }} />

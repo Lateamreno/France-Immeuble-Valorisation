@@ -13,7 +13,7 @@ import { ContactPicker } from "@/components/contact-picker";
 import { FenetreAjout, ICA, Ligne, Resume } from "@/components/ajout-rapide";
 import { ModaleOffre, ModaleProposition, ModaleVisite } from "@/components/actions-rapides";
 import { ModaleRechercheEdition } from "@/components/recherche-modale";
-import { FenetreRedaction } from "@/components/mails/redaction";
+import { HoteRedactions, ouvrirRedaction } from "@/components/mails/hote-redaction";
 import { contexteRedaction } from "@/lib/bo/mails-actions";
 
 // Icônes des 7 entités (entité + petit « + », comme le BO).
@@ -57,11 +57,16 @@ export function QuickCreate({ agents = [] }: { agents?: Agent[] }) {
   /* Retour #476 : « E-mail » ouvre la fenêtre flottante de rédaction, avec
      l'agent aux commandes et ses messages types. */
   const { slug: agentSlug } = useAgentCourant(agents);
-  const [mail, setMail] = useState<Awaited<ReturnType<typeof contexteRedaction>> | "chargement" | null>(null);
+  /* MAV, 21/12 : la fenêtre vit dans l'hôte commun, elle reste ouverte d'une
+     page à l'autre. */
+  const [chargement, setChargement] = useState(false);
   const ecrire = () => {
-    if (mail) return;
-    setMail("chargement");
-    contexteRedaction(agentSlug || undefined).then(setMail).catch(() => setMail(null));
+    if (chargement) return;
+    setChargement(true);
+    contexteRedaction(agentSlug || undefined)
+      .then((m) => ouvrirRedaction({ agent: m.agent, modeles: m.modeles, flottante: { titre: "Nouveau message" } }))
+      .catch(() => undefined)
+      .finally(() => setChargement(false));
   };
   /* La barre est sur toutes les pages : elle fait connaître les agents au
      poste, pour que les notes se signent des bonnes initiales. */
@@ -82,10 +87,7 @@ export function QuickCreate({ agents = [] }: { agents?: Agent[] }) {
         ))}
       </div>
       {ouvertes.map(fenetre)}
-      {mail && mail !== "chargement" && (
-        <FenetreRedaction agent={mail.agent} modeles={mail.modeles}
-          flottante={{ titre: "Nouveau message" }} onClose={() => setMail(null)} />
-      )}
+      <HoteRedactions />
     </>
   );
 }

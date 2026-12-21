@@ -1848,6 +1848,28 @@ le champ enregistré ne sert plus qu'à défaut. Trois fiches avaient un
 du bas (acquéreurs du fichier, prix liés), le bien choisi. Nouvelle ligne
 « Forme de l'offre » : orale, par e-mail, écrite (`forme` sur `bo_offre`) ;
 le PDF va avec l'offre écrite.
+**Pas d'offre sans acquéreur** (#697, MAV, 21/12) : « Créer l'offre » reste
+fermé tant qu'aucune fiche n'est rattachée, et `addOffre` refuse une offre sans
+`ACHETEURs`. L'offre du 16/11 (Paris 18e, 500 000 € HAI), saisie sans
+acquéreur, a été rattachée à M. Maxence ELAN (`acheteur_rattache_apres_coup_le`).
+
+**Les e-mails flottants survivent à la navigation** (MAV, 21/12 : « il faut
+que le message reste en place même si je bouge sur le BO […] réduire comme sur
+Gmail »). La fenêtre d'e-mail aux propriétaires après une offre, et celle du
+bouton « E-mail » d'une carte contact, vivaient dans l'écran qui les ouvrait :
+changer de page les fermait, texte perdu. Elles passent par `ouvrirRedaction`
+(`components/mails/hote-redaction.tsx`), dont l'hôte `HoteRedactions` est monté
+avec la barre du bas (mise en page commune) : seule la croix ou l'envoi les
+ferme ; plusieurs se rangent côte à côte (`rang` de `FenetreRedaction`). Tout
+nouvel e-mail flottant passe par là. L'écran Mails garde sa propre fenêtre.
+
+**Activité d'un contact sur sa carte** (#698, MAV, 21/12) : la liste des
+contacts dit, sous immeubles et recherches, ses propositions, la part qui a eu
+un retour (« 54 % de retour »), ses visites (hors annulées) et ses offres ;
+chaque compteur ouvre l'onglet de la fiche. Une lecture par page
+(`fi_activite_contacts`, migration `activite_contacts`) ; un retour suit la
+règle du rapport de commercialisation (réponse reçue, statut qui a bougé hors
+fermeture administrative, retour SMS, bouton RCS).
 
 **La visite crée ou fait avancer la proposition** (#657,
 `lib/bo/visite-proposition.ts`, pur, testé) : à la programmation, la

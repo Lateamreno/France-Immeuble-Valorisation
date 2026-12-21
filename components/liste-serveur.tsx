@@ -125,7 +125,7 @@ export function ListeServeur({
               id: r.id, nom: r.title, prenom: r.prenom, nomFamille: r.nomFamille,
               qualite: r.qualite, tel: r.tel, email: r.email,
               immeubles: r.compteurs?.immeubles ?? 0, recherches: r.compteurs?.recherches ?? 0,
-              note: r.grade, estAgent: r.estAgent,
+              note: r.grade, estAgent: r.estAgent, activite: r.activite,
               agent: r.avatar ? { initiales: r.avatar, couleur: r.avatarCouleur } : undefined,
             };
             return <CarteContact key={r.id} v={v} href={r.href ?? `/contact/${r.id}`} />;

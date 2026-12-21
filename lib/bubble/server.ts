@@ -1663,6 +1663,9 @@ export type ListCard = {
   estAgent?: boolean;
   /** Nombres de recherches et d'immeubles rattachés, affichés en pictos. */
   compteurs?: { recherches?: number; immeubles?: number };
+  /** Retour #698 (MAV, 21/12) : propositions reçues, celles qui ont eu un
+   *  retour, visites et offres — sur la carte de la liste des contacts. */
+  activite?: { propositions: number; retours: number; visites: number; offres: number };
   /** Coordonnées et nom séparés (#401 bis) : la liste des contacts se rend en
    *  cartes de visite, qui les affichent ligne par ligne — `sub` reste la
    *  version « tel · e-mail » d'une seule ligne pour les autres listes. */
@@ -2979,6 +2982,31 @@ export function estAgentContact(c: Record<string, unknown> | undefined): boolean
 
 const combien = (v: unknown) => (Array.isArray(v) ? v.length : 0);
 
+/**
+ * Retour #698 : l'activité d'acquéreur d'une page de contacts, en une lecture
+ * (`fi_activite_contacts`, règle du retour reprise du rapport de
+ * commercialisation). Une panne ne vide pas la liste : la carte se passe
+ * simplement de ces compteurs.
+ */
+async function activiteContacts(ids: string[]) {
+  const out = new Map<string, NonNullable<ListCard["activite"]>>();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = process.env.SUPABASE_URL ?? "https://sojtmhdrzmdbtqborxsi.supabase.co";
+  if (!key || ids.length === 0) return out;
+  try {
+    const r = await fetch(`${url}/rest/v1/rpc/fi_activite_contacts`, {
+      method: "POST",
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }), cache: "no-store",
+    });
+    if (!r.ok) return out;
+    for (const l of (await r.json()) as { contact_id: string; propositions: number; retours: number; visites: number; offres: number }[]) {
+      out.set(l.contact_id, { propositions: l.propositions, retours: l.retours, visites: l.visites, offres: l.offres });
+    }
+  } catch { /* sans compteurs */ }
+  return out;
+}
+
 export async function listContactsPage(
   q: string, page: number, taille: number,
   /** Identifiant d'agent, ou vide pour tous les contacts. */
@@ -2999,6 +3027,7 @@ export async function listContactsPage(
     egal: Object.keys(egal).length ? egal : undefined,
     supprimes: supprimes ? "seuls" : "sans",
   });
+  const activite = await activiteContacts(rows.map((c) => String(c._id)));
   return {
     total,
     rows: rows.map((c) => {
@@ -3019,6 +3048,7 @@ export async function listContactsPage(
         qualite: c.archived === true ? `Supprimé${c.motif_archivage ? ` — ${c.motif_archivage}` : ""}` : qualiteContact(c),
         estAgent,
         compteurs: { recherches: combien(c.RECHERCHEs), immeubles: combien(c.IMMEUBLES) },
+        activite: activite.get(String(c._id)),
         grade: gradeOf(c),
         group: "tous",
       } satisfies ListCard;
