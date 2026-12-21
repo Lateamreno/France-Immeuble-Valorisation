@@ -1624,8 +1624,20 @@ mandat n° 2106).
   32) ; le formulaire de rétractation devient l'annexe B.
 - Pas encore : avenant de prix d'un lot sous mandat signé (l'avenant de baisse
   de prix vise le mandat entier), case « par lots » sur un mandat existant.
-  **Nanterre** : ses mandats n° 2080 (bloc) et 2106 (signé hors du BO) ne sont
-  pas marqués « par lots » et n'ont pas été touchés.
+  **Nanterre (MAV, 21/12 : « marquer le 2106 »)** : le mandat n° 2106 (signé
+  le 24/08/26 hors du BO, PDF au Drive commun « Mandat 2106 - Exclusif par
+  lots - 55 rue Volant Nanterre (4).pdf » ; le lien Bubble de `pdf_signed` ne
+  sert plus le fichier) porte désormais `par_lots` et sa grille signée,
+  article 4.1, recopiée telle quelle (`grille_lots_source`) : 15 lots, 9
+  logements, commerces 101 et 102, parkings 207 et 209, caves 302 et 309 vendus
+  seuls ; 2 912 590 € HAI, 2 773 895,23 € net vendeur, 138 694,77 €
+  d'honoraires. Le 2080 (bloc) n'est pas touché. **Écart à connaître** : le
+  2106 signé prévoit dans le MANDAT, article 4.3.1, des honoraires minorés à
+  4 % quand le locataire achète (et son article 8.1 les dit dus) ; le modèle
+  du BO, suivant la décision du 19/12, met ces 4 % dans le contrat de mission
+  (article 8 bis) et le mandat dit qu'aucun honoraire n'est dû au titre du
+  mandat. Le document que le BO rendrait pour le 2106 n'est donc pas le texte
+  signé : le texte signé fait foi.
 - Essayé de bout en bout sur un immeuble d'essai (supprimé ensuite) :
   création, onglet Prix, PDF de 7 pages sans débordement ; **aucun numéro
   réservé**, le registre n'a pas bougé.
