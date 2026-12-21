@@ -35,7 +35,7 @@ import { useRouter } from "next/navigation";
 import { ContactPicker } from "@/components/contact-picker";
 import { FenetreAjout, ICA, Ligne, OuiNon, Resume } from "@/components/ajout-rapide";
 import { PastilleStatut } from "@/components/pastille";
-import { FenetreRedaction } from "@/components/mails/redaction";
+import { ouvrirRedaction } from "@/components/mails/hote-redaction";
 import { contexteRedaction } from "@/lib/bo/mails-actions";
 import { useSession } from "@/components/session";
 import { ancrePrix, resoudrePrix, type ChampPrix, type Prix } from "@/lib/mandat";
@@ -693,14 +693,6 @@ export function ModaleOffre({
   /* Retour #335 — « propose-moi si je veux écrire un e-mail pour l'envoyer aux
      propriétaires ». On propose, on ne présume pas : la case est décochée. */
   const [prevenir, setPrevenir] = useState(false);
-  /* Retour #448 : la fenêtre d'e-mail aux propriétaires, prérédigée, qui
-     s'ouvre une fois l'offre enregistrée. */
-  const [mail, setMail] = useState<null | {
-    agent: { id: string; nom: string; email?: string; telephone?: string };
-    modeles: Awaited<ReturnType<typeof contexteRedaction>>["modeles"];
-    to: string; objet: string; corps: string; titre: string;
-    destinataire: ContactTrouve | null; pieces: Piece[]; immeuble: string;
-  }>(null);
   const [pending, start] = useTransition();
   const fichier = useRef<HTMLInputElement>(null);
 
@@ -730,7 +722,9 @@ export function ModaleOffre({
     if (Number.isFinite(n) && n > 0 && v) setExpiration(plusJours(v, n));
   };
 
-  const pret = !!b && !!p.nv && p.nv > 0;
+  /* Retour #697 (MAV, 21/12) : « il ne faut pas pouvoir déposer une offre
+     sans acquéreur associé ». */
+  const pret = !!b && !!p.nv && p.nv > 0 && gens.length > 0;
 
   const deposer = (f: File | undefined) => {
     if (!f || !b) return;
@@ -748,7 +742,7 @@ export function ModaleOffre({
   };
 
   const enregistrer = () => start(async () => {
-    if (!b || !p.nv) return;
+    if (!b || !p.nv || gens.length === 0) return;
     setEnvoiErr(null);
     try {
       await addOffre(b.id, {
@@ -789,36 +783,28 @@ export function ModaleOffre({
         "",
         ...signatureMail({ nom: ctx.agent.nom, tel: ctx.agent.telephone }),
       ].filter((l, i, a) => !(l === "" && (i === 0 || a[i - 1] === ""))).join("\n").trimEnd();
-      setMail({
+      /* MAV, 21/12 : la fenêtre vit dans l'hôte commun — elle reste ouverte
+         quand on change de page, pour la compléter avec ce qu'on lit ailleurs
+         dans le BO, et se réduit comme dans Gmail. */
+      ouvrirRedaction({
         agent: ctx.agent, modeles: ctx.modeles,
-        to: proprios.destinataires.map((d) => d.email).filter(Boolean).join(", "),
-        objet: `Offre d'achat reçue pour votre immeuble - ${libelle}`,
-        corps: lignes,
-        titre: `Propriétaires — ${libelle}`,
+        amorce: {
+          to: proprios.destinataires.map((d) => d.email).filter(Boolean).join(", "),
+          objet: `Offre d'achat reçue pour votre immeuble - ${libelle}`,
+          corps: lignes,
+        },
+        flottante: { titre: `Propriétaires — ${libelle}` },
         destinataire: proprios.destinataires[0] ?? null,
         pieces: pdf && forme !== "orale" && forme !== "email" ? [{ nom: pdf.nom, path: pdf.url.replace(/^storage:/, "") }] : [],
         immeuble: libelle,
+        onEnvoye: () => router.refresh(),
       });
+      onFermer();
+      router.refresh();
     } catch (e) {
       setEnvoiErr(e instanceof Error ? e.message : "L'enregistrement a échoué.");
     }
   });
-
-  /* L'offre est enregistrée : la modale s'efface, la fenêtre d'e-mail reste. */
-  if (mail) {
-    return createPortal(
-      <FenetreRedaction
-        agent={mail.agent} modeles={mail.modeles}
-        amorce={{ to: mail.to, objet: mail.objet, corps: mail.corps }}
-        flottante={{ titre: mail.titre }}
-        destinataire={mail.destinataire}
-        immeuble={mail.immeuble}
-        pieces={mail.pieces}
-        onClose={() => { setMail(null); onFermer(); router.refresh(); }}
-      />,
-      document.body,
-    );
-  }
 
   return (
     <FenetreAjout
@@ -841,7 +827,7 @@ export function ModaleOffre({
       </Ligne>
 
       <Ligne icone={ICA.personnes} titre={`Acheteur${gens.length > 1 ? "s" : ""} ayant formulé l'offre`}
-        resume={gens.length === 0 ? <Resume vide>Aucun acheteur rattaché</Resume> : undefined}>
+        manque={gens.length === 0 && "Rattachez l'acquéreur (une fiche du fichier, ou créez-la)"}>
         <ChoixPersonnes libelle="Ajouter un acheteur" valeur={gens} onChange={setGens} />
         <p className="rm-aide">Un acheteur en C ou D passe en B dès que son offre est enregistrée.</p>
       </Ligne>
