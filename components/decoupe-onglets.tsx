@@ -1,0 +1,176 @@
+"use client";
+
+/**
+ * Les sous-entrées « Documents » et « Locataires » de la section Découpe de la
+ * fiche (vente au détail, lot C — MAV, 19/12 : « une entrée Découpe et ses
+ * sous-entrées, et un récapitulatif des documents »).
+ */
+import Link from "next/link";
+import { useMemo, useState, useTransition } from "react";
+import type { BienData } from "@/lib/bubble/server";
+import { piecesOperation } from "@/lib/bo/documents-operation";
+import { courriersDesLots, type ReglagesCourrier } from "@/lib/bo/courrier-locataires";
+import { grilleDepuisRetenus, lireGardee, lireReglages, unitesDeVente } from "@/lib/bo/estimation-decoupe";
+import { enregistrerReglagesCourrier, fabriquerDocumentOperation } from "@/lib/bo/actions";
+import { useBrouillonEcran, phraseReprise } from "@/components/brouillon";
+
+const S = (v: unknown) => (v === undefined || v === null ? "" : String(v).trim());
+const dmy = (iso: string) => (iso ? new Date(iso).toLocaleDateString("fr-FR") : "");
+const lien = (path: string) => `/api/photo?s=${encodeURIComponent(path)}`;
+
+const ETAT: Record<string, { libelle: string; cls: string }> = {
+  fait: { libelle: "Fait", cls: "ok" },
+  a_faire: { libelle: "À faire dans le BO", cls: "todo" },
+  attendu: { libelle: "Attendu", cls: "att" },
+  a_venir: { libelle: "Bientôt dans le BO", cls: "venir" },
+};
+
+function Fabriquer({ immeubleId, quoi, libelle }: { immeubleId: string; quoi: "contrat" | "courriers"; libelle: string }) {
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  return (
+    <>
+      <button type="button" className="kgo" disabled={pending}
+        onClick={() => start(async () => {
+          setMsg(null);
+          const r = await fabriquerDocumentOperation(immeubleId, quoi);
+          setMsg(r.ok ? { ok: true, t: `${r.nom} (${r.ko} ko) est au coffre.` } : { ok: false, t: r.message });
+        })}>
+        <span className="ch">›</span> {pending ? "Fabrication…" : libelle}
+      </button>
+      {msg && <span className={msg.ok ? "dcd-ok" : "dcd-ko"}>{msg.t}</span>}
+    </>
+  );
+}
+
+/** Le récapitulatif des pièces de l'opération, et le contrat de mission. */
+export function DocumentsOperation({ b, onAller }: { b: BienData; onAller: (ecran: string, sous?: string) => void }) {
+  const immeubleId = String(b.im._id);
+  const occupes = useMemo(() => unitesDeVente(b.lots).filter((u) => !u.annexeSeule && u.occupe).length, [b.lots]);
+  const pieces = piecesOperation(b.documents, b.mandats, occupes);
+  const faits = pieces.filter((p) => p.etat === "fait").length;
+  return (
+    <>
+      <div className="fsub">Les pièces de l&apos;opération · {faits}/{pieces.length}</div>
+      <div className="dcd-liste">
+        {pieces.map((p) => (
+          <div key={p.cle} className={`dcd-l ${ETAT[p.etat].cls}`}>
+            <span className="pt" />
+            <div className="tx">
+              <b>{p.titre}</b>
+              <span>{p.detail}</span>
+              {p.docs.length > 0 && (
+                <span className="docs">
+                  {p.docs.slice(0, 3).map((d) => <a key={d.id} href={lien(d.path)} target="_blank" rel="noreferrer">{d.nom}{d.le ? ` · ${dmy(d.le)}` : ""}</a>)}
+                  {p.docs.length > 3 && <i>+ {p.docs.length - 3}</i>}
+                </span>
+              )}
+            </div>
+            <span className={`et ${ETAT[p.etat].cls}`}>{ETAT[p.etat].libelle}</span>
+            {p.ecran === "estimations" && <button type="button" className="fbtn" onClick={() => onAller("estimations")}>Ouvrir</button>}
+            {p.ecran === "decoupe-locataires" && <button type="button" className="fbtn" onClick={() => onAller("decoupe", "locataires")}>Ouvrir</button>}
+            {p.ecran === "mandats" && <button type="button" className="fbtn" onClick={() => onAller("mandats")}>Mandats</button>}
+          </div>
+        ))}
+      </div>
+
+      <div className="fsub">Contrat de mission de structuration</div>
+      <p className="dcd-aide">
+        Le projet reprend ton contrat de Nanterre. Les parties viennent des mandants du mandat en cours, sinon des propriétaires de la fiche ;
+        les lots, les honoraires de montage et les frais, de la dernière estimation de découpe. Vente au locataire en place : service à 4 %
+        du net vendeur (article 8 bis), à faire valider par un avocat avant usage.
+      </p>
+      <div className="dcd-act">
+        <Link className="fbtn" href={`/bien/${immeubleId}/contrat-mission/imprimer`} target="_blank">Aperçu</Link>
+        <Fabriquer immeubleId={immeubleId} quoi="contrat" libelle="Fabriquer le PDF du contrat" />
+      </div>
+    </>
+  );
+}
+
+type Saisie = { intro: string; prixIndicatif: boolean; gNom: string; gTel: string; gEmail: string; dNom: string; dTel: string; dEmail: string };
+
+/** Les lots occupés et le courrier d'information aux locataires. */
+export function LocatairesOperation({ b }: { b: BienData }) {
+  const immeubleId = String(b.im._id);
+  const im = b.im;
+  const g = lireGardee(im.estimation_decoupe);
+  const lignes = g?.lignes ?? grilleDepuisRetenus(b.lots);
+  const taux = lireReglages(g).formules.tauxForfait;
+  const courriers = courriersDesLots(lignes, b.locataires, taux);
+  const r = (im.courrier_locataires && typeof im.courrier_locataires === "object" ? im.courrier_locataires : {}) as ReglagesCourrier;
+  const base: Saisie = useMemo(() => ({
+    intro: S(r.intro), prixIndicatif: r.prixIndicatif === true,
+    gNom: S(r.geometre?.nom), gTel: S(r.geometre?.tel), gEmail: S(r.geometre?.email),
+    dNom: S(r.diagnostiqueur?.nom), dTel: S(r.diagnostiqueur?.tel), dEmail: S(r.diagnostiqueur?.email),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [im.courrier_locataires]);
+  const [s, setS] = useState<Saisie>(base);
+  const modifie = JSON.stringify(s) !== JSON.stringify(base);
+  const { reprise, oublier } = useBrouillonEcran<Saisie>({ fiche: immeubleId, ecran: "courriers-locataires", etat: s, base, restaurer: setS }, modifie);
+  const [pending, start] = useTransition();
+  const champ = (k: keyof Saisie, lib: string) => (
+    <label><span>{lib}</span><input value={String(s[k])} onChange={(e) => setS({ ...s, [k]: e.target.value })} /></label>
+  );
+  const dejaFaits = b.documents.filter((d) => d.decoupe === "courriers").sort((x, y) => S(y["Created Date"]).localeCompare(S(x["Created Date"])));
+
+  return (
+    <>
+      <div className="fsub">Les lots occupés · {courriers.length}</div>
+      {courriers.length === 0 ? <div className="fempty">Aucun lot principal occupé à l&apos;état locatif.</div> : (
+        <table className="edcb-t">
+          <thead><tr><th>Lot</th><th>Désignation</th><th>Locataire</th><th>Droit</th><th className="n">Prix net indicatif</th><th /></tr></thead>
+          <tbody>
+            {courriers.map((k) => (
+              <tr key={k.lotId}>
+                <td>{k.numero || "—"}</td>
+                <td>{k.designation}</td>
+                <td className={k.anonyme ? "src aucun" : undefined}>{k.anonyme ? "Nom à saisir (état locatif)" : k.destinataires.join(", ")}</td>
+                <td>{k.nature === "logement" ? "Préemption (loi 1975)" : k.nature === "commerce" ? "Préférence (Pinel)" : "—"}</td>
+                <td className="n">{k.prixNet ? `${k.prixNet.toLocaleString("fr-FR")} €` : "—"}</td>
+                <td><Link className="lienclair" href={`/bien/${immeubleId}/courriers-locataires/imprimer?lot=${k.lotId}`} target="_blank">Courrier</Link></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      <div className="fsub">Courrier d&apos;information aux locataires</div>
+      {reprise && <p className="edcb-avis">{phraseReprise(reprise)}</p>}
+      <div className="dcd-form">
+        <label className="large"><span>Paragraphe d&apos;ouverture</span>
+          <textarea rows={4} value={s.intro} placeholder="Laissé vide, le courrier prend le texte par défaut (visible dans l'aperçu) : le propriétaire met l'immeuble en copropriété pour vendre les lots un par un, France Immeuble l'accompagne."
+            onChange={(e) => setS({ ...s, intro: e.target.value })} />
+        </label>
+        <fieldset><legend>Géomètre</legend>{champ("gNom", "Cabinet")}{champ("gTel", "Téléphone")}{champ("gEmail", "E-mail")}</fieldset>
+        <fieldset><legend>Diagnostiqueur</legend>{champ("dNom", "Cabinet")}{champ("dTel", "Téléphone")}{champ("dEmail", "E-mail")}</fieldset>
+        <label className="coche"><input type="checkbox" checked={s.prixIndicatif} onChange={(e) => setS({ ...s, prixIndicatif: e.target.checked })} />
+          Indiquer le prix net indicatif du lot (de l&apos;estimation de découpe, sans honoraires)</label>
+      </div>
+      <p className="dcd-aide">
+        Un courrier par lot occupé. Il informe, il ne vaut pas offre : l&apos;offre de vente au locataire est notifiée plus tard par le notaire ou le commissaire de justice.
+        Les noms viennent des locataires de l&apos;état locatif ; sans nom, le courrier part « Au locataire du lot n° … ».
+      </p>
+      <div className="dcd-act">
+        {modifie && <button type="button" className="fbtn" disabled={pending} onClick={() => { setS(base); oublier(); }}>Annuler</button>}
+        {modifie && (
+          <button type="button" className="fbtn" disabled={pending} onClick={() => start(async () => {
+            await enregistrerReglagesCourrier(immeubleId, {
+              intro: s.intro, prixIndicatif: s.prixIndicatif,
+              geometre: { nom: s.gNom, tel: s.gTel, email: s.gEmail }, diagnostiqueur: { nom: s.dNom, tel: s.dTel, email: s.dEmail },
+            });
+            oublier();
+          })}>{pending ? "Enregistrement…" : "Enregistrer"}</button>
+        )}
+        <span style={{ flex: 1 }} />
+        <Link className="fbtn" href={`/bien/${immeubleId}/courriers-locataires/imprimer`} target="_blank">Aperçu</Link>
+        {!modifie && courriers.length > 0 && <Fabriquer immeubleId={immeubleId} quoi="courriers" libelle="Fabriquer le PDF des courriers" />}
+      </div>
+      {dejaFaits.length > 0 && (
+        <p className="dcd-aide">Déjà fabriqués : {dejaFaits.slice(0, 3).map((d) => (
+          <a key={S(d._id)} href={lien(S(d.path))} target="_blank" rel="noreferrer" style={{ marginRight: 8 }}>{S(d.file_name)}</a>
+        ))}</p>
+      )}
+    </>
+  );
+}

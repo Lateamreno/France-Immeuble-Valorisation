@@ -22,6 +22,8 @@ export const PICTOS: Record<string, ReactNode> = {
   // État technique
   composants: <><path d="M12 3v3.5M12 17.5V21M3 12h3.5M17.5 12H21" /><circle cx="12" cy="12" r="4.5" /></>,
   travaux: <><path d="m14.5 5.5 4 4-8.5 8.5H6v-4z" /><path d="M13 7 17 11" /><path d="M3 21h18" /></>,
+  avancement: <><path d="M4 18h16" /><path d="M4 18V6" /><path d="m7 14 4-4 3 3 5-6" /></>,
+  documents: <><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v4h4" /><path d="m9.5 14 2 2 3.5-4" /></>,
 };
 
 /**

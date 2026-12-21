@@ -1,0 +1,74 @@
+/**
+ * Le récapitulatif des documents d'une opération de découpe (lot C — MAV,
+ * 19/12 : « un menu de recap comme ça c'est top »). Une ligne par pièce du
+ * dossier, dans l'ordre où l'opération les produit : ce qui est fait (au
+ * coffre), ce qui est à faire dans le BO, ce qui n'est pas encore dans le BO.
+ *
+ * Les pièces faites par le BO se reconnaissent à leur marque `decoupe` sur
+ * `bo_app_document` ; celles des intervenants (règlement de copropriété, DTG,
+ * diagnostics) à leur nom de fichier, comme le rappel du règlement de la
+ * scission. Pur et testé.
+ */
+
+const S = (v: unknown) => (v === undefined || v === null ? "" : String(v).trim());
+
+export type PieceOperation = {
+  cle: string;
+  titre: string;
+  /** « fait » : au moins un document ; « a_faire » : le BO sait le faire ; « a_venir » : pas encore dans le BO ; « attendu » : vient d'un intervenant. */
+  etat: "fait" | "a_faire" | "a_venir" | "attendu";
+  detail: string;
+  docs: { id: string; nom: string; path: string; le: string }[];
+  /** Où le faire dans la fiche, quand le BO sait le faire. */
+  ecran?: "estimations" | "decoupe-documents" | "decoupe-locataires" | "mandats";
+};
+
+type Doc = Record<string, unknown>;
+
+const versDoc = (d: Doc) => ({
+  id: S(d._id), nom: S(d.file_name) || S(d.name) || "Document", path: S(d.path), le: S(d["Created Date"]),
+});
+const recents = (ds: Doc[]) => [...ds].sort((a, b) => S(b["Created Date"]).localeCompare(S(a["Created Date"])));
+
+const parNom = (docs: Doc[], re: RegExp) =>
+  recents(docs.filter((d) => !d.decoupe && re.test(`${S(d.name)} ${S(d.file_name)}`)));
+
+export function piecesOperation(
+  documents: Doc[],
+  mandats: Doc[],
+  occupes: number,
+): PieceOperation[] {
+  const marques = (q: string) => recents(documents.filter((d) => d.decoupe === q));
+  const fait = (ds: Doc[]) => (ds.length ? "fait" as const : undefined);
+  const pieces: PieceOperation[] = [];
+
+  const est = marques("estimation");
+  pieces.push({ cle: "estimation", titre: "Estimation de découpe", etat: fait(est) ?? "a_faire", ecran: "estimations",
+    detail: est.length ? `${est.length} version${est.length > 1 ? "s" : ""}` : "Bloc contre découpe, frais, formules, bilan", docs: est.map(versDoc) });
+  const grille = marques("grille");
+  pieces.push({ cle: "grille", titre: "Grille de prix", etat: fait(grille) ?? "a_faire", ecran: "estimations",
+    detail: grille.length ? "Avec l'estimation de découpe" : "Fabriquée avec l'estimation de découpe", docs: grille.map(versDoc) });
+  const contrat = marques("contrat");
+  pieces.push({ cle: "contrat", titre: "Contrat de mission de structuration", etat: fait(contrat) ?? "a_faire", ecran: "decoupe-documents",
+    detail: contrat.length ? "Projet à faire signer" : "Honoraires de montage, frais, échéancier", docs: contrat.map(versDoc) });
+
+  const signes = mandats.filter((m) => /en cours|sign/i.test(S(m.Statut)) && !/annul|expir/i.test(S(m.Statut)));
+  pieces.push({ cle: "mandat", titre: "Mandat exclusif de vente par lots", etat: "a_venir", ecran: "mandats",
+    detail: signes.length ? `${signes.length} mandat${signes.length > 1 ? "s" : ""} en cours sur la fiche — la version par lots arrive au prochain lot` : "Arrive au prochain lot (registre des mandats)", docs: [] });
+
+  const courriers = marques("courriers");
+  pieces.push({ cle: "courriers", titre: "Courriers d'information aux locataires", etat: occupes === 0 ? "a_venir" : fait(courriers) ?? "a_faire", ecran: "decoupe-locataires",
+    detail: occupes === 0 ? "Aucun lot occupé" : `${occupes} lot${occupes > 1 ? "s" : ""} occupé${occupes > 1 ? "s" : ""}`, docs: courriers.map(versDoc) });
+
+  const ext = (cle: string, titre: string, re: RegExp, quoi: string) => {
+    const ds = parNom(documents, re);
+    pieces.push({ cle, titre, etat: ds.length ? "fait" : "attendu", detail: ds.length ? "Au coffre" : `À déposer au coffre (${quoi})`, docs: ds.map(versDoc) });
+  };
+  ext("dtg", "Diagnostic technique global (DTG)", /\bDTG\b|diagnostic technique global/i, "diagnostiqueur");
+  ext("diagnostics", "Diagnostics des lots et DPE collectif", /diagnostic(?!.*technique global)|\bDPE\b|amiante|plomb|\bERP\b|\bDDT\b/i, "diagnostiqueur");
+  ext("edd", "État descriptif de division et règlement de copropriété", /r[èe]glement.{0,6}copro|\bEDD\b|[ée]tat descriptif/i, "géomètre et notaire");
+
+  pieces.push({ cle: "offre", titre: "Offres de vente aux locataires", etat: "a_venir", detail: "Arrive avec la vente des lots", docs: [] });
+  pieces.push({ cle: "devis", titre: "Comparatif des devis des intervenants", etat: "a_venir", detail: "Arrive avec les prestataires", docs: [] });
+  return pieces;
+}

@@ -8294,3 +8294,70 @@ export async function contexteEnvoiDecoupe(immeubleId: string) {
     signature: signatureMail({ nom: ctx.agent.nom, tel: ctx.agent.telephone }),
   };
 }
+
+/* ------------------------------------------------------------------ */
+/* Documents de l'opération de découpe (lot C — MAV, 18-19/12/26)        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Le contrat de mission ou les courriers aux locataires, en PDF au coffre
+ * (`bo_app_document`, marque `decoupe`). La page imprimée lit la fiche au
+ * moment même ; rien d'autre n'est écrit.
+ */
+export async function fabriquerDocumentOperation(
+  immeubleId: string,
+  quoi: "contrat" | "courriers",
+): Promise<{ ok: true; nom: string; ko: number; path: string } | { ok: false; message: string }> {
+  try {
+    if (!SB_KEY) throw new Error("SUPABASE_SERVICE_ROLE_KEY absente : upload impossible");
+    const { pdfDepuisUrl } = await import("./pdf");
+    const { headers } = await import("next/headers");
+    const h = await headers();
+    const hote = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+    const proto = h.get("x-forwarded-proto") ?? (hote.startsWith("localhost") ? "http" : "https");
+    const route = quoi === "contrat" ? "contrat-mission" : "courriers-locataires";
+    const pdf = await pdfDepuisUrl(`${proto}://${hote}/bien/${immeubleId}/${route}/imprimer?nu=1`, h.get("cookie") ?? undefined);
+    const jour = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+    const nom = quoi === "contrat" ? "Contrat de mission de structuration" : "Courriers d'information aux locataires";
+    const fichier = quoi === "contrat" ? `Contrat-de-mission-${jour}.pdf` : `Courriers-locataires-${jour}.pdf`;
+    const path = `operations/${immeubleId}/${Date.now()}-${quoi}.pdf`;
+    const up = await fetch(`${SB_URL}/storage/v1/object/bo-files/${path}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/pdf", "x-upsert": "true" },
+      body: new Uint8Array(pdf),
+    });
+    if (!up.ok) throw new Error(`Upload storage ${up.status}: ${(await up.text()).slice(0, 200)}`);
+    const now = new Date().toISOString();
+    await rpc("bo_insert_doc", {
+      p_table: "bo_app_document",
+      p_id: newId(),
+      p_doc: cleanPatch({
+        IMMEUBLE: immeubleId, name: nom, file_name: fichier, path, decoupe: quoi,
+        format: "application/pdf", size_kB: Math.round(pdf.length / 1024),
+        "Created Date": now, "Modified Date": now,
+      }),
+    });
+    revalidatePath(`/bien/${immeubleId}`);
+    return { ok: true, nom: fichier, ko: Math.round(pdf.length / 1024), path };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    console.error("[document opération]", message);
+    return { ok: false, message };
+  }
+}
+
+/** Les réglages des courriers aux locataires (intro, intervenants, prix indicatif), gardés sur la fiche. */
+export async function enregistrerReglagesCourrier(immeubleId: string, r: {
+  intro?: string; prixIndicatif?: boolean;
+  geometre?: { nom?: string; tel?: string; email?: string };
+  diagnostiqueur?: { nom?: string; tel?: string; email?: string };
+}) {
+  const propre = (x?: { nom?: string; tel?: string; email?: string }) => x
+    ? { nom: x.nom?.trim() || undefined, tel: x.tel?.trim() || undefined, email: x.email?.trim() || undefined }
+    : undefined;
+  await rpc("bo_patch_doc", {
+    p_table: "bo_immeuble", p_id: immeubleId,
+    p_patch: { courrier_locataires: { intro: r.intro?.trim() || undefined, prixIndicatif: r.prixIndicatif === true, geometre: propre(r.geometre), diagnostiqueur: propre(r.diagnostiqueur) } },
+  });
+  revalidatePath(`/bien/${immeubleId}`);
+}

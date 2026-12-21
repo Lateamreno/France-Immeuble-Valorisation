@@ -1526,6 +1526,62 @@ bord Détail.** (Rien de la maquette — `app/decoupe/maquette`,
 - Essayé de bout en bout sur un immeuble d'essai (supprimé ensuite, fichiers
   compris) ; l'envoi lui-même n'a pas été fait.
 
+**Lot C, première tranche, livrée le 21/12 : l'opération dans la fiche,
+le contrat de mission et les courriers aux locataires.**
+- **Rail de la fiche** : sous « Découpe » (fiche qui porte une opération),
+  trois sous-entrées — **Avancement** (l'écran d'avant), **Pièces du
+  dossier**, **Locataires** (`ONGLETS_DECOUPE`, `components/bien-fiche.tsx` ;
+  écrans dans `components/decoupe-onglets.tsx`).
+- **Pièces du dossier** : le récapitulatif des documents de l'opération
+  (`piecesOperation`, `lib/bo/documents-operation.ts`, pur, testé) —
+  estimation de découpe, grille de prix, contrat de mission, mandat par lots,
+  courriers aux locataires, DTG, diagnostics, EDD et règlement, offre aux
+  locataires, devis ; chacun « Fait » (avec Ouvrir), « À faire dans le BO »,
+  « Attendu » (pièce d'un prestataire, reconnue au nom du fichier du coffre)
+  ou « Bientôt dans le BO » (mandat par lots, offre, devis : tranches
+  suivantes).
+- **Contrat de mission de structuration** (`redigerContratMission`,
+  `lib/bo/contrat-mission.ts`, pur, testé ; page
+  `/bien/<id>/contrat-mission/imprimer`) : parties (une indivision se nomme
+  « Indivision NOM » et prend l'article 16 « pluralité de clients »), exposé,
+  mission, honoraires de montage de l'estimation de découpe (forfait par lot
+  occupé / libre, acompte à la signature, solde, en lettres, annexe 2
+  échéancier), frais d'opération (annexe 1). **Article 8** : honoraires de
+  vente **5 % TTC du net vendeur**, charge vendeur, prix notifié au locataire
+  = net vendeur, jamais majoré. **Article 8 bis** (MAV, 19/12) : assistance à
+  la vente au locataire en place, **service rendu à 4 % TTC du net vendeur**
+  (préparation et notification de l'offre, suivi jusqu'à l'acte), à la charge
+  du Client, jamais répercuté sur le locataire, non cumulable avec l'article 8
+  — **à faire valider par un avocat avant usage**. Les mandants viennent du
+  mandat de référence de l'immeuble, sinon des propriétaires de la fiche
+  (`entreeContrat`, `lib/bo/operation-documents-serveur.ts`).
+- **Courriers d'information aux locataires** (`courriersDesLots`,
+  `paragrapheDroit`, `lib/bo/courrier-locataires.ts`, pur, testé ; page
+  `/bien/<id>/courriers-locataires/imprimer`, `?lot=` pour un seul) : un par
+  lot principal occupé, nom du locataire tiré de l'état locatif (« Au
+  locataire du lot n° … » sans nom). Le droit cité : **article 10 de la loi du
+  31 décembre 1975** pour un logement, **article L.145-46-1 du code de
+  commerce** pour un local. Paragraphe d'ouverture, géomètre, diagnostiqueur et
+  case « prix net indicatif » réglés dans l'écran Locataires (fiche,
+  `courrier_locataires`, brouillon `courriers-locataires`). Le courrier
+  **informe, il ne vaut pas offre** : l'offre se notifie plus tard. Prix net
+  indicatif = HAI de la grille ÷ (1 + taux), arrondi au millier ; sans
+  estimation enregistrée, la grille se fait des prix retenus de la vue Valeurs
+  (`grilleDepuisRetenus`, `lib/bo/estimation-decoupe.ts`).
+- **Fabriquer** (`fabriquerDocumentOperation`, `lib/bo/actions.ts`) range le
+  PDF au coffre (`bo_app_document`, `decoupe` = `contrat` / `courriers`,
+  chemin `operations/<bien>/<horodatage>-<quoi>.pdf`). Rien n'est envoyé.
+  Mise en page : `components/documents-decoupe.tsx`,
+  `app/documents-decoupe.css`.
+- Écart volontaire avec le courrier de Nanterre : il citait l'article 10-1
+  (vente en bloc de plus de cinq logements), qui ne vise pas une vente lot par
+  lot ; ses annexes (financement) ne sont pas reprises.
+- Essayé de bout en bout sur un immeuble d'essai (supprimé ensuite, fichiers
+  compris) : contrat 8 pages, courriers 4 pages.
+- Tranches suivantes : mandat exclusif par lots (registre, rappel de
+  l'article 8 bis), offre au locataire, comparatif des devis et messages aux
+  prestataires.
+
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
 Demande de MAV (20/11) : « remplir la constructibilité par IA quand on fait les

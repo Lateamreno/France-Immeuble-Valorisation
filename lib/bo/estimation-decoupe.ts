@@ -129,6 +129,19 @@ export function unitesDeVente(lots: Record<string, unknown>[]): UniteVente[] {
   return unites;
 }
 
+/**
+ * La grille sans estimation de découpe enregistrée : les unités de vente au
+ * prix retenu de la vue Valeurs (lot et annexes), « à chiffrer » sinon.
+ */
+export function grilleDepuisRetenus(lots: Record<string, unknown>[]): LigneGrille[] {
+  return unitesDeVente(lots).map((u) => {
+    const prix = [u.id, ...u.annexesIds].map((id) => N(lots.find((l) => S(l._id) === id)?.prix_retenu));
+    return (prix[0] ?? 0) > 0
+      ? { ...u, prixHai: prix.reduce<number>((t, x) => t + (x ?? 0), 0), source: "retenu" as const }
+      : { ...u, prixHai: 0, source: "aucun" as const };
+  });
+}
+
 /* ------------------------------------------------------------------ */
 /* Les paramètres et le calcul                                          */
 /* ------------------------------------------------------------------ */
