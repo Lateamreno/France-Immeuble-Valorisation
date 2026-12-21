@@ -39,6 +39,8 @@ export function piecesOperation(
   documents: Doc[],
   mandats: Doc[],
   occupes: number,
+  /** Le résumé des offres aux locataires (`resumeOffres`), quand on l'a. */
+  offres?: { aFaire: number; total: number; texte: string },
 ): PieceOperation[] {
   const marques = (q: string) => recents(documents.filter((d) => d.decoupe === q));
   const fait = (ds: Doc[]) => (ds.length ? "fait" as const : undefined);
@@ -82,7 +84,11 @@ export function piecesOperation(
   ext("diagnostics", "Diagnostics des lots et DPE collectif", /diagnostic(?!.*technique global)|\bDPE\b|amiante|plomb|\bERP\b|\bDDT\b/i, "diagnostiqueur");
   ext("edd", "État descriptif de division et règlement de copropriété", /r[èe]glement.{0,6}copro|\bEDD\b|[ée]tat descriptif/i, "géomètre et notaire");
 
-  pieces.push({ cle: "offre", titre: "Offres de vente aux locataires", etat: "a_venir", detail: "Arrive avec la vente des lots", docs: [] });
+  const offresPdf = marques("offre");
+  pieces.push(!offres || offres.total === 0
+    ? { cle: "offre", titre: "Offres de vente aux locataires", etat: "a_venir", detail: "Aucun lot occupé ne donne de droit au locataire", docs: offresPdf.map(versDoc) }
+    : { cle: "offre", titre: "Offres de vente aux locataires", etat: offres.aFaire === 0 ? "fait" : "a_faire", ecran: "decoupe-locataires",
+        detail: offres.texte, docs: offresPdf.map(versDoc) });
   pieces.push({ cle: "devis", titre: "Comparatif des devis des intervenants", etat: "a_venir", detail: "Arrive avec les prestataires", docs: [] });
   return pieces;
 }

@@ -11,7 +11,10 @@ import type { BienData } from "@/lib/bubble/server";
 import { piecesOperation } from "@/lib/bo/documents-operation";
 import { courriersDesLots, type ReglagesCourrier } from "@/lib/bo/courrier-locataires";
 import { grilleDepuisRetenus, lireGardee, lireReglages, unitesDeVente } from "@/lib/bo/estimation-decoupe";
-import { creerMandatParLots, enregistrerReglagesCourrier, fabriquerDocumentOperation } from "@/lib/bo/actions";
+import { creerMandatParLots, enregistrerOffreLocataire, enregistrerReglagesCourrier, fabriquerDocumentOperation } from "@/lib/bo/actions";
+import { offresDuBien, resumeOffres, type LigneOffre, type SuiviOffre } from "@/lib/bo/offre-locataire";
+import { lireGrilleMandat } from "@/lib/bo/mandat-lots";
+import { Modale } from "@/components/modale";
 import { useRouter } from "next/navigation";
 import { useQuestion } from "@/components/modale";
 import { useBrouillonEcran, phraseReprise } from "@/components/brouillon";
@@ -27,7 +30,7 @@ const ETAT: Record<string, { libelle: string; cls: string }> = {
   a_venir: { libelle: "Bientôt dans le BO", cls: "venir" },
 };
 
-function Fabriquer({ immeubleId, quoi, libelle }: { immeubleId: string; quoi: "contrat" | "courriers"; libelle: string }) {
+function Fabriquer({ immeubleId, quoi, libelle, lotId }: { immeubleId: string; quoi: "contrat" | "courriers" | "offre"; libelle: string; lotId?: string }) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   return (
@@ -35,7 +38,7 @@ function Fabriquer({ immeubleId, quoi, libelle }: { immeubleId: string; quoi: "c
       <button type="button" className="kgo" disabled={pending}
         onClick={() => start(async () => {
           setMsg(null);
-          const r = await fabriquerDocumentOperation(immeubleId, quoi);
+          const r = await fabriquerDocumentOperation(immeubleId, quoi, lotId);
           setMsg(r.ok ? { ok: true, t: `${r.nom} (${r.ko} ko) est au coffre.` } : { ok: false, t: r.message });
         })}>
         <span className="ch">›</span> {pending ? "Fabrication…" : libelle}
@@ -87,7 +90,8 @@ function GestesMandatLots({ immeubleId, mandat }: { immeubleId: string; mandat?:
 export function DocumentsOperation({ b, onAller }: { b: BienData; onAller: (ecran: string, sous?: string) => void }) {
   const immeubleId = String(b.im._id);
   const occupes = useMemo(() => unitesDeVente(b.lots).filter((u) => !u.annexeSeule && u.occupe).length, [b.lots]);
-  const pieces = piecesOperation(b.documents, b.mandats, occupes);
+  const offres = useOffres(b);
+  const pieces = piecesOperation(b.documents, b.mandats, occupes, resumeOffres(offres));
   const faits = pieces.filter((p) => p.etat === "fait").length;
   return (
     <>
@@ -176,6 +180,8 @@ export function LocatairesOperation({ b }: { b: BienData }) {
         </table>
       )}
 
+      <OffresLocataires b={b} />
+
       <div className="fsub">Courrier d&apos;information aux locataires</div>
       {reprise && <p className="edcb-avis">{phraseReprise(reprise)}</p>}
       <div className="dcd-form">
@@ -189,7 +195,7 @@ export function LocatairesOperation({ b }: { b: BienData }) {
           Indiquer le prix net indicatif du lot (de l&apos;estimation de découpe, sans honoraires)</label>
       </div>
       <p className="dcd-aide">
-        Un courrier par lot occupé. Il informe, il ne vaut pas offre : l&apos;offre de vente au locataire est notifiée plus tard par le notaire ou le commissaire de justice.
+        Un courrier par lot occupé. Il informe, il ne vaut pas offre : l&apos;offre de vente au locataire est notifiée plus tard par les bailleurs, par recommandé (section Offres de vente ci-dessus).
         Les noms viennent des locataires de l&apos;état locatif ; sans nom, le courrier part « Au locataire du lot n° … ».
       </p>
       <div className="dcd-act">
@@ -213,5 +219,141 @@ export function LocatairesOperation({ b }: { b: BienData }) {
         ))}</p>
       )}
     </>
+  );
+}
+
+const aujourdhui = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+const euro = (n?: number) => (n ? `${n.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} €` : "—");
+
+/** Les offres d'un immeuble, comme le serveur les calcule (`offresDeLOperation`). */
+function useOffres(b: BienData): LigneOffre[] {
+  return useMemo(() => {
+    const g = lireGardee(b.im.estimation_decoupe);
+    const lignes = g?.lignes ?? grilleDepuisRetenus(b.lots);
+    const ml = [...b.mandats]
+      .filter((m) => m.par_lots === true && !/annul|expir/i.test(S(m.Statut)))
+      .sort((a, c) => S(c["Created Date"]).localeCompare(S(a["Created Date"])))[0];
+    const gm = ml ? lireGrilleMandat(ml) : null;
+    return offresDuBien({
+      unites: lignes, mandat: gm?.lignes.map((l) => ({ numero: l.numero, nv: l.nv })),
+      tauxVente: lireReglages(g).formules.tauxForfait || 5,
+      locataires: b.locataires, suivis: b.im.offres_locataires, aujourdHui: aujourdhui(),
+    });
+  }, [b]);
+}
+
+/** Le journal horodaté d'une offre, gardé sur la fiche. */
+function historiqueDe(b: BienData, lotId: string): { le: string; quoi: string }[] {
+  const t = b.im.offres_locataires;
+  const h = t && typeof t === "object" ? (t as Record<string, Record<string, unknown>>)[lotId]?.historique : undefined;
+  return Array.isArray(h) ? h.filter((x): x is { le: string; quoi: string } => !!x && typeof x === "object" && typeof (x as { le?: unknown }).le === "string") : [];
+}
+
+const CLS_ETAPE: Record<string, string> = {
+  sans_droit: "venir", a_preparer: "todo", a_envoyer: "todo", envoyee: "att", non_retiree: "ko",
+  en_cours: "att", acceptee: "ok", refusee: "ok", purgee: "ok", caduque: "ok", vendue: "ok",
+};
+
+/** Les offres de vente aux locataires : prix, état, compte à rebours, suivi lot par lot. */
+function OffresLocataires({ b }: { b: BienData }) {
+  const immeubleId = String(b.im._id);
+  const offres = useOffres(b);
+  const [ouvert, setOuvert] = useState<LigneOffre | null>(null);
+  const avecDroit = offres.filter((o) => o.regime !== "aucun");
+  return (
+    <>
+      <div className="fsub">Offres de vente aux locataires · {avecDroit.filter((o) => o.suivi.envoyeeLe).length}/{avecDroit.length} notifiées</div>
+      {offres.length === 0 ? <div className="fempty">Aucun lot principal occupé.</div> : (
+        <table className="edcb-t ofl-t">
+          <thead><tr><th>Lot</th><th>Locataire</th><th>Droit</th><th className="n">Prix offert (net)</th><th>Où en est l&apos;offre</th><th /></tr></thead>
+          <tbody>
+            {offres.map((o) => (
+              <tr key={o.lotId}>
+                <td>{o.numero || "—"} <small>{o.designation}</small></td>
+                <td className={o.locataires.length ? undefined : "src aucun"}>{o.locataires.length ? o.locataires.join(", ") : "Nom à saisir"}</td>
+                <td>{o.regime === "loi1975" ? "Préemption · 2 mois" : o.regime === "commerce" ? "Préférence · 1 mois" : "Aucun"}</td>
+                <td className="n">{euro(o.prix)}{o.suivi.prix && o.prixGrille && o.suivi.prix !== o.prixGrille ? <small> (grille {euro(o.prixGrille)})</small> : null}</td>
+                <td><span className={`ofl-et ${CLS_ETAPE[o.etat.etape]}`}>{o.etat.libelle}</span>
+                  {o.etat.joursRestants !== undefined && <span className={`ofl-j${o.etat.joursRestants <= 10 ? " urgent" : ""}`}>J-{o.etat.joursRestants}</span>}</td>
+                <td>{o.regime !== "aucun" && <button type="button" className="fbtn" onClick={() => setOuvert(o)}>Suivre</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p className="dcd-aide">
+        L&apos;offre est notifiée par les bailleurs, au net vendeur, sans honoraires à la charge du locataire. Le délai part de la réception du
+        recommandé, ou de la remise par le commissaire de justice si le pli n&apos;est pas retiré. Le lot ne peut être vendu à un tiers qu&apos;une fois
+        l&apos;offre refusée ou purgée ; à un prix ou des conditions plus avantageux, le locataire doit être notifié à nouveau.
+      </p>
+      {ouvert && <FenetreOffre immeubleId={immeubleId} o={ouvert} onFermer={() => setOuvert(null)} historique={historiqueDe(b, ouvert.lotId)} />}
+    </>
+  );
+}
+
+function FenetreOffre({ immeubleId, o, historique, onFermer }: {
+  immeubleId: string; o: LigneOffre; onFermer: () => void;
+  historique: { le: string; quoi: string }[];
+}) {
+  const [s, setS] = useState<SuiviOffre>(o.suivi);
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const router = useRouter();
+  const set = (k: keyof SuiviOffre, v: unknown) => setS((x) => ({ ...x, [k]: v === "" ? undefined : v }));
+  const date = (k: "envoyeeLe" | "recueLe" | "reponseLe" | "venteLe", lib: string) => (
+    <label><span>{lib}</span><input type="date" value={s[k] ?? ""} onChange={(e) => set(k, e.target.value)} /></label>
+  );
+  const enregistrer = () => start(async () => {
+    setMsg(null);
+    try {
+      await enregistrerOffreLocataire(immeubleId, o.lotId, s as Record<string, unknown>);
+      router.refresh();
+      onFermer();
+    } catch (e) { setMsg({ ok: false, t: e instanceof Error ? e.message : String(e) }); }
+  });
+  return (
+    <Modale titre={`Offre au locataire — lot ${o.numero} · ${o.designation}`} onFermer={onFermer} fermeDehors={false} largeur={760}
+      pied={<>
+        <button type="button" className="fbtn" onClick={onFermer}>Annuler</button>
+        <button type="button" className="fbtn" disabled={pending} onClick={enregistrer}>{pending ? "Enregistrement…" : "Enregistrer"}</button>
+      </>}>
+      <div className="dcd-form ofl-f">
+        <fieldset><legend>L&apos;offre</legend>
+          <label><span>Prix offert, net vendeur (€)</span>
+            <input inputMode="decimal" value={s.prix ?? ""} placeholder={o.prixGrille ? `${o.prixGrille} (grille)` : "à fixer"}
+              onChange={(e) => set("prix", e.target.value ? Number(e.target.value.replace(/\s/g, "").replace(",", ".")) || undefined : undefined)} /></label>
+          <label><span>Lots de l&apos;EDD</span>
+            <input value={s.lotsEdd ?? ""} placeholder="lots n° 12 (appartement) et 45 (cave)" onChange={(e) => set("lotsEdd", e.target.value)} /></label>
+          <p className="dcd-aide">Prix de la grille : {euro(o.prixGrille)}{o.sourcePrix === "mandat" ? " (mandat par lots)" : o.sourcePrix === "operation" ? " (estimation de découpe)" : ""}. Un prix plus bas avantage le locataire ; jamais plus haut que le net vendeur.</p>
+          <div className="dcd-act">
+            <Link className="fbtn" href={`/bien/${immeubleId}/offres-locataires/imprimer?lot=${o.lotId}`} target="_blank">Aperçu de l&apos;offre</Link>
+            <Fabriquer immeubleId={immeubleId} quoi="offre" lotId={o.lotId} libelle="Fabriquer le PDF" />
+          </div>
+        </fieldset>
+        <fieldset><legend>Notification</legend>
+          {date("envoyeeLe", "Envoyée le")}
+          <label><span>Par</span><select value={s.mode ?? ""} onChange={(e) => set("mode", e.target.value)}>
+            <option value="">—</option><option value="lrar">Recommandé avec AR</option><option value="commissaire">Commissaire de justice</option><option value="main_propre">Remise en main propre</option>
+          </select></label>
+          <label><span>N° du recommandé / de l&apos;acte</span><input value={s.reference ?? ""} onChange={(e) => set("reference", e.target.value)} /></label>
+          {date("recueLe", "Reçue le (AR signé ou remise)")}
+          <label className="coche"><input type="checkbox" checked={!!s.nonRetire} onChange={(e) => set("nonRetire", e.target.checked || undefined)} /> Pli non retiré : à faire signifier par commissaire de justice</label>
+        </fieldset>
+        <fieldset><legend>Réponse du locataire</legend>
+          <label><span>Réponse</span><select value={s.reponse ?? ""} onChange={(e) => set("reponse", e.target.value)}>
+            <option value="">Pas encore</option><option value="acceptee">Acceptée</option><option value="acceptee_pret">Acceptée avec un prêt</option><option value="refusee">Refusée</option>
+          </select></label>
+          {date("reponseLe", "Réponse envoyée le")}
+          {date("venteLe", "Vente signée le")}
+        </fieldset>
+        <label className="large"><span>Notes</span><textarea rows={2} value={s.notes ?? ""} onChange={(e) => set("notes", e.target.value)} /></label>
+      </div>
+      {historique.length > 0 && (
+        <div className="ofl-h"><b>Historique</b>
+          {historique.slice().reverse().map((h, i) => <div key={i}><span>{new Date(h.le).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}</span>{h.quoi}</div>)}
+        </div>
+      )}
+      {msg && <p className={msg.ok ? "dcd-ok" : "dcd-ko"}>{msg.t}</p>}
+    </Modale>
   );
 }

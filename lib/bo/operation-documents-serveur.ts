@@ -8,7 +8,8 @@ import {
   calculerEstimationDecoupe, grilleDepuisRetenus, lireGardee, lireReglages, type LigneGrille,
 } from "./estimation-decoupe";
 import type { EntreeContrat } from "./contrat-mission";
-import { grilleMandat } from "./mandat-lots";
+import { grilleMandat, lireGrilleMandat } from "./mandat-lots";
+import { offresDuBien } from "./offre-locataire";
 import type { ReglagesCourrier } from "./courrier-locataires";
 
 const S = (v: unknown) => (v === undefined || v === null ? "" : String(v).trim());
@@ -127,4 +128,25 @@ export function mandatParLotsEnMemoire(b: BienData): Record<string, unknown> {
     publication_web_yn: reprise("publication_web_yn"),
     date_effet: new Date().toISOString(),
   };
+}
+
+/**
+ * Les offres de vente aux locataires de l'immeuble (lot C) : une ligne par
+ * lot principal occupé, prix du mandat par lots en cours quand il existe.
+ */
+export function offresDeLOperation(b: BienData, aujourdHui = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" })) {
+  const { lignes } = grilleDeLOperation(b);
+  const { formules } = lireReglages(lireGardee(b.im.estimation_decoupe));
+  const ml = [...b.mandats]
+    .filter((m) => m.par_lots === true && !/annul|expir/i.test(S(m.Statut)))
+    .sort((a, c) => S(c["Created Date"]).localeCompare(S(a["Created Date"])))[0];
+  const g = ml ? lireGrilleMandat(ml) : null;
+  return offresDuBien({
+    unites: lignes,
+    mandat: g?.lignes.map((l) => ({ numero: l.numero, nv: l.nv })),
+    tauxVente: formules.tauxForfait || 5,
+    locataires: b.locataires,
+    suivis: b.im.offres_locataires,
+    aujourdHui,
+  });
 }

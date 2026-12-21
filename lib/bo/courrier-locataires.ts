@@ -78,7 +78,7 @@ export function paragrapheDroit(nature: CourrierLot["nature"]): { titre: string;
   if (nature === "logement") {
     return {
       titre: "Votre droit de préemption",
-      texte: "Lors de la première vente de votre logement après la division de l'immeuble, la loi impose au propriétaire de vous proposer l'achat en priorité, avant tout autre acquéreur (article 10 de la loi n° 75-1351 du 31 décembre 1975). Vous recevrez alors une offre écrite, à prix ferme, notifiée par le notaire ou par commissaire de justice, et un délai de deux mois pour y répondre.",
+      texte: "Lors de la première vente de votre logement après la division de l'immeuble, la loi impose au propriétaire de vous proposer l'achat en priorité, avant tout autre acquéreur (article 10 de la loi n° 75-1351 du 31 décembre 1975). Vous recevrez alors une offre écrite, à prix ferme, notifiée par lettre recommandée avec avis de réception ou par commissaire de justice, et un délai de deux mois pour y répondre.",
     };
   }
   if (nature === "commerce") {
