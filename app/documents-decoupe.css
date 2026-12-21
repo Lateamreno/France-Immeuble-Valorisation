@@ -61,3 +61,10 @@ body:has(.ddc.nu) .salve-pastille, body:has(.ddc.nu) .salve-panneau { display: n
 .ddc-lettre .cadre b.t { display: block; font-size: 7.5pt; letter-spacing: .14em; color: var(--ddc-or-fonce); margin-bottom: 1.5mm; }
 .ddc-lettre .sig { margin-top: 8mm; text-align: right; font-weight: 700; }
 .ddc-lettre .sig small { display: block; font-weight: 400; font-size: 7.5pt; letter-spacing: .1em; color: var(--ddc-gris); text-transform: uppercase; }
+
+/* L'offre au locataire (lot C) : signatures côte à côte, texte de loi en corps réduit. */
+.ddc-lettre .mode{margin:2mm 0 1mm;font-size:9pt}
+.ddc-lettre .sigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(48mm,1fr));gap:6mm;margin:6mm 0 8mm}
+.ddc-lettre .sigs .sig{min-height:26mm;margin:0}
+.ddc-lettre .loi{border-top:1px solid #c9b27c;margin-top:4mm;padding-top:2mm}
+.ddc-lettre .loi p{font-size:8.6pt;line-height:1.45;text-align:justify;margin:0 0 2mm}

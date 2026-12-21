@@ -8315,7 +8315,9 @@ export async function contexteEnvoiDecoupe(immeubleId: string) {
  */
 export async function fabriquerDocumentOperation(
   immeubleId: string,
-  quoi: "contrat" | "courriers",
+  quoi: "contrat" | "courriers" | "offre",
+  /** L'offre au locataire se fabrique lot par lot. */
+  lotId?: string,
 ): Promise<{ ok: true; nom: string; ko: number; path: string } | { ok: false; message: string }> {
   try {
     if (!SB_KEY) throw new Error("SUPABASE_SERVICE_ROLE_KEY absente : upload impossible");
@@ -8324,11 +8326,22 @@ export async function fabriquerDocumentOperation(
     const h = await headers();
     const hote = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
     const proto = h.get("x-forwarded-proto") ?? (hote.startsWith("localhost") ? "http" : "https");
-    const route = quoi === "contrat" ? "contrat-mission" : "courriers-locataires";
-    const pdf = await pdfDepuisUrl(`${proto}://${hote}/bien/${immeubleId}/${route}/imprimer?nu=1`, h.get("cookie") ?? undefined);
+    if (quoi === "offre" && !lotId) throw new Error("Lot manquant pour l'offre au locataire.");
+    const route = quoi === "contrat" ? "contrat-mission" : quoi === "offre" ? "offres-locataires" : "courriers-locataires";
+    const lot = quoi === "offre" ? `&lot=${encodeURIComponent(lotId!)}` : "";
+    const pdf = await pdfDepuisUrl(`${proto}://${hote}/bien/${immeubleId}/${route}/imprimer?nu=1${lot}`, h.get("cookie") ?? undefined);
     const jour = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-    const nom = quoi === "contrat" ? "Contrat de mission de structuration" : "Courriers d'information aux locataires";
-    const fichier = quoi === "contrat" ? `Contrat-de-mission-${jour}.pdf` : `Courriers-locataires-${jour}.pdf`;
+    let numeroLot = "";
+    if (quoi === "offre") {
+      const l = await bqOne("bo_lot", lotId!).catch(() => null);
+      numeroLot = String(l?.numero ?? "").trim();
+    }
+    const nom = quoi === "contrat" ? "Contrat de mission de structuration"
+      : quoi === "offre" ? `Offre de vente au locataire${numeroLot ? ` — lot ${numeroLot}` : ""}`
+      : "Courriers d'information aux locataires";
+    const fichier = quoi === "contrat" ? `Contrat-de-mission-${jour}.pdf`
+      : quoi === "offre" ? `Offre-locataire${numeroLot ? `-lot-${numeroLot}` : ""}-${jour}.pdf`
+      : `Courriers-locataires-${jour}.pdf`;
     const path = `operations/${immeubleId}/${Date.now()}-${quoi}.pdf`;
     const up = await fetch(`${SB_URL}/storage/v1/object/bo-files/${path}`, {
       method: "POST",
@@ -8341,7 +8354,7 @@ export async function fabriquerDocumentOperation(
       p_table: "bo_app_document",
       p_id: newId(),
       p_doc: cleanPatch({
-        IMMEUBLE: immeubleId, name: nom, file_name: fichier, path, decoupe: quoi,
+        IMMEUBLE: immeubleId, name: nom, file_name: fichier, path, decoupe: quoi, lot: lotId,
         format: "application/pdf", size_kB: Math.round(pdf.length / 1024),
         "Created Date": now, "Modified Date": now,
       }),
@@ -8425,4 +8438,35 @@ export async function reprendreGrilleMandat(mandatId: string, immeubleId: string
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : String(e) };
   }
+}
+
+/**
+ * Le suivi d'une offre de vente au locataire (lot C) : prix offert, envoi,
+ * réception, réponse, vente — rangé sur la fiche, `offres_locataires[lot]`.
+ * Chaque date nouvelle s'ajoute à l'historique de l'offre (journal horodaté).
+ */
+export async function enregistrerOffreLocataire(immeubleId: string, lotId: string, suivi: Record<string, unknown>) {
+  const { lireSuivi } = await import("./offre-locataire");
+  const im = await bqOne("bo_immeuble", immeubleId);
+  if (!im) throw new Error("Fiche introuvable.");
+  const toutes = (im.offres_locataires && typeof im.offres_locataires === "object" ? im.offres_locataires : {}) as Record<string, Record<string, unknown>>;
+  const avant = lireSuivi(toutes[lotId]);
+  const apres = lireSuivi(suivi);
+  const historique = Array.isArray(toutes[lotId]?.historique) ? [...(toutes[lotId].historique as unknown[])] : [];
+  const par = await agentConnecte();
+  const note = (quoi: string) => historique.push({ le: new Date().toISOString(), quoi, par });
+  const REP = { acceptee: "acceptée", acceptee_pret: "acceptée avec un prêt", refusee: "refusée" } as const;
+  const fr = (iso?: string) => (iso ? iso.split("-").reverse().join("/") : "");
+  const MODE = { lrar: "recommandé avec AR", commissaire: "commissaire de justice", main_propre: "remise en main propre" } as const;
+  if (apres.prix !== avant.prix) note(`Prix offert : ${apres.prix ? `${apres.prix.toLocaleString("fr-FR")} €` : "celui de la grille"}`);
+  if (apres.envoyeeLe !== avant.envoyeeLe && apres.envoyeeLe) note(`Envoyée le ${fr(apres.envoyeeLe)} (${apres.mode ? MODE[apres.mode] : "—"}${apres.reference ? `, ${apres.reference}` : ""})`);
+  if (apres.nonRetire && !avant.nonRetire) note("Pli non retiré");
+  if (apres.recueLe !== avant.recueLe && apres.recueLe) note(`Reçue le ${fr(apres.recueLe)}`);
+  if (apres.reponse !== avant.reponse && apres.reponse) note(`Réponse : ${REP[apres.reponse]}${apres.reponseLe ? ` (envoyée le ${fr(apres.reponseLe)})` : ""}`);
+  if (apres.venteLe !== avant.venteLe && apres.venteLe) note(`Vendu au locataire le ${fr(apres.venteLe)}`);
+  await rpc("bo_patch_doc", {
+    p_table: "bo_immeuble", p_id: immeubleId,
+    p_patch: { offres_locataires: { ...toutes, [lotId]: cleanPatch({ ...apres, historique: historique.slice(-30) }) } },
+  });
+  revalidatePath(`/bien/${immeubleId}`);
 }

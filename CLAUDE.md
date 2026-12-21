@@ -1642,6 +1642,56 @@ mandat n° 2106).
   création, onglet Prix, PDF de 7 pages sans débordement ; **aucun numéro
   réservé**, le registre n'a pas bougé.
 
+**Lot C, troisième tranche, livrée le 21/12 : l'offre de vente au locataire.**
+- **Découpe › Locataires › « Offres de vente aux locataires »**
+  (`OffresLocataires`, `components/decoupe-onglets.tsx`) : une ligne par lot
+  principal occupé — locataire, droit (« Préemption · 2 mois » pour un
+  logement, « Préférence · 1 mois » pour un commerce ou un local artisanal,
+  rien pour des bureaux ou une annexe), prix offert, où en est l'offre et le
+  compte à rebours (« J-46 », rouge à dix jours). « Suivre » ouvre la fenêtre
+  du lot : prix offert (net vendeur de la grille par défaut — mandat par lots
+  quand le numéro du lot y figure, sinon l'opération au taux de vente ; un
+  prix plus bas se tape), lots de l'EDD, envoi (date, recommandé / commissaire
+  de justice / main propre, n°), réception, pli non retiré, réponse (acceptée,
+  acceptée avec un prêt, refusée) et sa date d'envoi, vente signée, notes ;
+  aperçu et « Fabriquer le PDF » ; **historique horodaté** des changements
+  (`enregistrerOffreLocataire`, `lib/bo/actions.ts`, fiche
+  `offres_locataires[lot]`, 30 derniers).
+- **Calcul pur et testé** (`lib/bo/offre-locataire.ts`) : `regimeDe`,
+  `etatOffre` (à préparer, à notifier, envoyée, pli non retiré, en cours,
+  acceptée, refusée, purgée, caduque, vendue ; « libre aux tiers » seulement
+  refusée, purgée ou caduque), délais **à compter de la réception** (MAV,
+  04/12), mois à la française (`ajouterMois`, article 641 du CPC) ; acceptée,
+  deux mois pour réaliser, quatre avec un prêt, depuis l'envoi de la réponse.
+  `offresDuBien`, `resumeOffres` (« 2 notifiées sur 3 · 2 en cours ») ; la
+  ligne des Pièces du dossier les suit (« Fait » quand tout est notifié).
+- **Le document** (`/bien/<id>/offres-locataires/imprimer?lot=`,
+  `OffreLocataireDoc`, `components/documents-decoupe.tsx`) : **au nom des
+  bailleurs** (mandants du mandat de référence, sinon propriétaires), signé
+  d'eux — France Immeuble n'y figure pas (mandat 2106, article 5.2 : le
+  Mandataire prépare, ne signe pas). Prix au **net vendeur**, en chiffres et
+  en lettres, « Aucun honoraire de négociation n'est à votre charge », frais
+  d'acte à l'acquéreur, délai de réponse, réponse au premier bailleur par
+  recommandé. Puis la **reproduction des alinéas que la loi impose « à peine
+  de nullité »**, recopiés par programme, jamais retapés
+  (`lib/bo/textes-loi.ts`) : **article 10, I, de la loi n° 75-1351**, cinq
+  alinéas (base LEGI de la DILA, LEGIARTI000038834666, en vigueur depuis le
+  01/09/2019 ; archive du 08/11/2026 et ses 46 mises à jour jusqu'au 19/12
+  vérifiées) ; **article L. 145-46-1 du code de commerce**, quatre alinéas
+  (version de la loi n° 2026-403 du 26 mai 2026, codes.droit.org, édition du
+  19/12/2026). Légifrance refuse les accès automatiques : ne pas y chercher le
+  texte depuis une session. À refaire si la loi change.
+- Le courrier d'information (première tranche) dit désormais que l'offre est
+  notifiée par recommandé, plus « par le notaire ».
+- **Pas encore** : l'alerte du tableau de bord et du calendrier sur les délais
+  qui courent, la re-notification au locataire d'une vente à un tiers à
+  meilleur prix (le texte de loi la prévoit, l'écran la rappelle), le prix du
+  lot de commerce de Nanterre (n° 10 et 11 à l'état locatif, 101 et 102 au
+  mandat : pas de rapprochement, prix à taper).
+- Essayé de bout en bout sur un immeuble d'essai (supprimé ensuite, PDF
+  compris) : saisie, compte à rebours, historique, PDF d'un logement (deux
+  pages) et d'un commerce (une page).
+
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
 Demande de MAV (20/11) : « remplir la constructibilité par IA quand on fait les

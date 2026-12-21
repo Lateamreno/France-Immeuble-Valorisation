@@ -41,3 +41,12 @@ test("sans lot occupé, pas de courrier à faire", () => {
   const e = Object.fromEntries(piecesOperation([], [], 0).map((x) => [x.cle, x]));
   assert.equal(e.courriers.etat, "a_venir");
 });
+
+test("les offres aux locataires : à faire, puis faites", () => {
+  const a = Object.fromEntries(piecesOperation([], [], 2, { aFaire: 1, total: 2, texte: "1 notifiée sur 2" }).map((x) => [x.cle, x]));
+  assert.equal(a.offre.etat, "a_faire");
+  assert.equal(a.offre.detail, "1 notifiée sur 2");
+  const f = Object.fromEntries(piecesOperation([{ _id: "o", decoupe: "offre", file_name: "Offre-locataire-lot-1.pdf", path: "p" }], [], 2, { aFaire: 0, total: 2, texte: "2 notifiées sur 2" }).map((x) => [x.cle, x]));
+  assert.equal(f.offre.etat, "fait");
+  assert.equal(f.offre.docs.length, 1);
+});

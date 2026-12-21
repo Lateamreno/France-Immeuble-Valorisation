@@ -4,6 +4,7 @@
 import type { Bloc, Contrat } from "@/lib/bo/contrat-mission";
 import { paragrapheDroit, type CourrierLot, type ReglagesCourrier } from "@/lib/bo/courrier-locataires";
 import { MANDATAIRE } from "@/lib/bo/mandat-doc";
+import { paragrapheOffre, type LigneOffre } from "@/lib/bo/offre-locataire";
 
 const eur = (n: number) => `${Math.round(n).toLocaleString("fr-FR")} €`;
 /* Une case chiffrée (« 5 000 € », « 11 ») s'aligne à droite sur une ligne ; un texte reste à gauche et revient à la ligne. */
@@ -162,6 +163,59 @@ export function CourriersLocatairesDoc({ courriers, r, c, nu }: { courriers: Cou
           </section>
         );
       })}
+    </div>
+  );
+}
+
+export type ContexteOffre = {
+  adresse: string;
+  ville: string;
+  cp: string;
+  /** Les bailleurs, qui notifient et signent : nom et adresse. */
+  bailleurs: { nom: string; adresse: string }[];
+  date: string;
+  prixLettres: string;
+  /** Les alinéas que la loi impose de reproduire, et d'où ils viennent. */
+  loi: { reference: string; alineas: string[] };
+};
+
+const T = ({ t }: { t: string }) => <span dangerouslySetInnerHTML={{ __html: t }} />;
+
+/**
+ * L'offre de vente au locataire (lot C) : une notification par lot, faite au
+ * nom des bailleurs et signée d'eux, suivie de la reproduction des alinéas
+ * que la loi impose « à peine de nullité ».
+ */
+export function OffreLocataireDoc({ o, c, nu }: { o: LigneOffre; c: ContexteOffre; nu?: boolean }) {
+  if (o.regime === "aucun") return <div className="ddc"><section className="ddc-feuille"><p>Ce lot n&apos;ouvre aucun droit de préemption ni de préférence : pas d&apos;offre à notifier.</p></section></div>;
+  const paras = paragrapheOffre({
+    regime: o.regime, designation: o.designation, annexes: o.annexes, lotsEdd: o.suivi.lotsEdd,
+    adresse: `${c.adresse}, ${c.cp} ${c.ville}`, prix: o.prix ?? 0, prixLettres: c.prixLettres,
+  });
+  const repondre = c.bailleurs[0];
+  return (
+    <div className={`ddc ddc-lettre${nu ? " nu" : ""}`}>
+      <section className="ddc-feuille">
+        <div className="adr">
+          <div>{c.bailleurs.map((x, i) => <span key={i}><b>{x.nom}</b><br />{x.adresse}<br /></span>)}</div>
+          <div>{(o.locataires.length ? o.locataires : [`Au locataire du lot n° ${o.numero || "…"}`]).map((d, i) => <span key={i}>{d}<br /></span>)}{c.adresse}<br />{c.cp} {c.ville}<br />{o.designation}</div>
+        </div>
+        <div className="date">Le {c.date}</div>
+        <p className="mode"><b>Lettre recommandée avec demande d&apos;avis de réception</b></p>
+        <p><b>Objet : notification valant offre de vente — {o.regime === "loi1975" ? "article 10, I, de la loi n° 75-1351 du 31 décembre 1975" : "article L. 145-46-1 du code de commerce"}</b></p>
+        <p>Madame, Monsieur,</p>
+        {paras.map((x, i) => <p key={i}><T t={x} /></p>)}
+        <p>Votre réponse est à adresser à {repondre ? `${repondre.nom}, ${repondre.adresse}` : "l'adresse indiquée en tête de la présente"}.
+          Vous trouverez ci-dessous, comme la loi l&apos;impose, la reproduction des dispositions qui régissent la présente offre.</p>
+        <p>Nous vous prions d&apos;agréer, Madame, Monsieur, l&apos;expression de nos salutations distinguées.</p>
+        <div className="sigs">
+          {c.bailleurs.map((x, i) => <div className="sig" key={i}><small>Le bailleur</small>{x.nom}</div>)}
+        </div>
+        <div className="loi" style={{ breakInside: "avoid" }}>
+          <h2 className="sec">Reproduction de l&apos;{c.loi.reference}</h2>
+          {c.loi.alineas.map((a, i) => <p key={i}>{a}</p>)}
+        </div>
+      </section>
     </div>
   );
 }

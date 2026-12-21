@@ -10801,3 +10801,15 @@ body:has(.dos.nu) .salve-pastille, body:has(.dos.nu) .salve-panneau { display: n
 .mlt tr.vide td{color:#b4651c}
 .mlt-act{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:6px 0}
 .mlt-le{font-size:12px;color:var(--muted,#7a7a7a)}
+
+/* Offres de vente aux locataires (lot C) */
+.ofl-t small{color:var(--muted,#7a7a7a);margin-left:4px}
+.ofl-et{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;background:#f1eee6}
+.ofl-et.todo{background:#f7efd9;color:#8a6a1a}.ofl-et.att{background:#fdf0dc;color:#a35b00}
+.ofl-et.ok{background:#e6f3ea;color:#25703a}.ofl-et.ko{background:#fbe4e1;color:#a3271b}.ofl-et.venir{background:#eee;color:#777}
+.ofl-j{margin-left:6px;font-weight:700;font-size:12px;color:#a35b00}.ofl-j.urgent{color:#c0261b}
+.ofl-f fieldset{margin-bottom:8px}
+.ofl-h{margin-top:10px;font-size:12.5px;color:#555}.ofl-h b{display:block;margin-bottom:4px}
+.ofl-h div{display:flex;gap:10px;padding:2px 0;border-top:1px dotted #e3ded2}.ofl-h span{color:#999;white-space:nowrap}
+.ofl-j{white-space:nowrap}.ofl-t td:nth-child(3),.ofl-t td:nth-child(4){white-space:nowrap}
+.ofl-f input{width:100%}
