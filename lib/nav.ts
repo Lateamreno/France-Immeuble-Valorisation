@@ -95,7 +95,10 @@ export const AGENTS = [
  * des entrées grisées.
  */
 export const NAV_DECOUPE: NavItem[] = [
+  /* Vente au détail (MAV, 18-19/12/26) : la prospection vaut pour les deux
+     modes ; l'avancement par phases reste sous « Opérations ». */
   { href: "/decoupe", label: "Dashboard" },
+  { href: "/prospection", label: "Prospection" },
   { href: "/decoupe/operations", label: "Opérations" },
   { href: "/mails", label: "Mails" },
   { href: "/contacts", label: "Contacts" },

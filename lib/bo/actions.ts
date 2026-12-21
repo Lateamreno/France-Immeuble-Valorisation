@@ -7503,7 +7503,13 @@ export async function majOperation(
   await rpc("bo_patch_doc", {
     p_table: "bo_operation",
     p_id: operationId,
-    p_patch: { ...cleanPatch(patch as Record<string, unknown>), "Modified Date": now },
+    p_patch: {
+      ...cleanPatch(patch as Record<string, unknown>),
+      /* Statut ou phase changés depuis la fiche : l'étape du tableau de bord
+         Détail se déduit de nouveau d'eux (lib/bo/detail-etapes.ts). */
+      ...(patch.statut !== undefined || patch.phase !== undefined ? { etape: null } : {}),
+      "Modified Date": now,
+    },
   });
   refresh(immeubleId);
   revalidatePath("/decoupe");
@@ -8091,4 +8097,99 @@ export async function supprimerRecherche(id: string, contactId?: string) {
   revalidatePath("/propositions");
   if (contactId) revalidatePath(`/contact/${contactId}`);
   return { ok: true as const, propositionsRefusees: enAttente.length };
+}
+
+/* ---------- Vente au détail : mise en prospection et étapes (MAV, 19/12/26) ---------- */
+
+/**
+ * Met des immeubles « à prospecter en découpe » chez un agent (MAV, 19/12 :
+ * « je vais faire un tri et les attribuer à chaque agent »). La fiche ne
+ * quitte pas le BO Bloc : on pose seulement `prospection_decoupe`. Un agent
+ * ne met en prospection que pour lui-même ; la direction attribue à qui elle
+ * veut.
+ */
+export async function prospecterEnDecoupe(ids: string[], agentId: string): Promise<{ ok: boolean; erreur?: string; n?: number }> {
+  const { compteCourant, estDirection } = await import("@/lib/auth/comptes");
+  const moi = await compteCourant();
+  if (!agentId) return { ok: false, erreur: "Choisissez un agent." };
+  if (!(await estDirection()) && moi?.agent_id !== agentId) {
+    return { ok: false, erreur: "Vous ne pouvez mettre en prospection que pour vous-même." };
+  }
+  const uniques = [...new Set(ids.filter((x) => typeof x === "string" && x))].slice(0, 500);
+  const le = new Date().toISOString();
+  for (const id of uniques) {
+    await rpc("bo_patch_doc", {
+      p_table: "bo_immeuble",
+      p_id: id,
+      p_patch: { prospection_decoupe: { agent: agentId, le, par: moi?.agent_id ?? null } },
+    });
+  }
+  revalidatePath("/decoupe");
+  revalidatePath("/immeubles");
+  return { ok: true, n: uniques.length };
+}
+
+/** Retire la mise en prospection (l'opération, s'il y en a une, reste). */
+export async function retirerProspectionDecoupe(ids: string[]): Promise<{ ok: boolean; erreur?: string }> {
+  const { compteCourant, estDirection } = await import("@/lib/auth/comptes");
+  const moi = await compteCourant();
+  const direction = await estDirection();
+  for (const id of [...new Set(ids)].slice(0, 500)) {
+    if (!direction) {
+      const im = await bqOne("bo_immeuble", id).catch(() => null);
+      const p = im?.prospection_decoupe as { agent?: string } | undefined;
+      if (p?.agent && p.agent !== moi?.agent_id) {
+        return { ok: false, erreur: "Seule la direction retire une prospection attribuée à un collègue." };
+      }
+    }
+    await rpc("bo_patch_doc", { p_table: "bo_immeuble", p_id: id, p_patch: { prospection_decoupe: null } });
+  }
+  revalidatePath("/decoupe");
+  revalidatePath("/immeubles");
+  return { ok: true };
+}
+
+/**
+ * Fait passer un immeuble à une étape du tableau de bord Détail. Depuis « À
+ * prospecter », l'opération de découpe naît (à l'agent de la prospection) ;
+ * ensuite, seule son étape change, et son statut la suit (écran Opérations).
+ */
+export async function passerEtapeDetail(immeubleId: string, vers: string): Promise<{ ok: boolean; erreur?: string }> {
+  const { estEtapeDetail, statutOperation, prospectionDe } = await import("@/lib/bo/detail-etapes");
+  if (!estEtapeDetail(vers)) return { ok: false, erreur: "Étape inconnue." };
+  const now = new Date().toISOString();
+  const op = await operationDe(immeubleId);
+  if (vers === "a_prospecter") {
+    if (op) return { ok: false, erreur: "L'opération est ouverte : elle ne revient pas à « À prospecter »." };
+    return { ok: true };
+  }
+  if (!op) {
+    const im = await bqOne("bo_immeuble", immeubleId).catch(() => null);
+    const p = prospectionDe(im);
+    const id = newId();
+    await rpc("bo_insert_doc", {
+      p_table: "bo_operation",
+      p_id: id,
+      p_doc: cleanPatch({
+        IMMEUBLE: immeubleId,
+        statut: statutOperation(vers),
+        etape: vers,
+        phase: 1,
+        agent: p?.agent ?? (typeof im?.AGENT === "string" ? im.AGENT : undefined),
+        valeur_bloc: typeof im?.prix_hai === "number" ? im.prix_hai : undefined,
+        ouverte_le: now,
+        "Created Date": now,
+        "Modified Date": now,
+      }),
+    });
+  } else {
+    await rpc("bo_patch_doc", {
+      p_table: "bo_operation",
+      p_id: String(op._id),
+      p_patch: { etape: vers, statut: statutOperation(vers), "Modified Date": now },
+    });
+  }
+  revalidatePath("/decoupe");
+  revalidatePath(`/bien/${immeubleId}`);
+  return { ok: true };
 }

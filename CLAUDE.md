@@ -1316,6 +1316,168 @@ décisions ») :
   validée. Bloc « sous offre », offre sur plusieurs lots, lot proposé d'abord
   au locataire : validés.
 
+**Vente au détail — réponses de MAV du 18/12 au soir** (cadrage en cours :
+artifact « Vente au détail », six questions ouvertes, rien de codé) :
+- Un **public à part** pour les lots à la découpe, souvent vides, et pour une
+  maison à vendre : une partie du BO dédiée, vente **quasi exclusivement sur
+  Leboncoin et SeLoger**, peu ou pas de relances à la base ; une **base
+  d'acquéreurs séparée** (« faut vraiment que ce soit séparé »), rarement
+  récurrents. L'occasion d'approfondir le **tableau de bord de la découpe**.
+- Plusieurs lots d'un immeuble pour une même personne : **un e-mail, tous les
+  lots** (une proposition par lot pour le suivi).
+- Lot occupé avant la fin du délai du locataire : **proposable avec la réserve
+  du droit de préemption** ; seule l'acceptation d'une offre attend la purge.
+- Le dossier joint est **celui du lot**, différent de l'habituel : comme celui
+  d'un lot de copropriété, mais pour un logement vide **ni locataire ni état
+  financier** — axé sur les photos, la proximité des commerces et écoles, les
+  plans ; la **taxe foncière passe dans la partie copropriété** (avec les
+  charges).
+
+**Vente au détail, lot 1 — codé sur la branche de travail, PAS en ligne,
+mis en pause par MAV le 18/12 au soir** (« attends avant de coder quoi que ce
+soit, j'ai envie de voir où est-ce que ce sera et à quoi ça ressemblera […]
+les biens qui peuvent potentiellement y être, les immeubles à démarcher […]
+pas de répartition par agent ») : maquette du mode « Détail » de bout en
+bout (prospection, montage, commercialisation, ventes ; choix de l'agent ;
+dix étapes proposées) dans l'artifact « Vente au détail », six questions
+ouvertes. Ce qui suit décrit l'essai de la branche, à reprendre après ses
+réponses. (Cadrage du 18/12 : « Valider et lancer », mes recommandations
+retenues.) Le mode du menu « Découpe »
+devient **« Détail »** (« Vente au détail ») : son tableau de bord (`/decoupe`,
+`components/vente-detail.tsx`, `getVenteDetail`) range les fiches de détail
+par **opération** — un immeuble découpé et ses lots, ou un bien vendu seul —
+en cinq étapes : à préparer (ce qui manque : prix, photos, dossier, DPE),
+en ligne, visites (30 jours), offre · compromis, vendu ; en tête, l'avancement
+et le réalisé sur le visé (`etapeDetail`, `regrouperOperations`,
+`lib/bo/vente-detail.ts`, pur, testé). L'avancement des opérations de
+découpe (phases) reste sous « Opérations ».
+- **Fiche de détail** (`estDetail`) : née d'une scission (`lot_de`), ou créée
+  comme telle (`vente_detail` : « Une maison » / « Un appartement » à la
+  création, ou la case « Vente au détail » de la puce sous le prix). Elle
+  **quitte le tableau de bord des immeubles** et ne part qu'aux recherches qui
+  acceptent les lots (`CriteresBien.lot` = `estDetail`).
+- **Le site France Immeuble (MAV, 18/12)** : « aucun lot à la découpe, loué
+  ou non, ne doit aller sur notre site, sauf les murs occupés, qui iront dans
+  la partie du site qui correspond aux murs occupés » (`horsSite`, dans
+  `statutSite`). Plein Bail : les lots loués seulement (lot 3).
+- **Dossier du logement (lot 2)** : la page Copropriété et les Conditions
+  fusionnent en **« Conditions financières et copropriété »**, qui récapitule
+  tout (MAV, 18/12).
+- Décisions retenues : menu « Vente au détail » ; base des particuliers
+  gardée **trois ans** après le dernier échange ; la maison se vend dans cet
+  espace ; **publication bloquée sans DPE** pour un logement ; ordre :
+  lot 1 tableau de bord et scission en ligne, lot 2 dossier du logement,
+  lot 3 portails lot par lot et base des particuliers, lot 4 propositions
+  multi-lots et offre au locataire.
+- La **scission** (étape 2 ci-dessus, en preview depuis le 22/11) passe en
+  ligne avec ce lot.
+
+**Maquette du mode Détail, réponses de MAV du 18/12 au soir** (captures
+d'essai faites dans le BO sur des données d'exemple :
+`app/decoupe/maquette`, `app/decoupe/acquereurs`, branche de travail seule,
+**ne pas livrer**) :
+- **Une carte par lot dès la commercialisation**, sous son immeuble. Nanterre
+  (découpe lancée, mandat n° 2106) sert d'exemple.
+- **L'immeuble encore proposé en bloc apparaît dans les deux tableaux de
+  bord** (Bloc et Détail).
+- **Les honoraires de montage comptent dans le réalisé.** Partage : l'agent
+  qui a **rentré le mandat** a droit à **20 %** des honoraires de montage ;
+  l'**agent vendeur** d'un lot n'a **rien** sur le montage.
+- **Prospection dans les deux modes** (Bloc et Détail).
+- **Montage en trois colonnes** : recherche des prestataires, réalisation des
+  prestations choisies, offre aux locataires.
+- **Une carte par lot avec sa propre photo** (photos rattachées au lot).
+- **Recherche d'un acquéreur de lot** (« penser acquéreur de lots
+  individuels ») : type de bien (appartement, maison, commerce), nombre de
+  chambres pour l'habitation, critères (balcon, étage, ascenseur, cave,
+  parking…), budget, surface ; pas de rendement ni d'occupation à l'investisseur.
+- MAV veut **générer dans le BO** la proposition commerciale de découpe (outil
+  d'artifact qu'il utilisait), le contrat de mission de structuration, le
+  mandat exclusif par lots, la grille de prix, le comparatif des devis, le
+  courrier d'information aux locataires : modèles reçus le 18/12 (Nanterre).
+- Grille prévisionnelle de Nanterre (deux avis d'agences, prix moyen HAI,
+  valeurs libres) : 2 825 255 € HAI, 2 690 719 € net vendeur, commerces
+  numérotés 101 et 102.
+- **« À prospecter » (MAV, 19/12)** : dans le BO Bloc, MAV trie les immeubles
+  et les met « à prospecter en découpe » d'un bouton, en les **attribuant à un
+  agent** ; ils arrivent dans « À prospecter » du tableau de bord Détail de cet
+  agent. **Un immeuble ne quitte pas le BO Bloc** : il est dans les deux, même
+  fiche, chacun remplit l'autre.
+- **Honoraires de la proposition de découpe : 5 % du net vendeur** (comme le
+  mandat), pas du HAI.
+- **Le tableau de bord Détail montre tout** à l'agent (ses opérations et les
+  lots qu'il vend).
+- **Offre au locataire** (MAV, 19/12, de mémoire, légalité demandée) : on lui
+  propose le **net vendeur** ; honoraires **charge vendeur** (le prix HAI des
+  tiers les contient), payés par le propriétaire, **réduits de 20 %** si le
+  locataire achète (mandat 2106 : 4 % au lieu de 5 %).
+  **Légalité vérifiée le 19/12** (arrêts de la Cour de cassation, pas un avis
+  d'avocat) : offre au net vendeur sans mention d'honoraires = obligatoire
+  (3e civ., 17 déc. 2008, n° 07-15.943) ; HAI charge vendeur aux tiers = sans
+  risque tant que le prix de l'acte reste ≥ net notifié ; **les 4 % dus par le
+  vendeur quand son locataire achète sont incertains** (3e civ., 3 juil. 2013,
+  n° 12-19.442 : le locataire « n'a pas à être présenté par l'agent »).
+  **MAV, 19/12 : si c'est permis, mettre cette rémunération dans le contrat
+  de mission de structuration** plutôt que dans le mandat. À rédiger comme la
+  rémunération d'un service (préparation et notification de l'offre, suivi
+  jusqu'à l'acte), pas comme une commission sur la vente au locataire, et à
+  faire valider par un avocat avant usage. MAV, 19/12 : **service rendu, 4 %
+  préférés** (un fixe par lot ferait trop perdre ; une grille forfaitaire par
+  tranche de prix est son autre option), et **un rappel dans le mandat** pour
+  que la clause ne se perde pas.
+- **Estimation bloc et estimation de découpe (MAV, 19/12)** : l'étude de
+  découpe se fait sur la même fiche que l'estimation bloc, dans le BO classique.
+  **Deux PDF dans le même e-mail** au propriétaire, et chacune peut aussi partir
+  **seule**. **La grille de prix** doit figurer quelque part : proposé, en page
+  de l'estimation de découpe (prix lot par lot) et comme document à part de
+  l'opération. La découpe reprend la structure de la proposition V2 de Nanterre
+  (bloc contre découpe, frais, formules de montage, déroulé, bilan net
+  vendeur), honoraires de vente à 5 % du net vendeur.
+- **Un immeuble trouvé par l'agent** : barre du bas › Immeuble (et Contact),
+  comme aujourd'hui ; en mode Détail, la fenêtre aura une case « À prospecter
+  en découpe » qui le range dans le « À prospecter » de l'agent connecté.
+- **L'écran de l'opération** : la fiche du bien avec son rail de droite (MAV :
+  « pratique, la sidebar de droite »), une entrée « Découpe » et ses
+  sous-entrées, et un **récapitulatif des documents** (« un menu de recap
+  comme ça c'est top »).
+
+**Lot A, livré le 19/12 : la mise en prospection découpe et le tableau de
+bord Détail.** (Rien de la maquette — `app/decoupe/maquette`,
+`app/decoupe/acquereurs` — n'est livré ; la scission reste en preview.)
+- **Mettre « à prospecter en découpe »** : liste Immeubles (BO Bloc), une case
+  sur chaque carte, barre « n immeubles cochés › Prospecter en découpe… »,
+  fenêtre avec le choix de l'agent (`FenetreProspecter`,
+  `components/prospecter-decoupe.tsx`). Une pastille « Découpe · AB » sur les
+  cartes déjà en prospection ; la même fenêtre les retire. La fiche porte
+  `prospection_decoupe` (`agent`, `le`, `par`) et **ne quitte pas le BO
+  Bloc**. Un agent n'attribue qu'à lui-même ; la direction à qui elle veut
+  (`prospecterEnDecoupe`, `retirerProspectionDecoupe`, `lib/bo/actions.ts`).
+- **Barre du bas › Immeuble** : ligne « Vente au détail » avec la case « À
+  prospecter en découpe », cochée d'office en mode Détail, à l'agent du
+  « Suivi par » (pas pour un bien en copropriété).
+- **Mode « Détail »** (bouton « Bloc / Détail », « Vente au détail ») : menu
+  Dashboard, **Prospection** (dans les deux modes), Opérations, Mails,
+  Contacts.
+- **Tableau de bord Détail** (`/decoupe`, `getTableauDetail`) : les cartes du
+  BO Bloc (le même objet, `cartesDuParc`), rangées en quatre blocs —
+  Prospection (À prospecter, Estimations de découpe, Mandats à signer),
+  Montage (Recherche des prestataires, Prestations en cours, Offre aux
+  locataires), Commercialisation (Lots à préparer ; « Lots en ligne » et
+  « Visites » vides jusqu'à la scission), Ventes (vides jusqu'à la vente des
+  lots). Choix de l'agent (`TopBar` `base="/decoupe"`, `sansVues`) ; la vue
+  de tous porte les initiales. Pas de compteurs de vente en bloc sur ces
+  cartes.
+- **Le bouton d'une carte fait avancer d'une étape** (`passerEtapeDetail`) :
+  « Estimation de découpe » ouvre l'opération (`bo_operation`, avec `etape` et
+  `agent` = celui de la prospection), puis « Mandat », « Mandat signé »,
+  « Prestataires choisis », « Offre aux locataires », « Commercialiser ». Le
+  statut de vente du BO Bloc ne bouge jamais. L'étape vit sur l'opération
+  (`etape`) ; le statut de l'opération la suit (`statutOperation`). Les
+  opérations d'avant n'ont pas d'étape : elle se déduit du statut et de la
+  phase (`etapeDeLOperation`, `lib/bo/detail-etapes.ts`, pur, testé) ; changer
+  statut ou phase depuis la fiche efface l'étape enregistrée (`majOperation`).
+  Pas encore de retour en arrière par le menu d'une carte.
+
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
 Demande de MAV (20/11) : « remplir la constructibilité par IA quand on fait les

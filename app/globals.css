@@ -10651,3 +10651,20 @@ body:has(.fen-reduite) .rv-fab { bottom: calc(var(--bottbar-h) + 50px); }
 /* Son message cité sous la réponse. */
 .rep-merci-cite button { background: none; border: 0; padding: 0; font-size: 12.5px; color: var(--slate); cursor: pointer; }
 .rep-merci-cite pre { margin: 6px 0 0; max-height: 180px; overflow-y: auto; overflow-x: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; line-height: 1.45; font-family: inherit; color: var(--slate); background: var(--cream, #faf7f0); border-left: 3px solid var(--line, #e3e0d8); padding: 8px 10px; border-radius: 4px; }
+
+/* ---------- Prospecter en découpe (liste des immeubles, MAV 19/12/26) ---------- */
+.pdx-carte { position: relative; }
+.pdx-carte.pdx-on .kard { outline: 2px solid var(--gold-bo); outline-offset: 1px; }
+.pdx-coche { position: absolute; top: 6px; left: 6px; z-index: 3; background: #fff; border: 1px solid var(--line); border-radius: 4px;
+  width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.pdx-coche input { margin: 0; cursor: pointer; }
+.pdx-marque { position: absolute; top: 6px; left: 34px; z-index: 3; background: var(--gold-bo); color: #fff; font-size: 11px; font-weight: 700;
+  border-radius: 10px; padding: 2px 8px; pointer-events: none; }
+.pdx-bar { position: sticky; top: 0; z-index: 5; margin-bottom: 10px; }
+.pdx-liste { max-height: 230px; overflow: auto; }
+.pdx-l { background: #fff; margin-bottom: 4px; }
+.pdx-agents { display: flex; flex-wrap: wrap; gap: 8px; }
+.pdx-a { background: #fff; cursor: pointer; margin-bottom: 0; }
+.pdx-a.on { border-color: var(--gold-bo); }
+.pdx-aide { font-size: 12.5px; color: var(--gray-txt); line-height: 1.5; margin: 14px 0 0; }
+.pdx-err { color: var(--red); font-size: 13px; font-weight: 700; margin: 10px 0 0; }

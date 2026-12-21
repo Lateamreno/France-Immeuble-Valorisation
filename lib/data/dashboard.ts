@@ -116,6 +116,9 @@ export type KCard = {
     prixM2RefLe?: string;
     ecartM2?: number;
   };
+  /** Tableau de bord Détail (19/12/26) : le bouton fait passer la fiche à
+   *  cette étape (`passerEtapeDetail`), jamais le statut de vente du Bloc. */
+  detail?: { vers: string };
   /** Bouton principal. `next` = statut pipeline cible (écriture Supabase). */
   action?: { label: string; kind?: "green"; next?: number };
   /** Compteurs à droite de la rangée d'actions : propositions / visites / offres. */
@@ -172,7 +175,7 @@ export type KCol = {
 export type KBloc = {
   key: string;
   titre: string;
-  icon: "in" | "megaphone" | "flag";
+  icon: "in" | "megaphone" | "flag" | "tool";
   nred: number;
   nsq: number;
   /** Bandeau VENTES : « 0 k€ HT → 45 k€ HT » + barre de progression. */

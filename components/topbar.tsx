@@ -17,7 +17,13 @@ export function TopBar({
   agents = [],
   recherche = "",
   actions,
+  base = "/",
+  sansVues = false,
 }: {
+  /** L'adresse de l'écran (le tableau de bord Détail vit sous /decoupe). */
+  base?: string;
+  /** Sans « En cours / En attente » (tableau de bord Détail). */
+  sansVues?: boolean;
   title?: string;
   enCours?: number;
   /** Biens mis en attente dont la date de relance n'est pas atteinte. */
@@ -43,7 +49,7 @@ export function TopBar({
   const couleurAgent = agents.find((a) => a.slug === agentSlug)?.couleur;
 
   const queue = (v: string) =>
-    `/?agent=${agentSlug}${v === "attente" ? "&vue=attente" : ""}`;
+    `${base}?agent=${agentSlug}${v === "attente" ? "&vue=attente" : ""}`;
   const va = (v: "cours" | "attente") =>
     router.push(`${queue(v)}${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ""}`);
 
@@ -80,7 +86,7 @@ export function TopBar({
           <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
         </button>
       </form>
-      <div className="pills">
+      {!sansVues && <div className="pills">
         <button className={`pill${vue === "attente" ? " off" : ""}`} type="button" onClick={() => va("cours")}>
           <span className="dotg" /> En cours <span className="cnt">{enCours}</span>
         </button>
@@ -88,7 +94,7 @@ export function TopBar({
           <svg viewBox="0 0 24 24"><path d="M7 3h10M7 21h10M8 3c0 8 8 6 8 11M16 3c0 8-8 6-8 11M8 21c0-4 8-4 8 0" /></svg>
           En attente{enAttente > 0 && <span className="cnt">{enAttente}</span>}
         </button>
-      </div>
+      </div>}
       {actions}
       {/* Retour #344 — « les couleurs du fond de bouton du "suivi par" ce sont
           les couleurs enregistrées dans la base en HEX ». Le sélecteur était
@@ -102,7 +108,7 @@ export function TopBar({
         /* Retour #532 : changer d'agent garde la recherche en cours (et la
            vue) — elle s'applique au portefeuille choisi, ou à tous. */
         onChange={(e) => router.push(
-          `/?agent=${e.target.value}${vue === "attente" ? "&vue=attente" : ""}`
+          `${base}?agent=${e.target.value}${vue === "attente" ? "&vue=attente" : ""}`
           + `${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ""}`,
         )}
         aria-label="Filtrer par agent"
@@ -128,7 +134,7 @@ export function TopBar({
           value={agentSlug}
           aria-label="Filtrer par agent"
           onChange={(e) => router.push(
-            `/?agent=${e.target.value}${vue === "attente" ? "&vue=attente" : ""}`
+            `${base}?agent=${e.target.value}${vue === "attente" ? "&vue=attente" : ""}`
             + `${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ""}`,
           )}
         >
