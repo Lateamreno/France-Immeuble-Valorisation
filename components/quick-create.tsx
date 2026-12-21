@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { enregistrerAgents, useAgentCourant } from "@/lib/bo/agent-courant";
 import { QUICK_CREATE } from "@/lib/nav";
 import type { Agent } from "@/lib/bubble/server";
-import { createImmeuble } from "@/lib/bo/actions";
+import { createImmeuble, prospecterEnDecoupe } from "@/lib/bo/actions";
 import { FenetreNouveauContact } from "@/components/nouveau-contact";
 import { AdresseInput, type AdresseChoisie } from "@/components/adresse-input";
 import { ContactPicker } from "@/components/contact-picker";
@@ -121,15 +121,11 @@ function NewImmeubleModal({ agents, onClose }: { agents: Agent[]; onClose: () =>
      type du bien (commerce, logement, cave…) ne se demande pas : il se lit
      dans l'état locatif. */
   const [copro, setCopro] = useState(false);
-  /* La vente au détail (MAV, 18/12) : une maison ou un appartement vendu
-     seul, surtout par les portails, suivi dans le tableau de bord du mode
-     « Détail ». Un appartement est en copropriété, une maison non. */
-  const [detail, setDetail] = useState(false);
-  const choisir = (quoi: "immeuble" | "copro" | "maison" | "appart") => {
-    setDetail(quoi === "maison" || quoi === "appart");
-    setCopro(quoi === "copro" || quoi === "appart");
-  };
-  const quoi = detail ? (copro ? "appart" : "maison") : copro ? "copro" : "immeuble";
+  /* MAV, 19/12 : un immeuble trouvé par l'agent lui-même peut partir tout de
+     suite « à prospecter en découpe ». Cochée d'office en mode Détail. */
+  const [prospecter, setProspecter] = useState(
+    () => typeof document !== "undefined" && /(?:^|;\s*)fi_mode=decoupe/.test(document.cookie),
+  );
 
   const pret = !!adresse?.ville && !!source;
 
@@ -159,6 +155,10 @@ function NewImmeubleModal({ agents, onClose }: { agents: Agent[]; onClose: () =>
                     ? { lat: adresse.lat, lon: adresse.lon, label: adresse.label }
                     : undefined,
                 });
+                if (prospecter && !copro) {
+                  const agentId = agents.find((a) => a.slug === agent)?.id ?? "";
+                  await prospecterEnDecoupe([id], agentId).catch(() => undefined);
+                }
                 onClose();
                 router.push(`/bien/${id}`);
               })
@@ -179,6 +179,15 @@ function NewImmeubleModal({ agents, onClose }: { agents: Agent[]; onClose: () =>
         </div>
         {detail && <p className="mhint" style={{ margin: "6px 0 0" }}>Vente au détail : suivi dans le tableau de bord du mode « Détail », pas chez les immeubles.</p>}
       </Ligne>
+      {!copro && (
+        <Ligne icone={ICA.immeuble} titre="Vente au détail"
+          resume={<Resume vide={!prospecter}>{prospecter ? "À prospecter en découpe" : "Non"}</Resume>}>
+          <label className="rl-case" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <input type="checkbox" checked={prospecter} onChange={(e) => setProspecter(e.target.checked)} />
+            À prospecter en découpe (il arrive dans « À prospecter » du tableau de bord Détail)
+          </label>
+        </Ligne>
+      )}
       <Ligne icone={ICA.repere} titre="Adresse" manque={!adresse?.ville && "Indiquez l'adresse de l'immeuble"}>
         <AdresseInput autoFocus onChoisir={setAdresse} />
         {adresse && (

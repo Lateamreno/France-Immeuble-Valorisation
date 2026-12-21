@@ -8,6 +8,7 @@ import type { KBloc, KCard, KCol } from "@/lib/data/dashboard";
 import {
   addSuivi, archiverImmeuble, mettreEnAttente, reactiver, reculerStatut, setStatut,
   transfererImmeuble,
+  passerEtapeDetail,
 } from "@/lib/bo/actions";
 import { SuiviModal } from "@/components/suivi-modal";
 import { Modale } from "@/components/modale";
@@ -41,6 +42,7 @@ const BLOC_IC: Record<KBloc["icon"], React.ReactNode> = {
   in: <><path d="M14 4h6v16h-6M3 12h11M10 8l4 4-4 4" /></>,
   megaphone: <><path d="M3 10v4l4 .8V9.2zM7 9l11-5v16l-11-5" /><path d="M8 15l1 5h3l-.8-4.6" /></>,
   flag: <><path d="M4 21V4" /><path d="M4 5c3-2 6 1 9 0s5-1 7 0v9c-2-1-4-1-7 0s-6 2-9 0" /></>,
+  tool: <><path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17l3 3 5.2-5.2a4 4 0 0 0 5.3-5.3l-2.6 2.6-2.4-.6-.6-2.4z" /></>,
 };
 
 /** « 9,6 % » — la précision des pastilles de rendement. */
@@ -100,6 +102,16 @@ export function Card({
   // Annuler ne déclenche aucune action et ne navigue nulle part (#28).
   const onAction = () => {
     if (mock || pending || !c.action) return;
+    /* Tableau de bord Détail : la carte avance d'une étape, le statut de
+       vente du BO Bloc ne bouge pas (19/12/26). */
+    if (c.detail) {
+      const vers = c.detail.vers;
+      startTransition(async () => {
+        await passerEtapeDetail(c.id, vers).catch(() => undefined);
+        router.refresh();
+      });
+      return;
+    }
     if (c.action.kind !== "green" && c.action.next === 2) { setMoyen(true); return; }
     startTransition(async () => {
       if (c.action!.kind === "green") await reactiver(c.id);

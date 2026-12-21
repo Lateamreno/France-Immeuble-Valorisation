@@ -11,6 +11,7 @@ import { useDepartUrl, useMemoireUrl } from "@/lib/etat-url";
 import { Avatar } from "@/components/avatar";
 import { Pastille } from "@/components/pastille";
 import { Card } from "@/components/dashboard-blocs";
+import { FenetreProspecter, type AgentChoix } from "@/components/prospecter-decoupe";
 
 const TAILLES = [10, 25, 50, 100];
 
@@ -55,6 +56,7 @@ export function ListeShell({
   actions,
   cartes = false,
   agents = [],
+  prospection,
 }: {
   rows: ListCard[];
   tabs: { key: string; label: string }[];
@@ -72,7 +74,18 @@ export function ListeShell({
   cartes?: boolean;
   /** Pour le transfert depuis la carte. */
   agents?: { id: string; name: string }[];
+  /** Immeubles (BO Bloc) : cocher des fiches et les mettre « à prospecter en
+   *  découpe » chez un agent (MAV, 19/12). `marques` : fiche → initiales de
+   *  l'agent qui l'a déjà en prospection. */
+  prospection?: { agents: AgentChoix[]; moi: string | null; direction: boolean; marques: Record<string, string> };
 }) {
+  const [coches, setCoches] = useState<Set<string>>(new Set());
+  const [fenetre, setFenetre] = useState(false);
+  const cocher = (id: string) => setCoches((p) => {
+    const n = new Set(p);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    return n;
+  });
   /* Où l'on en est dans la liste — onglet, recherche, page, taille, filtres —
      vit dans l'adresse. Sans ça, revenir d'une fiche par « Précédent »
      ramenait la liste au premier onglet, page 1, recherche effacée : la bonne
@@ -159,10 +172,42 @@ export function ListeShell({
         </div>
       )}
 
+      {prospection && coches.size > 0 && (
+        <div className="rc-selbar pdx-bar">
+          <b>{coches.size} immeuble{coches.size > 1 ? "s" : ""} coché{coches.size > 1 ? "s" : ""}</b>
+          <span style={{ flex: 1 }} />
+          <button type="button" className="dif-x" onClick={() => setCoches(new Set())}>Tout décocher</button>
+          <button type="button" className="savebar-go" onClick={() => setFenetre(true)}>
+            <span className="ch">›</span> Prospecter en découpe…
+          </button>
+        </div>
+      )}
+      {prospection && fenetre && coches.size > 0 && (
+        <FenetreProspecter
+          ids={[...coches]}
+          titres={Object.fromEntries(rows.filter((r) => coches.has(r.id)).map((r) => [r.id, r.title]))}
+          agents={prospection.agents} moi={prospection.moi} direction={prospection.direction}
+          dejaMarques={prospection.marques}
+          onFermer={() => setFenetre(false)}
+          onFait={() => { setFenetre(false); setCoches(new Set()); }}
+        />
+      )}
       <div className={cartes ? "lcartes" : "lrows"}>
       {slice.map((r) => {
         if (cartes && r.carte) {
-          return <div key={r.id} className="lcarte"><Card c={r.carte} agents={agents} /></div>;
+          return (
+            <div key={r.id} className={`lcarte${prospection ? " pdx-carte" : ""}${coches.has(r.id) ? " pdx-on" : ""}`}>
+              {prospection && (
+                <label className="pdx-coche" title="Cocher pour mettre en prospection découpe">
+                  <input type="checkbox" checked={coches.has(r.id)} onChange={() => cocher(r.id)} />
+                </label>
+              )}
+              {prospection?.marques[r.id] && (
+                <span className="pdx-marque" title="Déjà à prospecter en découpe">Découpe · {prospection.marques[r.id]}</span>
+              )}
+              <Card c={r.carte} agents={agents} />
+            </div>
+          );
         }
         const inner = (
           <>

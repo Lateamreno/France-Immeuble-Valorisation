@@ -1441,6 +1441,43 @@ d'essai faites dans le BO sur des données d'exemple :
   sous-entrées, et un **récapitulatif des documents** (« un menu de recap
   comme ça c'est top »).
 
+**Lot A, livré le 19/12 : la mise en prospection découpe et le tableau de
+bord Détail.** (Rien de la maquette — `app/decoupe/maquette`,
+`app/decoupe/acquereurs` — n'est livré ; la scission reste en preview.)
+- **Mettre « à prospecter en découpe »** : liste Immeubles (BO Bloc), une case
+  sur chaque carte, barre « n immeubles cochés › Prospecter en découpe… »,
+  fenêtre avec le choix de l'agent (`FenetreProspecter`,
+  `components/prospecter-decoupe.tsx`). Une pastille « Découpe · AB » sur les
+  cartes déjà en prospection ; la même fenêtre les retire. La fiche porte
+  `prospection_decoupe` (`agent`, `le`, `par`) et **ne quitte pas le BO
+  Bloc**. Un agent n'attribue qu'à lui-même ; la direction à qui elle veut
+  (`prospecterEnDecoupe`, `retirerProspectionDecoupe`, `lib/bo/actions.ts`).
+- **Barre du bas › Immeuble** : ligne « Vente au détail » avec la case « À
+  prospecter en découpe », cochée d'office en mode Détail, à l'agent du
+  « Suivi par » (pas pour un bien en copropriété).
+- **Mode « Détail »** (bouton « Bloc / Détail », « Vente au détail ») : menu
+  Dashboard, **Prospection** (dans les deux modes), Opérations, Mails,
+  Contacts.
+- **Tableau de bord Détail** (`/decoupe`, `getTableauDetail`) : les cartes du
+  BO Bloc (le même objet, `cartesDuParc`), rangées en quatre blocs —
+  Prospection (À prospecter, Estimations de découpe, Mandats à signer),
+  Montage (Recherche des prestataires, Prestations en cours, Offre aux
+  locataires), Commercialisation (Lots à préparer ; « Lots en ligne » et
+  « Visites » vides jusqu'à la scission), Ventes (vides jusqu'à la vente des
+  lots). Choix de l'agent (`TopBar` `base="/decoupe"`, `sansVues`) ; la vue
+  de tous porte les initiales. Pas de compteurs de vente en bloc sur ces
+  cartes.
+- **Le bouton d'une carte fait avancer d'une étape** (`passerEtapeDetail`) :
+  « Estimation de découpe » ouvre l'opération (`bo_operation`, avec `etape` et
+  `agent` = celui de la prospection), puis « Mandat », « Mandat signé »,
+  « Prestataires choisis », « Offre aux locataires », « Commercialiser ». Le
+  statut de vente du BO Bloc ne bouge jamais. L'étape vit sur l'opération
+  (`etape`) ; le statut de l'opération la suit (`statutOperation`). Les
+  opérations d'avant n'ont pas d'étape : elle se déduit du statut et de la
+  phase (`etapeDeLOperation`, `lib/bo/detail-etapes.ts`, pur, testé) ; changer
+  statut ou phase depuis la fiche efface l'étape enregistrée (`majOperation`).
+  Pas encore de retour en arrière par le menu d'une carte.
+
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
 Demande de MAV (20/11) : « remplir la constructibilité par IA quand on fait les

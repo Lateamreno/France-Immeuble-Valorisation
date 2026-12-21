@@ -3436,6 +3436,9 @@ export type OperationDecoupe = {
   notes?: string;
   ouverteLe?: string;
   fermeeLe?: string;
+  /** L'étape du tableau de bord Détail (19/12/26) et l'agent qui a rentré l'affaire. */
+  etape?: string;
+  agent?: string;
   /** Repères de l'immeuble, pour lister sans recharger la fiche. */
   ville?: string;
   adresse?: string;
@@ -3457,6 +3460,8 @@ const versOperation = (o: Record<string, unknown>): OperationDecoupe => ({
   notes: typeof o.notes === "string" ? (o.notes as string) : undefined,
   ouverteLe: typeof o.ouverte_le === "string" ? (o.ouverte_le as string) : undefined,
   fermeeLe: typeof o.fermee_le === "string" ? (o.fermee_le as string) : undefined,
+  etape: typeof o.etape === "string" ? (o.etape as string) : undefined,
+  agent: typeof o.agent === "string" ? (o.agent as string) : undefined,
 });
 
 /** L'opération d'un immeuble, s'il en a une. */
@@ -4382,4 +4387,109 @@ export async function listQuestionsBO(
       rechercheSuite: q.demande_dossier !== true ? S2(q.RECHERCHE) : undefined,
     } satisfies QuestionCard;
   });
+}
+
+/* ---------- Vente au détail : mises en prospection (MAV, 19/12/26) ---------- */
+
+/** Les fiches mises « à prospecter en découpe » : id → leur document (clés utiles). */
+export async function fichesEnProspection(): Promise<Record<string, Record<string, unknown>>> {
+  const rows = await fetchAll(
+    "immeuble",
+    [{ key: "prospection_decoupe", constraint_type: "is not empty", value: true }],
+    2000, undefined, ["_id", "prospection_decoupe", "AGENT", "archived"],
+  ).catch(() => []);
+  const out: Record<string, Record<string, unknown>> = {};
+  for (const r of rows) {
+    const id = String(r._id ?? "");
+    const p = r.prospection_decoupe;
+    if (id && p && typeof p === "object" && typeof (p as Record<string, unknown>).agent === "string") out[id] = r;
+  }
+  return out;
+}
+
+/**
+ * Le tableau de bord « Vente au détail » (MAV, 19/12/26) : les fiches mises à
+ * prospecter en découpe et les opérations ouvertes, rangées par étape, avec la
+ * carte du tableau de bord Bloc (le même objet). La vue d'un agent montre ses
+ * fiches ; « tous les agents », tout, avec les initiales sur la vignette.
+ */
+export async function getTableauDetail(agentSlug: string): Promise<{ blocs: KBloc[]; total: number; agentName: string }> {
+  const {
+    ETAPES_DETAIL, etapeDeLaFiche, agentDeLaCarte, etapeSuivante, libelleBouton,
+  } = await import("@/lib/bo/detail-etapes");
+  const [all, cartes, prosp, opsBrutes] = await Promise.all([
+    agents(),
+    cartesDuParc().catch(() => ({} as Record<string, KCard>)),
+    fichesEnProspection().catch(() => ({} as Record<string, Record<string, unknown>>)),
+    fetchAll("operation", undefined, 500, { field: "Created Date", desc: true }).catch(() => []),
+  ]);
+  const tous = agentSlug === TOUS_AGENTS;
+  const agent = all.find((a) => a.slug === agentSlug);
+  const parId = new Map(all.map((a) => [a.id, a]));
+  const ops = new Map<string, Record<string, unknown>>();
+  for (const o of opsBrutes) {
+    const im = String(o.IMMEUBLE ?? "");
+    if (im && !ops.has(im)) ops.set(im, o);
+  }
+  const ids = new Set([...Object.keys(prosp), ...ops.keys()]);
+  /* Une fiche archivée depuis longtemps n'a pas de carte du parc : on lui en
+     fait une simple (ville, adresse, photo), plutôt que de la perdre. */
+  /* L'agent de la fiche sert aux opérations ouvertes avant le 19/12, qui n'en
+     portent pas. */
+  const reperes = ids.size
+    ? await imLabelMap([...ids], ["adresse_ville", "adresse_dpt", "adresse_numero_rue", "adresse_rue", "photo_main_compressed", "AGENT"]).catch(() => new Map())
+    : new Map<string, Record<string, unknown>>();
+  const parEtape = new Map<string, KCard[]>(ETAPES_DETAIL.map((e) => [e.cle, []]));
+  for (const id of ids) {
+    const op = ops.get(id) ?? null;
+    const im = prosp[id] ?? null;
+    const etape = etapeDeLaFiche(im, op);
+    if (!etape) continue;
+    const rep = reperes.get(id);
+    const agentId = agentDeLaCarte({ ...(rep ?? {}), ...(im ?? {}) }, op);
+    if (!tous && agentId !== agent?.id) continue;
+    const photo = typeof rep?.photo_main_compressed === "string" && rep.photo_main_compressed ? rep.photo_main_compressed as string : "";
+    const base: KCard | undefined = cartes[id] ?? (rep ? {
+      id, contact: "", photo: true,
+      ville: `${rep.adresse_ville ?? ""} (${rep.adresse_dpt ?? ""})`,
+      villeNom: String(rep.adresse_ville ?? ""), dpt: String(rep.adresse_dpt ?? ""),
+      adresse: [rep.adresse_numero_rue, rep.adresse_rue].filter(Boolean).join(" "),
+      photoUrl: photo ? photoProxy(photo) : undefined,
+    } : undefined);
+    if (!base) continue;
+    const ag = agentId ? parId.get(agentId) : undefined;
+    const vers = etapeSuivante(etape);
+    const label = libelleBouton(etape);
+    parEtape.get(etape)!.push({
+      ...base,
+      /* Les initiales ne servent que sur la vue de tous (retour #509). */
+      rv: tous, rvText: ag?.initials, rvCouleur: ag?.color,
+      action: label && vers ? { label } : undefined,
+      detail: vers ? { vers } : undefined,
+      /* Les compteurs de la vente en bloc (propositions, visites, offres) ne
+         disent rien de l'avancement de la découpe. */
+      counts: undefined,
+    });
+  }
+  const col = (cle: string, icon: KCol["icon"]): KCol => {
+    const e = ETAPES_DETAIL.find((x) => x.cle === cle)!;
+    const cards = parEtape.get(cle) ?? [];
+    return { key: cle, titre: e.titre, icon, count: cards.length, cards };
+  };
+  const vide = (key: string, titre: string, icon: KCol["icon"]): KCol => ({ key, titre, icon, count: 0, cards: [] });
+  const bloc = (key: string, titre: string, icon: KBloc["icon"], cols: [KCol, KCol, KCol]): KBloc => {
+    const n = cols.reduce((s, c) => s + c.count, 0);
+    return { key, titre, icon, nred: 0, nsq: n, openDefault: n > 0, cols };
+  };
+  const blocs: KBloc[] = [
+    bloc("d-prospection", "PROSPECTION", "in", [col("a_prospecter", "building"), col("estimation", "spread"), col("mandat", "pdf")]),
+    bloc("d-montage", "MONTAGE", "tool", [col("prestataires", "form"), col("prestations", "tool"), col("locataires", "flame")]),
+    bloc("d-commercialisation", "COMMERCIALISATION", "megaphone", [
+      col("commercialisation", "pdf"), vide("d-en-ligne", "Lots en ligne", "globe"), vide("d-visites", "Visites", "building"),
+    ]),
+    bloc("d-ventes", "VENTES", "flag", [
+      vide("d-offres", "Offres acceptées", "tool"), vide("d-compromis", "Compromis signés", "bank"), vide("d-vendus", "Vendus", "flag"),
+    ]),
+  ];
+  return { blocs, total: blocs.reduce((s, b) => s + b.nsq, 0), agentName: tous ? "tous les agents" : agent?.name ?? "" };
 }
