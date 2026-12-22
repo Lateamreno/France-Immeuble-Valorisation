@@ -10,7 +10,7 @@
 // Les appels réseau sont dans lib/bo/diffusion.ts.
 
 import { masquerNoms } from "./masquer-noms";
-import { horsSite } from "./bo/vente-detail";
+import { dpeExige, horsPleinBail, horsSite } from "./bo/vente-detail";
 import type { BienData } from "./bubble/server";
 import { synthese } from "./mandat";
 import { BAUX_LIBRES, situationLot } from "./referentiels";
@@ -74,6 +74,9 @@ export function statutCible(b: BienData, mandat: Record<string, unknown> | null)
   const rang = parseInt(statutBien, 10);
 
   if (ficheArchivee(b.im)) return { statut: null, motif: "Fiche archivée." };
+  /* MAV, 18/12 : la vente au détail ne va sur Plein Bail que pour un lot loué. */
+  const horsPb = horsPleinBail(b.im, b.lots ?? []);
+  if (horsPb) return { statut: null, motif: horsPb };
   if (b.im.pb_coche === false) return { statut: null, motif: "Case « Plein Bail » décochée." };
   if (!mandat) return { statut: null, motif: "Aucun mandat de vente signé." };
   if (mandat.publication_web_yn === false) {
@@ -626,6 +629,9 @@ export function blocages(b: BienData, mandat: Record<string, unknown> | null): B
   const photos = b.photos.filter((p) => p.dossier || p.type === "Principale");
   if (photos.length === 0) out.push({ cle: "photos", label: "Aucune photo retenue pour la diffusion", ou: "Photos" });
   if (b.lots.length === 0) out.push({ cle: "lots", label: "Aucun lot dans l'état locatif", ou: "Etat locatif" });
+  /* Vente au détail : pas d'annonce de logement sans DPE (décision du 18/12). */
+  const dpe = dpeExige(im, b.lots, true).dpeLot;
+  if (dpe) out.push({ cle: "dpe", label: dpe, ou: "Etat locatif" });
 
   /* Le numéro affiché sur l'annonce est celui de l'agent en charge, jamais le
      standard (décision MAV 20/10/26). Plein Bail révèle le contact envoyé

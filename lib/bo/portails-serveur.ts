@@ -11,6 +11,7 @@
 //    l'écran le dit, l'agent met à jour.
 import "server-only";
 import { getAgentFiche, getBien } from "@/lib/bubble/server";
+import { dpeExige } from "./vente-detail";
 import { blocages, chargeUtile, empreinte, ficheArchivee, mandatEnVigueur, mandatPermetLigne, nomsACacher, type Blocage, type ChargeUtile } from "@/lib/diffusion";
 import { masquerNoms } from "@/lib/masquer-noms";
 import { BAREME_HONORAIRES } from "@/lib/vitrine";
@@ -177,6 +178,9 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
   /* Les blocages du bien valent pour toute publication en ligne, sauf la case
      « Plein Bail », qui ne regarde pas les portails. */
   const blocs = blocages(b, mandat);
+  /* Vente au détail : SeLoger et Leboncoin veulent la lettre ET la
+     consommation du DPE d'un logement (décision du 18/12). */
+  const dpePortails = dpeExige(b.im, b.lots, !!lireDpeAnnonce(b.im.dpe_annonce).energie).dpeAnnonce;
 
   let plan: PhotoPrevue[] = [];
   const portails = (Object.keys(PORTAILS) as Portail[]).map((portail): PortailPret => {
@@ -212,7 +216,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
         branche: cfgSl.branche, env: cfgSl.env,
         blocage: cfgSl.branche ? undefined : `Identifiants SeLoger absents (${cfgSl.manque.join(", ")}).`,
         envoi: {
-          type: a.type.libelle, conforme: v.conforme, erreurs: v.erreurs, manques: a.manques, remarques: a.remarques,
+          type: a.type.libelle, conforme: v.conforme, erreurs: v.erreurs, manques: [...a.manques, ...(dpePortails ? [dpePortails] : [])], remarques: a.remarques,
           photos: urls.length, photosEcartees: photos.ecartees, empreinte: empreinte(a.corps),
           resume: [
             { label: "Rangé comme", valeur: `${a.type.libelle} (${[data.estateType, ...Object.values(data.estateSubType ?? {})].join(" / ")})` },
@@ -240,7 +244,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
       portail, auto, memoire, ailleurs, corps: a.corps, identifiant: a.reference, plan: photos.photos,
       branche: cfgLbc.branche, blocage: cfgLbc.blocage, env: cfgLbc.env === "production" ? "production" : "sandbox",
       envoi: {
-        type: a.type.libelle, conforme: v.conforme, erreurs: v.erreurs, manques: a.manques, remarques: a.remarques,
+        type: a.type.libelle, conforme: v.conforme, erreurs: v.erreurs, manques: [...a.manques, ...(dpePortails ? [dpePortails] : [])], remarques: a.remarques,
         photos: urls.length, photosEcartees: photos.ecartees, empreinte: empreinte(a.corps),
         resume: [
           { label: "Rangé comme", valeur: `${a.type.libelle} (${a.type.categorie === 4 ? "Bureaux et commerces" : "Ventes immobilières"})` },
