@@ -2950,6 +2950,26 @@ l'avenant d'une délégation « se faisait chez l'agence mandante ».
   descriptif automatique (retour #231) — une capture sur un vrai mandat écrit
   donc dans la base.
 
+- **Le bien en une ligne sur chaque proposition de la fiche contact** (MAV,
+  22/12 : « le prix du bien, le nombre de lots habitation et commerce avec les
+  pictos, et le rendement actuel et potentiel avec l'occupation […] pour
+  savoir de quoi il s'agit quand on les a au téléphone »). `ficheProposition`
+  (`lib/bo/fiche-proposition.ts`, pur, testé) : prix HAI, lots par
+  destination (logements, commerces, bureaux, entrepôts ; ni caves, ni
+  parkings, ni lots rattachés) avec les pictos pleins de l'état locatif,
+  rendement actuel (loyers ÷ prix HAI) et potentiel (loyers potentiels ÷ prix
+  HAI + travaux, le seul affiché s'il est égal au dixième), occupation des
+  lots principaux renseignés (règle du #634). **Le picto PDF ouvre vraiment le
+  dossier** : il passe par le relais `/api/photo` (`urlPdfDossier`,
+  `lienPdfBo`) — l'adresse brute d'un ancien dossier menait à une page de
+  connexion, celle d'un nouveau à un chemin « storage:… » illisible.
+  **Les PDF d'avant la reprise (230 dossiers) sont perdus chez Bubble** : il
+  ne les sert plus, même avec le jeton (vérifié le 22/12), et ils n'ont pas
+  été recopiés au coffre. `pdfAOuvrir` (`lib/bo/lien-dossier.ts`, pur, testé)
+  ouvre donc le dossier envoyé s'il est au coffre, sinon le dernier dossier
+  du bien, sinon son lien transfer.it encore valable ; rien sinon. Le survol
+  dit lequel.
+
 ## 10 sexies. Cartes Google du dossier (30/11/26)
 
 Le dossier de Paris 4e est sorti avec deux images cassées : Google refusait
