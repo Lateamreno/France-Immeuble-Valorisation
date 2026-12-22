@@ -1,13 +1,11 @@
 // La vente au détail (MAV, 18/12/26) : les lots d'un immeuble découpé, les
-// appartements et les maisons, loués ou vides, vendus « quasi exclusivement
-// sur Leboncoin et SeLoger », dans un espace à part du BO, avec une base
-// d'acquéreurs séparée. Cadrage : artifact « Vente au détail », validé par
-// MAV le 18/12 (« Valider et lancer »). Pur, testé.
+// appartements et les maisons, loués ou vides, vendus surtout par les
+// portails, dans un espace à part du BO. Pur, testé.
 //
 // Une fiche est « de détail » quand elle est née de la scission d'un immeuble
-// (`lot_de`) ou qu'elle a été créée comme telle (`vente_detail` : une maison,
-// un appartement vendu seul). Elle quitte alors le tableau de bord des
-// immeubles pour celui de la vente au détail.
+// (`lot_de`) ou qu'elle a été créée comme telle (`vente_detail`). Elle quitte
+// alors le tableau de bord des immeubles (BO Bloc) pour celui du mode Détail,
+// et ne part qu'aux recherches qui acceptent les lots (`ok_lots`).
 
 import { situationLot } from "../referentiels";
 
@@ -25,106 +23,51 @@ export const rangStatut = (v: unknown) => {
   return Number.isFinite(n) ? n : 0;
 };
 
-export const ETAPES = [
-  { cle: "preparer", titre: "À préparer" },
-  { cle: "en_ligne", titre: "En ligne" },
-  { cle: "visites", titre: "Visites" },
-  { cle: "offre", titre: "Offre · compromis" },
-  { cle: "vendu", titre: "Vendu" },
-] as const;
-export type Etape = (typeof ETAPES)[number]["cle"];
+/**
+ * La colonne d'une fiche de lot au tableau de bord Détail (MAV, 18/12 : « une
+ * carte par lot dès la commercialisation, sous son immeuble ») :
+ *   - jusqu'au statut 5 (pas encore sur les portails) : « Lots à préparer » ;
+ *   - au statut 6, une visite dans les 30 derniers jours : « Visites », sinon
+ *     « Lots en ligne » ;
+ *   - 7, sous offre : « Offres acceptées » ;
+ *   - 8 à 10, compromis programmé ou signé, acte programmé : « Compromis » ;
+ *   - 11 (vendu), ou archivée « vendu » : « Vendus ».
+ * Une fiche archivée pour une autre raison sort du tableau.
+ */
+export type ColonneLot = "commercialisation" | "d-en-ligne" | "d-visites" | "d-offres" | "d-compromis" | "d-vendus";
 
-export type LotDetail = {
-  id: string;
-  /** L'immeuble d'où vient le lot, absent pour une maison vendue seule. */
-  lotDe?: string;
-  libelle: string;
-  statut: number;
-  archive: boolean;
-  /** Prix HAI de la fiche. */
-  prix?: number;
-  /** Prix de l'offre vendue, s'il y en a une. */
-  prixVendu?: number;
-  photos: number;
-  dossier: boolean;
-  /** Un logement sans DPE sur ses lots (la loi l'exige dans l'annonce). */
-  dpeManquant: boolean;
-  loue: boolean;
-  /** Visites non annulées : dates ISO. */
-  visites: string[];
-};
-
-/** Où en est le lot. */
-export function etapeDetail(l: LotDetail, maintenant = new Date()): Etape {
-  if (l.statut >= 11 || l.prixVendu !== undefined) return "vendu";
-  if (l.statut >= 7) return "offre";
-  if (l.statut >= 5) {
+export function colonneDuLot(
+  im: Record<string, unknown>,
+  visites: string[] = [],
+  maintenant = new Date(),
+): ColonneLot | null {
+  const r = rangStatut(im.Statut);
+  const motif = `${S(im.Motif_archivage) ?? ""} ${S(im.motif_archivage_txt) ?? ""}`.toLowerCase();
+  if (im.archived === true) return /vendu/.test(motif) || r >= 11 ? "d-vendus" : null;
+  if (r >= 11) return "d-vendus";
+  if (r >= 8) return "d-compromis";
+  if (r >= 7) return "d-offres";
+  if (r >= 6) {
     const depuis = maintenant.getTime() - 30 * 86_400_000;
-    return l.visites.some((d) => new Date(d).getTime() >= depuis) ? "visites" : "en_ligne";
+    return visites.some((d) => new Date(d).getTime() >= depuis) ? "d-visites" : "d-en-ligne";
   }
-  return "preparer";
+  return "commercialisation";
 }
 
-/** Ce qui manque à un lot pour partir en ligne. */
-export function manques(l: LotDetail): string[] {
+/** Ce qui manque à un lot pour partir en ligne : prix, photos, dossier, DPE. */
+export function manquesDuLot(x: { prix?: number; photos: number; dossier: boolean; dpeManquant: boolean }): string[] {
   const m: string[] = [];
-  if (!l.prix) m.push("prix");
-  if (l.photos < 2) m.push("photos");
-  if (!l.dossier) m.push("dossier");
-  if (l.dpeManquant) m.push("DPE");
+  if (!x.prix) m.push("prix");
+  if (x.photos < 2) m.push("photos");
+  if (!x.dossier) m.push("dossier");
+  if (x.dpeManquant) m.push("DPE");
   return m;
 }
 
-export type OperationDetail = {
-  /** L'immeuble parent, ou la fiche elle-même pour un bien vendu seul. */
-  id: string;
-  titre: string;
-  sousTitre?: string;
-  /** Une maison ou un appartement vendu seul, sans immeuble parent. */
-  seul: boolean;
-  lots: (LotDetail & { etape: Etape; manques: string[] })[];
-  totaux: { lots: number; vendus: number; enLigne: number; offres: number; realise: number; vise: number };
-};
-
-/**
- * Les fiches réunies par opération : un immeuble et ses lots, ou un bien vendu
- * seul. Une opération dont tous les lots sont vendus et archivés reste
- * affichée (elle sort quand l'immeuble parent est archivé : à l'appelant).
- */
-export function regrouperOperations(
-  lots: LotDetail[],
-  parents: Map<string, { titre: string; sousTitre?: string }>,
-  maintenant = new Date(),
-): OperationDetail[] {
-  const groupes = new Map<string, OperationDetail>();
-  for (const l of lots) {
-    const cle = l.lotDe ?? l.id;
-    let g = groupes.get(cle);
-    if (!g) {
-      const p = l.lotDe ? parents.get(l.lotDe) : undefined;
-      g = {
-        id: cle,
-        titre: p?.titre ?? l.libelle,
-        sousTitre: p?.sousTitre,
-        seul: !l.lotDe,
-        lots: [],
-        totaux: { lots: 0, vendus: 0, enLigne: 0, offres: 0, realise: 0, vise: 0 },
-      };
-      groupes.set(cle, g);
-    }
-    const etape = etapeDetail(l, maintenant);
-    g.lots.push({ ...l, etape, manques: etape === "preparer" ? manques(l) : [] });
-    const t = g.totaux;
-    t.lots++;
-    t.vise += l.prix ?? 0;
-    if (etape === "vendu") { t.vendus++; t.realise += l.prixVendu ?? l.prix ?? 0; }
-    if (etape === "en_ligne" || etape === "visites") t.enLigne++;
-    if (etape === "offre") t.offres++;
-  }
-  for (const g of groupes.values()) g.lots.sort((a, b) => a.libelle.localeCompare(b.libelle, "fr", { numeric: true }));
-  /* Les opérations les plus avancées d'abord, puis par nom. */
-  return [...groupes.values()].sort((a, b) =>
-    (b.totaux.offres + b.totaux.enLigne) - (a.totaux.offres + a.totaux.enLigne) || a.titre.localeCompare(b.titre, "fr"));
+/** Un logement du lot sans DPE (la loi l'exige dans l'annonce d'un logement). */
+export function dpeManquant(lots: Record<string, unknown>[]): boolean {
+  const logements = lots.filter((l) => /^(logement|habitation)/i.test(String(l.Destination ?? "")));
+  return logements.length > 0 && logements.some((l) => !S(l.Type_dpe));
 }
 
 /**

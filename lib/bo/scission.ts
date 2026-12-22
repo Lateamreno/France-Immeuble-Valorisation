@@ -31,8 +31,11 @@ export type Unite = {
   /** Tous les lots de l'unité, le principal d'abord. */
   lotIds: string[];
   libelle: string;
-  /** Somme des prix retenus (honoraires inclus), si tous les lots en ont un… */
+  /** Le prix honoraires inclus : celui du mandat par lots signé quand la grille
+   *  porte ce lot, sinon la somme des prix retenus si tous les lots en ont un… */
   prixHai?: number;
+  /** D'où vient le prix : la grille du mandat par lots, ou les prix retenus. */
+  source?: "mandat" | "retenus";
   /** …sinon ceux qui manquent, pour le dire. */
   sansPrix: string[];
   surface?: number;
@@ -68,12 +71,19 @@ const nomAnnexe = (lot: Doc) => {
   return `${d === "parking" ? "parking" : d === "cave" ? "cave" : "annexe"}${S(lot.numero) ? ` ${S(lot.numero)}` : ""}`;
 };
 
+/** Une ligne de la grille du mandat par lots, ce que la scission en lit. */
+export type LigneGrilleLot = { numero: string; hai: number };
+
 /**
  * Les unités de vente d'un état locatif. Une cave ou un parking rattaché à un
  * lot (`vente_avec`) se vend avec lui ; non rattaché, il se vend seul (« seul
  * par défaut », MAV 15/11). Un rattachement vers un lot disparu est ignoré.
+ *
+ * Le prix : la grille du mandat par lots (lot C, 21/12) fait foi quand elle
+ * porte le numéro du lot principal — c'est le prix signé, annexes comprises ;
+ * à défaut, les prix retenus de la vue Valeurs.
  */
-export function unitesDeVente(lots: Doc[]): Unite[] {
+export function unitesDeVente(lots: Doc[], grille: LigneGrilleLot[] = []): Unite[] {
   const parId = new Map(lots.map((l) => [S(l._id), l]));
   const rattache = (l: Doc) => {
     const cible = S(l.vente_avec);
@@ -85,6 +95,18 @@ export function unitesDeVente(lots: Doc[]): Unite[] {
     const tous = [principal, ...annexes];
     const sansPrix = tous.filter((l) => !(N(l.prix_retenu) && N(l.prix_retenu)! > 0)).map((l) => (l === principal ? libelleLot(l) : nomAnnexe(l)));
     const loyer = tous.reduce((t, l) => t + (N(l.loyer) ?? 0), 0);
+    const signe = S(principal.numero) ? grille.find((g) => S(g.numero) === S(principal.numero) && g.hai > 0) : undefined;
+    if (signe) {
+      return {
+        id, principal, annexes,
+        lotIds: tous.map((l) => S(l._id)),
+        libelle: annexes.length ? `${libelleLot(principal)} + ${annexes.map(nomAnnexe).join(", ")}` : libelleLot(principal),
+        prixHai: signe.hai, source: "mandat" as const, sansPrix: [],
+        surface: N(principal.surface_carrez) || N(principal.surface_sol),
+        loyer: loyer > 0 ? loyer : undefined,
+        loue: tous.some((l) => (N(l.loyer) ?? 0) > 0),
+      };
+    }
     return {
       id,
       principal,
@@ -92,12 +114,31 @@ export function unitesDeVente(lots: Doc[]): Unite[] {
       lotIds: tous.map((l) => S(l._id)),
       libelle: annexes.length ? `${libelleLot(principal)} + ${annexes.map(nomAnnexe).join(", ")}` : libelleLot(principal),
       prixHai: sansPrix.length ? undefined : tous.reduce((t, l) => t + (N(l.prix_retenu) ?? 0), 0),
+      source: sansPrix.length ? undefined : "retenus" as const,
       sansPrix,
       surface: N(principal.surface_carrez) || N(principal.surface_sol),
       loyer: loyer > 0 ? loyer : undefined,
       loue: tous.some((l) => (N(l.loyer) ?? 0) > 0),
     };
   });
+}
+
+/**
+ * La grille du mandat par lots de l'immeuble (lot C, 21/12), s'il y en a un :
+ * le signé le plus récent d'abord, sinon le plus récent non annulé. Son taux
+ * d'honoraires sert à ventiler les prix des fiches.
+ */
+export function grilleDesMandats(mandats: Doc[]): { lignes: LigneGrilleLot[]; taux?: number } | null {
+  const parLots = mandats.filter((m) => m.par_lots === true && Array.isArray(m.grille_lots) && S(m.Statut) !== "Annulé");
+  if (!parLots.length) return null;
+  const signe = (m: Doc) => !!(m.date_signature || m.pdf_signed);
+  const m = [...parLots].sort((a, b) => Number(signe(b)) - Number(signe(a))
+    || S(b.date_effet ?? b["Created Date"]).localeCompare(S(a.date_effet ?? a["Created Date"])))[0];
+  const lignes = (m.grille_lots as unknown[])
+    .filter((x): x is Doc => !!x && typeof x === "object")
+    .map((x) => ({ numero: S(x.numero), hai: N(x.hai) ?? 0 }));
+  const taux = Number(S(m.honos_taux).replace(",", "."));
+  return { lignes, taux: taux > 0 ? taux : undefined };
 }
 
 /** Une fiche de lot déjà créée, telle que la fiche de l'immeuble la connaît. */
@@ -141,8 +182,13 @@ export function ventiler(hai: number, tauxHonos: number): { nv: number; honos: n
   return { nv, honos: hai - nv };
 }
 
-/** Ce que la fiche du lot reprend de l'immeuble : où il est, à qui il est, qui le suit. */
-const REPRIS = /^(adresse$|adresse_|emp_|PROPRIETAIRE$|source$|year_constru$|Etat$|AGENT$|photo_main_|photo_maps$)/;
+/**
+ * Ce que la fiche du lot reprend de l'immeuble : où il est, à qui il est, qui
+ * le suit. Pas la photo principale : le lot a ses propres photos (MAV, 18/12 :
+ * « une carte par lot avec sa propre photo ») ; la première déposée sur la
+ * fiche devient la sienne.
+ */
+const REPRIS = /^(adresse$|adresse_|emp_|PROPRIETAIRE$|source$|year_constru$|Etat$|AGENT$|photo_maps$)/;
 
 /**
  * Le document de la fiche créée pour une unité. Le terrain et le PLU ne sont

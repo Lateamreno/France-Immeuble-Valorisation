@@ -17,18 +17,26 @@ import { useState, useTransition } from "react";
 import type { BienData } from "@/lib/bubble/server";
 import { useQuestion } from "@/components/modale";
 import { scinderLots } from "@/lib/bo/scission-actions";
-import { aSavoirAvant, ficheDeLUnite, reglementAuCoffre, statutInitial, unitesDeVente, type Unite } from "@/lib/bo/scission";
+import { aSavoirAvant, ficheDeLUnite, grilleDesMandats, reglementAuCoffre, statutInitial, unitesDeVente, type Unite } from "@/lib/bo/scission";
 
 const euros = (n?: number) => (n ? `${new Intl.NumberFormat("fr-FR").format(Math.round(n))} €` : "");
 
-export function VenteParLot({ b }: { b: BienData }) {
+export function VenteParLot({ b, vide }: {
+  b: BienData;
+  /** Sur l'écran de l'opération : dire pourquoi il n'y a rien, plutôt que rien. */
+  vide?: boolean;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<{ ton: "ok" | "non"; texte: string } | null>(null);
   const { confirmer, question } = useQuestion();
 
-  const unites = unitesDeVente(b.lots);
-  if (unites.length === 0) return null;
+  /* Le prix signé au mandat par lots fait foi ; à défaut, les prix retenus. */
+  const grille = grilleDesMandats(b.mandats);
+  const unites = unitesDeVente(b.lots, grille?.lignes ?? []);
+  if (unites.length === 0) {
+    return vide ? <p className="vpl-msg">L&apos;état locatif de l&apos;immeuble n&apos;a aucun lot : rien à mettre en vente à part.</p> : null;
+  }
   const aFaire = unites.filter((u) => !ficheDeLUnite(u, b.lotsEnVente));
   const reglement = reglementAuCoffre(b.documents);
   const sousMandat = b.mandats.some((m) => String(m.Statut ?? "") !== "Annulé");
@@ -80,7 +88,8 @@ export function VenteParLot({ b }: { b: BienData }) {
           <b>Vendre les lots à part</b>
           <p>
             Chaque lot mis en vente reçoit sa propre fiche, rattachée à cet immeuble : propositions, visites, offres et dossier
-            s&apos;y font comme pour un immeuble. Une cave ou un parking « vendu avec » un lot part avec lui.
+            s&apos;y font comme pour un immeuble, et elle se suit au tableau de bord Détail. Une cave ou un parking « vendu
+            avec » un lot part avec lui. {grille ? "Prix : la grille du mandat par lots, à défaut le prix retenu." : "Prix : le prix retenu de la vue Valeurs."}
           </p>
         </div>
         {aFaire.length > 1 && (
@@ -100,7 +109,9 @@ export function VenteParLot({ b }: { b: BienData }) {
             <li key={u.id} className={fiche ? "fait" : ""}>
               <span className="l">{u.libelle}</span>
               <span className="o">{u.loue ? `loué ${euros(u.loyer)} / mois` : "libre"}</span>
-              <span className="p">{u.prixHai ? `${euros(u.prixHai)} HAI` : <i>sans prix retenu</i>}</span>
+              <span className="p" title={u.source === "mandat" ? "Prix de la grille du mandat par lots" : u.source === "retenus" ? "Prix retenu (état locatif, vue Valeurs)" : undefined}>
+                {u.prixHai ? <>{euros(u.prixHai)} HAI{u.source === "mandat" && <small> · mandat</small>}</> : <i>sans prix</i>}
+              </span>
               {fiche ? (
                 <span className="a">
                   <span className="vpl-etat">{fiche.statut.replace(/^\d+\s*-\s*/, "")}</span>

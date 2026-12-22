@@ -15,7 +15,7 @@ import { authActive, compteCourant } from "@/lib/auth/comptes";
 import { invaliderTable } from "@/lib/bo/cache-tables";
 import { mandatEnVigueur } from "@/lib/diffusion";
 import {
-  concerne, copiePour, docFicheLot, ficheDeLUnite, ficheLotDe, unitesDeVente,
+  concerne, copiePour, docFicheLot, ficheDeLUnite, ficheLotDe, grilleDesMandats, unitesDeVente,
 } from "@/lib/bo/scission";
 
 const SB_URL = process.env.SUPABASE_URL ?? "https://sojtmhdrzmdbtqborxsi.supabase.co";
@@ -64,12 +64,15 @@ export async function scinderLots(immeubleId: string, unites: string[]): Promise
   if (!im) return { ok: false, message: "Immeuble introuvable." };
   if (typeof im.lot_de === "string" && im.lot_de) return { ok: false, message: "Cette fiche est déjà celle d'un lot : elle ne se scinde pas." };
 
-  const toutes = unitesDeVente(lots);
+  /* Le prix signé au mandat par lots fait foi ; à défaut, les prix retenus. */
+  const grille = grilleDesMandats(mandats);
+  const toutes = unitesDeVente(lots, grille?.lignes ?? []);
   const fiches = enfants.map(ficheLotDe);
   const mandat = mandatEnVigueur(mandats);
-  /* Même règle que la vue Copropriété : le taux du mandat, 5 % à défaut. */
+  /* Même règle que la vue Copropriété : le taux du mandat (par lots d'abord),
+     5 % à défaut. */
   const tauxMandat = Number(String(mandat?.honos_taux ?? "").replace(",", "."));
-  const taux = tauxMandat > 0 ? tauxMandat : 5;
+  const taux = grille?.taux ?? (tauxMandat > 0 ? tauxMandat : 5);
   const creees: { id: string; libelle: string }[] = [];
   let dejaFaites = 0;
 
@@ -112,15 +115,23 @@ export async function scinderLots(immeubleId: string, unites: string[]): Promise
 
   /* Un seul mandat pour tous les lots : celui de l'immeuble couvre aussi ses
      fiches de lots. Le registre n'est pas touché — même numéro, même mandat. */
-  if (mandat && creees.length > 0) {
-    const couverts = Array.isArray(mandat.IMMEUBLEs) ? (mandat.IMMEUBLEs as unknown[]).map(String) : [immeubleId];
-    await rpc("bo_patch_doc", {
-      p_table: "bo_mandat", p_id: String(mandat._id),
-      p_patch: { IMMEUBLEs: [...new Set([...couverts, ...creees.map((c) => c.id)])] },
-    });
+  /* Le mandat par lots est celui de la vente lot par lot : quand il existe,
+     c'est lui seul qui couvre les fiches (le mandat en bloc a un autre prix) ;
+     sinon, le mandat en vigueur de l'immeuble. */
+  const parLots = mandats.filter((m) => m.par_lots === true && String(m.Statut ?? "") !== "Annulé");
+  const couvrants = parLots.length ? parLots : mandat ? [mandat] : [];
+  if (creees.length > 0) {
+    for (const m of [...new Map(couvrants.map((x) => [String(x._id), x])).values()]) {
+      const couverts = Array.isArray(m.IMMEUBLEs) ? (m.IMMEUBLEs as unknown[]).map(String) : [immeubleId];
+      await rpc("bo_patch_doc", {
+        p_table: "bo_mandat", p_id: String(m._id),
+        p_patch: { IMMEUBLEs: [...new Set([...couverts, ...creees.map((c) => c.id)])] },
+      });
+    }
   }
 
   revalidatePath("/", "layout");
+  revalidatePath("/decoupe");
   revalidatePath(`/bien/${immeubleId}`);
   return { ok: true, creees, dejaFaites };
 }

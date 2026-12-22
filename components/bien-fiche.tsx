@@ -42,7 +42,7 @@ import { AjouterDelegation, AvenantDelegation, ModifierDelegation, estDelegation
 import { lireEtat } from "@/lib/diffusion";
 import { EmplacementTabs, ONGLETS_EMPLACEMENT, libelleOngletEmplacement } from "@/components/emplacement";
 import { BailLocataireSection, CoproSection, LeLocalSection, PuceCopro } from "@/components/lot-copro";
-import { LienLots } from "@/components/scission";
+import { LienLots, VenteParLot } from "@/components/scission";
 import { aUnCommerce, enCopropriete, immeubleEnCopro } from "@/lib/bo/lot-copro";
 import { TechniqueTabs, ONGLETS_TECHNIQUE } from "@/components/technique";
 import { AddDossierButton } from "@/components/dossier-create";
@@ -202,6 +202,7 @@ const ONGLETS_DECOUPE = [
   { key: "documents", label: "Pièces du dossier" },
   { key: "prestataires", label: "Prestataires" },
   { key: "locataires", label: "Locataires" },
+  { key: "lots", label: "Lots en vente" },
 ] as const;
 
 const SOUS_ONGLETS: Partial<Record<SectionKey, readonly { key: string; label: string }[]>> = {
@@ -765,6 +766,15 @@ export function BienFiche({
                 <>
                   <SectTitle icon={I.decoupe} title="Découpe · Locataires" />
                   <LocatairesOperation b={b} />
+                </>
+              )}
+              {/* Lot D (MAV, 22/12) : mettre les lots en vente à part, depuis
+                  l'opération. Le même panneau vit à l'état locatif, vue
+                  Copropriété. */}
+              {sect === "decoupe" && operation && sous.decoupe === "lots" && (
+                <>
+                  <SectTitle icon={I.decoupe} title="Découpe · Lots en vente" />
+                  <VenteParLot b={b} vide />
                 </>
               )}
               {/* Retour #596 : « fusionner les deux et conserver un seul menu ».

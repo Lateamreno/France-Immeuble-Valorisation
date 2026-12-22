@@ -79,7 +79,7 @@ test("fiche du lot : ce qu'elle reprend de l'immeuble, et ce qu'elle ne reprend 
   assert.equal(doc.prix_hai, 193000);
   assert.equal(doc.prix_nv, 183810);
   assert.equal(doc.prix_honos_ttc, 9190);
-  for (const k of ["_id", "descriptif", "plu_zone", "ter_surface", "LOTs", "MANDATs", "site_statut", "etude_decoupe"]) {
+  for (const k of ["_id", "descriptif", "plu_zone", "ter_surface", "LOTs", "MANDATs", "site_statut", "etude_decoupe", "photo_main_compressed"]) {
     assert.ok(!(k in doc), `${k} ne doit pas être repris`);
   }
   const sansPrix = docFicheLot(IMMEUBLE, unitesDeVente(LOTS)[2], 5, "2026-11-22T08:00:00.000Z");
@@ -129,4 +129,13 @@ test("tableau de bord : les lots se rangent sous leur immeuble, le reste ne boug
   const n = (id: string, lot: string) => ({ id, lotDe: "im", lot });
   assert.deepEqual(regrouperLots([n("c", "Lot 10 — T3"), n("a", "Lot 2 — T2"), { id: "im" }, n("b", "Lot 1 — Boutique")]).map((k) => k.id),
     ["im", "b", "a", "c"], "entre eux, dans l'ordre des numéros");
+});
+
+test("le prix signé au mandat par lots l'emporte sur les prix retenus", () => {
+  const u = unitesDeVente(LOTS, [{ numero: "2", hai: 205000 }, { numero: "3", hai: 0 }]);
+  assert.equal(u[1].prixHai, 205000);
+  assert.equal(u[1].source, "mandat");
+  assert.deepEqual(u[1].sansPrix, []);
+  assert.equal(u[2].prixHai, undefined, "une ligne à 0 € ne fixe rien");
+  assert.equal(u[0].source, "retenus");
 });

@@ -1272,7 +1272,7 @@ renseignements arrivent au fil de l'eau : une ligne vide ne s'imprime pas.
   voisins proposés d'office, dépôt du bail depuis la page, couverture propre
   au local, version « local libre » de la page.
 
-**Étape 2, première tranche (22/11/26, en preview seulement) : scinder.**
+**Étape 2, première tranche (22/11/26 ; en ligne avec le lot D le 22/12) : scinder.**
 - État locatif › vue Copropriété d'un immeuble entier : le panneau « Vendre
   les lots à part » (`components/scission.tsx`) liste les **unités de vente**
   — un lot, et les caves ou parkings « vendus avec » lui ; une cave non
@@ -1797,6 +1797,55 @@ modèles de messages n° 1 à 5 et 7 du dossier « Mise en copropriété »).
 - Essayé de bout en bout sur un immeuble d'essai (supprimé ensuite, fichiers
   compris) : ajout d'un intervenant, dépôt d'un devis, e-mail ouvert et **non
   envoyé**, conclusion, PDF d'une page.
+
+**Lot D, première tranche, livrée le 22/12 : la scission en ligne et les
+lots au tableau de bord Détail** (MAV, 22/12 : « Go lot D »). La scission de
+l'étape 2 (22/11, restée en preview) passe en ligne, revue :
+- **Où scinder** : Découpe › **Lots en vente** (nouvelle sous-entrée du rail
+  de l'opération) et, comme avant, l'état locatif › vue Copropriété d'un
+  immeuble entier (`VenteParLot`, `components/scission.tsx`).
+- **Le prix** : la **grille du mandat par lots** fait foi quand elle porte le
+  numéro du lot principal (prix signé, annexes comprises), sinon les prix
+  retenus de la vue Valeurs (`unitesDeVente(lots, grille)`,
+  `grilleDesMandats`, `lib/bo/scission.ts`, purs, testés) ; le panneau dit
+  d'où vient chaque prix. Ventilation au taux du mandat par lots, sinon du
+  mandat en vigueur, 5 % à défaut.
+- **Le mandat** : quand un mandat par lots non annulé existe, c'est **lui seul**
+  qui couvre les fiches créées (`IMMEUBLEs`) — le mandat en bloc a un autre
+  prix ; sinon le mandat en vigueur de l'immeuble. Le registre n'est pas
+  touché.
+- **La photo** : la fiche d'un lot ne recopie plus la photo principale de
+  l'immeuble (MAV, 18/12 : « une carte par lot avec sa propre photo ») ; la
+  première photo déposée sur la fiche devient la sienne. Tant qu'elle n'en a
+  pas, sa carte montre celle de l'immeuble et « Manque × photos ».
+- **Tableau de bord Détail** (`getTableauDetail`, `lotsDuTableauDetail`,
+  `lib/bubble/server.ts` ; `colonneDuLot`, `manquesDuLot`, `dpeManquant`,
+  `lib/bo/vente-detail.ts`, purs, testés) : une carte par fiche de lot (ou
+  bien vendu au détail), sous son immeuble (`regrouperLots`), son libellé en
+  or. Statut jusqu'à 5 → **Lots à préparer** (avec ce qui manque : prix,
+  photos, dossier, DPE d'un logement) ; 6 → **Lots en ligne**, ou **Visites**
+  avec une visite dans les 30 jours ; 7 → **Offres acceptées** ; 8 à 10 →
+  **Compromis signés** ; 11, ou archivée « vendu » → **Vendus** ; archivée
+  autrement, ou immeuble archivé : hors du tableau. Un agent voit les lots
+  qu'il vend et ceux des opérations qu'il suit.
+- **Le BO Bloc ne montre plus les fiches de lots** (`estDetail` : `lot_de` ou
+  `vente_detail`) dans ses vues en cours et en attente ; la vue « parc » les
+  garde (elle fournit les cartes des deux tableaux). L'immeuble, lui, reste
+  dans les deux.
+- **Qui reçoit un lot** : `ok_lots` de la recherche (« D'accord pour des lots
+  de copropriété », décochée pour tous au départ), pour toute fiche de détail.
+- **Le site France Immeuble** n'en prend aucune, sauf les murs occupés
+  (`horsSite` dans `statutSite`, MAV, 18/12).
+- **Une maison ou un appartement vendu seul** : case « Vente au détail » de la
+  puce sous le prix (`vente_detail`), même traitement qu'une fiche de lot.
+- Essayé de bout en bout sur un immeuble d'essai (supprimé ensuite, fiches de
+  lots et copies comprises) : quatre fiches créées, cave partie avec son lot,
+  prix ventilés, cartes rangées dans les six colonnes.
+- **Tranches suivantes** : Plein Bail pour les lots loués seulement, portails
+  lot par lot avec publication bloquée sans DPE, base des acquéreurs
+  particuliers (séparée, gardée trois ans), propositions de plusieurs lots en
+  un e-mail, offre sur plusieurs lots réunie en une fiche, bloc « sous offre »
+  à la première offre acceptée sur un lot.
 
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
