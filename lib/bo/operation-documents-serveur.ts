@@ -10,6 +10,7 @@ import {
 import type { EntreeContrat } from "./contrat-mission";
 import { grilleMandat, lireGrilleMandat } from "./mandat-lots";
 import { offresDuBien } from "./offre-locataire";
+import { comparatif, lireDevisOperation, prevuDesFrais } from "./devis-operation";
 import type { ReglagesCourrier } from "./courrier-locataires";
 
 const S = (v: unknown) => (v === undefined || v === null ? "" : String(v).trim());
@@ -149,4 +150,20 @@ export function offresDeLOperation(b: BienData, aujourdHui = new Date().toLocale
     suivis: b.im.offres_locataires,
     aujourdHui,
   });
+}
+
+/**
+ * Le comparatif des devis de l'opération (lot C) : les consultations de la
+ * fiche, comparées au budget des frais de l'estimation de découpe — ses
+ * réglages enregistrés, sinon les fourchettes par défaut.
+ */
+export function comparatifDeLOperation(b: BienData) {
+  const d = lireDevisOperation(b.im.devis_operation);
+  const e = entreeContrat(b);
+  return {
+    d,
+    cp: comparatif(d, prevuDesFrais(e.frais)),
+    budgetDeLEstimation: !!lireGardee(b.im.estimation_decoupe),
+    lots: e.immeuble.logements + e.immeuble.commerces + e.immeuble.autres,
+  };
 }

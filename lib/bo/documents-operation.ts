@@ -20,7 +20,7 @@ export type PieceOperation = {
   detail: string;
   docs: { id: string; nom: string; path: string; le: string }[];
   /** Où le faire dans la fiche, quand le BO sait le faire. */
-  ecran?: "estimations" | "decoupe-documents" | "decoupe-locataires" | "mandats" | "mandat-lots";
+  ecran?: "estimations" | "decoupe-documents" | "decoupe-locataires" | "decoupe-prestataires" | "mandats" | "mandat-lots";
   /** Le mandat par lots déjà créé : sa page s'ouvre d'un clic. */
   mandat?: { id: string; numero: string };
 };
@@ -41,6 +41,8 @@ export function piecesOperation(
   occupes: number,
   /** Le résumé des offres aux locataires (`resumeOffres`), quand on l'a. */
   offres?: { aFaire: number; total: number; texte: string },
+  /** Le résumé des consultations des intervenants (`resumeDevis`), quand on l'a. */
+  devis?: { recus: number; texte: string },
 ): PieceOperation[] {
   const marques = (q: string) => recents(documents.filter((d) => d.decoupe === q));
   const fait = (ds: Doc[]) => (ds.length ? "fait" as const : undefined);
@@ -76,6 +78,15 @@ export function piecesOperation(
   pieces.push({ cle: "courriers", titre: "Courriers d'information aux locataires", etat: occupes === 0 ? "a_venir" : fait(courriers) ?? "a_faire", ecran: "decoupe-locataires",
     detail: occupes === 0 ? "Aucun lot occupé" : `${occupes} lot${occupes > 1 ? "s" : ""} occupé${occupes > 1 ? "s" : ""}`, docs: courriers.map(versDoc) });
 
+  /* Le comparatif des devis : fait une fois fabriqué ; à faire dès qu'un devis est reçu. */
+  const comparatif = marques("comparatif");
+  pieces.push({
+    cle: "devis", titre: "Comparatif des devis des intervenants", ecran: "decoupe-prestataires",
+    etat: fait(comparatif) ?? "a_faire",
+    detail: devis?.texte ?? "Géomètre, notaire, diagnostics, syndic, commissaire de justice",
+    docs: comparatif.map(versDoc),
+  });
+
   const ext = (cle: string, titre: string, re: RegExp, quoi: string) => {
     const ds = parNom(documents, re);
     pieces.push({ cle, titre, etat: ds.length ? "fait" : "attendu", detail: ds.length ? "Au coffre" : `À déposer au coffre (${quoi})`, docs: ds.map(versDoc) });
@@ -89,6 +100,5 @@ export function piecesOperation(
     ? { cle: "offre", titre: "Offres de vente aux locataires", etat: "a_venir", detail: "Aucun lot occupé ne donne de droit au locataire", docs: offresPdf.map(versDoc) }
     : { cle: "offre", titre: "Offres de vente aux locataires", etat: offres.aFaire === 0 ? "fait" : "a_faire", ecran: "decoupe-locataires",
         detail: offres.texte, docs: offresPdf.map(versDoc) });
-  pieces.push({ cle: "devis", titre: "Comparatif des devis des intervenants", etat: "a_venir", detail: "Arrive avec les prestataires", docs: [] });
   return pieces;
 }

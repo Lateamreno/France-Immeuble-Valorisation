@@ -14,6 +14,7 @@ import { grilleDepuisRetenus, lireGardee, lireReglages, unitesDeVente } from "@/
 import { creerMandatParLots, enregistrerOffreLocataire, enregistrerReglagesCourrier, fabriquerDocumentOperation } from "@/lib/bo/actions";
 import { offresDuBien, resumeOffres, type LigneOffre, type SuiviOffre } from "@/lib/bo/offre-locataire";
 import { lireGrilleMandat } from "@/lib/bo/mandat-lots";
+import { lireDevisOperation, resumeDevis } from "@/lib/bo/devis-operation";
 import { Modale } from "@/components/modale";
 import { useRouter } from "next/navigation";
 import { useQuestion } from "@/components/modale";
@@ -91,7 +92,7 @@ export function DocumentsOperation({ b, onAller }: { b: BienData; onAller: (ecra
   const immeubleId = String(b.im._id);
   const occupes = useMemo(() => unitesDeVente(b.lots).filter((u) => !u.annexeSeule && u.occupe).length, [b.lots]);
   const offres = useOffres(b);
-  const pieces = piecesOperation(b.documents, b.mandats, occupes, resumeOffres(offres));
+  const pieces = piecesOperation(b.documents, b.mandats, occupes, resumeOffres(offres), resumeDevis(lireDevisOperation(b.im.devis_operation)));
   const faits = pieces.filter((p) => p.etat === "fait").length;
   return (
     <>
@@ -113,6 +114,7 @@ export function DocumentsOperation({ b, onAller }: { b: BienData; onAller: (ecra
             <span className={`et ${ETAT[p.etat].cls}`}>{ETAT[p.etat].libelle}</span>
             {p.ecran === "estimations" && <button type="button" className="fbtn" onClick={() => onAller("estimations")}>Ouvrir</button>}
             {p.ecran === "decoupe-locataires" && <button type="button" className="fbtn" onClick={() => onAller("decoupe", "locataires")}>Ouvrir</button>}
+            {p.ecran === "decoupe-prestataires" && <button type="button" className="fbtn" onClick={() => onAller("decoupe", "prestataires")}>Ouvrir</button>}
             {p.ecran === "mandats" && <button type="button" className="fbtn" onClick={() => onAller("mandats")}>Mandats</button>}
             {p.ecran === "mandat-lots" && <GestesMandatLots immeubleId={immeubleId} mandat={p.mandat} />}
           </div>

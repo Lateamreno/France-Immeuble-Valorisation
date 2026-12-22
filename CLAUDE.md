@@ -1578,8 +1578,8 @@ le contrat de mission et les courriers aux locataires.**
   lot ; ses annexes (financement) ne sont pas reprises.
 - Essayé de bout en bout sur un immeuble d'essai (supprimé ensuite, fichiers
   compris) : contrat 8 pages, courriers 4 pages.
-- Tranches suivantes : ~~mandat exclusif par lots~~ (livré, ci-dessous), offre
-  au locataire, comparatif des devis et messages aux prestataires.
+- Tranches suivantes : ~~mandat exclusif par lots~~, ~~offre au locataire~~,
+  ~~comparatif des devis et messages aux prestataires~~ (livrés, ci-dessous).
 
 **Lot C, deuxième tranche, livrée le 21/12 : le mandat exclusif de vente par
 lots.** Un seul mandat pour tous les lots, chacun à son prix (Nanterre,
@@ -1691,6 +1691,66 @@ mandat n° 2106).
 - Essayé de bout en bout sur un immeuble d'essai (supprimé ensuite, PDF
   compris) : saisie, compte à rebours, historique, PDF d'un logement (deux
   pages) et d'un commerce (une page).
+
+**Lot C, quatrième tranche, livrée le 22/12 : les intervenants, leurs devis
+et le comparatif** (modèles de Nanterre : « Comparatif des devis » et les
+modèles de messages n° 1 à 5 et 7 du dossier « Mise en copropriété »).
+- **Découpe › Prestataires** (`PrestatairesOperation`,
+  `components/decoupe-prestataires.tsx`) : un bloc par poste — géomètre,
+  notaire, diagnostics, syndic provisoire, commissaire de justice, mairie
+  (renseignements d'urbanisme, sans devis). Liens de recherche gratuits près
+  de l'immeuble (Google Maps, Google ; MAV, 04/12 : pas d'API payante). Une
+  ligne par intervenant : statut (à consulter, devis demandé, reçu, à valider,
+  retenu, écarté), montant TTC, note Google et nombre d'avis **recopiés à la
+  main**, dates de demande et de réception, délai de réponse.
+- **« Suivre »** ouvre la fenêtre de l'intervenant : coordonnées, mention
+  (« OGE »…), volet (« Copropriété », « Appartements » quand un devis est en
+  plusieurs morceaux), prestations imprimées, montant, dates, notes, **dépôt
+  du devis au coffre** (`deposerDevisRecu` : `bo_app_document`, `decoupe` =
+  `devis`, rattaché à la consultation ; reçu le jour même à défaut de date).
+  En tapant le nom, les **intervenants déjà consultés sur une autre
+  opération** sont proposés avec leur dernier devis et sa ville
+  (`annuaireIntervenants`, `annuaire` : l'annuaire qui grandit à chaque
+  opération, lu sur `devis_operation` de toutes les fiches).
+- **« Demander » / « Relancer » / « Écrire »** ouvre l'e-mail flottant
+  (`ouvrirRedaction`) depuis la boîte de la personne connectée, avec le modèle
+  du poste rempli par la fiche (`demandeDevis`, `decrireImmeuble`,
+  `lib/bo/demandes-devis.ts`, purs, testés) : composition lue à l'état locatif
+  (typologies, commerces, caves, parkings, surfaces), année de construction,
+  cadastre du mandat de référence, zone du PLU, propriétaire (« l'indivision
+  X », sinon le mandant) ; DTA et amiante seulement avant 1997, charges
+  spéciales seulement en immeuble mixte, pouvoirs des indivisaires au notaire.
+  « France Immeuble coordonne, pour le compte de … » ; signature commune.
+  **Rien ne part sans le clic** ; l'envoi date la demande
+  (`marquerDemandeEnvoyee`). Ce qui était propre à Nanterre (années des
+  travaux, chauffage, plans d'origine) n'est pas repris : à ajouter au texte
+  avant l'envoi.
+- **Le comparatif** (`comparatif`, `comparerPoste`, `conclusionProposee`,
+  `lib/bo/devis-operation.ts`, pur, testé sur les chiffres de Nanterre :
+  12 777,70 / 17 597,89 / 24 796 €) : devis chiffrés par poste, une société
+  regroupée, la moins chère d'abord ; comparaison au budget des frais de
+  l'**estimation de découpe** (`prevuDesFrais` : géomètre, notaire,
+  diagnostics = DTG + DPE collectif + diagnostics par lot, commissaire,
+  syndic ; fourchettes par défaut sans estimation enregistrée) — le moins cher,
+  le médian (médiane basse) et le plus cher **volet par volet**, puis
+  additionnés ; une conclusion par poste, saisie ou proposée (retenus, sinon
+  à valider, sinon le mieux-disant, avec l'écart au budget).
+- **PDF d'une page A4 couchée** (`/bien/<id>/comparatif-devis/imprimer`,
+  `ComparatifDevisDoc`, `components/comparatif-devis-doc.tsx`,
+  `app/comparatif-devis.css`, page nommée `comparatif` pour ne pas coucher
+  les autres documents) ; « Fabriquer le PDF du comparatif » le range au
+  coffre (`fabriquerDocumentOperation(…, "comparatif")`). Les Pièces du
+  dossier suivent (« 11 demandes · 10 devis reçus · 2 postes attribués »,
+  « Fait » une fois le PDF fabriqué).
+- Les données vivent sur la fiche (`devis_operation` : `consultations`,
+  `conclusions`) ; pas de table de prestataires à part.
+- Pas encore : les réponses des intervenants ne se rattachent pas d'office à
+  leur ligne (le devis se dépose à la main), pas de relance automatique, le
+  géomètre et le diagnostiqueur retenus ne remplissent pas encore les
+  intervenants du courrier aux locataires.
+- Essayé de bout en bout sur un immeuble d'essai (supprimé ensuite, fichiers
+  compris) : ajout d'un intervenant, dépôt d'un devis, e-mail ouvert et **non
+  envoyé**, conclusion, PDF d'une page.
 
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
