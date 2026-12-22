@@ -872,7 +872,8 @@ dossier, êtes-vous disponible dans la journée pour échanger sur ce dernier ? 
   message **le jour même** d'un « Intéressé » (c'est l'e-mail d'office de
   `passageInteresses` ; à défaut, le premier passage), **le lendemain** d'un
   simple téléchargement ; puis **2 jours, 2 jours, 7 jours** après le message
-  précédent (`DELAIS_SUIVANTS`), puis **chaque lundi**. Comptent comme nos
+  précédent (`DELAIS_SUIVANTS`), puis **chaque lundi** (confirmé par MAV
+  le 22/12 : « garder chaque lundi »). Comptent comme nos
   messages : les relances d'intérêt (`interet_relances` sur la proposition),
   l'e-mail d'office « intéressé » (`fi_reponse.auto_mail.envoye_le`) et la
   réponse de l'agent depuis la cloche (`fi_reponse.mail_envoye_le`). Une note
