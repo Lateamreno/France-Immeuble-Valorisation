@@ -108,7 +108,8 @@ export function PrestatairesOperation({ b }: { b: BienData }) {
                         </td>
                         <td className="g">
                           {c.fichier && <a className="fbtn" href={lien(c.fichier.path)} target="_blank" rel="noreferrer">{p.devis ? "Devis" : "Réponse"}</a>}
-                          <button type="button" className="fbtn" disabled={pending} onClick={() => ecrire(c)}>{c.recuLe || ["recu", "a_valider", "retenu", "ecarte"].includes(c.statut) ? "Écrire" : c.demandeLe ? "Relancer" : p.devis ? "Demander le devis" : "Écrire"}</button>
+                          <button type="button" className="fbtn" disabled={pending} title={p.devis ? "Écrire à l'intervenant (modèle de demande de devis)" : "Écrire à la mairie (demande de renseignements d'urbanisme)"}
+                            onClick={() => ecrire(c)}>{c.recuLe || ["recu", "a_valider", "retenu", "ecarte"].includes(c.statut) ? "Écrire" : c.demandeLe ? "Relancer" : p.devis ? "Demander" : "Écrire"}</button>
                           <button type="button" className="fbtn" onClick={() => setFenetre({ poste: p.cle, c })}>Suivre</button>
                         </td>
                       </tr>
