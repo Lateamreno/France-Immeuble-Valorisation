@@ -19,7 +19,8 @@ import { motifHorsVente, motifSousOffre } from "@/lib/bo/relances";
 import { cleSuite, suitesDesPropositions, type VisiteOuverte } from "@/lib/bo/proposition-suites";
 import { ordonnerPlans, TYPE_PLAN, type Plan } from "@/lib/bo/plans";
 import { objetDepuisDoc, resumeDepuisDoc } from "@/lib/bo/resume-immeuble";
-import { nomPdfDossier, urlPdfDossier } from "@/lib/bo/lien-dossier";
+import { lienPdfBo, nomPdfDossier, urlPdfDossier } from "@/lib/bo/lien-dossier";
+import { ficheProposition, type FicheProposition } from "@/lib/bo/fiche-proposition";
 import { derniersDossiers } from "@/lib/bo/piece-dossier";
 import { correspond, destinationsDesLots, type CriteresBien } from "@/lib/bo/matching";
 import { lireExclusionsDe, toutesLesExclusions } from "@/lib/bo/exclusions";
@@ -2336,6 +2337,9 @@ export type PropositionLigne = {
   /** Le dossier envoyé, avec sa version et son PDF quand il en a un ; `perime`
    *  quand l'immeuble a depuis un dossier plus récent (#373). */
   dossier?: { version: string; n?: number; pdf?: string; perime?: boolean };
+  /** Le bien en une ligne : prix, lots par destination, rendements, occupation
+   *  (MAV, 22/12) — sur la fiche contact, où chaque carte est un autre bien. */
+  fiche?: FicheProposition;
   /* Retour #373 — la même carte sur la fiche immeuble : là, c'est le contact
      qui change d'une ligne à l'autre, et l'agent qui a envoyé compte. */
   contact?: {
@@ -2360,7 +2364,7 @@ export async function propositionsDuBien(immeubleId: string): Promise<Propositio
     fetchAll("proposition", [{ key: "IMMEUBLE", constraint_type: "equals", value: immeubleId }], 3000,
       { field: "date_envoi", desc: true }).catch(() => []),
     fetchAll("dossier", [{ key: "IMMEUBLE", constraint_type: "equals", value: immeubleId }], 50).catch(() => []),
-    parIds("immeuble", [immeubleId], 1, CHAMPS_HORS_VENTE),
+    parIds("immeuble", [immeubleId], 1, [...CHAMPS_HORS_VENTE, "adresse_ville"]),
     /* Retours #629 et #630 : l'offre et la visite de chacun, à côté de sa proposition. */
     fetchAll("offre", [{ key: "IMMEUBLEs", constraint_type: "contains", value: immeubleId }], 500).catch(() => []),
     fetchAll("visite", [{ key: "IMMEUBLE", constraint_type: "equals", value: immeubleId }], 500).catch(() => []),
@@ -2405,7 +2409,10 @@ export async function propositionsDuBien(immeubleId: string): Promise<Propositio
     .map((p) => {
       const st = S2(p.Statut);
       const dos = dMap.get(String(p.DOSSIER ?? ""));
-      const pdf = S2(dos?.pdf);
+      /* Le PDF passe par le relais : l'adresse brute d'un ancien dossier est
+         privée (une page de connexion), celle d'un nouveau est un chemin du
+         seau (« storage:… ») qu'aucun navigateur n'ouvre (MAV, 22/12). */
+      const pdf = lienPdfBo(urlPdfDossier(dos), dos ? nomPdfDossier(S2(imBien?.adresse_ville), dos.version) : undefined);
       const n = typeof dos?.version === "number" ? (dos.version as number) : Number(dos?.version) || undefined;
       const agentId = premier(p.AGENTs) || String(p["Created By"] ?? "");
       return {
@@ -2443,7 +2450,7 @@ export async function propositionsDuBien(immeubleId: string): Promise<Propositio
         dossier: dos
           ? {
               version: `V${n ?? "?"}`, n,
-              pdf: pdf ? (pdf.startsWith("//") ? `https:${pdf}` : pdf) : undefined,
+              pdf,
               perime: n !== undefined && derniereVersion > n,
             }
           : undefined,
@@ -2598,6 +2605,19 @@ export async function getContact(id: string): Promise<ContactData | null> {
      que les relances citent (MAV, 28/09), pas celui de la version envoyée. */
   const derniers = await derniersDossiers([...new Set(propositions.map((p) => String(p.IMMEUBLE ?? "")).filter(Boolean))]).catch(() => new Map<string, Record<string, unknown>>());
   const recherchesDuContact = recherchesBO.filter((r) => r.contact?.id === id);
+  /* Les lots des biens proposés, pour la ligne du bien sur chaque carte (MAV, 22/12). */
+  const lotsDesBiens = new Map<string, Record<string, unknown>[]>();
+  {
+    const imIds = [...new Set(propositions.map((p) => String(p.IMMEUBLE ?? "")).filter(Boolean))];
+    for (let i = 0; i < imIds.length; i += 80) {
+      const lots = await fetchAll("lot", [{ key: "IMMEUBLE", constraint_type: "in", value: imIds.slice(i, i + 80) }], 20000, undefined,
+        ["IMMEUBLE", "Destination", "Type_bail", "loyer"]).catch(() => []);
+      for (const l of lots) {
+        const k = String(l.IMMEUBLE ?? "");
+        lotsDesBiens.set(k, [...(lotsDesBiens.get(k) ?? []), l]);
+      }
+    }
+  }
 
   const tous = await agents();
   const suivi = tous.find((a) => a.id === String(c.SUIVI ?? ""));
@@ -2671,7 +2691,7 @@ export async function getContact(id: string): Promise<ContactData | null> {
       const st = S2(p.Statut);
       const im = ims.get(String(p.IMMEUBLE ?? ""));
       const dos = dossiers.get(String(p.DOSSIER ?? ""));
-      const pdf = S2(dos?.pdf);
+      const pdf = lienPdfBo(urlPdfDossier(dos), dos ? nomPdfDossier(S2(im?.adresse_ville), dos.version) : undefined);
       return {
         id: String(p._id),
         quand: `Proposition du ${jjmmaa(p.date_envoi) ?? jjmmaa(p["Created Date"]) ?? "?"}`,
@@ -2713,9 +2733,10 @@ export async function getContact(id: string): Promise<ContactData | null> {
         dossier: dos
           ? {
               version: `V${typeof dos.version === "number" ? dos.version : S2(dos.version) ?? "?"}`,
-              pdf: pdf ? (pdf.startsWith("//") ? `https:${pdf}` : pdf) : undefined,
+              pdf,
             }
           : undefined,
+        fiche: ficheProposition(im, lotsDesBiens.get(String(p.IMMEUBLE ?? "")) ?? []),
       } satisfies PropositionLigne;
     }),
 

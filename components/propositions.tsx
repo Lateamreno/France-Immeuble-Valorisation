@@ -27,6 +27,8 @@ import { Modale } from "@/components/modale";
 import { Pastille, PastilleStatut } from "@/components/pastille";
 import { Avatar } from "@/components/avatar";
 import { PuceImmeuble } from "@/components/puce-immeuble";
+import { PICTOS_DEST_PLEIN } from "@/components/pictos-destination";
+import { NOM_DEST, pctFiche, potentielDistinct, prixFiche, type FicheProposition } from "@/lib/bo/fiche-proposition";
 import { noterProposition, setPropositionStatut, setVisiteStatut } from "@/lib/bo/actions";
 import { quand as quandVisite } from "@/lib/bo/visite-proposition";
 import type { VisiteOuverte } from "@/lib/bo/proposition-suites";
@@ -208,6 +210,42 @@ export function ModaleSuiteVisite({ visite, onFermer, onFait }: {
 
 /* ------------------------------------------------------------- La carte */
 
+/**
+ * Le bien en une ligne (MAV, 22/12) : « le prix du bien, le nombre de lots
+ * habitation et commerce avec les pictos, et le rendement actuel et potentiel
+ * avec l'occupation » — pour savoir de quoi il s'agit au téléphone.
+ */
+function LigneBien({ f }: { f: FicheProposition }) {
+  const morceaux = f.prixHai || f.lots.length || f.rentaActuelle || f.rentaPotentielle || f.occupation !== undefined;
+  if (!morceaux) return null;
+  return (
+    <span className="cfc-bien">
+      {f.prixHai && <b className="cfc-bien-prix">{prixFiche(f.prixHai)} HAI</b>}
+      {f.lots.map((l) => (
+        <span key={l.destination} className={`cfc-bien-lot ${l.destination.toLowerCase()}`} title={`${l.n} ${NOM_DEST[l.destination][l.n > 1 ? 1 : 0]}`}>
+          <svg viewBox="0 0 24 24" aria-hidden>{PICTOS_DEST_PLEIN[l.destination]}</svg>{l.n}
+        </span>
+      ))}
+      {f.rentaActuelle !== undefined && (
+        <span title="Rendement actuel brut : loyers en place ÷ prix HAI">
+          {potentielDistinct(f) ? "Actuel " : "Rendement "}<b>{pctFiche(f.rentaActuelle)}</b>
+        </span>
+      )}
+      {potentielDistinct(f) && (
+        <span title="Rendement potentiel brut : loyers si tout est loué ÷ (prix HAI + travaux)">
+          Potentiel <b>{pctFiche(f.rentaPotentielle!)}</b>
+        </span>
+      )}
+      {f.rentaActuelle === undefined && f.rentaPotentielle !== undefined && !potentielDistinct(f) && (
+        <span>Rendement <b>{pctFiche(f.rentaPotentielle)}</b></span>
+      )}
+      {f.occupation !== undefined && (
+        <span title="Part des lots principaux occupés (caves, parkings et annexes à part)">Occupé <b>{f.occupation} %</b></span>
+      )}
+    </span>
+  );
+}
+
 export function CarteProposition({
   p, contexte, vignette, note, jours, montrerImmeuble, onRelancer, onRelancerModale, onRafraichir,
 }: {
@@ -356,13 +394,14 @@ export function CarteProposition({
           {montrerImmeuble && p.immeuble && (
             <PuceImmeuble id={p.immeuble.id} libelle={p.immeuble.libelle} petit />
           )}
+          {montrerImmeuble && p.fiche && <LigneBien f={p.fiche} />}
           {p.dossier && immeubleId && (
             <Link className="cfc-doc" href={`/bien/${immeubleId}?ecran=dossiers`} title="Voir les dossiers de l'immeuble">
               Dossier <b>{p.dossier.version}</b>
             </Link>
           )}
           {p.dossier?.pdf && (
-            <a className="cfc-doc" href={p.dossier.pdf} target="_blank" rel="noreferrer">📎 PDF</a>
+            <a className="cfc-doc" href={p.dossier.pdf} target="_blank" rel="noreferrer" title="Ouvrir le PDF du dossier envoyé">📎 PDF</a>
           )}
           {/* #373 — « une vignette rouge pour dire que le dossier précédemment
               envoyé a changé quand on a refait une version ». */}
