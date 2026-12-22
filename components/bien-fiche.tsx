@@ -86,6 +86,7 @@ import { PrixEcran } from "@/components/prix";
 import { CompteSite } from "@/components/compte-site";
 import { PasserEnDecoupe, SectionDecoupe } from "@/components/decoupe-fiche";
 import { DocumentsOperation, LocatairesOperation } from "@/components/decoupe-onglets";
+import { PrestatairesOperation } from "@/components/decoupe-prestataires";
 import type { OperationDecoupe } from "@/lib/bubble/server";
 import { PHASES, phase as phaseDe } from "@/lib/decoupe";
 import { useDepartUrl, useMemoireUrl } from "@/lib/etat-url";
@@ -199,6 +200,7 @@ const ONGLETS_PRIX = [
 const ONGLETS_DECOUPE = [
   { key: "avancement", label: "Avancement" },
   { key: "documents", label: "Pièces du dossier" },
+  { key: "prestataires", label: "Prestataires" },
   { key: "locataires", label: "Locataires" },
 ] as const;
 
@@ -751,6 +753,12 @@ export function BienFiche({
                 <>
                   <SectTitle icon={I.decoupe} title="Découpe · Pièces du dossier" />
                   <DocumentsOperation b={b} onAller={(e, so) => { if (so) majSous(e as SectionKey)(so); setSect(e as SectionKey); }} />
+                </>
+              )}
+              {sect === "decoupe" && operation && sous.decoupe === "prestataires" && (
+                <>
+                  <SectTitle icon={I.decoupe} title="Découpe · Prestataires" />
+                  <PrestatairesOperation b={b} />
                 </>
               )}
               {sect === "decoupe" && operation && sous.decoupe === "locataires" && (

@@ -50,3 +50,19 @@ test("les offres aux locataires : à faire, puis faites", () => {
   assert.equal(f.offre.etat, "fait");
   assert.equal(f.offre.docs.length, 1);
 });
+
+test("le comparatif des devis : à faire, puis fait une fois fabriqué", () => {
+  const a = Object.fromEntries(piecesOperation([], [], 0, undefined, { recus: 3, texte: "4 demandes · 3 devis reçus" }).map((x) => [x.cle, x]));
+  assert.equal(a.devis.etat, "a_faire");
+  assert.equal(a.devis.detail, "4 demandes · 3 devis reçus");
+  assert.equal(a.devis.ecran, "decoupe-prestataires");
+  const docs = [
+    { _id: "c", decoupe: "comparatif", file_name: "Comparatif-devis.pdf", path: "p" },
+    { _id: "d", decoupe: "devis", name: "Devis diagnostics — Actif", file_name: "devis.pdf", path: "q" },
+  ];
+  const f = Object.fromEntries(piecesOperation(docs, [], 0).map((x) => [x.cle, x]));
+  assert.equal(f.devis.etat, "fait");
+  assert.equal(f.devis.docs.length, 1);
+  /* Un devis reçu ne passe pas pour les diagnostics eux-mêmes. */
+  assert.equal(f.diagnostics.etat, "attendu");
+});

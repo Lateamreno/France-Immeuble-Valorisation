@@ -10813,3 +10813,29 @@ body:has(.dos.nu) .salve-pastille, body:has(.dos.nu) .salve-panneau { display: n
 .ofl-h div{display:flex;gap:10px;padding:2px 0;border-top:1px dotted #e3ded2}.ofl-h span{color:#999;white-space:nowrap}
 .ofl-j{white-space:nowrap}.ofl-t td:nth-child(3),.ofl-t td:nth-child(4){white-space:nowrap}
 .ofl-f input{width:100%}
+
+/* Découpe › Prestataires (lot C, quatrième tranche) */
+.dvp-poste{border:1px solid var(--line);border-radius:8px;background:#fff;margin-bottom:10px}
+.dvp-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:9px 12px;border-bottom:1px solid #f1f1f1}
+.dvp-h b{font-size:13px}
+.dvp-cherche{font-size:12px;color:var(--gray-txt);display:inline-flex;gap:8px;align-items:center}
+.dvp-cherche a{color:var(--gold-bo);font-weight:600}
+.dvp-vide{font-size:12px;color:var(--gray-txt);padding:9px 12px}
+.dvp-t{margin:0;width:100%;table-layout:fixed}.dvp-t td{vertical-align:middle}
+.dvp-t td.so{width:24%}.dvp-t td:nth-child(2){width:14%}.dvp-t td.n{width:10%}.dvp-t td.nt{width:11%}.dvp-t td.dt{width:16%}.dvp-t td.g{width:25%}
+.dvp-t .ofl-et{white-space:nowrap}
+.dvp-t td.so small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dvp-t td.so b{font-size:13px}.dvp-t td.so small{display:block;color:var(--gray-txt);font-size:11.5px}
+.dvp-mq{margin-left:6px;font-size:10.5px;font-weight:700;background:#efeeea;color:#55555c;border-radius:8px;padding:1px 6px}
+.dvp-t td.n,.dvp-t td.nt{white-space:nowrap}.dvp-t td.nt small,.dvp-t td.n small{color:var(--gray-txt)}
+.dvp-t td.dt small{display:block;font-size:11.5px;color:var(--gray-txt);white-space:nowrap}
+.dvp-t td.g{text-align:right;white-space:nowrap}.dvp-t td.g .fbtn{margin-left:4px}
+.dvp-connus{display:flex;flex-direction:column;gap:3px;margin:4px 0 2px 86px}
+.dvp-connus small{font-size:11px;color:var(--gray-txt)}
+.dvp-connus button{display:flex;gap:8px;align-items:baseline;text-align:left;border:1px solid var(--line);background:#faf8f3;border-radius:5px;padding:3px 7px;font:inherit;font-size:12px;cursor:pointer}
+.dvp-connus button span{color:var(--gray-txt);font-size:11.5px}
+.dvp-concl{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:10px 12px}
+.dvp-concl label{display:flex;flex-direction:column;gap:4px;font-size:12px}
+.dvp-concl label span{font-weight:700}
+.dvp-concl input,.dvp-concl textarea{font:inherit;font-size:12.5px;padding:5px 7px;border:1px solid var(--line);border-radius:4px}
+.dvp-concl .dcd-act{grid-column:1/-1;margin-top:0}

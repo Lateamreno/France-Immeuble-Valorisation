@@ -8315,7 +8315,7 @@ export async function contexteEnvoiDecoupe(immeubleId: string) {
  */
 export async function fabriquerDocumentOperation(
   immeubleId: string,
-  quoi: "contrat" | "courriers" | "offre",
+  quoi: "contrat" | "courriers" | "offre" | "comparatif",
   /** L'offre au locataire se fabrique lot par lot. */
   lotId?: string,
 ): Promise<{ ok: true; nom: string; ko: number; path: string } | { ok: false; message: string }> {
@@ -8327,7 +8327,8 @@ export async function fabriquerDocumentOperation(
     const hote = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
     const proto = h.get("x-forwarded-proto") ?? (hote.startsWith("localhost") ? "http" : "https");
     if (quoi === "offre" && !lotId) throw new Error("Lot manquant pour l'offre au locataire.");
-    const route = quoi === "contrat" ? "contrat-mission" : quoi === "offre" ? "offres-locataires" : "courriers-locataires";
+    const route = quoi === "contrat" ? "contrat-mission" : quoi === "offre" ? "offres-locataires"
+      : quoi === "comparatif" ? "comparatif-devis" : "courriers-locataires";
     const lot = quoi === "offre" ? `&lot=${encodeURIComponent(lotId!)}` : "";
     const pdf = await pdfDepuisUrl(`${proto}://${hote}/bien/${immeubleId}/${route}/imprimer?nu=1${lot}`, h.get("cookie") ?? undefined);
     const jour = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
@@ -8337,9 +8338,11 @@ export async function fabriquerDocumentOperation(
       numeroLot = String(l?.numero ?? "").trim();
     }
     const nom = quoi === "contrat" ? "Contrat de mission de structuration"
+      : quoi === "comparatif" ? "Comparatif des devis"
       : quoi === "offre" ? `Offre de vente au locataire${numeroLot ? ` — lot ${numeroLot}` : ""}`
       : "Courriers d'information aux locataires";
     const fichier = quoi === "contrat" ? `Contrat-de-mission-${jour}.pdf`
+      : quoi === "comparatif" ? `Comparatif-devis-${jour}.pdf`
       : quoi === "offre" ? `Offre-locataire${numeroLot ? `-lot-${numeroLot}` : ""}-${jour}.pdf`
       : `Courriers-locataires-${jour}.pdf`;
     const path = `operations/${immeubleId}/${Date.now()}-${quoi}.pdf`;
@@ -8469,4 +8472,155 @@ export async function enregistrerOffreLocataire(immeubleId: string, lotId: strin
     p_patch: { offres_locataires: { ...toutes, [lotId]: cleanPatch({ ...apres, historique: historique.slice(-30) }) } },
   });
   revalidatePath(`/bien/${immeubleId}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Devis des intervenants (lot C, quatrième tranche — MAV, 21/12)        */
+/* ------------------------------------------------------------------ */
+
+/** Les consultations de la fiche, relues sans cache (`devis_operation`). */
+async function devisDeLaFiche(immeubleId: string) {
+  const { lireDevisOperation } = await import("./devis-operation");
+  const im = await bqOne("bo_immeuble", immeubleId);
+  if (!im) throw new Error("Fiche introuvable.");
+  return { im, d: lireDevisOperation(im.devis_operation) };
+}
+
+async function ecrireDevis(immeubleId: string, d: { consultations: unknown[]; conclusions: unknown }) {
+  await rpc("bo_patch_doc", {
+    p_table: "bo_immeuble", p_id: immeubleId,
+    p_patch: { devis_operation: { consultations: d.consultations.map((c) => cleanPatch(c as Record<string, unknown>)), conclusions: d.conclusions } },
+  });
+  revalidatePath(`/bien/${immeubleId}`);
+}
+
+/** Ajoute ou met à jour un intervenant consulté (sans id : un nouveau). */
+export async function enregistrerConsultation(immeubleId: string, c: Record<string, unknown>): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
+  try {
+    const { lireConsultation } = await import("./devis-operation");
+    const { d } = await devisDeLaFiche(immeubleId);
+    const id = String(c.id ?? "").trim() || newId();
+    const lue = lireConsultation({ ...c, id });
+    if (!lue) throw new Error("Poste inconnu.");
+    if (!lue.societe) throw new Error("Le nom de la société manque.");
+    const i = d.consultations.findIndex((x) => x.id === id);
+    const avant = i >= 0 ? d.consultations[i] : undefined;
+    /* Le fichier du devis ne se perd pas quand la fenêtre ne le renvoie pas. */
+    const apres = { ...lue, fichier: lue.fichier ?? avant?.fichier };
+    const consultations = i >= 0 ? d.consultations.map((x, j) => (j === i ? apres : x)) : [...d.consultations, apres];
+    await ecrireDevis(immeubleId, { consultations, conclusions: d.conclusions });
+    return { ok: true, id };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+export async function supprimerConsultation(immeubleId: string, id: string) {
+  const { d } = await devisDeLaFiche(immeubleId);
+  await ecrireDevis(immeubleId, { consultations: d.consultations.filter((x) => x.id !== id), conclusions: d.conclusions });
+}
+
+/** La demande est partie (e-mail envoyé depuis la fenêtre) : date du jour, « Devis demandé ». */
+export async function marquerDemandeEnvoyee(immeubleId: string, id: string) {
+  const { d } = await devisDeLaFiche(immeubleId);
+  const jour = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  await ecrireDevis(immeubleId, {
+    consultations: d.consultations.map((x) => (x.id !== id ? x : {
+      ...x, demandeLe: x.demandeLe ?? jour, statut: x.statut === "a_consulter" ? "demande" : x.statut,
+    })),
+    conclusions: d.conclusions,
+  });
+}
+
+/** La conclusion d'un poste, imprimée sous le comparatif (vide : la proposition du BO). */
+export async function enregistrerConclusionDevis(immeubleId: string, poste: string, c: { titre?: string; texte?: string }) {
+  const { d } = await devisDeLaFiche(immeubleId);
+  const conclusions = { ...d.conclusions } as Record<string, { titre?: string; texte?: string }>;
+  const titre = c.titre?.trim() || undefined;
+  const texte = c.texte?.trim() || undefined;
+  if (titre || texte) conclusions[poste] = { titre, texte }; else delete conclusions[poste];
+  await ecrireDevis(immeubleId, { consultations: d.consultations, conclusions });
+}
+
+/**
+ * Le devis reçu, déposé au coffre de l'immeuble et rattaché à l'intervenant.
+ * Une consultation encore « à consulter » ou « demandée » passe « reçue ».
+ */
+export async function deposerDevisRecu(immeubleId: string, id: string, fd: FormData): Promise<{ ok: true; nom: string } | { ok: false; message: string }> {
+  try {
+    const file = fd.get("file");
+    if (!(file instanceof File) || file.size === 0) throw new Error("Aucun fichier.");
+    if (file.size > 25 * 1024 * 1024) throw new Error("Fichier trop lourd (25 Mo au plus).");
+    const { posteDe } = await import("./devis-operation");
+    const { d } = await devisDeLaFiche(immeubleId);
+    const c = d.consultations.find((x) => x.id === id);
+    if (!c) throw new Error("Intervenant introuvable.");
+    const docId = newId();
+    const now = new Date().toISOString();
+    const path = `documents/${immeubleId}/devis-${docId}-${safeName(file.name)}`;
+    await uploadToBucket(path, file);
+    await rpc("bo_insert_doc", {
+      p_table: "bo_app_document", p_id: docId,
+      p_doc: cleanPatch({
+        IMMEUBLE: immeubleId, name: `Devis ${posteDe(c.poste).court.toLowerCase()} — ${c.societe}`, file_name: file.name, path,
+        format: file.type, size_kB: Math.round(file.size / 1024), decoupe: "devis", consultation: id,
+        "Created Date": now, "Modified Date": now,
+      }),
+    });
+    const jour = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+    await ecrireDevis(immeubleId, {
+      consultations: d.consultations.map((x) => (x.id !== id ? x : {
+        ...x, fichier: { path, nom: file.name }, recuLe: x.recuLe ?? jour,
+        statut: x.statut === "a_consulter" || x.statut === "demande" ? "recu" : x.statut,
+      })),
+      conclusions: d.conclusions,
+    });
+    return { ok: true, nom: file.name };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/**
+ * De quoi écrire aux intervenants : l'agent connecté (sa boîte, sa signature)
+ * et la description de l'immeuble tirée de la fiche.
+ */
+export async function contexteDemandesDevis(immeubleId: string) {
+  const { contexteRedaction } = await import("./mails-actions");
+  const { decrireImmeuble } = await import("./demandes-devis");
+  const { mandantsDeLOperation, mandatDeReference } = await import("./operation-documents-serveur");
+  const { nomIndivision, nomMandant } = await import("./contrat-mission");
+  const ctx = await contexteRedaction();
+  const b = await getBien(immeubleId);
+  if (!b) throw new Error("Fiche introuvable.");
+  const mandants = mandantsDeLOperation(b);
+  const indiv = nomIndivision(mandants);
+  const proprietaire = indiv
+    ?? (mandants.length === 1
+      ? (mandants[0].personne === "morale" ? `la société ${nomMandant(mandants[0])}` : nomMandant(mandants[0]))
+      : mandants.length > 1 ? mandants.map(nomMandant).join(" et ") : "son propriétaire");
+  const m = mandatDeReference(b);
+  const description = decrireImmeuble(b.im, b.lots, {
+    cadastre: String(m?.ref_cadastre ?? "").trim() || undefined,
+    zonePlu: String(b.im.plu_zone ?? "").trim() || undefined,
+    proprietaire, indivisaires: indiv ? mandants.length : undefined,
+  });
+  return {
+    agent: ctx.agent, modeles: ctx.modeles,
+    signature: signatureMail({ nom: ctx.agent.nom, tel: ctx.agent.telephone }),
+    description,
+  };
+}
+
+/** Les intervenants déjà consultés sur toutes les opérations (l'annuaire qui grandit). */
+export async function annuaireIntervenants() {
+  const { annuaire, lireDevisOperation } = await import("./devis-operation");
+  if (!SB_KEY) return [];
+  const res = await fetch(
+    `${SB_URL}/rest/v1/bo_immeuble?select=id,devis:data->devis_operation,ville:data->>adresse_ville&data->devis_operation=not.is.null&limit=500`,
+    { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` }, cache: "no-store" },
+  );
+  if (!res.ok) return [];
+  const rows = (await res.json()) as { id: string; devis: unknown; ville: string | null }[];
+  return annuaire(rows.map((r) => ({ ville: r.ville ?? "", consultations: lireDevisOperation(r.devis).consultations })));
 }
