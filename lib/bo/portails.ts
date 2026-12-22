@@ -410,9 +410,14 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
   /* 5. Pour qui, et les mots que tapent les acheteurs. */
   /* MAV, 17/12 : un local commercial se dit comme tel, jusqu'à l'appel. */
   const local = !!o.enCopropriete && usage[0]?.type_lot === "commerce";
+  /* Lot D (MAV, 18/12) : un logement vide de la vente au détail s'adresse à
+     qui veut l'habiter autant qu'à un investisseur — pas de « murs à vendre ». */
+  const logementVide = !!o.enCopropriete && (usage[0]?.type_lot ?? "").startsWith("habitation_") && ch.loues === 0;
   const objet = !o.enCopropriete ? "l'immeuble" : objetDuBien(usage[0]?.type_lot);
   P.push(
-    local
+    logementVide
+      ? `${usage[0]?.type_lot === "habitation_maison" ? "Maison" : "Appartement"} libre à vendre à ${ville}${nomDep && nomDep !== ville ? `, ${dansLeDepartement(nomDep)}` : ""}${dep ? ` (${dep})` : ""} : à habiter ou à louer.`
+      : local
       ? `Murs commerciaux à vendre à ${ville}${nomDep && nomDep !== ville ? `, ${dansLeDepartement(nomDep)}` : ""}${dep ? ` (${dep})` : ""} : investissement locatif pour investisseur, SCI ou foncière, rendement lisible dès l'achat.`
       : o.enCopropriete
       ? `Un investissement locatif à ${ville}${nomDep && nomDep !== ville ? `, ${nomDep}` : ""} : murs à vendre, rendement lisible dès l'achat.`
@@ -423,7 +428,9 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
   const nom = S(c.contact.nom);
   const tel = o.telephoneDansTexte === false ? undefined : telephone(S(c.contact.telephone));
   P.push([
-    local
+    logementVide
+      ? "Le dossier complet (plans, diagnostics, copropriété, charges, taxe foncière) vous est envoyé sur simple appel."
+      : local
       ? "Le dossier complet (bail, locataire, copropriété, diagnostics, taxe foncière) vous est envoyé sur simple appel."
       : "Le dossier complet (état locatif détaillé, baux, diagnostics, taxe foncière) vous est envoyé sur simple appel.",
     nom

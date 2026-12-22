@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { colonneDuLot, dpeManquant, estDetail, horsSite, manquesDuLot } from "./vente-detail.ts";
+import { colonneDuLot, dpeExige, dpeManquant, estDetail, horsPleinBail, horsSite, manquesDuLot } from "./vente-detail.ts";
 
 const jour = new Date("2026-12-22T10:00:00Z");
 
@@ -38,4 +38,22 @@ test("le site ne prend que les murs occupés", () => {
   assert.match(horsSite({ lot_de: "i" }, [{ Destination: "Logement", Type_bail: "Habitation vide", loyer: 800 }])!, /pas sur le site/);
   assert.equal(horsSite({ lot_de: "i" }, [{ Destination: "Commerce", Type_bail: "Commercial", loyer: 2000 }]), undefined);
   assert.match(horsSite({ lot_de: "i" }, [{ Destination: "Commerce", Type_bail: "Vide" }])!, /pas sur le site/);
+});
+
+test("Plein Bail : les lots loués seulement", () => {
+  assert.equal(horsPleinBail({ Statut: "6" }, []), undefined, "un immeuble n'est pas concerné");
+  assert.equal(horsPleinBail({ lot_de: "i" }, [{ Destination: "Logement", Type_bail: "Habitation vide", loyer: 800 }]), undefined);
+  assert.match(horsPleinBail({ lot_de: "i" }, [{ Destination: "Logement", Type_bail: "Vide" }, { Destination: "Parking", loyer: 80 }])!, /lots loués/);
+  assert.equal(horsPleinBail({ vente_detail: true }, [{ Destination: "Commerce", Type_bail: "n.c.", loyer: 1500 }]), undefined);
+});
+
+test("logement sans DPE : la publication attend", () => {
+  const lot = [{ Destination: "Logement", Type_bail: "Vide" }];
+  assert.deepEqual(dpeExige({ Statut: "6" }, lot, false), {});
+  const r = dpeExige({ lot_de: "i" }, lot, false);
+  assert.match(r.dpeLot!, /sans DPE/);
+  assert.match(r.dpeAnnonce!, /case des annonces/);
+  const ok = dpeExige({ lot_de: "i" }, [{ Destination: "Logement", Type_dpe: "D" }], true);
+  assert.deepEqual(ok, { dpeLot: undefined, dpeAnnonce: undefined });
+  assert.deepEqual(dpeExige({ lot_de: "i" }, [{ Destination: "Commerce" }], false), {}, "un local n'a pas de DPE de logement à exiger");
 });

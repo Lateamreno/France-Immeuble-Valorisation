@@ -1847,6 +1847,29 @@ l'étape 2 (22/11, restée en preview) passe en ligne, revue :
   un e-mail, offre sur plusieurs lots réunie en une fiche, bloc « sous offre »
   à la première offre acceptée sur un lot.
 
+**Lot D, deuxième tranche, livrée le 22/12 : Plein Bail et les portails lot
+par lot** (MAV, 22/12 : « Go portails et Plein Bail »).
+- **Plein Bail ne prend que les lots loués** (décision du 18/12) :
+  `horsPleinBail` (`lib/bo/vente-detail.ts`, pur, testé), lu en tête de
+  `statutCible` (`lib/diffusion.ts`). Une fiche de détail sans lot principal
+  loué n'y va pas ; un lot qui se libère en sort au rapprochement suivant
+  (retrait par `synchroniserAnnonce`, comme un mandat échu).
+- **Pas d'annonce de logement sans DPE** (décision du 18/12) : `dpeExige`
+  (même fichier). Un logement de la vente au détail sans classe DPE à l'état
+  locatif bloque toute publication en ligne (`blocages`, clé `dpe`) ; pour
+  SeLoger et Leboncoin, il faut en plus la case « DPE de la case des
+  annonces » remplie (lettre et consommation : les lots n'ont que la lettre) —
+  sinon l'annonce est « incomplète » et ni la publication ni la mise à jour
+  automatique ne partent. Un immeuble entier n'est pas concerné (règle du
+  15/12 inchangée).
+- **L'annonce d'un logement vide vendu seul** (`annoncePortail`,
+  `lib/bo/portails.ts`, testé) : « Appartement libre à vendre à … : à habiter
+  ou à louer. » et « Le dossier complet (plans, diagnostics, copropriété,
+  charges, taxe foncière) » — plus de « murs à vendre » ni d'état locatif.
+  Un logement loué garde le texte d'investissement.
+- Le site France Immeuble ne prenait déjà aucun lot, sauf les murs occupés
+  (1re tranche).
+
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
 Demande de MAV (20/11) : « remplir la constructibilité par IA quand on fait les

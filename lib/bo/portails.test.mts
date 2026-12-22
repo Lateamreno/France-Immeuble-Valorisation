@@ -206,3 +206,13 @@ test("le département prend son article, et la phrase de l'agence nomme Paris (M
   assert.equal(dansLeDepartement("Haute-Garonne"), "dans la Haute-Garonne");
   assert.match(annoncePortail(charge(), "lbc").texte, /spécialiste de la vente d'immeubles à Paris, en Île-de-France et partout en France\./);
 });
+
+test("un logement vide vendu seul : à habiter ou à louer, pas « murs à vendre » (lot D, 22/12)", () => {
+  const lots = [{ designation: "2", type_lot: "habitation_t3", etage: 2, surface_m2: 61, statut: "libre" as const, dpe_lot: "D" }];
+  const a = annoncePortail(charge({ lots }), "lbc", { enCopropriete: true });
+  assert.match(a.texte, /Appartement libre à vendre à Argenteuil.*: à habiter ou à louer\./);
+  assert.match(a.texte, /plans, diagnostics, copropriété, charges, taxe foncière/);
+  assert.equal(/murs à vendre/.test(a.texte), false);
+  const loue = annoncePortail(charge({ lots: [{ ...lots[0], statut: "occupe", loyer_mensuel_hc: 900 }] }), "lbc", { enCopropriete: true });
+  assert.match(loue.texte, /murs à vendre/, "un logement loué reste un investissement");
+});

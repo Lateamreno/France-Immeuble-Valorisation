@@ -86,3 +86,46 @@ export function horsSite(im: Record<string, unknown>, lots: Record<string, unkno
   });
   return commerceLoue ? undefined : "Vente au détail : pas sur le site France Immeuble (seuls les murs occupés y vont).";
 }
+
+const ANNEXES = new Set(["cave", "parking", "annexe"]);
+const principaux = (lots: Record<string, unknown>[]) =>
+  lots.filter((l) => !ANNEXES.has(String(l.Destination ?? "").toLowerCase()) && situationLot(l.Type_bail) !== "rattache");
+const loue = (l: Record<string, unknown>) => situationLot(l.Type_bail) === "loue" || (N(l.loyer) ?? 0) > 0;
+
+/**
+ * Plein Bail, la place de marché des biens loués (MAV, 18/12 : « Plein Bail :
+ * les lots loués seulement ») : une fiche de détail n'y va que si un de ses
+ * lots principaux est loué. Rend la raison de ne pas publier, ou rien. Un lot
+ * qui se libère sort donc de Plein Bail au prochain rapprochement.
+ */
+export function horsPleinBail(im: Record<string, unknown>, lots: Record<string, unknown>[]): string | undefined {
+  if (!estDetail(im)) return undefined;
+  return principaux(lots).some(loue) ? undefined : "Vente au détail : Plein Bail ne prend que les lots loués.";
+}
+
+/**
+ * La publication d'un logement de la vente au détail est bloquée sans DPE
+ * (décision du 18/12 : « publication bloquée sans DPE pour un logement » ; la
+ * loi l'exige dans toute annonce de vente d'un logement). Deux niveaux :
+ *   - `dpeLot` : la classe DPE de chaque logement à l'état locatif, pour toute
+ *     publication en ligne (Plein Bail compris) ;
+ *   - `dpeAnnonce` : la case « DPE de la case des annonces » (lettre et
+ *     consommation) pour SeLoger et Leboncoin, qui veulent les deux.
+ */
+export function dpeExige(
+  im: Record<string, unknown>,
+  lots: Record<string, unknown>[],
+  annonceComplete: boolean,
+): { dpeLot?: string; dpeAnnonce?: string } {
+  if (!estDetail(im)) return {};
+  const logements = principaux(lots).filter((l) => /^(logement|habitation)/i.test(String(l.Destination ?? "")));
+  if (!logements.length) return {};
+  return {
+    dpeLot: logements.some((l) => !S(l.Type_dpe))
+      ? "Logement sans DPE à l'état locatif : une annonce de logement ne part pas sans lui"
+      : undefined,
+    dpeAnnonce: annonceComplete
+      ? undefined
+      : "DPE du logement à reporter dans « DPE de la case des annonces » (lettre et consommation) : obligatoire pour l'annonce d'un logement",
+  };
+}
