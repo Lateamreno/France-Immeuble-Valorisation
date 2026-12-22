@@ -184,3 +184,30 @@ export async function envoyerRemerciement(reponseId: string, m: { objet: string;
   revalidatePath("/");
   return { ok: true as const, message: `Envoyé à ${to}.` };
 }
+
+/**
+ * « Intéressé » posé à la main sur une réponse par e-mail (ou du compte du
+ * site) : un e-mail ne se reconnaît pas d'office (MAV, 22/12). La proposition
+ * entre dans la relance des intéressés (lib/bo/relance-interet.ts) ; la
+ * première marque est gardée — un second clic ne fait pas repartir la cadence.
+ */
+export async function marquerInteresse(propositionId: string): Promise<{ ok: true; deja: boolean } | { ok: false; message: string }> {
+  if (!propositionId) return { ok: false, message: "Réponse sans proposition." };
+  const url = process.env.SUPABASE_URL ?? "https://sojtmhdrzmdbtqborxsi.supabase.co";
+  const cle = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!cle) return { ok: false, message: "Base indisponible." };
+  const h = { apikey: cle, Authorization: `Bearer ${cle}`, "Content-Type": "application/json" };
+  const r = await fetch(`${url}/rest/v1/bo_proposition?id=eq.${encodeURIComponent(propositionId)}&select=data&limit=1`, { headers: h, cache: "no-store" });
+  const p = r.ok ? ((await r.json()) as { data: Record<string, unknown> }[])[0]?.data : undefined;
+  if (!p) return { ok: false, message: "Proposition introuvable." };
+  if (typeof p.interet_le === "string" && p.interet_le) return { ok: true, deja: true };
+  const w = await fetch(`${url}/rest/v1/rpc/bo_patch_doc`, {
+    method: "POST", headers: h, cache: "no-store",
+    body: JSON.stringify({ p_table: "bo_proposition", p_id: propositionId, p_patch: { interet_le: new Date().toISOString(), interet_par: await moi(), "Modified Date": new Date().toISOString() } }),
+  });
+  if (!w.ok) return { ok: false, message: `Écriture refusée (${w.status}).` };
+  const { invaliderTable } = await import("@/lib/bo/cache-tables");
+  invaliderTable("bo_proposition");
+  revalidatePath("/");
+  return { ok: true, deja: false };
+}

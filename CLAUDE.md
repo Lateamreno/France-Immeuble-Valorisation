@@ -856,6 +856,51 @@ après J+7, grouper toutes les relances d'un client sur un e-mail ».
   crée les lignes, `source_id` = « id du mail:proposition ». Chaque dossier
   visé compte comme ayant répondu (plus de relance automatique dessus).
 
+**Relancer les intéressés tant qu'ils n'ont pas fait d'offre (MAV, 22/12/26)**
+— revirement partiel de « jamais de relance à quelqu'un qui a répondu » :
+« il faut relancer les clients quand ils sont intéressés tant qu'ils n'ont pas
+fait d'offre […] vous avez marqué votre intérêt par e-mail ou RCS pour ce
+dossier, êtes-vous disponible dans la journée pour échanger sur ce dernier ? »
+(cas d'Uzair KHAN, intéressé par Corbeil-Essonnes le 03/12, jamais relancé).
+- **Qui** : une proposition « Envoyée » d'un bien encore à proposer
+  (`biensEnVente`) qui porte une marque d'intérêt — bouton RCS « Intéressé »
+  **ou « Télécharger le dossier »** (MAV : « oui bien sûr »), SMS « 1 » /
+  « intéressé » (`estInteresse`), ou le bouton **« Intéressé »** posé à la main
+  sur une réponse par e-mail ou du site dans la cloche (`marquerInteresse`,
+  `lib/bo/reponses-actions.ts` : `interet_le`, la première marque gardée).
+- **Cadence (MAV, 22/12 au soir : « pas tous les jours »)** : le premier
+  message **le jour même** d'un « Intéressé » (c'est l'e-mail d'office de
+  `passageInteresses` ; à défaut, le premier passage), **le lendemain** d'un
+  simple téléchargement ; puis **2 jours, 2 jours, 7 jours** après le message
+  précédent (`DELAIS_SUIVANTS`), puis **chaque lundi**. Comptent comme nos
+  messages : les relances d'intérêt (`interet_relances` sur la proposition),
+  l'e-mail d'office « intéressé » (`fi_reponse.auto_mail.envoye_le`) et la
+  réponse de l'agent depuis la cloche (`fi_reponse.mail_envoye_le`). Une note
+  « Manuel » d'un agent sur ce contact et ce bien fait repartir le compte.
+- **Arrêt** : offre déposée (`couplesAvecOffre`), proposition qui n'est plus
+  « Envoyée » (visite, refus, « pas intéressé »), relances coupées, contact
+  supprimé, bien qui n'est plus à proposer, et **toute nouvelle réponse de sa
+  part sur ce dossier** depuis notre dernier message (un clic RCS de plus ne
+  compte pas) : il est en conversation avec l'agent.
+- **Le message** (`messageInteret`, `objetInteret`, `lib/bo/relance-interet.ts`,
+  pur, testé) : « Vous avez marqué votre intérêt pour le dossier de … »
+  (« Vous avez consulté le dossier de … » pour un simple téléchargement), lien
+  transfer.it, « Êtes-vous disponible dans la journée pour échanger sur ce
+  dernier ? », signature commune ; plusieurs dossiers d'une même personne et
+  d'un même agent : un e-mail, numérotés, liens seuls ; un seul dossier sans
+  lien : le PDF joint.
+- **Envoi** (`passageInterets`, `lib/bo/relance-interet-serveur.ts`, cron de
+  chaque minute) : un passage par jour ouvré, 9 h 30 – 18 h, **sous
+  l'interrupteur des relances automatiques**, verrou et bilan
+  `fi_relance_interet_jour` (migration `relance_interet_jour`) ; **de la boîte
+  de l'agent du dossier** (boîte obligatoire, copie dans ses « Envoyés ») ;
+  noté sur la proposition et au suivi du contact. Réglages › Envois : « Voir
+  les intéressés qui seraient relancés aujourd'hui » (MAV seul, rien n'est
+  écrit) et les derniers passages.
+- Essai à blanc du 22/12 sur les vraies fiches (pour le passage du 23/12) :
+  42 dossiers dus, 39 e-mails (3 groupés), 29 sur un simple téléchargement ;
+  marques d'intérêt de novembre et décembre 2026.
+
 **Liens transfer.it à expiration (MAV, 18/12 : « envoie un e-mail à chaque
 commercial quand ses liens arrivent à expiration pour qu'il les modifie »).**
 Sans lien valable, la relance automatique d'un dossier ne part pas.
