@@ -5,7 +5,7 @@
 // partirait aujourd'hui » montre les vrais textes avant l'allumage ; les
 // derniers passages disent ce qui est parti et qui a été gardé.
 import { useEffect, useState, useTransition } from "react";
-import { apercuRelancesAuto, etatRelancesAuto, exemplesMessagesVictoire, reglerRelancesAuto, reglerVictoire, type ApercuAuto } from "@/lib/bo/relances-auto-actions";
+import { apercuInterets, apercuRelancesAuto, etatRelancesAuto, exemplesMessagesVictoire, reglerRelancesAuto, reglerVictoire, type ApercuAuto, type ApercuInterets } from "@/lib/bo/relances-auto-actions";
 import { useQuestion } from "@/components/modale";
 
 type Etat = Awaited<ReturnType<typeof etatRelancesAuto>>;
@@ -130,6 +130,8 @@ export function ReglagesRelancesAuto() {
         </div>
       )}
 
+      {etat.mav && <RelanceInterets active={r.active} />}
+
       {etat.passages.length > 0 && (
         <details>
           <summary className="rgl-aide">Derniers passages</summary>
@@ -218,5 +220,56 @@ function BlocVictoire({ actif, par, le, relire }: { actif: boolean; par?: string
       ))}
       {question}
     </>
+  );
+}
+
+/**
+ * La relance des intéressés (MAV, 22/12) : sous le même interrupteur, de la
+ * boîte de l'agent du dossier ; le jour même d'un « Intéressé », le lendemain
+ * d'un téléchargement, puis J+2, J+2, J+7, puis chaque lundi, tant qu'il n'a
+ * pas fait d'offre.
+ */
+function RelanceInterets({ active }: { active: boolean }) {
+  const [pending, start] = useTransition();
+  const [a, setA] = useState<ApercuInterets | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const voir = () => start(async () => {
+    setErr(null);
+    const x = await apercuInterets();
+    if (x.ok) setA(x.apercu); else setErr(x.message);
+  });
+  return (
+    <div className="dif-bloc" style={{ marginTop: 14 }}>
+      <b>Relance des intéressés</b>
+      <p className="rgl-aide" style={{ margin: "4px 0 8px" }}>
+        Ceux qui ont touché « Intéressé » ou « Télécharger le dossier », répondu « 1 » par SMS, ou dont la réponse par e-mail a été marquée
+        « Intéressé » dans la cloche : relancés de la boîte de l&apos;agent du dossier, le jour même d&apos;un « Intéressé » (l&apos;e-mail d&apos;office),
+        le lendemain d&apos;un téléchargement, puis J+2, J+2, J+7, puis chaque lundi, tant qu&apos;ils n&apos;ont pas fait d&apos;offre, refusé ou
+        visité. Une réponse de leur part sur le dossier arrête tout : c&apos;est à l&apos;agent de jouer. {active ? "Allumée avec les relances automatiques." : "Éteinte : elle suit l'interrupteur des relances automatiques."}
+      </p>
+      <button type="button" className="fadd" disabled={pending} onClick={voir}>{pending ? "Calcul…" : "Voir les intéressés qui seraient relancés aujourd'hui"}</button>
+      {err && <p className="rgl-aide" style={{ color: "#b02a2a" }}>{err}</p>}
+      {a && (
+        <>
+          <ul>
+            <li>{a.envois} e-mail(s) pour {a.dues} dossier(s){a.parAgent.length > 0 && <> — {a.parAgent.map((x) => `${x.agentNom} : ${x.mails}`).join(", ")}</>}</li>
+            {a.gardes.length > 0 && <li>Gardés : {a.gardes.map((g) => `${g.n} ${g.motif}`).join(" · ")}</li>}
+          </ul>
+          {a.exemples.map((x, i) => (
+            <div key={i} style={{ marginTop: 10 }}>
+              <div className="ptl-l">{x.dossiers > 1 ? `Plusieurs dossiers (${x.dossiers})` : "Un dossier"} — exemple réel, à {x.a}</div>
+              <div style={{ margin: "4px 0", fontSize: 13 }}><b>Objet :</b> {x.objet}</div>
+              <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", fontSize: 13, background: "var(--chip)", padding: 10, borderRadius: 6, margin: 0 }}>{x.corps}</pre>
+            </div>
+          ))}
+          {a.passages.length > 0 && (
+            <details style={{ marginTop: 8 }}>
+              <summary className="rgl-aide">Derniers passages</summary>
+              <ul>{a.passages.map((p) => <li key={p.jour}>{p.jour.split("-").reverse().join("/")} : {p.erreur ? `erreur — ${p.erreur}` : `${p.envoyes ?? 0} envoyé(s), ${p.echecs ?? 0} échec(s), ${p.gardes ?? 0} gardé(s)`}</li>)}</ul>
+            </details>
+          )}
+        </>
+      )}
+    </div>
   );
 }

@@ -21,6 +21,7 @@ import { passageVictoire } from "@/lib/bo/victoire-serveur";
 import { passageLiens } from "@/lib/bo/liens-rappel-serveur";
 import { passageInteresses } from "@/lib/bo/interesse-serveur";
 import { passageNon } from "@/lib/bo/merci-non-serveur";
+import { passageInterets } from "@/lib/bo/relance-interet-serveur";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -56,6 +57,9 @@ export async function GET(req: NextRequest) {
     const interesses = await passageInteresses().catch((e) => ({ rien: `erreur : ${String(e)}` }));
     // Le remerciement d'office à qui répond « pas intéressé » (MAV, 18/12), de la boîte de l'agent.
     const non = await passageNon().catch((e) => ({ rien: `erreur : ${String(e)}` }));
+    // La relance des intéressés tant qu'ils n'ont pas fait d'offre (MAV, 22/12), de la boîte de l'agent :
+    // un passage par jour ouvré, 9 h 30 – 18 h, interrupteur des relances automatiques allumé.
+    const interets = await passageInterets().catch((e) => ({ rien: `erreur : ${String(e)}` }));
     return Response.json({
       relances: etat ? { salve: etat.id, statut: etat.statut, mails: etat.mails, sms: etat.sms } : null,
       campagne,
@@ -67,6 +71,7 @@ export async function GET(req: NextRequest) {
       liens,
       interesses,
       non,
+      interets: "rien" in interets ? interets : { envoyes: interets.envoyes, echecs: interets.echecs.length, gardes: interets.gardes.length },
     });
   } catch (e) {
     return Response.json({ erreur: e instanceof Error ? e.message : String(e) }, { status: 500 });

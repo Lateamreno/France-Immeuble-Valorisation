@@ -16,7 +16,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Modale, useQuestion } from "@/components/modale";
 import { avecDossiers, type AutreDossier } from "@/lib/bo/remerciement";
 import { VignetteContact } from "@/components/vignette-contact";
-import { chargerMesReponses, compterMesReponses, envoyerRemerciement, noterEtTraiter, preparerRemerciement, refuserEtTraiter, traiterReponses } from "@/lib/bo/reponses-actions";
+import { chargerMesReponses, compterMesReponses, envoyerRemerciement, noterEtTraiter, preparerRemerciement, refuserEtTraiter, traiterReponses, marquerInteresse } from "@/lib/bo/reponses-actions";
 import type { Canal, Reponse } from "@/lib/bo/reponses";
 
 export const CANAUX: Record<Canal, { court: string; ton: string }> = {
@@ -63,6 +63,7 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
      ligne reste affichée tant qu'elle est ouverte ; la liste se recharge à sa
      fermeture. */
   const [voirAuto, setVoirAuto] = useState(false);
+  const [interesse, setInteresse] = useState(false);
   const peutRemercier = !!(r.contact?.email || r.canal === "email");
   const c = CANAUX[r.canal];
   const avecTexte = r.texte && (r.canal === "email" || r.canal === "sms" || r.canal === "site");
@@ -125,6 +126,19 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
               });
               if (t) geste(() => noterEtTraiter({ propositionId: r.propositionId, immeubleId: r.immeubleId, texte: t }));
             }}>Noter un retour</button>
+            {/* MAV, 22/12 : un e-mail « je suis intéressé » ne se reconnaît pas d'office ;
+                ce bouton le fait entrer dans la relance des intéressés. */}
+            {(r.canal === "email" || r.canal === "site") && r.propositionId && r.statut === "Envoyée" && (
+              interesse ? <span className="rep-b ok" title="Relancé tant qu'il n'a pas fait d'offre">Intéressé ✓</span> : (
+                <button type="button" className="rep-b" disabled={pending}
+                  title="Il se dit intéressé : relancé tant qu'il n'a pas fait d'offre (J+2, J+2, J+7, puis chaque lundi)"
+                  onClick={() => start(async () => {
+                    setErreur(null);
+                    const res = await marquerInteresse(r.propositionId).catch((e) => ({ ok: false as const, message: e instanceof Error ? e.message : String(e) }));
+                    if (!res.ok) setErreur(res.message); else setInteresse(true);
+                  })}>Intéressé</button>
+              )
+            )}
             {r.contact?.tel && <a className="rep-b" href={`tel:${r.contact.tel.replace(/[^\d+]/g, "")}`}>Appeler {r.contact.tel}</a>}
             {lienBien && !sansBien && <Link className="rep-b" href={lienBien}>Voir la proposition</Link>}
             {r.immeubleId && r.statut === "Envoyée" && (
