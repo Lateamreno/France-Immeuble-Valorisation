@@ -19,7 +19,7 @@ import { motifHorsVente, motifSousOffre } from "@/lib/bo/relances";
 import { cleSuite, suitesDesPropositions, type VisiteOuverte } from "@/lib/bo/proposition-suites";
 import { ordonnerPlans, TYPE_PLAN, type Plan } from "@/lib/bo/plans";
 import { objetDepuisDoc, resumeDepuisDoc } from "@/lib/bo/resume-immeuble";
-import { lienPdfBo, nomPdfDossier, urlPdfDossier } from "@/lib/bo/lien-dossier";
+import { nomPdfDossier, pdfAOuvrir, urlPdfDossier } from "@/lib/bo/lien-dossier";
 import { ficheProposition, type FicheProposition } from "@/lib/bo/fiche-proposition";
 import { derniersDossiers } from "@/lib/bo/piece-dossier";
 import { correspond, destinationsDesLots, type CriteresBien } from "@/lib/bo/matching";
@@ -2336,7 +2336,7 @@ export type PropositionLigne = {
   recherches: { id: string; libelle: string }[];
   /** Le dossier envoyé, avec sa version et son PDF quand il en a un ; `perime`
    *  quand l'immeuble a depuis un dossier plus récent (#373). */
-  dossier?: { version: string; n?: number; pdf?: string; perime?: boolean };
+  dossier?: { version: string; n?: number; pdf?: string; pdfTitre?: string; perime?: boolean };
   /** Le bien en une ligne : prix, lots par destination, rendements, occupation
    *  (MAV, 22/12) — sur la fiche contact, où chaque carte est un autre bien. */
   fiche?: FicheProposition;
@@ -2382,6 +2382,7 @@ export async function propositionsDuBien(immeubleId: string): Promise<Propositio
   const rMap = new Map(recherches.map((r) => [String(r._id), r]));
   const dMap = new Map(dossiers.map((d) => [String(d._id), d]));
   const derniereVersion = Math.max(0, ...dossiersBien.map((d) => Number(d.version ?? 0)));
+  const dernierBien = dossiersBien.find((d) => Number(d.version ?? 0) === derniereVersion);
 
   const contactDe = (id: string): PropositionLigne["contact"] => {
     const c = cMap.get(id);
@@ -2409,10 +2410,8 @@ export async function propositionsDuBien(immeubleId: string): Promise<Propositio
     .map((p) => {
       const st = S2(p.Statut);
       const dos = dMap.get(String(p.DOSSIER ?? ""));
-      /* Le PDF passe par le relais : l'adresse brute d'un ancien dossier est
-         privée (une page de connexion), celle d'un nouveau est un chemin du
-         seau (« storage:… ») qu'aucun navigateur n'ouvre (MAV, 22/12). */
-      const pdf = lienPdfBo(urlPdfDossier(dos), dos ? nomPdfDossier(S2(imBien?.adresse_ville), dos.version) : undefined);
+      /* Le PDF qui s'ouvre vraiment (MAV, 22/12) : `pdfAOuvrir`. */
+      const pdf = pdfAOuvrir(dos, dernierBien, S2(imBien?.adresse_ville));
       const n = typeof dos?.version === "number" ? (dos.version as number) : Number(dos?.version) || undefined;
       const agentId = premier(p.AGENTs) || String(p["Created By"] ?? "");
       return {
@@ -2450,7 +2449,7 @@ export async function propositionsDuBien(immeubleId: string): Promise<Propositio
         dossier: dos
           ? {
               version: `V${n ?? "?"}`, n,
-              pdf,
+              pdf: pdf?.url, pdfTitre: pdf?.titre,
               perime: n !== undefined && derniereVersion > n,
             }
           : undefined,
@@ -2691,7 +2690,7 @@ export async function getContact(id: string): Promise<ContactData | null> {
       const st = S2(p.Statut);
       const im = ims.get(String(p.IMMEUBLE ?? ""));
       const dos = dossiers.get(String(p.DOSSIER ?? ""));
-      const pdf = lienPdfBo(urlPdfDossier(dos), dos ? nomPdfDossier(S2(im?.adresse_ville), dos.version) : undefined);
+      const pdf = pdfAOuvrir(dos, derniers.get(String(p.IMMEUBLE ?? "")), S2(im?.adresse_ville));
       return {
         id: String(p._id),
         quand: `Proposition du ${jjmmaa(p.date_envoi) ?? jjmmaa(p["Created Date"]) ?? "?"}`,
@@ -2733,7 +2732,7 @@ export async function getContact(id: string): Promise<ContactData | null> {
         dossier: dos
           ? {
               version: `V${typeof dos.version === "number" ? dos.version : S2(dos.version) ?? "?"}`,
-              pdf,
+              pdf: pdf?.url, pdfTitre: pdf?.titre,
             }
           : undefined,
         fiche: ficheProposition(im, lotsDesBiens.get(String(p.IMMEUBLE ?? "")) ?? []),

@@ -401,7 +401,7 @@ export function CarteProposition({
             </Link>
           )}
           {p.dossier?.pdf && (
-            <a className="cfc-doc" href={p.dossier.pdf} target="_blank" rel="noreferrer" title="Ouvrir le PDF du dossier envoyé">📎 PDF</a>
+            <a className="cfc-doc" href={p.dossier.pdf} target="_blank" rel="noreferrer" title={p.dossier.pdfTitre ?? "Ouvrir le PDF du dossier"}>📎 PDF</a>
           )}
           {/* #373 — « une vignette rouge pour dire que le dossier précédemment
               envoyé a changé quand on a refait une version ». */}

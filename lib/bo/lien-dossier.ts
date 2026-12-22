@@ -117,3 +117,33 @@ export function nomPdfDossier(ville: string | undefined, version: unknown): stri
   const n = typeof version === "number" ? String(version) : typeof version === "string" ? version.trim() : "";
   return `Dossier-${v || "immeuble"}-V${n || "1"}.pdf`;
 }
+
+/**
+ * Ce que le picto PDF d'une proposition ouvre (MAV, 22/12 : « que le picto PDF
+ * puisse réellement permettre d'ouvrir le dossier »). Les PDF d'avant la
+ * reprise sont restés chez Bubble, qui ne les sert plus (une page HTML, même
+ * avec le jeton, vérifié le 22/12) : on ne pointe jamais vers eux. Dans
+ * l'ordre : le dossier envoyé s'il est dans notre coffre ; sinon le dernier
+ * dossier du bien (celui que les relances envoient) ; sinon le lien
+ * transfer.it du dernier dossier, s'il vaut encore. Rien sinon : pas de lien
+ * cassé.
+ */
+export function pdfAOuvrir(
+  envoye: Record<string, unknown> | null | undefined,
+  dernier: Record<string, unknown> | null | undefined,
+  ville: string | undefined,
+  maintenant: Date = new Date(),
+): { url: string; titre: string } | undefined {
+  const auCoffre = (d: Record<string, unknown> | null | undefined) => {
+    const u = urlPdfDossier(d);
+    return u && u.startsWith("/api/photo?s=") ? lienPdfBo(u, nomPdfDossier(ville, d?.version)) : undefined;
+  };
+  const v = (d: Record<string, unknown> | null | undefined) => (d?.version !== undefined && d?.version !== null ? `V${d.version}` : "");
+  const a = auCoffre(envoye);
+  if (a) return { url: a, titre: `Ouvrir le PDF du dossier envoyé (${v(envoye)})` };
+  const b = auCoffre(dernier);
+  if (b) return { url: b, titre: `Le PDF envoyé n'est plus disponible : ouvrir le dernier dossier du bien (${v(dernier)})` };
+  const l = lienDuDossier(dernier, maintenant);
+  if (l && !l.perime && lienValide(l.url)) return { url: l.url, titre: `Le PDF envoyé n'est plus disponible : ouvrir le lien transfer.it du dernier dossier (${v(dernier)})` };
+  return undefined;
+}
