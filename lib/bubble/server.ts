@@ -25,8 +25,10 @@ import { derniersDossiers } from "@/lib/bo/piece-dossier";
 import { correspond, destinationsDesLots, type CriteresBien } from "@/lib/bo/matching";
 import { lireExclusionsDe, toutesLesExclusions } from "@/lib/bo/exclusions";
 import { activitesDuLocataire, activitesDuLot } from "@/lib/bo/activites-locataires";
+import { estDetail } from "@/lib/bo/vente-detail";
 import { codeDepartement, regionDe } from "@/lib/geo-fr";
 import { adresseComplete, villeArrondissement } from "@/lib/ville";
+import { ficheLotDe, type FicheLot } from "@/lib/bo/scission";
 import { lireSociete, nommerSocietes, societesDeContact, societesDeContacts } from "@/lib/bo/societes-lecture";
 import type { SocieteNommee } from "@/lib/societes";
 import { cache } from "react";
@@ -556,7 +558,7 @@ export async function getDashboardLive(
     "ESTIMATIONs", "standby_Statut", "adresse_dpt", "adresse_numero_rue", "adresse_rue", "adresse_ville",
     "adresse_zipcode", "fin_renta_ba", "fin_renta_bm", "fin_loyers_an", "fin_loyers_an_max", "fin_travaux", "occupation_lots",
     "photo_main_compressed", "prix_hai", "prix_hai_m", "surface_carrez",
-    "date_contact_form", "fin_charges_total", "CHARGEs",
+    "date_contact_form", "fin_charges_total", "CHARGEs", "lot_de", "lot_libelle", "vente_detail",
     /* La pastille de Victoire et sa vue (10/12) : sans cette clé, la fiche
        arrivait sans son champ `victoire` et la pastille ne s'affichait jamais. */
     "victoire",
@@ -659,6 +661,9 @@ export async function getDashboardLive(
          relances en cours, et ce qu'elle a rendu ou terminé tant que l'agent
          n'a pas cliqué « C'est noté ». */
       if (vueVictoire) return dansLaVueVictoire(i.victoire as Victoire | undefined);
+      /* La vente au détail a son tableau de bord (mode « Détail », MAV 18/12).
+         La vue « parc » les garde : elle fournit les cartes des deux tableaux. */
+      if (estDetail(i) && vue !== "parc") return false;
       if (tous || i.AGENT === agent.id) return true;
       const st = statutOf(i);
       /* L'agent de l'acquéreur voit aussi la vente dans son tableau de bord. */
@@ -854,6 +859,8 @@ export async function getDashboardLive(
       /* #551 : « Paris 11ème » plutôt que « Paris (75) » ; l'adresse au survol. */
       villeNom: villeArrondissement(im.adresse_ville, im.adresse_zipcode) ?? (String(im.adresse_ville ?? "") || "Ville inconnue"),
       dpt: villeArrondissement(im.adresse_ville, im.adresse_zipcode) ? undefined : String(im.adresse_dpt ?? "") || undefined,
+      lot: typeof im.lot_de === "string" && im.lot_de ? String(im.lot_libelle ?? "Lot") : undefined,
+      lotDe: typeof im.lot_de === "string" && im.lot_de ? im.lot_de : undefined,
       contact: contactLabel(contacts.get(im.PROPRIETAIRE as string)),
       adresse,
       photo,
@@ -1241,6 +1248,10 @@ export type BienData = {
   typologies: { destination: string; label: string }[];
   /** Adresse géocodée (type Bubble « adresse ») : geo.lat / geo.lng / maps_url. */
   adr: Record<string, unknown> | null;
+  /** Les fiches de lots mis en vente à part depuis cet immeuble (§7.11, étape 2). */
+  lotsEnVente: FicheLot[];
+  /** Pour une fiche de lot : l'immeuble dont elle vient. */
+  immeubleParent?: { id: string; adresse: string; statut: string };
   secteur: Record<string, unknown> | null;
   baux: Record<string, unknown>[];
   locataires: Record<string, unknown>[];
@@ -1302,6 +1313,15 @@ export async function getBien(id: string): Promise<BienData | null> {
   const one = await bq("immeuble", { constraints: [{ key: "_id", constraint_type: "equals", value: id }], limit: 1 });
   const im = one.results[0];
   if (!im) return null;
+  /* Vente par lot (§7.11) : les fiches de lots nées de cet immeuble, et, pour
+     une fiche de lot, l'immeuble d'où elle vient. Lancées ici, attendues à la fin. */
+  const lotsEnVenteP = fetchAll("immeuble", [{ key: "lot_de", constraint_type: "equals", value: id }], 300, undefined,
+    ["Statut", "prix_hai", "lot_libelle", "lots_origine", "archived"]).catch(() => []);
+  const parentId = typeof im.lot_de === "string" ? im.lot_de : "";
+  const parentP = parentId
+    ? fetchAll("immeuble", [{ key: "_id", constraint_type: "equals", value: parentId }], 1, undefined,
+      ["Statut", "adresse_numero_rue", "adresse_rue", "adresse_ville"]).catch(() => [])
+    : Promise.resolve([] as Record<string, unknown>[]);
 
   const chargeIds = Array.isArray(im.CHARGEs) ? (im.CHARGEs as string[]) : [];
   const parcelleIds = Array.isArray(im.PARCELLEs) ? (im.PARCELLEs as string[]) : [];
@@ -1409,6 +1429,12 @@ export async function getBien(id: string): Promise<BienData | null> {
       String(b["Created Date"] ?? "").localeCompare(String(a["Created Date"] ?? "")),
     ),
     adr: adresses[0] ?? null,
+    lotsEnVente: (await lotsEnVenteP).map(ficheLotDe),
+    immeubleParent: await parentP.then(([p]) => (p ? {
+      id: String(p._id),
+      adresse: [[p.adresse_numero_rue, p.adresse_rue].filter(Boolean).join(" "), p.adresse_ville].filter(Boolean).join(", "),
+      statut: String(p.Statut ?? ""),
+    } : undefined)),
     typologies,
     secteur,
     baux: [...baux].sort((a, b) => String(b["Created Date"]).localeCompare(String(a["Created Date"]))),
@@ -3308,6 +3334,8 @@ export async function getAcheteurs(immeubleId: string): Promise<AcheteursData | 
       destinations,
       cibles: Array.isArray(im.Cibles) ? (im.Cibles as string[]) : [],
       repartition,
+      /* Une fiche de lot ne part qu'aux recherches qui acceptent les lots (§7.11). */
+      lot: estDetail(im),
       /* Le locataire d'un bien en copropriété, pour l'exclusion par type de
          locataire (MAV, 18/12) ; ceux des lots sont dans `repartition`. */
       activites: activitesDuLocataire(im.locataire_local),
@@ -3689,6 +3717,8 @@ export type RechercheCard = {
     surfaceMin?: number; surfaceMax?: number;
     occupMin?: number; occupMax?: number;
     renta?: number;
+    /** D'accord pour des lots de copropriété (§7.11) : reçoit les lots vendus à part. */
+    okLots?: boolean;
   };
   /** Immeubles en mandat qui correspondent et qu'on ne lui a jamais envoyés. */
   aProposer: number;
@@ -3760,6 +3790,7 @@ export function critereBien(im: Record<string, unknown>): CriteresBien {
       ? toutes
       : typeof im.Destination_principale === "string" ? [im.Destination_principale as string] : [],
     cibles: Array.isArray(im.Cibles) ? (im.Cibles as string[]) : [],
+    lot: estDetail(im),
     activites: activitesDuLocataire(im.locataire_local),
     enCopro: im.en_copropriete === true,
   };
@@ -3821,14 +3852,14 @@ export async function repartitionDes(ids: string[]): Promise<Map<string, NonNull
 const CHAMPS_RECHERCHE = [
   "ACHETEUR", "SUIVI", "Cible", "Destinations", "IMMEUBLES_hidden", "IMMEUBLEs_proposed", "MANDATs", "Note",
   "agent", "archived", "standby", "standby_fin", "standby_motif", "standby_start", "commentaire", "dpts", "villes", "email", "phone", "occup_max", "occup_min",
-  "prix_max", "prix_min", "renta", "surface_max", "surface_min", "Modified Date", "Created Date",
+  "prix_max", "prix_min", "renta", "surface_max", "surface_min", "Modified Date", "Created Date", "ok_lots",
 ];
 /** Les clés d'un immeuble qu'il faut pour le proposer : critères, statut, libellé. */
 const CHAMPS_IMMEUBLE_CRITERES = [
   "Statut", "prix_hai_estim", "date_last_est", "ESTIMATIONs", "Cibles", "Destination_principale", "Destinations",
   "adresse_dpt", "adresse_ville", "adresse_zipcode", "adresse_numero_rue", "adresse_rue", "fin_renta_ba",
-  "occupation_lots", "prix_hai", "surface_carrez", "fin_renta_bm", "fin_loyers_an_max", "fin_travaux",
-  "standby_Statut", "locataire_local", "en_copropriete",
+  "occupation_lots", "prix_hai", "surface_carrez", "fin_renta_bm", "fin_loyers_an_max", "fin_travaux", "lot_de",
+  "standby_Statut", "locataire_local", "en_copropriete", "vente_detail",
 ];
 
 /** Les biens qu'on peut proposer (retour #660) : commercialisés (5 ou 6), pas
@@ -3947,6 +3978,7 @@ export async function listRecherchesBO(
         surfaceMin: nombre(r.surface_min), surfaceMax: nombre(r.surface_max),
         occupMin: nombre(r.occup_min), occupMax: nombre(r.occup_max),
         renta: nombre(r.renta),
+        okLots: r.ok_lots === true,
       },
       aProposer,
       group: r.archived === true ? "archivees" : r.standby === true ? "en_attente" : "en_cours",
@@ -4342,6 +4374,78 @@ export async function fichesEnProspection(): Promise<Record<string, Record<strin
   return out;
 }
 
+/** Une fiche de lot (ou un bien vendu au détail) telle que le tableau Détail la range. */
+type LotTableau = {
+  id: string; lotDe?: string; libelle: string; agent?: string;
+  colonne: import("@/lib/bo/vente-detail").ColonneLot; manques: string[];
+  ville: string; villeNom: string; adresse: string;
+};
+
+/**
+ * Les fiches de la vente au détail (lot D) : nées d'une scission (`lot_de`) ou
+ * créées pour être vendues seules (`vente_detail`), avec leur colonne et ce
+ * qui leur manque. Un lot dont l'immeuble est archivé sort avec lui.
+ */
+async function lotsDuTableauDetail(): Promise<LotTableau[]> {
+  const { colonneDuLot, dpeManquant, manquesDuLot } = await import("@/lib/bo/vente-detail");
+  const champs = ["Statut", "archived", "Motif_archivage", "motif_archivage_txt", "lot_de", "lot_libelle", "vente_detail",
+    "prix_hai", "AGENT", "adresse_ville", "adresse_dpt", "adresse_numero_rue", "adresse_rue"];
+  const [deLots, seuls] = await Promise.all([
+    fetchAll("immeuble", [{ key: "lot_de", constraint_type: "is not empty", value: true }], 2000, undefined, champs).catch(() => []),
+    fetchAll("immeuble", [{ key: "vente_detail", constraint_type: "equals", value: true }], 500, undefined, champs).catch(() => []),
+  ]);
+  const fiches = [...new Map([...deLots, ...seuls].map((i) => [String(i._id), i])).values()];
+  if (!fiches.length) return [];
+  const ids = fiches.map((i) => String(i._id));
+  const parentsIds = [...new Set(fiches.map((i) => S2(i.lot_de)).filter((x): x is string => !!x))];
+  const [parents, photos, dossiers, visites, lots] = await Promise.all([
+    parentsIds.length ? parIds("immeuble", parentsIds, 100, ["archived"]) : Promise.resolve([] as Record<string, unknown>[]),
+    parLots(ids, 100, (lot) => fetchAll("photo", [{ key: "IMMEUBLE", constraint_type: "in", value: lot }], 3000, undefined, ["IMMEUBLE", "Type"]).catch(() => [])),
+    parLots(ids, 100, (lot) => fetchAll("dossier", [{ key: "IMMEUBLE", constraint_type: "in", value: lot }], 1000, undefined, ["IMMEUBLE"]).catch(() => [])),
+    parLots(ids, 100, (lot) => fetchAll("visite", [{ key: "IMMEUBLE", constraint_type: "in", value: lot }], 1000, undefined, ["IMMEUBLE", "date", "Statut"]).catch(() => [])),
+    parLots(ids, 100, (lot) => fetchAll("lot", [{ key: "IMMEUBLE", constraint_type: "in", value: lot }], 3000, undefined, ["IMMEUBLE", "Destination", "Type_dpe"]).catch(() => [])),
+  ]);
+  const archives = new Set(parents.filter((p) => p.archived === true).map((p) => String(p._id)));
+  const par = <T,>(rows: Record<string, unknown>[], f: (r: Record<string, unknown>) => T | undefined) => {
+    const m = new Map<string, T[]>();
+    for (const r of rows) {
+      const v = f(r);
+      if (v === undefined) continue;
+      const k = String(r.IMMEUBLE ?? "");
+      m.set(k, [...(m.get(k) ?? []), v]);
+    }
+    return m;
+  };
+  /* Une photo, pas un plan (les plans ont leur onglet, §7.16). */
+  const nbPhotos = par(photos, (p) => (String(p.Type ?? "") === "Plan" ? undefined : 1));
+  const nbDossiers = par(dossiers, () => 1);
+  const datesVisites = par(visites, (v) => (String(v.Statut ?? "") === "Annulée" ? undefined : S2(v.date)));
+  const lotsPar = par(lots, (l) => l);
+  const out: LotTableau[] = [];
+  for (const i of fiches) {
+    const id = String(i._id);
+    const parent = S2(i.lot_de);
+    if (parent && archives.has(parent)) continue;
+    const colonne = colonneDuLot(i, datesVisites.get(id) ?? []);
+    if (!colonne) continue;
+    const prix = typeof i.prix_hai === "number" && i.prix_hai > 0 ? i.prix_hai : undefined;
+    const ville = S2(i.adresse_ville) ?? "";
+    out.push({
+      id, lotDe: parent || undefined,
+      libelle: S2(i.lot_libelle) || [S2(i.adresse_numero_rue), S2(i.adresse_rue)].filter(Boolean).join(" ") || "Bien",
+      agent: S2(i.AGENT) || undefined,
+      colonne,
+      manques: manquesDuLot({
+        prix, photos: (nbPhotos.get(id) ?? []).length, dossier: (nbDossiers.get(id) ?? []).length > 0,
+        dpeManquant: dpeManquant(lotsPar.get(id) ?? []),
+      }),
+      ville: `${ville} (${S2(i.adresse_dpt) ?? ""})`, villeNom: ville,
+      adresse: [S2(i.adresse_numero_rue), S2(i.adresse_rue)].filter(Boolean).join(" "),
+    });
+  }
+  return out;
+}
+
 /**
  * Le tableau de bord « Vente au détail » (MAV, 19/12/26) : les fiches mises à
  * prospecter en découpe et les opérations ouvertes, rangées par étape, avec la
@@ -4406,12 +4510,38 @@ export async function getTableauDetail(agentSlug: string): Promise<{ blocs: KBlo
       counts: undefined,
     });
   }
-  const col = (cle: string, icon: KCol["icon"]): KCol => {
-    const e = ETAPES_DETAIL.find((x) => x.cle === cle)!;
+  /* Lot D (MAV, 18/12 : « une carte par lot dès la commercialisation, sous son
+     immeuble ») : les fiches de lots, et les biens vendus au détail, rangés
+     selon leur statut ; chacun avec sa photo, ce qui lui manque pour partir
+     en ligne, et les compteurs de sa vente (propositions, visites, offres). */
+  for (const l of await lotsDuTableauDetail().catch(() => [])) {
+    const op = l.lotDe ? ops.get(l.lotDe) : undefined;
+    const agentLot = l.agent;
+    const agentOp = op ? agentDeLaCarte(reperes.get(l.lotDe!) ?? null, op) : null;
+    if (!tous && agentLot !== agent?.id && agentOp !== agent?.id) continue;
+    const base = cartes[l.id];
+    const parent = l.lotDe ? cartes[l.lotDe] : undefined;
+    const ag = agentLot ? parId.get(agentLot) : undefined;
+    const carte: KCard = {
+      ...(base ?? {
+        id: l.id, contact: "", photo: true, ville: l.ville, villeNom: l.villeNom, adresse: l.adresse,
+      }),
+      lot: l.libelle,
+      lotDe: l.lotDe,
+      /* Sa propre photo ; tant qu'il n'en a pas, celle de l'immeuble. */
+      photoUrl: base?.photoUrl || parent?.photoUrl,
+      manque: l.colonne === "commercialisation" ? l.manques : undefined,
+      rv: tous, rvText: ag?.initials, rvCouleur: ag?.color,
+      action: undefined, detail: undefined,
+    };
+    if (!parEtape.has(l.colonne)) parEtape.set(l.colonne, []);
+    parEtape.get(l.colonne)!.push(carte);
+  }
+  const col = (cle: string, icon: KCol["icon"], titre?: string): KCol => {
+    const e = ETAPES_DETAIL.find((x) => x.cle === cle);
     const cards = parEtape.get(cle) ?? [];
-    return { key: cle, titre: e.titre, icon, count: cards.length, cards };
+    return { key: cle, titre: titre ?? e?.titre ?? cle, icon, count: cards.length, cards };
   };
-  const vide = (key: string, titre: string, icon: KCol["icon"]): KCol => ({ key, titre, icon, count: 0, cards: [] });
   const bloc = (key: string, titre: string, icon: KBloc["icon"], cols: [KCol, KCol, KCol]): KBloc => {
     const n = cols.reduce((s, c) => s + c.count, 0);
     return { key, titre, icon, nred: 0, nsq: n, openDefault: n > 0, cols };
@@ -4420,10 +4550,10 @@ export async function getTableauDetail(agentSlug: string): Promise<{ blocs: KBlo
     bloc("d-prospection", "PROSPECTION", "in", [col("a_prospecter", "building"), col("estimation", "spread"), col("mandat", "pdf")]),
     bloc("d-montage", "MONTAGE", "tool", [col("prestataires", "form"), col("prestations", "tool"), col("locataires", "flame")]),
     bloc("d-commercialisation", "COMMERCIALISATION", "megaphone", [
-      col("commercialisation", "pdf"), vide("d-en-ligne", "Lots en ligne", "globe"), vide("d-visites", "Visites", "building"),
+      col("commercialisation", "pdf"), col("d-en-ligne", "globe", "Lots en ligne"), col("d-visites", "building", "Visites"),
     ]),
     bloc("d-ventes", "VENTES", "flag", [
-      vide("d-offres", "Offres acceptées", "tool"), vide("d-compromis", "Compromis signés", "bank"), vide("d-vendus", "Vendus", "flag"),
+      col("d-offres", "tool", "Offres acceptées"), col("d-compromis", "bank", "Compromis signés"), col("d-vendus", "flag", "Vendus"),
     ]),
   ];
   return { blocs, total: blocs.reduce((s, b) => s + b.nsq, 0), agentName: tous ? "tous les agents" : agent?.name ?? "" };

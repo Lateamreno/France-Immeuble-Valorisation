@@ -1,0 +1,41 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { colonneDuLot, dpeManquant, estDetail, horsSite, manquesDuLot } from "./vente-detail.ts";
+
+const jour = new Date("2026-12-22T10:00:00Z");
+
+test("une fiche de détail : née d'une scission ou créée comme telle", () => {
+  assert.equal(estDetail({ lot_de: "imm1" }), true);
+  assert.equal(estDetail({ vente_detail: true }), true);
+  assert.equal(estDetail({ Statut: "6 - Commercialisé (all)" }), false);
+  assert.equal(estDetail(null), false);
+});
+
+test("la colonne suit le statut, les visites récentes et l'archivage", () => {
+  assert.equal(colonneDuLot({ Statut: "4 - OK pour vendre" }), "commercialisation");
+  assert.equal(colonneDuLot({ Statut: "5 - Commercialisé (A/B)" }), "commercialisation");
+  assert.equal(colonneDuLot({ Statut: "6 - Commercialisé (all)" }, [], jour), "d-en-ligne");
+  assert.equal(colonneDuLot({ Statut: "6 - Commercialisé (all)" }, ["2026-12-10"], jour), "d-visites");
+  assert.equal(colonneDuLot({ Statut: "6 - Commercialisé (all)" }, ["2026-10-01"], jour), "d-en-ligne");
+  assert.equal(colonneDuLot({ Statut: "7 - Sous offre" }), "d-offres");
+  assert.equal(colonneDuLot({ Statut: "8 - Compromis programmé" }), "d-compromis");
+  assert.equal(colonneDuLot({ Statut: "10 - Acte programmé" }), "d-compromis");
+  assert.equal(colonneDuLot({ Statut: "11 - VENDU" }), "d-vendus");
+  assert.equal(colonneDuLot({ Statut: "6", archived: true, Motif_archivage: "Vendu par France Immeuble" }), "d-vendus");
+  assert.equal(colonneDuLot({ Statut: "6", archived: true, Motif_archivage: "Mandat expiré" }), null);
+});
+
+test("ce qui manque pour partir en ligne", () => {
+  assert.deepEqual(manquesDuLot({ prix: 200000, photos: 3, dossier: true, dpeManquant: false }), []);
+  assert.deepEqual(manquesDuLot({ photos: 1, dossier: false, dpeManquant: true }), ["prix", "photos", "dossier", "DPE"]);
+  assert.equal(dpeManquant([{ Destination: "Logement", Type_dpe: "D" }, { Destination: "Cave" }]), false);
+  assert.equal(dpeManquant([{ Destination: "Logement" }]), true);
+  assert.equal(dpeManquant([{ Destination: "Commerce" }]), false);
+});
+
+test("le site ne prend que les murs occupés", () => {
+  assert.equal(horsSite({ Statut: "6" }, []), undefined);
+  assert.match(horsSite({ lot_de: "i" }, [{ Destination: "Logement", Type_bail: "Habitation vide", loyer: 800 }])!, /pas sur le site/);
+  assert.equal(horsSite({ lot_de: "i" }, [{ Destination: "Commerce", Type_bail: "Commercial", loyer: 2000 }]), undefined);
+  assert.match(horsSite({ lot_de: "i" }, [{ Destination: "Commerce", Type_bail: "Vide" }])!, /pas sur le site/);
+});

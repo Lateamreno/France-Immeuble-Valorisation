@@ -154,12 +154,18 @@ export function PuceCopro({ b }: { b: BienData }) {
   /* Cadrage du 11/12 : un immeuble entier peut être en copropriété — la page
      Copropriété s'ouvre, le bien reste vendu en bloc. */
   const [immCopro, setImmCopro] = useState(immeubleEnCopro(b.im));
+  /* Vendu au détail (MAV, 18/12) : une maison, un appartement. Une fiche de
+     lot (née d'une scission) l'est toujours : la case ne s'y montre pas. */
+  const detailDe = (im: Record<string, unknown>) => im.vente_detail === true || im.vente_detail === "true";
+  const ficheDeLot = typeof b.im.lot_de === "string" && !!b.im.lot_de;
+  const [detail, setDetail] = useState(detailDe(b.im));
   const [pending, start] = useTransition();
   return (
     <>
       <button type="button" className="lc-puce" title="Immeuble entier ou bien en copropriété ?"
-        onClick={() => { setCopro(enCopropriete(b.im)); setImmCopro(immeubleEnCopro(b.im)); setOuverte(true); }}>
-        {enCopropriete(b.im) ? "Bien en copropriété" : immeubleEnCopro(b.im) ? "Immeuble en copropriété" : "Immeuble entier"}
+        onClick={() => { setCopro(enCopropriete(b.im)); setImmCopro(immeubleEnCopro(b.im)); setDetail(detailDe(b.im)); setOuverte(true); }}>
+        {enCopropriete(b.im) ? "Bien en copropriété" : immeubleEnCopro(b.im) ? "Immeuble en copropriété" : detailDe(b.im) ? "Maison" : "Immeuble entier"}
+        {(detailDe(b.im) || ficheDeLot) && " · vente au détail"}
       </button>
       {ouverte && (
         <Modale titre={<b>Que vend-on ?</b>} onFermer={() => setOuverte(false)} largeur={520}
@@ -168,7 +174,7 @@ export function PuceCopro({ b }: { b: BienData }) {
             <button type="button" className="fadd" onClick={() => setOuverte(false)}>Annuler</button>
             <button type="button" className="kgo" disabled={pending}
               onClick={() => start(async () => {
-                await updateLotCopro(id, { en_copropriete: copro, immeuble_copro: !copro && immCopro });
+                await updateLotCopro(id, { en_copropriete: copro, immeuble_copro: !copro && immCopro, ...(ficheDeLot ? {} : { vente_detail: detail }) });
                 setOuverte(false);
                 router.refresh();
               })}>{pending ? "Enregistrement…" : "Enregistrer"}</button>
@@ -183,6 +189,13 @@ export function PuceCopro({ b }: { b: BienData }) {
                 <input type="checkbox" checked={immCopro} onChange={(e) => setImmCopro(e.target.checked)} />
                 L&apos;immeuble est en copropriété
                 <span className="mhint"> — la page « Copropriété » s&apos;ouvre (registre, lots et tantièmes, appel de fonds, travaux votés) et son bloc s&apos;imprime au dossier.</span>
+              </label>
+            )}
+            {!ficheDeLot && (
+              <label className="qc-opt">
+                <input type="checkbox" checked={detail} onChange={(e) => setDetail(e.target.checked)} />
+                Vente au détail
+                <span className="mhint"> — une maison ou un appartement vendu seul, surtout par les portails : suivi dans le tableau de bord du mode « Détail », plus chez les immeubles, et proposé seulement aux recherches qui acceptent les lots.</span>
               </label>
             )}
             <p className="mhint">

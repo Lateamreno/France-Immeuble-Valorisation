@@ -99,6 +99,7 @@ export function Acheteurs({ b, d, hist }: { b: BienData; d: AcheteursData | null
       cibles: Array.isArray(m.in_Cibles) ? (m.in_Cibles as string[]) : [],
       destinations: Array.isArray(m.in_Destinations) ? (m.in_Destinations as string[]) : [],
       repartition: d.criteres.repartition,
+      lot: d.criteres.lot,
       activites: d.criteres.activites,
       enCopro: d.criteres.enCopro,
     };
@@ -770,6 +771,7 @@ function Resultats({
         surfaceMin: n(x.surface_min), surfaceMax: n(x.surface_max),
         occupMin: n(x.occup_min), occupMax: n(x.occup_max),
         renta: n(x.renta),
+        okLots: x.ok_lots === true,
       },
     };
   }, [rechercheOuverte, d]);

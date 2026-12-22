@@ -27,6 +27,9 @@ export type CriteresBien = {
   /** La région du bien, pour les exclusions géographiques (#332). */
   region?: string;
   cibles?: string[];
+  /** La fiche est celle d'un lot vendu à part (§7.11) : elle ne part qu'aux
+   *  recherches qui acceptent les lots de copropriété. */
+  lot?: boolean;
   /** Les types de locataire lus hors état locatif : activité et NAF du
    *  locataire d'un bien en copropriété (MAV, 18/12). */
   activites?: string[];
@@ -168,9 +171,9 @@ export type ExclusionsRecherche = {
   locataires?: string[];
 };
 
-/** Un bien vendu seul : en copropriété, ou un seul lot principal. */
+/** Un bien vendu seul : en copropriété, fiche de lot, ou un seul lot principal. */
 export function venduSeul(bien: CriteresBien): boolean {
-  return bien.enCopro === true || bien.repartition?.principaux === 1;
+  return bien.enCopro === true || bien.lot === true || bien.repartition?.principaux === 1;
 }
 
 /** Les types de locataire d'un bien : ses lots, et le locataire de la page Bail. */
@@ -348,6 +351,9 @@ export function correspond(
   bien: CriteresBien,
   exclusions?: ExclusionsRecherche,
 ): boolean {
+  /* MAV, 20/11 : un acheteur d'immeubles ne reçoit un lot que s'il a dit
+     « d'accord pour des lots de copropriété ». */
+  if (bien.lot && r.ok_lots !== true) return false;
   if (!dansFourchette(bien.prix, r.prix_min, r.prix_max)) return false;
   if (!dansFourchette(bien.surface, r.surface_min, r.surface_max)) return false;
   if (!dansFourchette(bien.occupation, r.occup_min, r.occup_max)) return false;

@@ -18,6 +18,7 @@ import {
   ModaleArchivage, ModaleAttente, ModaleMoyenContact, ModaleTransfert,
 } from "@/components/dashboard-modales";
 import { MOTIFS_ARCHIVAGE } from "@/lib/referentiels";
+import { regrouperLots } from "@/lib/bo/scission";
 import { VICTOIRE } from "@/lib/bo/victoire";
 import { ModaleProposition } from "@/components/actions-rapides";
 import { confierAVictoire, reprendreDeVictoire } from "@/lib/bo/victoire-actions";
@@ -202,6 +203,9 @@ export function Card({
             {c.dpt && <span className="kt kt-dpt kt-rue" onClick={vueDeRue} title={`Street View : ${c.adresseComplete || c.ville}`}>({c.dpt})</span>}
             {c.pastille && <span className={`kpast ${c.pastille.ton ?? ""}`} title={c.pastille.texte}>{c.pastille.texte}</span>}
           </div>
+          {/* Un lot vendu à part : dix cartes à la même adresse ne se
+              distinguent que par là (MAV, 20/11). */}
+          {c.lot && <div className="klot" title={c.lot}>{c.lot}</div>}
 
           <div className="krowp">
             {/* Le propriétaire à gauche, le numéro (Formulaires, À estimer) ou
@@ -256,7 +260,7 @@ export function Card({
             </>
           ) : tuiles}
 
-          {etape === 2 && c.manque && (
+          {(etape === 2 || c.lot) && c.manque && (
             <div className="kmq">
               {c.manque.length > 0 ? (
                 <><b>Manque</b>{c.manque.map((m) => <span key={m} className="ko">× {m}</span>)}</>
@@ -722,7 +726,7 @@ function Bloc({ b, mock, agents, recherche }: { b: KBloc; mock?: boolean; agents
                 <span className="cchev" aria-hidden>˅</span>
               </button>
               <div className="col-body">
-                {col.cards.map((c) => (
+                {regrouperLots(col.cards).map((c) => (
                   <Card key={c.id} c={c} mock={mock} agents={agents} />
                 ))}
               </div>

@@ -10,6 +10,7 @@
 // Les appels réseau sont dans lib/bo/diffusion.ts.
 
 import { masquerNoms } from "./masquer-noms";
+import { horsSite } from "./bo/vente-detail";
 import type { BienData } from "./bubble/server";
 import { synthese } from "./mandat";
 import { BAUX_LIBRES, situationLot } from "./referentiels";
@@ -161,6 +162,9 @@ export function statutSite(
   dejaPublie: boolean,
 ): { statut: StatutSite | null; motif: string } {
   if (ficheArchivee(b.im)) return { statut: null, motif: "Fiche archivée." };
+  /* MAV, 18/12 : aucun lot de la vente au détail sur le site, sauf les murs occupés. */
+  const hors = horsSite(b.im, b.lots ?? []);
+  if (hors) return { statut: null, motif: hors };
   if (b.im.site_coche === false) return { statut: null, motif: "Case « Site France Immeuble » décochée." };
   if (!mandat) return { statut: null, motif: "Aucun mandat de vente signé." };
   if (mandat.publication_web_yn === false) {
