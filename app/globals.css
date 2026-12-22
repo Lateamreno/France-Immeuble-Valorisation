@@ -6179,6 +6179,12 @@ a.cfc-t:hover { text-decoration: underline; }
 .cfc-btns { display: inline-flex; align-items: center; gap: 6px; }
 a.cfc-doc { text-decoration: none; }
 a.cfc-doc:hover { border-color: var(--slate); }
+/* Le bien en une ligne sur la carte d'une proposition (MAV, 22/12). */
+.cfc-bien { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--slate-2); }
+.cfc-bien b { color: var(--slate); font-weight: 700; }
+.cfc-bien-prix { font-size: 13px; }
+.cfc-bien-lot { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; color: var(--slate); }
+.cfc-bien-lot svg { width: 15px; height: 15px; fill: var(--slate-2); }
 .cfc-refus { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
 .cfc-refus input { flex: 1; min-width: 0; }
 .cfc-refus-x { border: 0; background: none; color: var(--gray-txt); font-size: 12px; cursor: pointer; font-family: inherit; }
