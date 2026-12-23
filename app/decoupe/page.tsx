@@ -28,8 +28,8 @@ export default async function DecoupePage({
         agent={t?.agentName ?? ""} agentSlug={slug} recherche={q}
         agents={[
           ...agentList.map((a) => ({
-            slug: a.slug, name: a.name.split(" ")[0], couleur: a.color, initiales: a.initials,
-            libelle: `Découpe suivie par ${a.name.split(" ")[0]}`,
+            slug: a.slug, name: a.name, couleur: a.color, initiales: a.initials,
+            libelle: `${a.initials} · Découpe suivie par ${a.name}`,
           })),
           { slug: TOUS_AGENTS, name: "tous les agents", initiales: "Tous", libelle: "Découpe : tous les agents" },
         ]} />

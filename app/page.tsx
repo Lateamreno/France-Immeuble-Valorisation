@@ -76,7 +76,7 @@ export default async function DashboardPage({
         agent={agentName} agentSlug={slug} recherche={q}
         actions={<BoutonRelancer agentSlug={slug === TOUS_AGENTS || victoire ? null : slug} />}
         agents={[
-          ...agentList.filter((a) => a.actif).map((a) => ({ slug: a.slug, name: a.name.split(' ')[0], couleur: a.color, initiales: a.initials })),
+          ...agentList.filter((a) => a.actif).map((a) => ({ slug: a.slug, name: a.name, couleur: a.color, initiales: a.initials })),
           /* Retour #509 : la vue de tous les portefeuilles, la seule où les
              vignettes portent les initiales de l'agent. */
           { slug: TOUS_AGENTS, name: "tous les agents", initiales: "Tous" },
