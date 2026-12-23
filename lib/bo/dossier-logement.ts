@@ -6,6 +6,7 @@
 // Conditions financières et copropriété, qui récapitule tout »). Pur, testé.
 
 import { situationLot } from "../referentiels";
+import type { PointQuartier, ReleveQuartier } from "./quartier";
 
 type Doc = Record<string, unknown>;
 const S = (v: unknown) => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
@@ -72,6 +73,73 @@ export function pieces(typeLot: unknown): string | undefined {
   return `${n} pièces · ${n - 1} chambre${n - 1 > 1 ? "s" : ""}`;
 }
 
+/** Ce que l'agent saisit sur la fiche (onglet « Le logement », 23/12). */
+export type InfosLogement = {
+  /** Orientations des pièces principales : « Sud », « Ouest »… */
+  exposition?: string[];
+  traversant?: boolean;
+  /** « Sur cour », « Sur rue »… */
+  donne_sur?: string;
+  vue?: string;
+  /** Un mot de l'agent sur les écoles et les commerces, imprimé sous le tableau. */
+  quotidien_note?: string;
+};
+
+export const ORIENTATIONS = ["Nord", "Nord-Est", "Est", "Sud-Est", "Sud", "Sud-Ouest", "Ouest", "Nord-Ouest"] as const;
+export const DONNE_SUR = ["Sur cour", "Sur rue", "Sur rue et cour", "Sur jardin", "Dégagée"] as const;
+
+export const infosLogementDe = (im: Doc): InfosLogement =>
+  im.logement && typeof im.logement === "object" && !Array.isArray(im.logement) ? (im.logement as InfosLogement) : {};
+
+/** « Sud-Ouest, traversant » ; dans l'ordre de la rose des vents. */
+export function expositionEnClair(i: InfosLogement): string | undefined {
+  const o = ORIENTATIONS.filter((x) => (i.exposition ?? []).includes(x));
+  const t = [o.join(" et "), i.traversant ? (o.length ? "traversant" : "Traversant") : ""].filter(Boolean).join(", ");
+  return t || undefined;
+}
+
+/** Minutes à pied (80 m par minute, comme les repères de l'emplacement). */
+export const minutesAPied = (m: number) => Math.max(1, Math.round(m / 80));
+const aPied = (m: number) => `${minutesAPied(m)} min à pied`;
+
+/** Le rayon des comptes « autour » : 300 m, cinq minutes à pied. */
+export const RAYON_QUOTIDIEN = 300;
+
+/**
+ * « Au quotidien » : les écoles et les commerces autour du logement, lus dans
+ * le relevé du quartier (OpenStreetMap, onglet Emplacement). Une ligne par
+ * besoin, seulement ce que le relevé a trouvé. Vide sans relevé.
+ */
+export function auQuotidien(r: ReleveQuartier | undefined): [string, string][] {
+  if (!r) return [];
+  const de = (...t: string[]) => r.points.filter((p) => t.includes(p.t)).sort((a, b) => a.d - b.d);
+  const lignes: [string, string][] = [];
+  const plusProche = (libelle: string, pts: PointQuartier[], rayon: number, mot: [string, string]) => {
+    if (!pts.length) return;
+    const p = pts[0];
+    const n = pts.filter((x) => x.d <= rayon).length;
+    const autour = n > 1 ? ` (${n} ${mot[1]} à moins de ${rayon} m)` : "";
+    lignes.push([libelle, `${p.nom ? `${p.nom} · ` : ""}${aPied(p.d)}${autour}`]);
+  };
+  const compte = (libelle: string, pts: PointQuartier[], mot: [string, string]) => {
+    const proches = pts.filter((x) => x.d <= RAYON_QUOTIDIEN);
+    if (!proches.length) {
+      if (pts.length) lignes.push([libelle, `le plus proche à ${aPied(pts[0].d)}`]);
+      return;
+    }
+    lignes.push([libelle, `${proches.length} ${proches.length > 1 ? mot[1] : mot[0]} à moins de ${RAYON_QUOTIDIEN} m, le plus proche à ${aPied(proches[0].d)}`]);
+  };
+  plusProche("École maternelle et primaire", de("ecole_prim"), 500, ["école", "écoles"]);
+  plusProche("Collège, lycée", de("ecole_sec"), 500, ["établissement", "établissements"]);
+  plusProche("Supermarché", de("supermarche"), RAYON_QUOTIDIEN, ["supermarché", "supermarchés"]);
+  compte("Boulangerie, boucherie, primeur", de("bouche"), ["commerce de bouche", "commerces de bouche"]);
+  compte("Épicerie", de("epicerie"), ["épicerie", "épiceries"]);
+  plusProche("Pharmacie", de("pharmacie"), RAYON_QUOTIDIEN, ["pharmacie", "pharmacies"]);
+  compte("Restaurants et cafés", de("restaurant", "cafe", "bar", "rapide"), ["restaurant ou café", "restaurants et cafés"]);
+  compte("Boutiques, coiffeurs", de("boutique"), ["boutique", "boutiques"]);
+  return lignes;
+}
+
 export type DossierLogement = {
   /** « Appartement », « Maison ». */
   nature: string;
@@ -81,9 +149,15 @@ export type DossierLogement = {
   dpe?: string;
   /** Les lignes de la page « Le logement ». */
   lignes: [string, string][];
+  /** « Au quotidien » : écoles et commerces (relevé du quartier). */
+  quotidien: [string, string][];
+  quotidienNote?: string;
+  /** Date du relevé du quartier, pour la source. */
+  releveLe?: string;
 };
 
-export function dossierLogement(im: Doc, lots: Doc[], travaux: number): DossierLogement {
+export function dossierLogement(im: Doc, lots: Doc[], travaux: number, releve?: ReleveQuartier): DossierLogement {
+  const infos = infosLogementDe(im);
   const p = principaux(lots);
   const l = p[0] ?? {};
   const maison = /maison/i.test(S(l.Type_lot));
@@ -101,6 +175,9 @@ export function dossierLogement(im: Doc, lots: Doc[], travaux: number): DossierL
   ajouter("Étage", etage);
   ajouter("Surface Carrez", carrez > 0 ? `${fr(carrez, 1)} m²` : undefined);
   ajouter("Surface au sol", sol > 0 && Math.round(sol) !== Math.round(carrez) ? `${fr(sol, 1)} m²` : undefined);
+  ajouter("Exposition", expositionEnClair(infos));
+  ajouter("Donne sur", S(infos.donne_sur) || undefined);
+  ajouter("Vue", S(infos.vue) || undefined);
   ajouter("Extérieur", exterieur ? "Oui (balcon, terrasse ou jardin)" : undefined);
   ajouter("Annexes", annexes.length
     ? annexes.map((a) => [S(a.Destination) || "Annexe", N(a.surface_sol) ?? N(a.surface_carrez)].filter(Boolean).join(" ").replace(/(\d)$/, "$1 m²")).join(", ")
@@ -115,5 +192,8 @@ export function dossierLogement(im: Doc, lots: Doc[], travaux: number): DossierL
     etage,
     dpe: S(l.Type_dpe).toUpperCase().slice(0, 1) || undefined,
     lignes,
+    quotidien: auQuotidien(releve),
+    quotidienNote: S(infos.quotidien_note) || undefined,
+    releveLe: releve?.le,
   };
 }

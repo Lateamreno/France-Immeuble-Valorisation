@@ -73,17 +73,33 @@ export function CouvertureLogement({ d, l }: { d: DossierVente; l: L }) {
 /** « Le logement » : ce qu'on achète, ligne à ligne, puis l'immeuble. */
 export function PageLogement({ d, l, pied }: { d: DossierVente; l: L; pied: string }) {
   return (
-    <Page titre={`Le logement`} picto={I.maison} pied={pied} enfants={<>
+    <Page titre="Le logement" picto={I.maison} pied={pied} compact enfants={<>
       <h2 className="dv-h"><Ic d={I.maison} /> {l.nature}</h2>
       <table className="dv-tab cond">
         <tbody>{l.lignes.map(([k, v]) => <tr key={k}><td>{k}</td><td className="r">{v}</td></tr>)}</tbody>
       </table>
+      {(l.quotidien.length > 0 || l.quotidienNote) && (
+        <>
+          <h2 className="dv-h"><Ic d={I.pin} /> Au quotidien</h2>
+          {l.quotidien.length > 0 && (
+            <table className="dv-tab cond">
+              <tbody>{l.quotidien.map(([k, v]) => <tr key={k}><td>{k}</td><td className="r">{v}</td></tr>)}</tbody>
+            </table>
+          )}
+          {l.quotidienNote && <div className="dv-savoir"><p>{l.quotidienNote}</p></div>}
+          {l.quotidien.length > 0 && l.releveLe && (
+            <p className="dv-note">Distances à vol d&apos;oiseau depuis l&apos;adresse, à 80 m par minute de marche. Source : OpenStreetMap, relevé du {l.releveLe.split("-").reverse().join("/")}.</p>
+          )}
+        </>
+      )}
       <h2 className="dv-h"><Ic d={I.brique} /> L&apos;immeuble</h2>
       <table className="dv-tab cond">
         <tbody>
           <tr><td>Année de construction</td><td className="r">{d.annee ?? "n.c."}</td></tr>
           {d.etatGeneral && <tr><td>État général</td><td className="r">{d.etatGeneral}</td></tr>}
-          {d.composants.filter((c) => c.etat).map((c, i) => (
+          {/* La page tient sur une feuille : avec « Au quotidien », les composants
+              ne s'impriment que s'il reste de la place. */}
+          {l.lignes.length + l.quotidien.length + d.composants.length <= 26 && d.composants.filter((c) => c.etat).map((c, i) => (
             <tr key={i}><td>{c.type}{c.materiau ? ` (${c.materiau})` : ""}</td><td className="r">{c.etat}</td></tr>
           ))}
         </tbody>

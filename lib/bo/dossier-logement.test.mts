@@ -54,3 +54,26 @@ test("la page « Le logement »", () => {
   assert.equal(Object.fromEntries(m.lignes)["DPE"], "à venir");
   assert.equal(Object.fromEntries(m.lignes)["Travaux à prévoir"], "12 000 €");
 });
+
+test("l'exposition et « Au quotidien »", async () => {
+  const { auQuotidien, expositionEnClair } = await import("./dossier-logement.ts");
+  assert.equal(expositionEnClair({ exposition: ["Ouest", "Sud"], traversant: true }), "Sud et Ouest, traversant");
+  assert.equal(expositionEnClair({ traversant: true }), "Traversant");
+  assert.equal(expositionEnClair({}), undefined);
+  const p = (t: string, d: number, nom?: string) => ({ t, d, nom, lat: 0, lon: 0 }) as never;
+  const lignes = Object.fromEntries(auQuotidien({ le: "2026-12-23", lat: 0, lon: 0, commerces150: 0, enseignes150: [], points: [
+    p("ecole_prim", 320, "École Jules Ferry"), p("ecole_prim", 450), p("ecole_sec", 900, "Collège Politzer"),
+    p("supermarche", 150, "Monoprix"), p("bouche", 90), p("bouche", 200), p("bouche", 400),
+    p("restaurant", 60), p("cafe", 120), p("pharmacie", 700), p("boutique", 800),
+  ] }));
+  assert.deepEqual(lignes, {
+    "École maternelle et primaire": "École Jules Ferry · 4 min à pied (2 écoles à moins de 500 m)",
+    "Collège, lycée": "Collège Politzer · 11 min à pied",
+    "Supermarché": "Monoprix · 2 min à pied",
+    "Boulangerie, boucherie, primeur": "2 commerces de bouche à moins de 300 m, le plus proche à 1 min à pied",
+    "Pharmacie": "9 min à pied",
+    "Restaurants et cafés": "2 restaurants et cafés à moins de 300 m, le plus proche à 1 min à pied",
+    "Boutiques, coiffeurs": "le plus proche à 10 min à pied",
+  });
+  assert.deepEqual(auQuotidien(undefined), []);
+});

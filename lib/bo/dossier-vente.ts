@@ -456,7 +456,7 @@ export function construireDossierVente(
        financier ; « Le logement », puis « Conditions financières et
        copropriété ». `null` pour tout autre bien. */
     logement: estLogementVide(im, lots) ? {
-      ...dossierLogement(im, lots, travaux),
+      ...dossierLogement(im, lots, travaux, releveDe(emplacementCommerceDe(im).quartier)),
       chargeVendeur: (S(mandatEnVigueur(b.mandats ?? [])?.Charge_hono) || S(im.prix_Charge_honos)) === "Vendeur",
     } : null,
 

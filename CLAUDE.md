@@ -2020,8 +2020,22 @@ dossier logement », 23/12).
   (`enBienSeul`, `lib/bo/descriptif.ts`).
 - La fabrication réclame toujours la taxe foncière, le DPE du logement et le
   vendeur ; rien sur les loyers.
-- Pas encore : frais d'acte au barème réel (7,5 % comme le reste du BO),
-  exposition, écoles et commerces commentés.
+- **Exposition, écoles et commerces (MAV, 23/12 : « Go exposition, écoles et
+  commerces dans le logement »)**. Onglet **« Le logement »** de la fiche
+  (`LeLogementSection`, `components/lot-copro.tsx`), à la place de « Bail et
+  locataire » pour un logement vide : orientations cochées (huit directions),
+  traversant, « donne sur » (cour, rue, jardin…), vue, et un mot libre sur le
+  quotidien — gardés sur la fiche (`logement`, `updateLotCopro`). Le dossier
+  imprime « Exposition : Sud et Ouest, traversant » (`expositionEnClair`) et un
+  bloc **« Au quotidien »** calculé sur le relevé du quartier (OpenStreetMap,
+  onglet Emplacement) : école maternelle et primaire, collège et lycée (la
+  plus proche, nommée, et le nombre à 500 m), supermarché, pharmacie, et les
+  comptes à 300 m des commerces de bouche, épiceries, restaurants et cafés,
+  boutiques (`auQuotidien`, `lib/bo/dossier-logement.ts`, pur, testé ; 80 m
+  par minute, à vol d'oiseau, écrit en pied). Sans relevé, l'onglet le dit et
+  mène à l'Emplacement ; le dossier n'imprime pas le bloc. Les composants de
+  l'immeuble ne s'impriment que s'il reste de la place sur la page.
+- Pas encore : frais d'acte au barème réel (7,5 % comme le reste du BO).
 
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 

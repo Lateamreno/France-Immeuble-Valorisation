@@ -1489,6 +1489,8 @@ export type LotCoproPatch = Partial<{
   locataire_local: LocataireLocal;
   copro: Copro;
   emp_commerce: EmplacementCommerce;
+  /** Exposition, vue, mot sur le quotidien d'un logement vide (23/12). */
+  logement: Record<string, unknown>;
   /** Une partie du bloc seulement (MAV, 16/12) : « Le local » (atouts) et
    *  l'onglet Emplacement (quartier, qualité, passants) écrivent chacun leurs
    *  clés sans écraser celles de l'autre. `null` efface une clé. */
@@ -1505,7 +1507,7 @@ export async function updateLotCopro(immeubleId: string, patch: LotCoproPatch) {
   if (patch.en_copropriete !== undefined) clean.en_copropriete = patch.en_copropriete === true;
   if (patch.immeuble_copro !== undefined) clean.immeuble_copro = patch.immeuble_copro === true;
   if (patch.vente_detail !== undefined) clean.vente_detail = patch.vente_detail === true;
-  for (const k of ["bail_local", "locataire_local", "copro", "emp_commerce"] as const) {
+  for (const k of ["bail_local", "locataire_local", "copro", "emp_commerce", "logement"] as const) {
     const v = patch[k];
     if (v && typeof v === "object" && !Array.isArray(v)) clean[k] = v;
   }
