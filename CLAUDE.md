@@ -2156,6 +2156,13 @@ il revient dans le périmètre. État, noms de variables et points ouverts :
   numéro et le point ne partent pas tant que Leboncoin n'a pas dit comment
   il les affiche.
   Environnement de **test** tant que `LBC_ENV` ne vaut pas `production`. Le
+  **Retours sur une annonce (leur réponse du 23/12)** : `X-Auth-Hmac` =
+  HMAC-SHA256 de la date UTC de `X-Auth-Date`, clé d'API de l'environnement
+  comme secret, `X-Auth-Identity` en plus (`signatureRetourValide`,
+  `lib/bo/leboncoin.ts`, testé ; refusé au-delà de quinze minutes). Le
+  `user_id` de production est l'identifiant de compte qu'ils ont donné
+  (`LBC_USER_ID`, distinct de l'e-mail). Mise en service proposée le
+  mardi 05/01 à 16 h.
   nom de partenaire et la clé d'API suffisent : le BO demande lui-même le
   jeton de renouvellement à Leboncoin et le garde chiffré. Leur envoi est
   asynchrone — le sort d'une annonce arrive sur `/api/leboncoin/feedback`

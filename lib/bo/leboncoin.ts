@@ -278,3 +278,32 @@ export function decouperSiege(siege: string): { adresse?: string; codePostal: st
   if (!m) return { codePostal: "", ville: "" };
   return { adresse: m[1].replace(/[,\s]+$/, "") || undefined, codePostal: m[2], ville: m[3].trim() };
 }
+
+
+/**
+ * La signature des retours de Leboncoin sur une annonce (leur réponse du
+ * 23/12) : `X-Auth-Hmac` = HMAC-SHA256 de la date UTC transmise dans
+ * `X-Auth-Date`, avec la clé d'API de l'environnement comme secret ;
+ * `X-Auth-Identity` dit qui signe. Hexadécimal ou base64, comparé en temps
+ * constant. Une date lisible de plus de quinze minutes est refusée (un vieux
+ * message rejoué) ; une date d'un format inconnu ne l'est pas.
+ */
+export function signatureRetourValide(
+  date: string | null | undefined, hmac: string | null | undefined, cle: string | undefined,
+  maintenant: Date, calculer: (cle: string, date: string) => Buffer,
+): boolean {
+  const d = date?.trim(), h = hmac?.trim();
+  if (!d || !h || !cle) return false;
+  const t = /^\d{9,13}$/.test(d) ? Number(d) * (d.length > 11 ? 1 : 1000) : Date.parse(d);
+  if (Number.isFinite(t) && Math.abs(maintenant.getTime() - t) > 15 * 60 * 1000) return false;
+  const brut = calculer(cle, d);
+  return egalTempsConstant(brut.toString("hex"), h.toLowerCase()) || egalTempsConstant(brut.toString("base64"), h);
+}
+
+/** Compare deux chaînes sans s'arrêter au premier écart. */
+function egalTempsConstant(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let x = 0;
+  for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return x === 0;
+}

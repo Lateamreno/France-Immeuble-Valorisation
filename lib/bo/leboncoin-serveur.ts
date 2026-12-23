@@ -14,7 +14,7 @@ import "server-only";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { chiffrer, chiffrementDisponible, dechiffrer } from "@/lib/mails/coffre";
 import { lireReglages } from "@/lib/bo/reglages";
-import { decouperSiege, type ReglagesLeboncoin } from "./leboncoin";
+import { decouperSiege, signatureRetourValide, type ReglagesLeboncoin } from "./leboncoin";
 import { verificateur, type Verification } from "./seloger-schema";
 import schemas from "./leboncoin-annonces.schemas.json";
 import schemasVendus from "./leboncoin-vendus.schemas.json";
@@ -431,8 +431,9 @@ export async function statistiquesLeboncoin(userId: string, references: string[]
 /* ---------------------------------------------------- Retours sur une annonce */
 
 /**
- * Le retour de Leboncoin sur une annonce est-il authentique ? Deux façons,
- * au choix lors de la mise en place avec leur chef de projet :
+ * Le retour de Leboncoin sur une annonce est-il authentique ? Leur format,
+ * confirmé le 23/12 : `X-Auth-Hmac` = HMAC-SHA256(clé d'API, `X-Auth-Date`)
+ * (`signatureRetourValide`). Restent lus, s'ils changeaient d'avis :
  *  - signature : `X-Hmac-Signature` = HMAC-SHA256(clé d'API + nom de partenaire, horodatage + corps),
  *    horodatage de moins de cinq minutes — aucun secret de plus à poser ;
  *  - jeton : `Authorization: Bearer <LBC_FEEDBACK_TOKEN>`.
@@ -442,6 +443,15 @@ export function retourAuthentique(req: Request, corpsBrut: string): boolean {
     const x = Buffer.from(a), y = Buffer.from(b);
     return x.length === y.length && timingSafeEqual(x, y);
   };
+  /* Le format confirmé par Leboncoin le 23/12 : X-Auth-Hmac, X-Auth-Date,
+     X-Auth-Identity, signé avec la clé d'API de l'environnement. */
+  const authHmac = req.headers.get("x-auth-hmac");
+  if (authHmac) {
+    const ok = signatureRetourValide(req.headers.get("x-auth-date"), authHmac, env("LBC_API_KEY"), new Date(),
+      (k, d) => createHmac("sha256", k).update(d).digest());
+    if (!ok) console.warn("[leboncoin] retour refusé : signature X-Auth-Hmac invalide", { identite: req.headers.get("x-auth-identity") ?? undefined, date: req.headers.get("x-auth-date") ?? undefined });
+    return ok;
+  }
   const signature = req.headers.get("x-hmac-signature")?.trim().toLowerCase();
   const horodatage = req.headers.get("x-hmac-timestamp")?.trim();
   const cle = env("LBC_API_KEY"), partenaire = env("LBC_PARTNER_NAME");
