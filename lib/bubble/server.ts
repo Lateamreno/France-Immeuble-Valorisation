@@ -26,7 +26,7 @@ import { correspond, destinationsDesLots, type CriteresBien } from "@/lib/bo/mat
 import { lireExclusionsDe, toutesLesExclusions } from "@/lib/bo/exclusions";
 import { activitesDuLocataire, activitesDuLot } from "@/lib/bo/activites-locataires";
 import { estDetail } from "@/lib/bo/vente-detail";
-import { detailDesLots, estContactParticulier, estRechercheParticulier } from "@/lib/bo/particuliers";
+import { detailDesLots, estContactParticulier, estRechercheParticulier, libelleChambres, PROJETS, pucesParticulier, TYPES_BIEN } from "@/lib/bo/particuliers";
 import { codeDepartement, regionDe } from "@/lib/geo-fr";
 import { adresseComplete, villeArrondissement } from "@/lib/ville";
 import { ficheLotDe, type FicheLot } from "@/lib/bo/scission";
@@ -3721,6 +3721,16 @@ export type RechercheCard = {
     /** D'accord pour des lots de copropriété (§7.11) : reçoit les lots vendus à part. */
     okLots?: boolean;
   };
+  /** La recherche d'un particulier (base à part, vente au détail). */
+  particulier?: {
+    projet?: string;
+    types: string[];
+    chambres?: string;
+    puces: string[];
+    source?: string;
+    /** Les valeurs en base, pour la fenêtre de modification. */
+    brut: Record<string, unknown>;
+  };
   /** Immeubles en mandat qui correspondent et qu'on ne lui a jamais envoyés. */
   aProposer: number;
   group: "en_cours" | "en_attente" | "archivees";
@@ -3858,6 +3868,9 @@ const CHAMPS_RECHERCHE = [
   "ACHETEUR", "SUIVI", "Cible", "Destinations", "IMMEUBLES_hidden", "IMMEUBLEs_proposed", "MANDATs", "Note",
   "agent", "archived", "standby", "standby_fin", "standby_motif", "standby_start", "commentaire", "dpts", "villes", "email", "phone", "occup_max", "occup_min",
   "prix_max", "prix_min", "renta", "surface_max", "surface_min", "Modified Date", "Created Date", "ok_lots",
+  /* La base des particuliers (vente au détail, MAV 18/12). */
+  "particulier", "projet", "types_bien", "chambres_min", "pas_rdc", "ascenseur", "dernier_etage", "exterieurs",
+  "annexes", "sans_travaux", "accepte_loue", "financement", "source",
 ];
 /** Les clés d'un immeuble qu'il faut pour le proposer : critères, statut, libellé. */
 const CHAMPS_IMMEUBLE_CRITERES = [
@@ -3882,9 +3895,12 @@ async function filtreProposables() {
 export async function listRecherchesBO(
   /** Perf n° 2 (24/09) : la fiche contact ne lit que SES recherches. */
   contactId?: string,
+  /** Deux bases à part (MAV, 18/12) : les acheteurs d'immeubles (liste du BO
+   *  Bloc) ou les particuliers (mode Détail). La fiche contact lit tout. */
+  base: "immeubles" | "particuliers" = "immeubles",
 ): Promise<RechercheCard[]> {
   await loadInitials();
-  const [rechs, ims] = await Promise.all([
+  const [toutes, ims] = await Promise.all([
     fetchAll("recherche",
       contactId ? [{ key: "ACHETEUR", constraint_type: "equals", value: contactId }] : undefined,
       3000, { field: "Modified Date", desc: true }, CHAMPS_RECHERCHE).catch(() => []),
@@ -3895,6 +3911,8 @@ export async function listRecherchesBO(
       CHAMPS_IMMEUBLE_CRITERES).catch(() => []),
   ]);
 
+  const rechs = contactId ? toutes
+    : toutes.filter((r) => estRechercheParticulier(r) === (base === "particuliers"));
   const estProposable = await filtreProposables();
   const dispo = ims.filter(estProposable);
 
@@ -3985,6 +4003,17 @@ export async function listRecherchesBO(
         renta: nombre(r.renta),
         okLots: r.ok_lots === true,
       },
+      particulier: estRechercheParticulier(r) ? {
+        projet: PROJETS.find((p) => p.cle === r.projet)?.label,
+        types: (Array.isArray(r.types_bien) ? (r.types_bien as string[]) : [])
+          .map((t) => TYPES_BIEN.find((x) => x.cle === t)?.label ?? t),
+        chambres: libelleChambres(r.chambres_min),
+        puces: pucesParticulier(r),
+        source: S2(r.source),
+        brut: Object.fromEntries(["projet", "types_bien", "chambres_min", "pas_rdc", "ascenseur", "dernier_etage",
+          "exterieurs", "annexes", "sans_travaux", "accepte_loue", "financement", "villes", "dpts", "prix_min", "prix_max",
+          "surface_min", "surface_max", "commentaire"].map((k) => [k, r[k] ?? null])),
+      } : undefined,
       aProposer,
       group: r.archived === true ? "archivees" : r.standby === true ? "en_attente" : "en_cours",
       attente: r.standby === true ? { fin: jjmmaa(r.standby_fin), motif: S2(r.standby_motif) } : undefined,
