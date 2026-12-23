@@ -145,7 +145,7 @@ export type Garde = {
   /** Pour la fenêtre « Relancer » : de quoi lui écrire quand même, d'un clic. */
   email?: string; etape?: number; finale?: boolean;
   /** Le motif dit une réponse (la fenêtre la propose décochée) ou un manque (lien). */
-  genre?: "reponse" | "lien" | "agent";
+  genre?: "reponse" | "lien" | "agent" | "particulier";
 };
 
 /** Une relance due : la personne, le bien, l'étape de la cadence. */
@@ -180,6 +180,9 @@ export async function analyserRelances(
   const { getAgents } = await import("@/lib/bubble/server");
   const agents = new Set((await getAgents().catch(() => [])).map((a) => a.id));
 
+  /* La base des particuliers (MAV, 18/12 : « peu ou pas de relances ») : pas
+     de relance automatique ; ils restent dans la fenêtre « Relancer ». */
+  const particuliers = await contactsParticuliers(clients.map((c) => c.contactId));
   const gardes: Garde[] = [];
   const parEtape: Record<number, number> = {};
   const dues: Due[] = [];
@@ -197,6 +200,7 @@ export async function analyserRelances(
       contactId: c.contactId, nom: c.nom, immeubleId: i.immeubleId, libelle: i.court || i.libelle, motif, propositionIds: ids,
       email: c.email, etape: e.etape, finale: e.finale, genre,
     });
+    if (particuliers.has(c.contactId)) { garder("base des particuliers : pas de relance automatique", "particulier"); continue; }
     const repondu = docs.map((p) => aRepondu(p, reponses.get(c.contactId) ?? [])).find(Boolean);
     if (repondu) { garder(`a répondu (${repondu})`, "reponse"); continue; }
     /* La relance groupée exige un lien transfer.it valable (MAV, 28/09 et
@@ -344,4 +348,15 @@ export async function raisonDeSeTaire(
   const rep = (await reponsesDes([e], borne)).get(e.contactId) ?? [];
   const canal = propositions.map((p) => aRepondu(p, rep)).find(Boolean);
   return canal ? `a répondu (${canal})` : undefined;
+}
+
+
+/** Les contacts de la base des particuliers parmi ces identifiants. */
+export async function contactsParticuliers(ids: string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  const uniques = [...new Set(ids.filter(Boolean))];
+  if (!uniques.length) return out;
+  const fiches = await docsParIds("bo_contact", uniques).catch(() => new Map<string, Record<string, unknown>>());
+  for (const [id, c] of fiches) if (c.particulier === true) out.add(id);
+  return out;
 }

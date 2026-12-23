@@ -33,6 +33,7 @@ import { CIBLES } from "@/lib/referentiels";
 import { DEPARTEMENTS, REGIONS, departementsDe } from "@/lib/geo-fr";
 import { aPlatVille, arrondissementsPredits, etiquetteVille } from "@/lib/bo/villes";
 import { ACTIVITES_LOCATAIRE } from "@/lib/bo/activites-locataires";
+import { ANNEXES, CHAMBRES, EXTERIEURS, FINANCEMENTS, PROJETS, TYPES_BIEN } from "@/lib/bo/particuliers";
 
 /** Une commune proposée à la frappe. */
 type VillePredite = { nom: string; departement: string; population?: number };
@@ -61,7 +62,7 @@ async function predireVilles(saisie: string): Promise<VillePredite[]> {
     .sort((a, b) => outreMer(a.departement) - outreMer(b.departement) || (b.population ?? 0) - (a.population ?? 0));
 }
 import {
-  chargerExclusions, enregistrerRecherche, reactiverRecherche, supprimerRecherche, type SaisieRecherche,
+  chargerExclusions, enregistrerRecherche, enregistrerRechercheParticulier, reactiverRecherche, supprimerRecherche, type SaisieRecherche,
 } from "@/lib/bo/actions";
 
 const num = (s: string) => {
@@ -380,6 +381,8 @@ export type DepartRecherche = {
    *  et « Réactiver » au pied de la modale. Absent : en cours. */
   group?: "en_cours" | "en_attente" | "archivees";
   attente?: { fin?: string; motif?: string };
+  /** La recherche d'un particulier (vente au détail) : ses valeurs en base. */
+  particulier?: { brut: Record<string, unknown> };
 };
 
 const IC_PIED = {
@@ -389,8 +392,11 @@ const IC_PIED = {
 };
 
 export function ModaleRechercheEdition({
-  depart, contactImpose, agentId, onFermer, onEnregistre,
+  depart, contactImpose, agentId, onFermer, onEnregistre, particulier,
 }: {
+  /** Une recherche de particulier (base à part, mode Détail, MAV 18/12) :
+   *  type de bien, chambres, étage… ni rendement ni occupation. */
+  particulier?: boolean;
   /** La recherche à modifier (#330) ; absente, on en crée une (#332). */
   depart?: DepartRecherche;
   /** Sur une fiche contact, l'acquéreur est déjà connu. */
@@ -402,6 +408,20 @@ export function ModaleRechercheEdition({
   onEnregistre: (r: RetourModale) => void;
 }) {
   const creation = !depart;
+  const part = particulier === true || !!depart?.particulier;
+  const pb = depart?.particulier?.brut ?? {};
+  const liste = (v: unknown) => (Array.isArray(v) ? (v as unknown[]).map(String) : []);
+  const [projet, setProjet] = useState<string>(typeof pb.projet === "string" ? pb.projet : "");
+  const [typesBien, setTypesBien] = useState<string[]>(liste(pb.types_bien));
+  const [chambres, setChambres] = useState<number | undefined>(typeof pb.chambres_min === "number" ? pb.chambres_min : undefined);
+  const [cases, setCases] = useState<Record<string, boolean>>({
+    pas_rdc: pb.pas_rdc === true, ascenseur: pb.ascenseur === true, dernier_etage: pb.dernier_etage === true,
+    sans_travaux: pb.sans_travaux === true, accepte_loue: pb.accepte_loue === true,
+  });
+  const [exterieurs, setExterieurs] = useState<string[]>(liste(pb.exterieurs));
+  const [annexes, setAnnexes] = useState<string[]>(liste(pb.annexes));
+  const [financement, setFinancement] = useState<string>(typeof pb.financement === "string" ? pb.financement : "");
+  const basculer = (v: string[], x: string) => (v.includes(x) ? v.filter((y) => y !== x) : [...v, x]);
   /* Ouverte depuis la barre du bas : elle peut se réduire (MAV, 02/12). */
   const reductible = useFenetreReductible();
   const [pending, start] = useTransition();
@@ -507,6 +527,26 @@ export function ModaleRechercheEdition({
 
   const enregistrer = () =>
     start(async () => {
+      if (part) {
+        const r = await enregistrerRechercheParticulier({
+          id: depart?.id,
+          contactId: contact?.id,
+          projet: projet === "habiter" || projet === "louer" ? projet : undefined,
+          types: typesBien,
+          villes,
+          departements: [...new Set([...dpts, ...regions.flatMap(departementsDe)])],
+          prixMin: num(prixMin), prixMax: num(prixMax),
+          surfaceMin: num(surfMin), surfaceMax: num(surfMax),
+          chambresMin: chambres,
+          pasRdc: cases.pas_rdc, ascenseur: cases.ascenseur, dernierEtage: cases.dernier_etage,
+          exterieurs, annexes,
+          sansTravaux: cases.sans_travaux, accepteLoue: cases.accepte_loue,
+          financement: financement === "accord" || financement === "comptant" ? financement : undefined,
+          commentaire,
+        });
+        onEnregistre(r);
+        return;
+      }
       const saisie: SaisieRecherche = {
         id: depart?.id,
         contactId: contact?.id,
@@ -564,7 +604,7 @@ export function ModaleRechercheEdition({
         titre={
           /* Retour #527 : le bandeau des fenêtres d'ajout, comme l'ancien BO. */
           <span className="aj-titre"><svg viewBox="0 0 24 24" aria-hidden>{ICA.loupe}</svg>
-            {creation ? "Nouvelle recherche" : "Modifier la recherche"}</span>
+            {creation ? "Nouvelle recherche" : "Modifier la recherche"}{part ? " — particulier" : ""}</span>
         }
         onFermer={picker ? undefined : onFermer}
         reductible={reductible}
@@ -653,6 +693,27 @@ export function ModaleRechercheEdition({
               choix fermés sont des pastilles. Rien ne part avant « Enregistrer
               la recherche ». */}
           <div className="rl">
+            {part && (<>
+            <div className="rl-k">Projet</div>
+            <div className="rl-v">
+              {PROJETS.map((p) => (
+                <button key={p.cle} type="button" className={`rl-chip${projet === p.cle ? " on" : ""}`}
+                  aria-pressed={projet === p.cle} onClick={() => setProjet(projet === p.cle ? "" : p.cle)}>{p.label}</button>
+              ))}
+            </div>
+
+            <div className="rl-k">Type de bien</div>
+            <div className="rl-v">
+              {TYPES_BIEN.map((t) => {
+                const on = typesBien.includes(t.cle);
+                return (
+                  <button key={t.cle} type="button" className={`rl-chip${on ? " on" : ""}`} aria-pressed={on}
+                    onClick={() => setTypesBien(basculer(typesBien, t.cle))}>{t.label}</button>
+                );
+              })}
+            </div>
+            </>)}
+            {!part && (<>
             <div className="rl-k">Profil</div>
             <div className="rl-v">
               {CIBLES.map((c) => (
@@ -673,6 +734,8 @@ export function ModaleRechercheEdition({
                 );
               })}
             </div>
+
+            </>)}
 
             <div className="rl-k">Où</div>
             <div className="rl-v rl-large">
@@ -698,6 +761,58 @@ export function ModaleRechercheEdition({
               <ChampChiffre valeur={prixMax} onChange={setPrixMax} unite="€" large />
             </div>
 
+            {part && (<>
+            <div className="rl-k">Chambres</div>
+            <div className="rl-v">
+              <span className="rl-a">au moins</span>
+              {CHAMBRES.map((c) => (
+                <button key={c.n} type="button" className={`rl-chip${chambres === c.n ? " on" : ""}`} aria-pressed={chambres === c.n}
+                  onClick={() => setChambres(chambres === c.n ? undefined : c.n)}>{c.label}</button>
+              ))}
+            </div>
+
+            <div className="rl-k">Étage</div>
+            <div className="rl-v rl-large">
+              {([["pas_rdc", "Pas de rez-de-chaussée"], ["ascenseur", "Ascenseur"], ["dernier_etage", "Dernier étage"]] as const).map(([k, l]) => (
+                <label key={k} className="rl-case"><input type="checkbox" checked={cases[k]}
+                  onChange={(e) => setCases({ ...cases, [k]: e.target.checked })} /> {l}</label>
+              ))}
+            </div>
+
+            <div className="rl-k">Extérieur</div>
+            <div className="rl-v">
+              {EXTERIEURS.map((x) => (
+                <button key={x} type="button" className={`rl-chip${exterieurs.includes(x) ? " on" : ""}`}
+                  aria-pressed={exterieurs.includes(x)} onClick={() => setExterieurs(basculer(exterieurs, x))}>{x}</button>
+              ))}
+            </div>
+
+            <div className="rl-k">En plus</div>
+            <div className="rl-v rl-large">
+              {ANNEXES.map((x) => (
+                <button key={x} type="button" className={`rl-chip${annexes.includes(x) ? " on" : ""}`}
+                  aria-pressed={annexes.includes(x)} onClick={() => setAnnexes(basculer(annexes, x))}>{x}</button>
+              ))}
+              <label className="rl-case"><input type="checkbox" checked={cases.sans_travaux}
+                onChange={(e) => setCases({ ...cases, sans_travaux: e.target.checked })} /> Sans travaux</label>
+            </div>
+
+            <div className="rl-k">Occupé</div>
+            <div className="rl-v rl-large">
+              <label className="rl-case"><input type="checkbox" checked={cases.accepte_loue}
+                onChange={(e) => setCases({ ...cases, accepte_loue: e.target.checked })} /> Accepte un logement loué
+                <i>— d&apos;office pour qui achète pour louer</i></label>
+            </div>
+
+            <div className="rl-k">Financement</div>
+            <div className="rl-v">
+              {FINANCEMENTS.map((f) => (
+                <button key={f.cle} type="button" className={`rl-chip${financement === f.cle ? " on" : ""}`}
+                  aria-pressed={financement === f.cle} onClick={() => setFinancement(financement === f.cle ? "" : f.cle)}>{f.label}</button>
+              ))}
+            </div>
+            </>)}
+            {!part && (<>
             <div className="rl-k">Rendement</div>
             <div className="rl-v">
               <span className="rl-a">au moins</span>
@@ -715,6 +830,8 @@ export function ModaleRechercheEdition({
               <ChampChiffre valeur={occMax} onChange={setOccMax} unite="%" />
             </div>
 
+            </>)}
+
             <div className="rl-k">Surface</div>
             <div className="rl-v">
               <ChampChiffre valeur={surfMin} onChange={setSurfMin} unite="m²" />
@@ -724,6 +841,7 @@ export function ModaleRechercheEdition({
 
             {/* MAV, 20/11 : un acheteur d'immeubles ne reçoit les lots vendus à
                 part que s'il l'a dit. Décochée au départ, pour tout le monde. */}
+            {!part && (<>
             <div className="rl-k">Lots</div>
             <div className="rl-v rl-large">
               <label className="rl-case">
@@ -733,6 +851,8 @@ export function ModaleRechercheEdition({
               </label>
             </div>
 
+            </>)}
+
             <div className="rl-k">Notes</div>
             <div className="rl-v rl-large">
               <textarea className="rl-notes" rows={2} value={commentaire}
@@ -740,6 +860,7 @@ export function ModaleRechercheEdition({
                 placeholder="Ce que l'acquéreur a dit et qu'aucune case ne dit…" />
             </div>
 
+            {!part && (<>
             <div className="rl-k">Exclusions</div>
             <div className="rl-v rl-large">
               {/* Retour #332 : repliées par défaut, ouvertes dès qu'il y en a. */}
@@ -789,6 +910,7 @@ export function ModaleRechercheEdition({
                 </div>
               )}
             </div>
+            </>)}
           </div>
         </div>
       </Modale>

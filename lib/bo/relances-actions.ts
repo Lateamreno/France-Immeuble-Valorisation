@@ -420,7 +420,9 @@ export async function envoyerRelances(
       const { raisonDeSeTaire } = await import("./relances-auto-serveur");
       const docs = e.propositionIds.map((id) => props.get(id)).filter((p): p is Record<string, unknown> => !!p);
       const contact = (await parPaquets("bo_contact", [e.contactId]).catch(() => new Map<string, Record<string, unknown>>())).get(e.contactId);
-      const raison = contact?.archived === true ? "contact supprimé" : await raisonDeSeTaire(e, docs).catch(() => "vérification des réponses impossible");
+      const raison = contact?.archived === true ? "contact supprimé"
+        : contact?.particulier === true ? "base des particuliers"
+        : await raisonDeSeTaire(e, docs).catch(() => "vérification des réponses impossible");
       if (raison) return { retenu: `${e.email} : ${raison} — pas de relance automatique.` };
     }
     const bloques = (e.immeubleIds ?? []).filter((id) => sansLien.has(id) && !(individuelle && pieces.has(id)));

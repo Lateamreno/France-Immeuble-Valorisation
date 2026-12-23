@@ -96,6 +96,7 @@ export async function analyserInterets(maintenant = new Date()): Promise<{ dues:
     const c = fiches.get(contactId);
     if (!c) { garder("contact introuvable"); continue; }
     if (c.archived === true) { garder("contact supprimé"); continue; }
+    if (c.particulier === true) { garder("base des particuliers : pas de relance automatique"); continue; }
     if (avecOffre.has(cleSuite(contactId, immeubleId))) { garder("offre déposée"); continue; }
     /* Nos messages sur ce dossier : l'e-mail d'office « intéressé », et la
        réponse que l'agent a envoyée depuis la cloche. */

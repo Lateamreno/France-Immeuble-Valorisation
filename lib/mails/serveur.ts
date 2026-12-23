@@ -261,6 +261,8 @@ export function assemblerVivier(
       const smin = nombre(r.surface_min); if (smin) surfaces.push(smin);
     }
 
+    /* La base des particuliers ne reçoit aucune campagne (MAV, 18/12). */
+    if (c.particulier === true) continue;
     candidats.push({
       contactId: id,
       nom: [texte(c["prénom"]), texte(c.nom)?.toUpperCase()].filter(Boolean).join(" ")
