@@ -5892,6 +5892,7 @@ button.cfx-add {
 .cfx-q svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .cfx-q.vend.on { border-color: var(--green); color: var(--green); }
 .cfx-q.ach.on { border-color: #2f8ed6; color: #2f8ed6; }
+.cfx-q.part.on { border-color: var(--gold, #b8935a); color: var(--gold, #b8935a); }
 .cfx-prof {
   border: 1px solid #cfcfcf; border-radius: 4px; padding: 5px 10px;
   font-size: 12.5px; color: var(--slate-2); background: #fff;

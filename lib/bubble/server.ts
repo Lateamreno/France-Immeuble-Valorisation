@@ -2973,6 +2973,9 @@ async function sbPage(
     egal?: Record<string, string>;
     /** Les fiches supprimées (`archived`) : écartées, ou elles seules. */
     supprimes?: "sans" | "seuls";
+    /** Contacts : la base des immeubles (sans les particuliers) ou celle des
+     *  particuliers seuls (MAV, 18/12 : « faut vraiment que ce soit séparé »). */
+    base?: "immeubles" | "particuliers";
   },
 ): Promise<{ rows: Record<string, unknown>[]; total: number }> {
   if (!SB_KEY) return { rows: [], total: 0 };
@@ -2986,8 +2989,15 @@ async function sbPage(
   }
   /* Une case jamais cochée n'est pas écrite : « non supprimée » se dit
      « absente ou fausse », pas « égale à faux ». */
-  if (opts.supprimes === "sans") p.append("or", "(data->>archived.is.null,data->>archived.eq.false)");
+  /* Une case jamais cochée n'est pas écrite : « non » se dit « absente ou
+     fausse ». Deux de ces conditions se joignent par un `and`. */
+  const ou: string[] = [];
+  if (opts.supprimes === "sans") ou.push("or(data->>archived.is.null,data->>archived.eq.false)");
   if (opts.supprimes === "seuls") p.append("data->>archived", "eq.true");
+  if (opts.base === "immeubles") ou.push("or(data->>particulier.is.null,data->>particulier.eq.false)");
+  if (opts.base === "particuliers") p.append("data->>particulier", "eq.true");
+  if (ou.length === 1) p.append("or", ou[0].slice(2));
+  if (ou.length > 1) p.append("and", `(${ou.join(",")})`);
   p.set("order", `${opts.tri ?? "bubble_modified"}.desc`);
   p.set("limit", String(opts.taille));
   p.set("offset", String((opts.page - 1) * opts.taille));
@@ -3063,6 +3073,8 @@ export async function listContactsPage(
   /** MAV, 23/11 : un contact supprimé sort de la liste ; `true` ne montre
    *  qu'eux (« Contacts supprimés »), pour pouvoir en rétablir un. */
   supprimes = false,
+  /** Le mode Bloc montre la base des immeubles, le mode Détail celle des particuliers. */
+  base?: "immeubles" | "particuliers",
 ): Promise<PageListe> {
   await loadInitials();
   const egal: Record<string, string> = {};
@@ -3073,6 +3085,7 @@ export async function listContactsPage(
     champs: ["searchfield", "nom", '"prénom"', "email", "portable", "entreprise_nom"],
     egal: Object.keys(egal).length ? egal : undefined,
     supprimes: supprimes ? "seuls" : "sans",
+    base,
   });
   const activite = await activiteContacts(rows.map((c) => String(c._id)));
   return {

@@ -48,7 +48,9 @@ export function QuickCreate({ agents = [] }: { agents?: Agent[] }) {
     const fermer = fermerDe(f);
     const corps = f === "Contact" ? <NewContactModal agents={agents} onClose={fermer} />
       : f === "Immeuble" ? <NewImmeubleModal agents={agents} onClose={fermer} />
-      : f === "Recherche" ? <ModaleRechercheEdition onFermer={fermer} onEnregistre={fermer} />
+      : f === "Recherche" ? <ModaleRechercheEdition onFermer={fermer} onEnregistre={fermer}
+          /* Mode Détail : la recherche d'un particulier (MAV, 18/12). */
+          particulier={typeof document !== "undefined" && /(?:^|;\s*)fi_mode=decoupe/.test(document.cookie)} />
       : f === "Proposition" ? <ModaleProposition onFermer={fermer} />
       : f === "Visite" ? <ModaleVisite onFermer={fermer} />
       : <ModaleOffre onFermer={fermer} />;

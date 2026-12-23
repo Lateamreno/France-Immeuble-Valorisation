@@ -38,6 +38,12 @@ export function FenetreNouveauContact({ agents: fournis, initial, onFermer, onCr
   const [fixe, setFixe] = useState("");
   const [acheteur, setAcheteur] = useState(false);
   const [vendeur, setVendeur] = useState(false);
+  /* La base des particuliers (MAV, 18/12) : un acquéreur d'appartement, de
+     maison ou de local, à part des acheteurs d'immeubles. Cochée d'office
+     en mode Détail. */
+  const [particulier, setParticulier] = useState(
+    () => typeof document !== "undefined" && /(?:^|;\s*)fi_mode=decoupe/.test(document.cookie),
+  );
   /* Par défaut la personne connectée, pas le premier de la liste (#67). */
   const { slug: agent, choisir: setAgent } = useAgentCourant(agents);
   /** Le contact déjà en base qui porte l'adresse saisie (retour #248). */
@@ -62,7 +68,8 @@ export function FenetreNouveauContact({ agents: fournis, initial, onFermer, onCr
         "Civilité": civ, "prénom": prenom.trim() || undefined, nom: nom.trim(),
         email: email.trim() || undefined, portable: portable.trim() || undefined,
         fixe: fixe.trim() || undefined,
-        acheteur, vendeur,
+        acheteur: acheteur || particulier, vendeur,
+        ...(particulier ? { particulier: true } : {}),
         agentId: agents.find((a) => a.slug === agent)?.id,
       });
       onCree({
@@ -129,6 +136,16 @@ export function FenetreNouveauContact({ agents: fournis, initial, onFermer, onCr
           <button type="button" className={`mopt${acheteur ? " on" : ""}`} onClick={() => setAcheteur(!acheteur)}>Acheter</button>
           <button type="button" className={`mopt${vendeur ? " on" : ""}`} onClick={() => setVendeur(!vendeur)}>Vendre</button>
         </div>
+        <label className="rl-case" style={{ marginTop: 8, display: "flex", gap: 6, alignItems: "center" }}>
+          <input type="checkbox" checked={particulier} onChange={(e) => setParticulier(e.target.checked)} />
+          Particulier — vente au détail (appartement, maison, local)
+        </label>
+        {particulier && (
+          <p className="aj-aide" style={{ margin: "4px 0 0", fontSize: 12, color: "var(--slate-2)" }}>
+            Une base à part : il ne recevra que les lots de la vente au détail, jamais une campagne ni une
+            salve d&apos;immeuble.
+          </p>
+        )}
       </Ligne>
       {agents.length > 0 && (
         <Ligne icone={ICA.agent} titre="Suivi par" repliable ouverte={false}

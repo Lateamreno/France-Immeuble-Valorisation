@@ -8,6 +8,8 @@
 //   · 3 h : le rapprochement de nuit retire ce qui ne doit plus être en ligne,
 //     remet à jour le reste, écrit les deux témoins du site (`chiffres`), et
 //     chaque compte client du site est redéposé en entier (§9.5) ;
+//   · 4 h : la base des particuliers — une fiche sans échange depuis trois
+//     ans est effacée (MAV, 18/12) ;
 //   · CHAQUE heure : les retraits seuls — site, Plein Bail, portails. Une fiche
 //     archivée, vendue ou dont le mandat est arrivé à échéance sort dans
 //     l'heure, même si personne n'a touché à la fiche (demande du site, 11/12).
@@ -21,6 +23,7 @@ import { deposerChiffres, deposerOffmarket, rapprocherSite } from "@/lib/bo/site
 import { deposerTousLesComptes } from "@/lib/bo/compte-site";
 import { releverPortails } from "@/lib/bo/portails-serveur";
 import { retraitsPleinBailEtPortails } from "@/lib/bo/retraits-office";
+import { passageConservation } from "@/lib/bo/particuliers-serveur";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -61,6 +64,8 @@ export async function GET(req: NextRequest) {
     if (force === "comptes" || (!force && h === 3)) out.comptes = await deposerTousLesComptes();
     /* 8 h : les chiffres de la veille sont complets chez SeLoger. Lecture seule chez le portail ; rien tant qu'il n'est pas branché. */
     if (force === "portails" || (!force && h === 8)) out.portails = await releverPortails().catch((e) => ({ erreur: String(e) }));
+    /* 4 h : la base des particuliers, gardée trois ans après le dernier échange (MAV, 18/12). */
+    if (force === "particuliers" || (!force && h === 4)) out.particuliers = await passageConservation().catch((e) => ({ erreur: String(e) }));
     if (!out.offmarket && !out.chiffres && !out.rapprochement && !out.retraits && !out.comptes && !out.portails) out.rien = true;
     return Response.json(out);
   } catch (e) {
