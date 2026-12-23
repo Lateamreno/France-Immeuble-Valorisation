@@ -117,9 +117,11 @@ export function TopBar({
           ...(couleurAgent ? { background: couleurAgent } : null),
         }}
       >
-        {agents.map(({ slug, name, libelle }) => (
-          <option key={slug} value={slug}>
-            {libelle ?? `Immeubles suivis par ${name}`}
+        {/* MAV, 23/12 : deux « Romain » ne se distinguaient pas. Les initiales
+            et le nom complet, chaque ligne à la couleur de l'agent. */}
+        {agents.map(({ slug, name, libelle, initiales, couleur }) => (
+          <option key={slug} value={slug} style={couleur ? { background: couleur, color: "#fff" } : undefined}>
+            {libelle ?? `${initiales ? `${initiales} · ` : ""}Immeubles suivis par ${name}`}
           </option>
         ))}
       </select>
@@ -138,8 +140,10 @@ export function TopBar({
             + `${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ""}`,
           )}
         >
-          {agents.map(({ slug, name, libelle }) => (
-            <option key={slug} value={slug}>{libelle ?? `Immeubles suivis par ${name}`}</option>
+          {agents.map(({ slug, name, libelle, initiales, couleur }) => (
+            <option key={slug} value={slug} style={couleur ? { background: couleur, color: "#fff" } : undefined}>
+              {libelle ?? `${initiales ? `${initiales} · ` : ""}Immeubles suivis par ${name}`}
+            </option>
           ))}
         </select>
       </label>

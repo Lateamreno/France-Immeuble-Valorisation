@@ -68,10 +68,16 @@ export async function getAgents(): Promise<Agent[]> {
      les questions du BO, par exemple, appartiennent presque toutes à François
      DUGAST, parti depuis. Le tri actif/inactif se fait à l'affichage des
      listes de choix, pas à la lecture du référentiel. */
+  /* Deux agents du même prénom (Romain VOCI et Romain FESIN, 23/12) avaient le
+     même identifiant d'URL : le tableau de bord de l'un cachait celui de
+     l'autre. Un prénom partagé prend le nom en plus. */
+  const prenomDe = (a: Record<string, unknown>) => slugify(String(a["prénom"] ?? a.nom ?? a._id));
+  const compte = new Map<string, number>();
+  for (const a of rows) compte.set(prenomDe(a), (compte.get(prenomDe(a)) ?? 0) + 1);
   return rows
     .map((a) => ({
       id: String(a._id),
-      slug: slugify(String(a["prénom"] ?? a.nom ?? a._id)),
+      slug: (compte.get(prenomDe(a)) ?? 0) > 1 ? slugify(`${a["prénom"] ?? ""} ${a.nom ?? a._id}`) : prenomDe(a),
       name: `${a["prénom"] ?? ""} ${a.nom ?? ""}`.trim(),
       initials: String(a.initiales ?? "FI"),
       tel: typeof a["portable (TXT)"] === "string" ? (a["portable (TXT)"] as string)
