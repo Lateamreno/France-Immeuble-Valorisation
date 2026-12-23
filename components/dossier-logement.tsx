@@ -110,7 +110,8 @@ export function PageLogement({ d, l, pied }: { d: DossierVente; l: L; pied: stri
 
 /** « Conditions financières et copropriété » : tout le récapitulatif (MAV, 18/12). */
 export function PageConditionsLogement({ d, l, pied }: { d: DossierVente; l: L; pied: string }) {
-  const total = d.prix.hai + d.prix.notaire + d.prix.travaux;
+  const f = l.frais;
+  const total = d.prix.hai + f.total + d.prix.travaux;
   const copro = d.lot?.copro;
   return (
     <Page titre="Conditions financières et copropriété" picto={I.euro} pied={pied} compact enfants={<>
@@ -124,11 +125,19 @@ export function PageConditionsLogement({ d, l, pied }: { d: DossierVente; l: L; 
             <tr><td>Net vendeur</td><td className="c">{eur(d.prix.nv)}</td><td className="c">= Prix net vendeur</td><td className="r">{eur(d.prix.nv)}</td></tr>
             <tr><td>+ Honoraires TTC <i>({fr1(d.prix.taux)} %)</i></td><td className="c">{eur(d.prix.honos)}</td><td className="c">= Prix honoraires inclus</td><td className="r">{eur(d.prix.hai)}</td></tr>
           </>)}
-          <tr><td>+ Frais d&apos;acte estimés <i>(7,5 %)</i></td><td className="c">{eur(d.prix.notaire)}</td><td className="c">= Prix acte en main</td><td className="r">{eur(d.prix.hai + d.prix.notaire)}</td></tr>
+          <tr><td>+ Frais d&apos;acte <i>({fr1(f.taux)} %)</i></td><td className="c">{eur(f.total)}</td><td className="c">= Prix acte en main</td><td className="r">{eur(d.prix.hai + f.total)}</td></tr>
           {d.prix.travaux > 0 && <tr><td>+ Travaux à prévoir</td><td className="c">{eur(d.prix.travaux)}</td><td className="c">= Coût total après travaux</td><td className="r">{eur(total)}</td></tr>}
         </tbody>
         <tfoot><tr><td colSpan={2} /><td className="c tot">Total</td><td className="r">{eur(total)}</td></tr></tfoot>
       </table>
+
+      {f.total > 0 && (
+        <p className="dv-note">
+          Frais d&apos;acte au barème : droits de mutation {eur(f.droits)} ({String(f.tauxDroits).replace(".", ",")} %{f.departement ? `, taux du département ${f.departement}` : ""}),
+          émoluments du notaire {eur(f.emoluments)} TTC, contribution de sécurité immobilière {eur(f.csi)},
+          formalités et débours {eur(f.formalites)} (forfait), calculés sur {eur(f.base)}{l.chargeVendeur ? "" : ", le prix hors honoraires"}.
+        </p>
+      )}
 
       <BlocCopro cases={d.coproBloc} />
       {copro && copro.lot.length > 0 && (
