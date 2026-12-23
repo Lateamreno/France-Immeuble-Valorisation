@@ -129,3 +129,34 @@ export function dpeExige(
       : "DPE du logement à reporter dans « DPE de la case des annonces » (lettre et consommation) : obligatoire pour l'annonce d'un logement",
   };
 }
+
+/**
+ * Ce que l'offre d'un lot fait à son immeuble (MAV, 20/11 : « l'immeuble reste
+ * proposé en bloc pendant que ses lots sont en vente. À la première offre
+ * acceptée sur un lot, le bloc passe sous offre ; ce lot vendu, le bloc est
+ * retiré et l'immeuble devient vendu à la découpe »). Rien ne recule : un
+ * immeuble que la vente en bloc a déjà fait avancer ne bouge pas.
+ */
+export function effetSurLImmeuble(
+  statutOffre: string,
+  immeuble: Record<string, unknown> | null | undefined,
+  maintenant: Date,
+  lotLibelle?: string,
+): Record<string, unknown> | undefined {
+  if (!immeuble || immeuble.archived === true) return undefined;
+  const r = rangStatut(immeuble.Statut);
+  if (statutOffre === "Vendu") {
+    if (r > 7 || immeuble.vendu_decoupe) return undefined;
+    return {
+      Statut: "0 - RETIRé",
+      vendu_decoupe: true,
+      vendu_decoupe_le: maintenant.toISOString(),
+      vendu_decoupe_lot: lotLibelle ?? null,
+    };
+  }
+  if (["Acceptée", "Compromis programmé", "Compromis signé", "Vente prévue"].includes(statutOffre)) {
+    if (r !== 5 && r !== 6) return undefined;
+    return { Statut: "7 - Sous offre", sous_offre_par_lot: lotLibelle ?? true, sous_offre_par_lot_le: maintenant.toISOString() };
+  }
+  return undefined;
+}

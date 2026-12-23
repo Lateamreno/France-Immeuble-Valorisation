@@ -299,3 +299,52 @@ export function regrouperLots<T extends { id: string; lotDe?: string; lot?: stri
   }
   return out;
 }
+
+/**
+ * Une offre sur plusieurs lots (MAV, 20/11 : « on choisit les lots depuis la
+ * fiche de l'immeuble, ils se réunissent en une seule fiche pour le suivi de
+ * la vente »). La fiche réunie reprend l'adresse et l'agent du premier lot,
+ * additionne les prix et garde la liste des lots d'origine ; son statut est le
+ * plus avancé des lots réunis.
+ */
+export function docFicheReunie(fiches: Doc[], maintenant: string): Doc {
+  const [premiere] = fiches;
+  const doc: Doc = {};
+  for (const [k, v] of Object.entries(premiere ?? {})) {
+    if (REPRIS.test(k) && v !== null && v !== undefined && v !== "") doc[k] = v;
+  }
+  const somme = (k: string) => {
+    const vals = fiches.map((f) => N(f[k]));
+    return vals.every((v) => v !== undefined) ? vals.reduce((t, v) => t + (v ?? 0), 0) : undefined;
+  };
+  const rang = (s: unknown) => parseInt(S(s), 10) || 0;
+  const plusAvance = [...fiches].sort((a, b) => rang(b.Statut) - rang(a.Statut))[0];
+  const libelles = fiches.map((f) => S(f.lot_libelle) || "Lot");
+  Object.assign(doc, {
+    Statut: S(plusAvance?.Statut) || "4 - OK pour vendre",
+    archived: false,
+    standby_Statut: "Traité",
+    en_copropriete: true,
+    lot_de: S(premiere?.lot_de),
+    ...(premiere?.vente_detail === true ? { vente_detail: true } : {}),
+    lots_origine: [...new Set(fiches.flatMap((f) => (Array.isArray(f.lots_origine) ? (f.lots_origine as unknown[]).map(S) : [])).filter(Boolean))],
+    lots_reunis: fiches.map((f) => S(f._id)),
+    lot_libelle: `Lots réunis : ${libelles.join(" + ")}`,
+    "Created Date": maintenant,
+    "Modified Date": maintenant,
+  });
+  for (const k of ["prix_hai", "prix_nv", "prix_honos_ttc"]) {
+    const v = somme(k);
+    if (v !== undefined) doc[k] = v;
+  }
+  return doc;
+}
+
+/** Ce qui empêche de réunir ces fiches : rien (undefined), ou la raison. */
+export function refusReunion(fiches: Doc[], immeubleId: string): string | undefined {
+  if (fiches.length < 2) return "Choisissez au moins deux lots.";
+  if (fiches.some((f) => S(f.lot_de) !== immeubleId)) return "Ces lots ne sont pas tous de cet immeuble.";
+  if (fiches.some((f) => f.archived === true)) return "Un de ces lots est archivé ou déjà réuni.";
+  if (fiches.some((f) => (parseInt(S(f.Statut), 10) || 0) >= 8)) return "Un de ces lots est déjà sous compromis ou vendu.";
+  return undefined;
+}

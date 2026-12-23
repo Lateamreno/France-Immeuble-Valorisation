@@ -3690,11 +3690,24 @@ export async function setOffreStatut(
      suivante ». L'offre fait avancer le bien — jamais reculer : refuser une
      contre-offre ne ramène pas un bien sous compromis en commercialisation. */
   const cible = ETAPE_DU_BIEN[statut];
+  const im = cible ? await bqOne("bo_immeuble", immeubleId) : null;
   if (cible) {
-    const im = await bqOne("bo_immeuble", immeubleId);
     const actuel = parseInt(String(im?.Statut ?? ""), 10);
     if (!Number.isFinite(actuel) || actuel < cible) {
       await rpc("bo_patch_doc", { p_table: "bo_immeuble", p_id: immeubleId, p_patch: { Statut: STATUTS[cible] } });
+    }
+  }
+  /* Vente au détail (MAV, 20/11) : la première offre acceptée sur un lot met
+     l'immeuble « sous offre » en bloc ; le lot vendu, l'immeuble est retiré,
+     « vendu à la découpe ». */
+  const parentId = typeof im?.lot_de === "string" ? im.lot_de : "";
+  if (parentId) {
+    const { effetSurLImmeuble } = await import("@/lib/bo/vente-detail");
+    const parent = await bqOne("bo_immeuble", parentId).catch(() => null);
+    const patch = effetSurLImmeuble(statut, parent, new Date(), typeof im?.lot_libelle === "string" ? im.lot_libelle : undefined);
+    if (patch) {
+      await rpc("bo_patch_doc", { p_table: "bo_immeuble", p_id: parentId, p_patch: patch });
+      refresh(parentId);
     }
   }
   refresh(immeubleId);

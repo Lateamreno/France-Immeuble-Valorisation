@@ -42,7 +42,7 @@ import { AjouterDelegation, AvenantDelegation, ModifierDelegation, estDelegation
 import { lireEtat } from "@/lib/diffusion";
 import { EmplacementTabs, ONGLETS_EMPLACEMENT, libelleOngletEmplacement } from "@/components/emplacement";
 import { BailLocataireSection, CoproSection, LeLocalSection, PuceCopro } from "@/components/lot-copro";
-import { LienLots, VenteParLot } from "@/components/scission";
+import { LienLots, ReunirLots, VenteParLot } from "@/components/scission";
 import { ProposerLots } from "@/components/proposer-lots";
 import { aUnCommerce, enCopropriete, immeubleEnCopro } from "@/lib/bo/lot-copro";
 import { TechniqueTabs, ONGLETS_TECHNIQUE } from "@/components/technique";
@@ -776,6 +776,8 @@ export function BienFiche({
                   <VenteParLot b={b} vide />
                   {/* MAV, 18/12 : plusieurs lots pour une même personne, un e-mail. */}
                   <ProposerLots immeubleId={String(b.im._id)} />
+                  {/* MAV, 20/11 : une offre sur plusieurs lots, une seule fiche. */}
+                  <ReunirLots b={b} />
                 </>
               )}
               {/* Retour #596 : « fusionner les deux et conserver un seul menu ».

@@ -1959,8 +1959,38 @@ proposition par lot pour le suivi ; « Go propositions lots », 23/12).
   en « 2 immeubles à vendre ».
 - Essayé sur un immeuble d'essai à deux lots et un particulier fictif
   (supprimés ensuite) jusqu'à l'aperçu de l'e-mail ; **rien n'a été envoyé**.
-- Pas encore : l'offre sur plusieurs lots réunie en une fiche, l'immeuble
-  « sous offre » à la première offre acceptée sur un lot.
+
+**Lot D, cinquième et dernière tranche, livrée le 23/12 : l'offre sur
+plusieurs lots et l'immeuble sous offre** (décisions du 20/11, validées le
+04/12 ; « Go dernière tranche », 23/12).
+- **Une offre sur plusieurs lots** : Découpe › Lots en vente › « Une offre sur
+  plusieurs lots » (`ReunirLots`, `components/scission.tsx`) — on coche les
+  fiches de lots visées, « Réunir » (confirmé) crée **une fiche réunie**
+  (`reunirLots`, `lib/bo/scission-actions.ts` ; `docFicheReunie`,
+  `refusReunion`, `lib/bo/scission.ts`, purs, testés) : adresse et agent du
+  premier lot, prix additionnés (pas de somme si un prix manque), statut du
+  lot le plus avancé, `lots_origine` réunis, `lots_reunis`, libellé « Lots
+  réunis : Lot 1 — … + Lot 2 — … ». Les lignes d'état locatif, baux et
+  locataires des lots y sont recopiés, liés à leur ligne de l'immeuble
+  (`origine`). Chaque fiche réunie est **archivée** (« Réuni avec d'autres
+  lots pour une offre », `reuni_dans`) : elle sort des propositions, des
+  annonces et du tableau de bord. Le mandat qui couvrait les lots couvre la
+  fiche réunie. L'offre se saisit ensuite sur cette fiche, comme d'habitude ;
+  si l'offre est globale, on corrige le prix de la fiche. Refusé : moins de
+  deux lots, un lot d'un autre immeuble, archivé ou déjà sous compromis.
+- **L'immeuble suit ses lots** (`effetSurLImmeuble`, `lib/bo/vente-detail.ts`,
+  pur, testé ; branché dans `setOffreStatut`) : la première offre **acceptée**
+  (ou plus loin) sur une fiche de lot passe l'immeuble « 7 - Sous offre »
+  s'il était en vente en bloc (statut 5 ou 6), avec `sous_offre_par_lot` ; le
+  lot **vendu**, l'immeuble passe « 0 - RETIRé » avec `vendu_decoupe`
+  (« vendu à la découpe »), et son annonce en bloc sort au rapprochement
+  suivant. Rien ne recule : une offre refusée ensuite ne remet pas l'immeuble
+  en vente, et un immeuble déjà plus loin en bloc ne bouge pas.
+- Essayé de bout en bout sur un immeuble d'essai à trois lots (supprimé
+  ensuite, offre et copies comprises) : deux lots réunis à 550 000 €, lignes
+  recopiées, mandat étendu ; offre acceptée sur la fiche réunie → la fiche et
+  l'immeuble « Sous offre ». Le passage « Vendu » n'a été vérifié que par les
+  tests.
 
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
