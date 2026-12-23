@@ -1927,6 +1927,41 @@ particuliers** (MAV, 22/12 : « Go base des particuliers » ; décisions du 18/1
   recherche déposée par SeLoger sur un lot reste une recherche d'immeuble ;
   propositions de plusieurs lots en un e-mail (tranche suivante).
 
+**Lot D, quatrième tranche, livrée le 23/12 : plusieurs lots pour une même
+personne, un seul e-mail** (MAV, 18/12 : « un e-mail, tous les lots », une
+proposition par lot pour le suivi ; « Go propositions lots », 23/12).
+- **Découpe › Lots en vente › « Proposer les lots aux acquéreurs »**
+  (`ProposerLots`, `components/proposer-lots.tsx`) : pour chaque personne, les
+  lots en vente (statut 5 ou 6, mandat vivant) qui conviennent à l'une de ses
+  recherches — particuliers, et acheteurs d'immeubles d'accord pour des lots —
+  moins ceux déjà proposés (proposition existante, bien vu ou masqué)
+  (`lotsAProposer`, `lib/bubble/server.ts` ; `lotsParPersonne`,
+  `lib/bo/propositions-lots.ts`, pur, testé). Ni recherche en attente, ni
+  confrère, ni contact supprimé.
+- L'agent coche les personnes et les lots, « Préparer » rédige un e-mail par
+  personne, chacun se relit et se retouche, puis « Envoyer » (confirmé) :
+  **depuis la boîte de la personne connectée**, une personne par e-mail (copie
+  dans ses « Envoyés »), **une proposition par lot** (`creerEtEnvoyerProposition`).
+  Les PDF des dossiers sont joints jusqu'à trois lots, les liens au-delà ; un
+  lot sans lien ni PDF est signalé.
+- **Le texte parle de lots** (`messageCommercialisationPlusieurs`,
+  `objetCommercialisationPlusieurs`, `ligneLotMail`, `motPlusieurs`,
+  `adresseCommune`, `lib/bo/mail-commercialisation.ts`, testés) : objet
+  « 2 lots à vendre - Ivry-sur-Seine (94) », « Vous trouverez ci-dessous 2 lots
+  à vendre au 12 rue …, à Ivry-sur-Seine (94200), qui correspondent à votre
+  recherche », une ligne par lot (« · Lot 2 — T3, 2e étage, 61 m² : 320 000 €
+  HAI, loué, rendement brut potentiel de 4,3 % » ; « libre » sinon) et son
+  lien. Un lot seul se nomme « Appartement », « Maison » ou « Local
+  commercial », et un lot libre « est libre de toute occupation » plutôt
+  qu'un rendement. `BienMail.lot` est rempli par `biensPourProposition` pour
+  toute fiche de détail : la fenêtre « Biens à proposer » d'un particulier et
+  la proposition de la barre du bas en profitent. Avant, deux lots partaient
+  en « 2 immeubles à vendre ».
+- Essayé sur un immeuble d'essai à deux lots et un particulier fictif
+  (supprimés ensuite) jusqu'à l'aperçu de l'e-mail ; **rien n'a été envoyé**.
+- Pas encore : l'offre sur plusieurs lots réunie en une fiche, l'immeuble
+  « sous offre » à la première offre acceptée sur un lot.
+
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
 Demande de MAV (20/11) : « remplir la constructibilité par IA quand on fait les
