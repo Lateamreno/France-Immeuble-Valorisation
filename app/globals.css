@@ -10857,5 +10857,5 @@ body:has(.dos.nu) .salve-pastille, body:has(.dos.nu) .salve-panneau { display: n
 }
 
 /* Acquéreurs particuliers (mode Détail) */
-.fltr-aide { margin: 18px 0 0; font-size: 12px; line-height: 1.55; color: var(--slate-2); }
+.fltr-aide { margin: 16px 14px 0; font-size: 12px; line-height: 1.55; color: var(--slate-2); }
 .lst-vide { padding: 28px 18px; color: var(--slate-2); font-size: 13.5px; text-align: center; border: 1px dashed var(--line); border-radius: 6px; }

@@ -4193,12 +4193,13 @@ export type APropositions = {
 
 export async function getAProposer(rechercheId: string): Promise<APropositions | null> {
   await loadInitials();
-  const cartes = await listRecherchesBO();
-  const carte = cartes.find((c) => c.id === rechercheId);
-  if (!carte) return null;
-
   const [r] = await parIds("recherche", [rechercheId]);
   if (!r) return null;
+  /* La carte se lit parmi les recherches de SON contact : la liste générale
+     ne montre plus les particuliers (base à part, 23/12). */
+  const cartes = await listRecherchesBO(S2(r.ACHETEUR) || undefined, estRechercheParticulier(r) ? "particuliers" : "immeubles");
+  const carte = cartes.find((c) => c.id === rechercheId);
+  if (!carte) return null;
 
   const [ims, exclusions] = await Promise.all([
     fetchAll("immeuble", [{ key: "archived", constraint_type: "equals", value: "false" }], 3000)
