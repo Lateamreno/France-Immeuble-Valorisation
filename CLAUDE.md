@@ -2009,6 +2009,8 @@ honoraires de montage », 23/12).
   acquis dès que l'opération a passé « Mandat signé »**, le **solde au premier
   lot vendu** ; avant la signature, le montage est seulement espéré
   (`etatMontage`). Une opération sans estimation enregistrée ne compte pas.
+  **L'étape « Mandat signé » vaut signature du contrat de mission** : ni date
+  ni bouton à part (confirmé par MAV le 23/12 : « garder comme ça »).
 - **La part de chacun** : vue de tous, l'affaire entière ; un agent
   commercial lit **20 % du montage** des opérations qu'il suit (agent de
   l'opération), rien sur celles des autres ; la direction lit la part de
