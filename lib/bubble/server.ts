@@ -4048,6 +4048,59 @@ export async function listRecherchesBO(
  * Les immeubles qui ont au moins une proposition encore vivante (ni refusée,
  * ni archivée) : ceux qu'on a vraiment distribués à des acquéreurs.
  */
+/**
+ * Les lots d'un immeuble découpé à proposer, réunis par personne (MAV, 18/12 :
+ * « un e-mail, tous les lots », une proposition par lot). Les fiches de lot
+ * proposables (statut 5 ou 6, mandat vivant), les recherches des particuliers
+ * et des acheteurs d'immeubles d'accord pour des lots, moins ce qui a déjà
+ * été proposé à chacun.
+ */
+export async function lotsAProposer(immeubleId: string): Promise<{
+  lots: { id: string; libelle: string; prix?: number }[];
+  personnes: import("@/lib/bo/propositions-lots").PersonneLots[];
+}> {
+  const { lotsParPersonne } = await import("@/lib/bo/propositions-lots");
+  const fiches = (await fetchAll("immeuble", [{ key: "lot_de", constraint_type: "equals", value: immeubleId }], 300, undefined,
+    [...CHAMPS_IMMEUBLE_CRITERES, "lot_libelle", "archived"]).catch(() => [] as Record<string, unknown>[]))
+    .filter((im) => im.archived !== true);
+  const estProposable = await filtreProposables();
+  const dispo = fiches.filter(estProposable);
+  if (!dispo.length) return { lots: [], personnes: [] };
+  const ids = dispo.map((im) => String(im._id));
+  const reps = await repartitionDes(ids);
+  const lots = dispo.map((im) => {
+    const repartition = reps.get(String(im._id));
+    const c = critereBien(im);
+    return { id: String(im._id), criteres: { ...c, occupation: repartition?.occupation ?? c.occupation, repartition } };
+  });
+  const recherches = (await fetchAll("recherche", [{ key: "archived", constraint_type: "is not true", value: true }], 5000, undefined,
+    ["_id", ...CHAMPS_RECHERCHE]).catch(() => [] as Record<string, unknown>[]))
+    .filter((r) => r.particulier === true || r.ok_lots === true);
+  const contacts = new Map<string, Record<string, unknown>>();
+  for (const c of await parIds("contact", recherches.map((r) => r.ACHETEUR), 100,
+    ["prénom", "nom", "entreprise_nom", "email", "archived", "agent", "particulier"])) contacts.set(String(c._id), c);
+  const exclusions = await lireExclusionsDe(recherches.map((r) => String(r._id)));
+  /* Déjà proposé : une proposition sur ce lot, ou le lot vu ou masqué sur une de ses recherches. */
+  const dejaVus = new Set<string>();
+  for (const p of await fetchAll("proposition", [{ key: "IMMEUBLE", constraint_type: "in", value: ids }], 5000, undefined,
+    ["IMMEUBLE", "ACHETEUR"]).catch(() => [] as Record<string, unknown>[])) {
+    if (p.ACHETEUR) dejaVus.add(`${p.ACHETEUR}:${p.IMMEUBLE}`);
+  }
+  for (const r of recherches) {
+    for (const k of ["IMMEUBLEs_proposed", "IMMEUBLES_hidden"]) {
+      for (const id of (Array.isArray(r[k]) ? r[k] : []) as unknown[]) dejaVus.add(`${r.ACHETEUR}:${id}`);
+    }
+  }
+  return {
+    lots: dispo.map((im) => ({
+      id: String(im._id),
+      libelle: S2(im.lot_libelle) ?? S2(im.adresse_ville) ?? "Lot",
+      prix: typeof im.prix_hai === "number" ? (im.prix_hai as number) : undefined,
+    })),
+    personnes: lotsParPersonne(lots, recherches, contacts, dejaVus, exclusions),
+  };
+}
+
 /** Les immeubles qui ont au moins un dossier de présentation (retour #652). */
 async function immeublesAvecDossier(ids: string[]): Promise<Set<string>> {
   const out = new Set<string>();
