@@ -1870,6 +1870,63 @@ par lot** (MAV, 22/12 : « Go portails et Plein Bail »).
 - Le site France Immeuble ne prenait déjà aucun lot, sauf les murs occupés
   (1re tranche).
 
+**Lot D, troisième tranche, livrée le 23/12 : la base des acquéreurs
+particuliers** (MAV, 22/12 : « Go base des particuliers » ; décisions du 18/12 :
+« faut vraiment que ce soit séparé », gardée trois ans après le dernier
+échange ; critères de la maquette du 18/12).
+- **Deux drapeaux** : `particulier: true` sur la recherche (`bo_recherche`) —
+  elle ne reçoit que des fiches de la vente au détail — et sur le contact
+  (`bo_contact`, `particulier_le`) — il ne reçoit **aucune communication
+  France Immeuble** : ni campagne (`assemblerVivier`, `lib/mails/serveur.ts`),
+  ni salve d'immeuble (sa recherche ne correspond à aucun immeuble entier), ni
+  relance automatique des dossiers (`analyserRelances`, gardé « base des
+  particuliers », il reste dans la fenêtre « Relancer » ; revérifié à l'envoi)
+  ni relance des intéressés. Un contact passe dans la base à sa première
+  recherche de particulier s'il n'a ni immeuble ni recherche d'immeuble
+  (`classerParticulier`) ; un acheteur d'immeubles qui cherche aussi un
+  appartement garde sa place. Bouton « PARTICULIER » sur la fiche contact
+  (`basculerParticulier`).
+- **D'où ils viennent** : un nouveau contact venu d'un portail (Leboncoin,
+  SeLoger) sur une fiche de détail (`recevoirContact`, `lib/bo/leads-site.ts`) ;
+  la case « Particulier — vente au détail » de la fenêtre Nouveau contact,
+  cochée d'office en mode Détail ; la recherche de particulier.
+- **La recherche** (`ModaleRechercheEdition` en mode `particulier`, la même
+  fenêtre que les immeubles ; `enregistrerRechercheParticulier`,
+  `lib/bo/actions.ts`) : projet (y habiter / louer), type (appartement,
+  maison, local commercial), où, budget, surface, chambres au moins (studio à
+  4 et +), étage (pas de RDC, ascenseur, dernier étage), extérieur (balcon,
+  terrasse, jardin), cave, parking, sans travaux, accepte un logement loué,
+  financement (accord de principe, comptant), notes. Ni rendement ni
+  occupation. Barre du bas › Recherche en mode Détail l'ouvre d'office.
+- **Le matching** (`convientAuParticulier`, `detailDesLots`,
+  `lib/bo/particuliers.ts`, pur, testé ; branché en tête de `correspond`) : sur
+  les lots de la fiche (`repartition.detail`, `repartitionDes`) — type (une
+  maison se lit au type « Maison », un local à la destination), chambres (T3 →
+  2, studio et T1 → 0), étage (« RDC », « 1er »…), loué, cave, parking,
+  « + ext ». **Ce que la fiche ne dit pas n'écarte rien** (balcon, ascenseur :
+  `aVerifier`). Un logement loué ne part qu'à qui achète pour louer ou
+  l'accepte. Les acheteurs d'immeubles gardent leur règle (`ok_lots`).
+- **Écran** : mode Détail › **Acquéreurs** (`/decoupe/acquereurs`,
+  `components/acquereurs-detail.tsx`) — les recherches de particuliers en
+  cours, en attente, archivées ; filtres type, projet, à proposer ; le
+  compteur ouvre « Biens à proposer » (lots en vente qui conviennent). La
+  liste Recherches du BO Bloc ne les montre plus (`listRecherchesBO(…,
+  "immeubles")`), ni la liste Contacts en mode Bloc (`base` de `sbPage`) ; en
+  mode Détail, Contacts montre tout le fichier (les propriétaires des immeubles
+  découpés en font partie).
+- **Gardés trois ans** (`passageConservation`, `lib/bo/particuliers-serveur.ts`,
+  cron horaire `/api/site/tourner` à 4 h, `?faire=particuliers`) : dernier
+  échange = création ou entrée dans la base, dernier dossier envoyé ou relancé,
+  dernière réponse (tous canaux) — pas la date de modification, que les
+  reprises de nuit touchent. Passé trois ans : nom, e-mail, téléphones,
+  remarques et pièces d'identité ôtés (`patchEffacement`), fiche retirée,
+  recherches archivées ; la ligne reste. Aucune fiche n'est concernée avant
+  fin 2029.
+- **Pas encore** : le texte de l'e-mail de commercialisation et de la
+  proposition reste celui des investisseurs (« un logement », #690) ; une
+  recherche déposée par SeLoger sur un lot reste une recherche d'immeuble ;
+  propositions de plusieurs lots en un e-mail (tranche suivante).
+
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
 Demande de MAV (20/11) : « remplir la constructibilité par IA quand on fait les
