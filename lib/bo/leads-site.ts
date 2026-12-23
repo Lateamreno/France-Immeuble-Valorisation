@@ -15,6 +15,7 @@
 // un réessai retrouve ce qui existe et ne crée rien de plus. Aucun e-mail ne
 // part vers le visiteur, et rien ne se publie : on enregistre, c'est tout.
 
+import { estDetail } from "./vente-detail";
 import { createHash } from "node:crypto";
 import { after } from "next/server";
 import { randomUUID } from "node:crypto";
@@ -120,6 +121,9 @@ async function contactDuLead(ref: string, p: {
   source: string; agentId?: string; noteD: boolean; vendeur?: boolean; acheteur?: boolean;
   /** La clé du compte du site, quand le formulaire vient d'un compte (§9.4). */
   compte?: string | null;
+  /** Une réponse à l'annonce d'un lot de la vente au détail : la personne
+   *  entre dans la base des particuliers (MAV, 18/12). */
+  particulier?: boolean;
 }): Promise<{ id: string; nouveau: boolean }> {
   if (p.compte) {
     const deja = await contactParCompte(p.compte);
@@ -150,6 +154,7 @@ async function contactDuLead(ref: string, p: {
     acheteur: p.acheteur ?? false,
     agent: false,
     archived: false,
+    ...(p.particulier ? { particulier: true, particulier_le: now } : {}),
     SUIVI: p.agentId,
     "Created Date": now,
     "Modified Date": now,
@@ -977,6 +982,9 @@ async function recevoirContact(ref: string, b: Record<string, unknown>, sourcePo
   const contact = await contactDuLead(ref, {
     prenom: T(b.prenom, 80), nom: T(b.nom, 80), email: T(b.email, 200), telephone: T(b.telephone, 40),
     source, noteD: acheteur, acheteur, vendeur, compte,
+    /* Un nouveau contact venu d'un portail sur un lot de la vente au détail
+       entre dans la base des particuliers ; un contact déjà connu ne bouge pas. */
+    particulier: !!sourcePortail && !!im && estDetail(im.data as Record<string, unknown>),
   });
   /* Une demande du site crée la recherche de la personne (critères déduits du
      bien). Pas un contact venu d'un portail : il a répondu à UNE annonce, il

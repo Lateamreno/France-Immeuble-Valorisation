@@ -2207,6 +2207,9 @@ export type ContactPatch = Partial<{
   societes: Societe[];
   /** Classement acquéreur A/B/C/D du BO. */
   Note: string;
+  /** La base des particuliers (vente au détail, MAV 18/12) : aucune
+   *  communication France Immeuble ne lui part. */
+  particulier: boolean;
   /** Profil du propriétaire, saisi librement depuis la fiche bien (#71). */
   profil: string;
   date_naissance: string;
@@ -8623,4 +8626,108 @@ export async function annuaireIntervenants() {
   if (!res.ok) return [];
   const rows = (await res.json()) as { id: string; devis: unknown; ville: string | null }[];
   return annuaire(rows.map((r) => ({ ville: r.ville ?? "", consultations: lireDevisOperation(r.devis).consultations })));
+}
+
+/* ---------- La base des particuliers (vente au détail, MAV 18/12/26) ---------- */
+
+export type SaisieRechercheParticulier = {
+  id?: string;
+  contactId?: string;
+  projet?: "habiter" | "louer";
+  types: string[];
+  villes: string[];
+  departements: string[];
+  prixMin?: number; prixMax?: number;
+  surfaceMin?: number; surfaceMax?: number;
+  chambresMin?: number;
+  pasRdc?: boolean; ascenseur?: boolean; dernierEtage?: boolean;
+  exterieurs: string[];
+  annexes: string[];
+  sansTravaux?: boolean;
+  accepteLoue?: boolean;
+  financement?: "accord" | "comptant";
+  commentaire?: string;
+};
+
+/**
+ * Une recherche de particulier : elle ne reçoit que des fiches de la vente au
+ * détail (`correspond`, matching.ts) et n'apparaît que dans les Acquéreurs du
+ * mode Détail. Un contact qui n'a ni immeuble ni recherche d'immeuble passe
+ * dans la base des particuliers (`particulier` sur la fiche) : aucune
+ * campagne, salve d'immeuble ni relance automatique ne lui part. Un acheteur
+ * d'immeubles qui cherche aussi un appartement garde sa place dans la base des
+ * immeubles.
+ */
+export async function enregistrerRechercheParticulier(saisie: SaisieRechercheParticulier) {
+  if (!saisie.id && !saisie.contactId) throw new Error("Rattachez un contact avant de créer la recherche.");
+  const { TYPES_BIEN, EXTERIEURS, ANNEXES } = await import("@/lib/bo/particuliers");
+  const parmi = (v: string[], liste: readonly string[]) => v.filter((x) => liste.includes(x));
+  const now = new Date().toISOString();
+  const id = saisie.id ?? newId();
+  const doc = cleanPatch({
+    ACHETEUR: saisie.contactId || null,
+    particulier: true,
+    projet: saisie.projet === "habiter" || saisie.projet === "louer" ? saisie.projet : null,
+    types_bien: parmi(saisie.types, TYPES_BIEN.map((t) => t.cle)),
+    villes: saisie.villes,
+    dpts: saisie.departements,
+    prix_min: saisie.prixMin ?? null,
+    prix_max: saisie.prixMax ?? null,
+    surface_min: saisie.surfaceMin ?? null,
+    surface_max: saisie.surfaceMax ?? null,
+    chambres_min: typeof saisie.chambresMin === "number" ? Math.max(0, Math.min(4, Math.round(saisie.chambresMin))) : null,
+    pas_rdc: saisie.pasRdc === true,
+    ascenseur: saisie.ascenseur === true,
+    dernier_etage: saisie.dernierEtage === true,
+    exterieurs: parmi(saisie.exterieurs, EXTERIEURS),
+    annexes: parmi(saisie.annexes, ANNEXES),
+    sans_travaux: saisie.sansTravaux === true,
+    accepte_loue: saisie.accepteLoue === true,
+    financement: saisie.financement === "accord" || saisie.financement === "comptant" ? saisie.financement : null,
+    commentaire: saisie.commentaire?.trim() || null,
+    /* Un lot reste un lot : la case des acheteurs d'immeubles ne sert pas ici. */
+    ok_lots: true,
+    date_modif: now,
+    "Modified Date": now,
+  });
+  if (saisie.id) {
+    await rpc("bo_patch_doc", { p_table: "bo_recherche", p_id: id, p_patch: doc });
+  } else {
+    const moi = await agentConnecte();
+    await rpc("bo_insert_doc", {
+      p_table: "bo_recherche",
+      p_id: id,
+      p_doc: { ...doc, agent: false, SUIVI: moi ?? null, source: "Saisie", archived: false, standby: false, "Created Date": now },
+    });
+    const cid = saisie.contactId!;
+    await rpc("bo_append_ref", { p_table: "bo_contact", p_id: cid, p_key: "RECHERCHEs", p_value: id }).catch(() => undefined);
+    await classerParticulier(cid).catch(() => undefined);
+  }
+  revalidatePath("/decoupe/acquereurs");
+  revalidatePath("/recherches");
+  return { id, creation: !saisie.id };
+}
+
+/** Le contact passe dans la base des particuliers s'il n'a rien à faire dans
+ *  celle des immeubles : ni immeuble, ni recherche d'immeuble. */
+async function classerParticulier(contactId: string) {
+  const { fetchAll } = await import("@/lib/bubble/server");
+  const c = await bqOne("bo_contact", contactId).catch(() => null);
+  if (!c || c.particulier === true) return;
+  if (Array.isArray(c.IMMEUBLES) && c.IMMEUBLES.length) return;
+  const rechs = await fetchAll("recherche", [{ key: "ACHETEUR", constraint_type: "equals", value: contactId }], 50, undefined, ["particulier"]);
+  if (rechs.some((r) => r.particulier !== true)) return;
+  await rpc("bo_patch_doc", { p_table: "bo_contact", p_id: contactId, p_patch: { particulier: true, particulier_le: new Date().toISOString() } });
+  revalidatePath(`/contact/${contactId}`);
+}
+
+/** Mettre un contact dans la base des particuliers, ou l'en sortir (fiche contact). */
+export async function basculerParticulier(contactId: string, oui: boolean) {
+  await rpc("bo_patch_doc", {
+    p_table: "bo_contact", p_id: contactId,
+    p_patch: { particulier: oui, particulier_le: new Date().toISOString() },
+  });
+  revalidatePath(`/contact/${contactId}`);
+  revalidatePath("/contacts");
+  revalidatePath("/decoupe/acquereurs");
 }

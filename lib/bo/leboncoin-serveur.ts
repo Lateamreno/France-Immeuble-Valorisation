@@ -51,13 +51,18 @@ export async function lireContrat(): Promise<ContratLeboncoin | null> {
   return l?.valeurs ?? null;
 }
 
-/** `X-Auth-Hmac` = HMAC-SHA256(clé secrète, `X-Auth-Date`), en hexadécimal. Comparaison en temps constant. */
+/** La clé qui signe les notifications de contrat : `LBC_WEBHOOK_SECRET` si
+ *  Leboncoin en a donné une, sinon la clé d'API de l'environnement (leur
+ *  réponse du 23/12 : « la clé API de l'environnement comme secret »). */
+export const secretContrat = () => process.env.LBC_WEBHOOK_SECRET?.trim() || env("LBC_API_KEY");
+
+/** `X-Auth-Hmac` = HMAC-SHA256(clé, `X-Auth-Date`), hexadécimal ou base64. Comparaison en temps constant. */
 export function signatureContratValide(date: string | null, hmac: string | null): boolean {
-  const secret = process.env.LBC_WEBHOOK_SECRET?.trim();
+  const secret = secretContrat();
   if (!secret || !date || !hmac) return false;
-  const attendu = Buffer.from(createHmac("sha256", secret).update(date).digest("hex"));
-  const recu = Buffer.from(hmac.trim().toLowerCase());
-  return attendu.length === recu.length && timingSafeEqual(attendu, recu);
+  const brut = createHmac("sha256", secret).update(date).digest();
+  const egal = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
+  return egal(brut.toString("hex"), hmac.trim().toLowerCase()) || egal(brut.toString("base64"), hmac.trim());
 }
 
 /**

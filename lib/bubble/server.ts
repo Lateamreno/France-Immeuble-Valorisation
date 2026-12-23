@@ -26,6 +26,7 @@ import { correspond, destinationsDesLots, type CriteresBien } from "@/lib/bo/mat
 import { lireExclusionsDe, toutesLesExclusions } from "@/lib/bo/exclusions";
 import { activitesDuLocataire, activitesDuLot } from "@/lib/bo/activites-locataires";
 import { estDetail } from "@/lib/bo/vente-detail";
+import { detailDesLots, estContactParticulier, estRechercheParticulier, libelleChambres, PROJETS, pucesParticulier, TYPES_BIEN } from "@/lib/bo/particuliers";
 import { codeDepartement, regionDe } from "@/lib/geo-fr";
 import { adresseComplete, villeArrondissement } from "@/lib/ville";
 import { ficheLotDe, type FicheLot } from "@/lib/bo/scission";
@@ -2972,6 +2973,9 @@ async function sbPage(
     egal?: Record<string, string>;
     /** Les fiches supprimées (`archived`) : écartées, ou elles seules. */
     supprimes?: "sans" | "seuls";
+    /** Contacts : la base des immeubles (sans les particuliers) ou celle des
+     *  particuliers seuls (MAV, 18/12 : « faut vraiment que ce soit séparé »). */
+    base?: "immeubles" | "particuliers";
   },
 ): Promise<{ rows: Record<string, unknown>[]; total: number }> {
   if (!SB_KEY) return { rows: [], total: 0 };
@@ -2985,8 +2989,15 @@ async function sbPage(
   }
   /* Une case jamais cochée n'est pas écrite : « non supprimée » se dit
      « absente ou fausse », pas « égale à faux ». */
-  if (opts.supprimes === "sans") p.append("or", "(data->>archived.is.null,data->>archived.eq.false)");
+  /* Une case jamais cochée n'est pas écrite : « non » se dit « absente ou
+     fausse ». Deux de ces conditions se joignent par un `and`. */
+  const ou: string[] = [];
+  if (opts.supprimes === "sans") ou.push("or(data->>archived.is.null,data->>archived.eq.false)");
   if (opts.supprimes === "seuls") p.append("data->>archived", "eq.true");
+  if (opts.base === "immeubles") ou.push("or(data->>particulier.is.null,data->>particulier.eq.false)");
+  if (opts.base === "particuliers") p.append("data->>particulier", "eq.true");
+  if (ou.length === 1) p.append("or", ou[0].slice(2));
+  if (ou.length > 1) p.append("and", `(${ou.join(",")})`);
   p.set("order", `${opts.tri ?? "bubble_modified"}.desc`);
   p.set("limit", String(opts.taille));
   p.set("offset", String((opts.page - 1) * opts.taille));
@@ -3062,6 +3073,8 @@ export async function listContactsPage(
   /** MAV, 23/11 : un contact supprimé sort de la liste ; `true` ne montre
    *  qu'eux (« Contacts supprimés »), pour pouvoir en rétablir un. */
   supprimes = false,
+  /** Le mode Bloc montre la base des immeubles, le mode Détail celle des particuliers. */
+  base?: "immeubles" | "particuliers",
 ): Promise<PageListe> {
   await loadInitials();
   const egal: Record<string, string> = {};
@@ -3072,6 +3085,7 @@ export async function listContactsPage(
     champs: ["searchfield", "nom", '"prénom"', "email", "portable", "entreprise_nom"],
     egal: Object.keys(egal).length ? egal : undefined,
     supprimes: supprimes ? "seuls" : "sans",
+    base,
   });
   const activite = await activiteContacts(rows.map((c) => String(c._id)));
   return {
@@ -3720,6 +3734,16 @@ export type RechercheCard = {
     /** D'accord pour des lots de copropriété (§7.11) : reçoit les lots vendus à part. */
     okLots?: boolean;
   };
+  /** La recherche d'un particulier (base à part, vente au détail). */
+  particulier?: {
+    projet?: string;
+    types: string[];
+    chambres?: string;
+    puces: string[];
+    source?: string;
+    /** Les valeurs en base, pour la fenêtre de modification. */
+    brut: Record<string, unknown>;
+  };
   /** Immeubles en mandat qui correspondent et qu'on ne lui a jamais envoyés. */
   aProposer: number;
   group: "en_cours" | "en_attente" | "archivees";
@@ -3808,7 +3832,9 @@ export async function repartitionDes(ids: string[]): Promise<Map<string, NonNull
   const nb = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() && Number.isFinite(Number(v)) ? Number(v) : undefined);
   for (let i = 0; i < uniques.length; i += 80) {
     const lots = await fetchAll("lot", [{ key: "IMMEUBLE", constraint_type: "in", value: uniques.slice(i, i + 80) }], 20000, undefined,
-      ["IMMEUBLE", "Destination", "loyer", "loyer_max", "surface_carrez", "surface_sol", "Type_bail", "Type_lot", "commentaire"]).catch(() => []);
+      ["IMMEUBLE", "Destination", "loyer", "loyer_max", "surface_carrez", "surface_sol", "Type_bail", "Type_lot", "commentaire", "etage"]).catch(() => []);
+    const parFiche = new Map<string, Record<string, unknown>[]>();
+    for (const l of lots) { const k = String(l.IMMEUBLE ?? ""); if (k) parFiche.set(k, [...(parFiche.get(k) ?? []), l]); }
     /* Retour #634 (MAV, 25/11) : « l'occupation, tu l'as faite au nombre de
        lots alors que les annexes (caves, parkings) ne devraient pas compter ».
        Même règle que l'annonce Plein Bail : lots principaux seulement, sans
@@ -3844,6 +3870,8 @@ export async function repartitionDes(ids: string[]): Promise<Map<string, NonNull
       const r = out.get(im);
       if (r && c.principaux > 0) r.occupation = Math.round((c.occupes / c.principaux) * 100);
     }
+    /* La base des particuliers lit le type, les chambres, l'étage d'un lot. */
+    for (const [im, r] of out) r.detail = detailDesLots(parFiche.get(im) ?? []);
   }
   return out;
 }
@@ -3853,6 +3881,9 @@ const CHAMPS_RECHERCHE = [
   "ACHETEUR", "SUIVI", "Cible", "Destinations", "IMMEUBLES_hidden", "IMMEUBLEs_proposed", "MANDATs", "Note",
   "agent", "archived", "standby", "standby_fin", "standby_motif", "standby_start", "commentaire", "dpts", "villes", "email", "phone", "occup_max", "occup_min",
   "prix_max", "prix_min", "renta", "surface_max", "surface_min", "Modified Date", "Created Date", "ok_lots",
+  /* La base des particuliers (vente au détail, MAV 18/12). */
+  "particulier", "projet", "types_bien", "chambres_min", "pas_rdc", "ascenseur", "dernier_etage", "exterieurs",
+  "annexes", "sans_travaux", "accepte_loue", "financement", "source",
 ];
 /** Les clés d'un immeuble qu'il faut pour le proposer : critères, statut, libellé. */
 const CHAMPS_IMMEUBLE_CRITERES = [
@@ -3877,9 +3908,12 @@ async function filtreProposables() {
 export async function listRecherchesBO(
   /** Perf n° 2 (24/09) : la fiche contact ne lit que SES recherches. */
   contactId?: string,
+  /** Deux bases à part (MAV, 18/12) : les acheteurs d'immeubles (liste du BO
+   *  Bloc) ou les particuliers (mode Détail). La fiche contact lit tout. */
+  base: "immeubles" | "particuliers" = "immeubles",
 ): Promise<RechercheCard[]> {
   await loadInitials();
-  const [rechs, ims] = await Promise.all([
+  const [toutes, ims] = await Promise.all([
     fetchAll("recherche",
       contactId ? [{ key: "ACHETEUR", constraint_type: "equals", value: contactId }] : undefined,
       3000, { field: "Modified Date", desc: true }, CHAMPS_RECHERCHE).catch(() => []),
@@ -3890,6 +3924,8 @@ export async function listRecherchesBO(
       CHAMPS_IMMEUBLE_CRITERES).catch(() => []),
   ]);
 
+  const rechs = contactId ? toutes
+    : toutes.filter((r) => estRechercheParticulier(r) === (base === "particuliers"));
   const estProposable = await filtreProposables();
   const dispo = ims.filter(estProposable);
 
@@ -3980,6 +4016,17 @@ export async function listRecherchesBO(
         renta: nombre(r.renta),
         okLots: r.ok_lots === true,
       },
+      particulier: estRechercheParticulier(r) ? {
+        projet: PROJETS.find((p) => p.cle === r.projet)?.label,
+        types: (Array.isArray(r.types_bien) ? (r.types_bien as string[]) : [])
+          .map((t) => TYPES_BIEN.find((x) => x.cle === t)?.label ?? t),
+        chambres: libelleChambres(r.chambres_min),
+        puces: pucesParticulier(r),
+        source: S2(r.source),
+        brut: Object.fromEntries(["projet", "types_bien", "chambres_min", "pas_rdc", "ascenseur", "dernier_etage",
+          "exterieurs", "annexes", "sans_travaux", "accepte_loue", "financement", "villes", "dpts", "prix_min", "prix_max",
+          "surface_min", "surface_max", "commentaire"].map((k) => [k, r[k] ?? null])),
+      } : undefined,
       aProposer,
       group: r.archived === true ? "archivees" : r.standby === true ? "en_attente" : "en_cours",
       attente: r.standby === true ? { fin: jjmmaa(r.standby_fin), motif: S2(r.standby_motif) } : undefined,
@@ -4146,12 +4193,13 @@ export type APropositions = {
 
 export async function getAProposer(rechercheId: string): Promise<APropositions | null> {
   await loadInitials();
-  const cartes = await listRecherchesBO();
-  const carte = cartes.find((c) => c.id === rechercheId);
-  if (!carte) return null;
-
   const [r] = await parIds("recherche", [rechercheId]);
   if (!r) return null;
+  /* La carte se lit parmi les recherches de SON contact : la liste générale
+     ne montre plus les particuliers (base à part, 23/12). */
+  const cartes = await listRecherchesBO(S2(r.ACHETEUR) || undefined, estRechercheParticulier(r) ? "particuliers" : "immeubles");
+  const carte = cartes.find((c) => c.id === rechercheId);
+  if (!carte) return null;
 
   const [ims, exclusions] = await Promise.all([
     fetchAll("immeuble", [{ key: "archived", constraint_type: "equals", value: "false" }], 3000)

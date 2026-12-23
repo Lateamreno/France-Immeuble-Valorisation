@@ -1,4 +1,5 @@
 import { memeVille } from "./villes";
+import { convientAuParticulier, estRechercheParticulier, type BienDetail } from "./particuliers";
 
 // Moteur de matching acquéreurs — croise les caractéristiques d'un immeuble
 // avec les recherches enregistrées par les acquéreurs, comme le fait le BO :
@@ -55,6 +56,9 @@ export type CriteresBien = {
     /** Le nombre de lots principaux (ni cave, ni parking, ni annexe, ni lot
      *  rattaché) : un seul, le bien se vend comme un lot unique (MAV, 18/12). */
     principaux?: number;
+    /** Ce que disent les lots d'une fiche de détail (type, chambres, étage,
+     *  loué, cave, parking) : la recherche d'un particulier en a besoin. */
+    detail?: BienDetail;
   };
 };
 
@@ -351,6 +355,14 @@ export function correspond(
   bien: CriteresBien,
   exclusions?: ExclusionsRecherche,
 ): boolean {
+  /* La base des particuliers (MAV, 18/12) : leur recherche ne reçoit que des
+     fiches de la vente au détail, jugées sur leurs propres critères. */
+  if (estRechercheParticulier(r)) {
+    if (!bien.lot) return false;
+    if (!geoOk(r, bien)) return false;
+    if (!convientAuParticulier(r, { prix: bien.prix, travaux: bien.travaux, detail: bien.repartition?.detail })) return false;
+    return !exclu(bien, exclusions);
+  }
   /* MAV, 20/11 : un acheteur d'immeubles ne reçoit un lot que s'il a dit
      « d'accord pour des lots de copropriété ». */
   if (bien.lot && r.ok_lots !== true) return false;

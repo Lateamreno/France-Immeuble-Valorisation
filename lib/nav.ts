@@ -100,6 +100,8 @@ export const NAV_DECOUPE: NavItem[] = [
   { href: "/decoupe", label: "Dashboard" },
   { href: "/prospection", label: "Prospection" },
   { href: "/decoupe/operations", label: "Opérations" },
+  /* La base des particuliers (MAV, 18/12). */
+  { href: "/decoupe/acquereurs", label: "Acquéreurs" },
   { href: "/mails", label: "Mails" },
   { href: "/contacts", label: "Contacts" },
 ];

@@ -34,7 +34,7 @@ import {
   BoutonScinde, CarteProposition, ModaleRelance, STATUTS_CLOS_PROP, VUES_PROPOSITIONS, VuesPropositions,
   categorieProposition, messageVidePropositions, type ModeRelance, type VuePropositions,
 } from "@/components/propositions";
-import { archiverContact, retablirContact, retirerPieceContact, updateContact } from "@/lib/bo/actions";
+import { archiverContact, basculerParticulier, retablirContact, retirerPieceContact, updateContact } from "@/lib/bo/actions";
 import { MOTIFS_SUPPRESSION_CONTACT, annonceSuppression } from "@/lib/bo/contact-suppression";
 import { envoyerRelances } from "@/lib/bo/relances-actions";
 import { relancerParSms } from "@/lib/bo/propositions-actions";
@@ -360,6 +360,9 @@ export function ContactFiche({ d, echanges = [] }: {
               <svg viewBox="0 0 24 24"><circle cx="7" cy="14" r="3.6" /><circle cx="17" cy="14" r="3.6" /><path d="M7 10.4V6h3.4M17 10.4V6h-3.4M10.6 14h2.8" /></svg>
               ACHETEUR
             </button>
+            {/* La base des particuliers (MAV, 18/12) : à part des acheteurs
+                d'immeubles, aucune campagne ni salve d'immeuble. */}
+            <BoutonParticulier id={String(c._id)} oui={c.particulier === true} />
             {types.map((t) => <span key={t} className="cfx-prof">{t}</span>)}
             {types.length === 0 && <span className="cfx-prof vide">Profil non renseigné</span>}
           </div>
@@ -1343,5 +1346,22 @@ function Suppression({ id, nom, onClose }: { id: string; nom: string; onClose: (
       </label>
       <p className="vit-note" style={{ marginTop: 10 }}>{annonceSuppression(motif)}</p>
     </Modale>
+  );
+}
+
+
+/** Mettre la personne dans la base des particuliers, ou l'en sortir. */
+function BoutonParticulier({ id, oui }: { id: string; oui: boolean }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  return (
+    <button type="button" className={`cfx-q part${oui ? " on" : ""}`} disabled={pending}
+      title={oui
+        ? "Base des particuliers (vente au détail) : il ne reçoit que les lots, jamais une campagne, une salve d'immeuble ni une relance automatique. Gardé trois ans après le dernier échange. Cliquer pour l'en sortir."
+        : "Mettre dans la base des particuliers (vente au détail) : il ne recevra plus que les lots."}
+      onClick={() => start(async () => { await basculerParticulier(id, !oui); router.refresh(); })}>
+      <svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7" /><path d="M6 10v10h12V10" /></svg>
+      PARTICULIER
+    </button>
   );
 }

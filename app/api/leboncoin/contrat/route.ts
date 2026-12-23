@@ -4,14 +4,14 @@
 // le contrat démarre ou prend fin. C'est par là qu'arrive l'identifiant de
 // notre compte (`user_id`) et le nombre d'annonces autorisées.
 //
-// Chaque appel est signé : `X-Auth-Hmac` = HMAC-SHA256(clé secrète,
-// `X-Auth-Date`). 200 = reçu ; tout autre code fait renvoyer la notification.
-import { rangerContrat, signatureContratValide } from "@/lib/bo/leboncoin-serveur";
+// Chaque appel est signé : `X-Auth-Hmac` = HMAC-SHA256(clé, `X-Auth-Date`),
+// la clé étant `LBC_WEBHOOK_SECRET` s'ils en donnent une, sinon la clé d'API. 200 = reçu ; tout autre code fait renvoyer la notification.
+import { rangerContrat, secretContrat, signatureContratValide } from "@/lib/bo/leboncoin-serveur";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
-  if (!process.env.LBC_WEBHOOK_SECRET) return Response.json({ error: "LBC_WEBHOOK_SECRET n'est pas posé côté BO." }, { status: 503 });
+  if (!secretContrat()) return Response.json({ error: "Ni LBC_WEBHOOK_SECRET ni LBC_API_KEY ne sont posés côté BO." }, { status: 503 });
   if (!signatureContratValide(req.headers.get("x-auth-date"), req.headers.get("x-auth-hmac")))
     return Response.json({ error: "Invalid signature" }, { status: 401 });
   /* La date signée ne doit pas être ancienne : une notification interceptée ne se rejoue pas des jours plus tard. */

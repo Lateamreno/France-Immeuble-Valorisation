@@ -67,7 +67,7 @@ async function etatPortails(): Promise<EtatPortails> {
       branche: lbc.branche, env: lbc.env, identifiants: lbc.identifiants, manque: lbc.manque, blocage: lbc.blocage, compte: !!lbc.reglages.userId,
       enLigne: enLigneLbc, adresseRetours: `${hote}/api/leboncoin/feedback`,
       contrat: lbc.contrat ? { actif: lbc.contrat.actif, annonces: lbc.contrat.annonces, fin: lbc.contrat.fin } : null,
-      secretContrat: !!process.env.LBC_WEBHOOK_SECRET?.trim(), jetonContacts: !!process.env.LBC_LEADS_TOKEN?.trim(),
+      secretContrat: !!(process.env.LBC_WEBHOOK_SECRET?.trim() || process.env.LBC_API_KEY?.trim()), jetonContacts: !!process.env.LBC_LEADS_TOKEN?.trim(),
       adresseContrat: `${hote}/api/leboncoin/contrat`, adresseContacts: `${hote}/api/leboncoin/leads`,
     },
   };

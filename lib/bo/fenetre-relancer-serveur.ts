@@ -49,7 +49,7 @@ export type PersonneRelancer = {
   contactId: string; nom: string; email?: string; propositionIds: string[];
   etape?: number; finale?: boolean;
   /** Due aujourd'hui (cochée), ou gardée par la machine (motif). */
-  due: boolean; motif?: string; genre?: "reponse" | "lien" | "agent";
+  due: boolean; motif?: string; genre?: "reponse" | "lien" | "agent" | "particulier";
 };
 
 export type LigneRelancer = {

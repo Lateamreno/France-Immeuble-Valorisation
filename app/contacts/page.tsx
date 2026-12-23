@@ -1,5 +1,6 @@
 import { getAgents, listContactsPage } from "@/lib/bubble/server";
 import { ListeServeur } from "@/components/liste-serveur";
+import { lireMode } from "@/lib/bo/mode";
 
 export const dynamic = "force-dynamic";
 
@@ -19,8 +20,12 @@ export default async function ContactsPage({
   const taille = Math.min(100, Math.max(10, parseInt(sp.per ?? "10", 10) || 10));
   const page = Math.max(1, parseInt(sp.page ?? "1", 10) || 1);
 
+  /* La base des particuliers est à part (MAV, 18/12) : le mode Bloc ne les
+     montre pas ; le mode Détail montre tout le fichier (propriétaires des
+     immeubles découpés compris). */
+  const base = (await lireMode()) === "bloc" ? "immeubles" as const : undefined;
   const [{ rows, total }, agents] = await Promise.all([
-    listContactsPage(q, page, taille, agent, note, supprimes).catch(() => ({ rows: [], total: 0 })),
+    listContactsPage(q, page, taille, agent, note, supprimes, base).catch(() => ({ rows: [], total: 0 })),
     getAgents().catch(() => []),
   ]);
 
