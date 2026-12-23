@@ -384,6 +384,42 @@ export async function supprimerPhotoAgent(agentId: string): Promise<Retour> {
   return { ok: true, message: "Photo retirée : les prochains dossiers n'en auront pas." };
 }
 
+/* Le portable d'un agent vit dans deux champs hérités de Bubble : « portable
+   (TXT) » (lu par les e-mails, les dossiers, les mandats) et « portable » (lu
+   par les annonces). Les deux, toujours (retour #702). */
+function champsPortable(brut: string): Record<string, string | null> {
+  const chiffres = brut.replace(/[^\d+]/g, "").replace(/^\+33/, "0");
+  if (!chiffres) return { "portable (TXT)": null, portable: null };
+  const lisible = /^0\d{9}$/.test(chiffres) ? chiffres.replace(/(\d{2})(?=\d)/g, "$1.") : brut.trim();
+  return { "portable (TXT)": lisible, portable: chiffres };
+}
+
+/** La fiche d'un agent : prénom, nom, portable, poste (retour #702, direction seulement).
+ *  L'e-mail ne se change pas ici : c'est l'identifiant de connexion. */
+export async function modifierAgent(agentId: string, input: { prenom: string; nom: string; portable: string; poste: string }): Promise<Retour> {
+  if (!(await estDirection())) return REFUS;
+  if (!/^[\w-]{3,80}$/.test(agentId)) return { ok: false, message: "Agent inconnu." };
+  const prenom = input.prenom.trim(), nom = input.nom.trim().toUpperCase();
+  if (!prenom || !nom) return { ok: false, message: "Prénom et nom sont nécessaires." };
+  const chiffres = input.portable.replace(/[^\d+]/g, "").replace(/^\+33/, "0");
+  if (chiffres && !/^0[1-9]\d{8}$/.test(chiffres)) return { ok: false, message: "Portable : dix chiffres, comme 06 12 34 56 78." };
+  await sbComptes("rpc/bo_patch_doc", {
+    method: "POST",
+    body: JSON.stringify({
+      p_table: "bo_agentfi", p_id: agentId,
+      p_patch: {
+        /* Les initiales ne bougent pas : « MAV » n'est pas « MV ». */
+        "prénom": prenom, nom,
+        ...champsPortable(input.portable), Poste: input.poste.trim() || null,
+        "Modified Date": new Date().toISOString(),
+      },
+    }),
+  });
+  revalidateTag("bo_agentfi", { expire: 0 });
+  revalidatePath("/", "layout");
+  return { ok: true, message: `Fiche de ${prenom} ${nom} enregistrée.` };
+}
+
 export async function creerAgent(input: {
   prenom: string; nom: string; email: string; portable?: string; poste?: string; role: Role; couleur?: string;
 }): Promise<Retour> {
@@ -401,7 +437,7 @@ export async function creerAgent(input: {
       p_doc: {
         _id: id, "prénom": prenom, nom, email, activ: true,
         initiales: `${prenom[0] ?? ""}${nom[0] ?? ""}`.toUpperCase(),
-        ...(input.portable?.trim() ? { "portable (TXT)": input.portable.trim() } : {}),
+        ...(input.portable?.trim() ? champsPortable(input.portable) : {}),
         ...(input.poste?.trim() ? { Poste: input.poste.trim() } : {}),
         ...(couleurValide(input.couleur) ? { color_main: couleurValide(input.couleur) } : {}),
         start_date: now, "Created Date": now, "Modified Date": now,

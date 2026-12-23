@@ -2946,6 +2946,13 @@ complète, validée par MAV, est dans `docs/AUTORISATIONS.md` et fait foi.
   suivi par qui le crée. Une seule fenêtre « Nouveau contact »
   (`components/nouveau-contact.tsx`), quel que soit le bouton. La direction
   change le « suivi par » d'un contact depuis sa fiche.
+- **La fiche d'un agent se modifie** dans Réglages › Équipe › « Fiche »
+  (retour #702, direction) : prénom, nom, portable, poste ; l'e-mail reste
+  celui du compte. Le portable s'écrit dans **ses deux champs** hérités de
+  Bubble, `portable (TXT)` (« 06.19.90.25.71 », lu par les e-mails, dossiers,
+  mandats) et `portable` (chiffres, lu par les annonces) — `champsPortable`,
+  `lib/auth/actions.ts`. Un agent créé dans le BO n'avait que le premier :
+  ses annonces partaient sans numéro (Romain Fesin, repris le 23/12).
 - Les comptes se gèrent dans Réglages › Équipe (direction). Revirement de MAV
   le 27/10 : la direction peut **définir** le premier mot de passe d'un agent
   (ou copier un lien, ou l'envoyer par e-mail) ; chacun le change ensuite dans

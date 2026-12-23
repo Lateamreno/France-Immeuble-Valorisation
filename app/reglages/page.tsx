@@ -8,7 +8,7 @@ import { ReglagesRelancesAuto } from "@/components/reglages-relances-auto";
 import { photoUrl } from "@/lib/bo/dossier";
 import { Equipe, type LigneEquipe } from "@/components/equipe";
 import { compteCourant, estMav, exigerDirection, peutReviser, tousLesComptes } from "@/lib/auth/comptes";
-import { getAgents } from "@/lib/bubble/server";
+import { fetchAll, getAgents } from "@/lib/bubble/server";
 
 export const dynamic = "force-dynamic";
 
@@ -75,11 +75,15 @@ async function etatPortails(): Promise<EtatPortails> {
 
 /** L'équipe : chaque agent, son accès au BO et son rôle (MAV, 27/10). */
 async function equipe(): Promise<LigneEquipe[]> {
-  const [agents, comptes, moi] = await Promise.all([getAgents(), tousLesComptes(), compteCourant()]);
+  const [agents, comptes, moi, fiches] = await Promise.all([getAgents(), tousLesComptes(), compteCourant(),
+    fetchAll("agentfi", undefined, 50).catch(() => [] as Record<string, unknown>[])]);
+  const t = (v: unknown) => (typeof v === "string" ? v.trim() : "");
   return agents.map((a) => {
     const c = comptes.find((x) => x.agent_id === a.id);
+    const f = fiches.find((x) => String(x._id) === a.id) ?? {};
     return {
       agentId: a.id, nom: a.name, actifBo: a.actif, couleur: a.color, initiales: a.initials,
+      fiche: { prenom: t(f["prénom"]), nom: t(f.nom), portable: t(f["portable (TXT)"]) || t(f.portable), poste: t(f.Poste), email: t(f.email) },
       photo: a.photo ? photoUrl(a.photo) : undefined,
       compte: c ? {
         id: c.id, email: c.email, role: c.role, actif: c.actif,
