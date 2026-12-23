@@ -7078,6 +7078,12 @@ export async function chargerExclusions(rechercheId: string) {
 /* ------------- Proposer des biens depuis une recherche (retour #331) ------ */
 
 /** Charge les biens qu'on pourrait proposer à une recherche. */
+/** Les lots d'un immeuble découpé à proposer, réunis par personne (MAV, 18/12). */
+export async function chargerLotsAProposer(immeubleId: string) {
+  const { lotsAProposer } = await import("@/lib/bubble/server");
+  return lotsAProposer(immeubleId);
+}
+
 export async function chargerAProposer(rechercheId: string) {
   const { getAProposer } = await import("@/lib/bubble/server");
   return getAProposer(rechercheId);
