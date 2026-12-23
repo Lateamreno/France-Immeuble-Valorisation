@@ -5,14 +5,13 @@
  * foncière, le vendeur et notre avis. */
 
 import type { DossierVente } from "@/lib/bo/dossier-vente";
-import { I, Ic, Page } from "@/components/dossier-vente";
+import { accepte, I, Ic, Page } from "@/components/dossier-vente";
 import { BlocCopro } from "@/components/dossier-commerce";
 import { group } from "@/lib/format";
 
 const fr1 = (x?: number) => (x === undefined ? "n.c." : x.toFixed(1).replace(".", ","));
 const eur = (x?: number) => (x === undefined ? "n.c." : `${group(x)} €`);
 const nc = (s?: string) => (s && s.trim() ? s : "n.c.");
-const accepte = (v: unknown) => (v === true || v === "true" ? "Acceptées" : v === false || v === "false" ? "Refusées" : "n.c.");
 
 type L = NonNullable<DossierVente["logement"]>;
 

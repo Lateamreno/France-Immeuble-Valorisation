@@ -923,7 +923,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
 }
 
 /** « Acceptées » / « Refusées » (retour #418), quelle que soit la façon dont Bubble l'a écrit. */
-const accepte = (v: unknown) => {
+export const accepte = (v: unknown) => {
   if (v === true || v === "true" || v === "oui" || v === "Oui") return "Acceptées";
   if (v === false || v === "false" || v === "non" || v === "Non") return "Refusées";
   return typeof v === "string" && v.trim() ? v : "n.c.";
