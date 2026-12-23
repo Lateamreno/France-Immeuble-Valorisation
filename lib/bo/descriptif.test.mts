@@ -68,4 +68,14 @@ console.log(localNiv, "\n");
 ok(localNiv.includes("Le local commercial offre une surface totale d'environ 156 m², sur rez-de-chaussée et sous-sol, soit environ 105 m² pondérés."), "surface totale et pondérée");
 ok(!localNiv.includes("comporte"), "plus la phrase de la Carrez");
 
+/* Un appartement vendu seul en copropriété (dossier du logement, 23/12). */
+const appart = descriptifAuto({
+  im: { adresse_ville: "Ivry-sur-Seine", adresse_zipcode: "94200", en_copropriete: true },
+  lots: [lot("Logement", "T3 + ext", 61.5, null), lot("Cave", "Cave", null, null)],
+  parcelles: [],
+});
+console.log(appart, "\n");
+ok(appart.startsWith("Un appartement en copropriété situé à Ivry-sur-Seine"), "un appartement n'est pas « un immeuble de rapport d'habitation »");
+ok(!/immeuble de rapport/i.test(appart), "plus d'immeuble de rapport");
+
 if (ko) { console.log(`\n${ko} échec(s)`); process.exit(1); }

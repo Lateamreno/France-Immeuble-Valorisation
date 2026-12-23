@@ -139,6 +139,7 @@ export function PageConditionsLogement({ d, l, pied }: { d: DossierVente; l: L; 
       <h2 className="dv-h"><Ic d={I.perso} /> Vendeur et conditions</h2>
       <table className="dv-tab cond">
         <tbody>
+          <tr><td>Profil du vendeur</td><td className="r">{nc(d.vendeur.profil)}</td></tr>
           <tr><td>Motif de la vente</td><td className="r">{nc(d.vendeur.motif)}</td></tr>
           <tr><td>Conditions de financement</td><td className="r">{accepte(d.conditions.financement)}</td></tr>
         </tbody>
