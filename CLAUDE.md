@@ -2035,24 +2035,13 @@ dossier logement », 23/12).
   par minute, à vol d'oiseau, écrit en pied). Sans relevé, l'onglet le dit et
   mène à l'Emplacement ; le dossier n'imprime pas le bloc. Les composants de
   l'immeuble ne s'impriment que s'il reste de la place sur la page.
-- **Frais d'acte au barème réel (MAV, 23/12 : « Go frais d'acte au barème
-  réel »)**, dans « Conditions financières et copropriété » à la place des
-  7,5 % : droits de mutation au taux du département (taux départemental +
-  1,20 % de taxe communale + 2,37 % du droit départemental), émoluments du
-  notaire par tranches (3,870 / 1,596 / 1,064 / 0,799 %, TVA 20 %),
-  contribution de sécurité immobilière 0,10 %, formalités et débours en
-  forfait (1 200 €) — `fraisActe`, `lib/bo/frais-acte.ts`, pur, testé. **Sur
-  le prix porté à l'acte** : le net vendeur quand l'acquéreur paie les
-  honoraires, le prix HAI quand le vendeur les paie. Le détail s'imprime sous
-  le tableau. Taux des départements : **tableau de la DGFiP au 1er juin 2026**
-  (impots.gouv.fr, espace notaires, `dmto_2026-06.pdf`, le dernier publié au
-  23/12) — 5 % partout sauf Hautes-Alpes, Alpes-Maritimes, Ardèche, Charente,
-  Drôme, Lozère, Oise, Hautes-Pyrénées, Saône-et-Loire, Guadeloupe et Mayotte
-  (4,5 %) et l'Indre (3,8 %) ; **à refaire** quand la DGFiP publie le tableau
-  suivant (`TAUX_DEPARTEMENTS_AU`). Non appliqués : la réduction de la Savoie
-  pour les ventes par lots au locataire, les abattements primo-accédants, les
-  remises du notaire. Le reste du BO (dossier d'immeuble, rendement acte en
-  main, annonces, estimation) garde 7,5 %.
+- **Frais d'acte : 7,5 % comme le reste du BO** (MAV, 23/12 : « reste sur la
+  même que le reste du BO »). Un calcul au barème réel (droits de mutation au
+  taux du département d'après le tableau de la DGFiP au 1er juin 2026,
+  émoluments par tranches, contribution de sécurité immobilière, forfait de
+  formalités, sur le net vendeur quand l'acquéreur paie les honoraires) a été
+  en ligne quelques minutes le 23/12 (commit 422273a) puis retiré : il est
+  dans l'historique si le sujet revient.
 
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
