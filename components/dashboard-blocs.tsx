@@ -706,6 +706,8 @@ function Bloc({ b, mock, agents, recherche }: { b: KBloc; mock?: boolean; agents
           <span className="r" />
         </div>
       )}
+      {/* Vente au détail : la part du montage dans le réalisé (MAV, 18/12). */}
+      {open && b.ventes?.detail && <div className="vbar-detail">{b.ventes.detail}</div>}
       {open && (
         <div className="cols">
           {b.cols.map((col) => (

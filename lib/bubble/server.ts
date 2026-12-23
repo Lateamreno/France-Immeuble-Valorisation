@@ -511,6 +511,12 @@ export type DashboardLive = {
   enAttente: number;
   /** Vue « parc » seulement : la carte de chaque bien, colonnes ou non. */
   cartes?: KCard[];
+  /** Vue « parc » seulement : la répartition des honoraires de chaque bien
+   *  sous offre, en compromis ou vendu (les règles du bloc VENTES), pour le
+   *  tableau de bord « Vente au détail ». */
+  honosVente?: Record<string, { total: number; agence: number; parts: Record<string, number> }>;
+  /** Vue « parc » seulement : les agents commerciaux (rémunérés à la part). */
+  agentsCo?: string[];
 };
 
 /** Un bien est « en attente » tant que la date de relance n'est pas atteinte :
@@ -535,11 +541,25 @@ export const VUE_VICTOIRE = "victoire";
  * attente : la carte d'un bien est la même aux deux endroits.
  */
 export async function cartesDuParc(): Promise<Record<string, KCard>> {
+  return (await parcComplet()).cartes;
+}
+
+/** La lecture « parc » : les cartes, et la répartition des honoraires des
+ *  ventes (tableau de bord « Vente au détail »). */
+export async function parcComplet(): Promise<{
+  cartes: Record<string, KCard>;
+  honosVente: NonNullable<DashboardLive["honosVente"]>;
+  agentsCo: string[];
+}> {
   /* MAV, 27/10 : les biens archivés ou retirés ont aussi la carte. Une seule
      lecture « parc » sert tout l'écran — actifs et archivés récents, en cours
      comme en attente — au lieu d'un tableau de bord par vue. */
   const live = await getDashboardLive(TOUS_AGENTS, "parc").catch(() => null);
-  return Object.fromEntries((live?.cartes ?? []).map((c) => [c.id, c]));
+  return {
+    cartes: Object.fromEntries((live?.cartes ?? []).map((c) => [c.id, c])),
+    honosVente: live?.honosVente ?? {},
+    agentsCo: live?.agentsCo ?? [],
+  };
 }
 
 export async function getDashboardLive(
@@ -1179,6 +1199,16 @@ export async function getDashboardLive(
     ).length,
     enAttente: enAttenteIds.size,
     cartes: vue === "parc" ? ims.map(mkCard) : undefined,
+    honosVente: vue === "parc" ? Object.fromEntries(enVente.flatMap((im) => {
+      const id = String(im._id);
+      const o = offreByIm.get(id);
+      const honos = typeof o?.honos_ht === "number" ? (o.honos_ht as number) : 0;
+      if (!honos) return [];
+      const r = (statutOf(im) === 11 && repartitionVendue.get(id))
+        || repartir({ honos, agentAffaire: agentAffaireDe(id), agentAcheteur: agentAcheteurDe(o), estAgentCo, cumuls });
+      return [[id, { total: honos, agence: r.agence, parts: Object.fromEntries(r.parts) }]];
+    })) : undefined,
+    agentsCo: vue === "parc" ? [...agentsCo].filter((x): x is string => !!x) : undefined,
   };
 }
 
@@ -4563,14 +4593,26 @@ export async function getTableauDetail(agentSlug: string): Promise<{ blocs: KBlo
   const {
     ETAPES_DETAIL, etapeDeLaFiche, agentDeLaCarte, etapeSuivante, libelleBouton,
   } = await import("@/lib/bo/detail-etapes");
-  const [all, cartes, prosp, opsBrutes] = await Promise.all([
+  const H = await import("@/lib/bo/honoraires-detail");
+  const [all, parc, prosp, opsBrutes, lotsDetail] = await Promise.all([
     agents(),
-    cartesDuParc().catch(() => ({} as Record<string, KCard>)),
+    parcComplet().catch(() => ({ cartes: {} as Record<string, KCard>, honosVente: {} as NonNullable<DashboardLive["honosVente"]>, agentsCo: [] as string[] })),
     fichesEnProspection().catch(() => ({} as Record<string, Record<string, unknown>>)),
     fetchAll("operation", undefined, 500, { field: "Created Date", desc: true }).catch(() => []),
+    lotsDuTableauDetail().catch(() => []),
   ]);
+  const cartes = parc.cartes;
   const tous = agentSlug === TOUS_AGENTS;
   const agent = all.find((a) => a.slug === agentSlug);
+  /* Les honoraires (MAV, 18/12 : « les honoraires de montage comptent dans le
+     réalisé » ; 20 % du montage à l'agent qui a rentré le mandat) : la part de
+     celui dont on lit le tableau de bord, comme le bloc VENTES du BO Bloc. */
+  const agentsCo = new Set(parc.agentsCo);
+  const lecteur = { tous, id: agent?.id, agentCo: !!agent && agentsCo.has(agent.id) };
+  const feeCol = new Map<string, number>();
+  const ajouterFee = (col: string, n: number) => { if (n > 0) feeCol.set(col, (feeCol.get(col) ?? 0) + n); };
+  const totaux = { venteRealise: 0, venteAVenir: 0, montageAcquis: 0, montageAVenir: 0 };
+  const lotVenduDe = new Set(lotsDetail.filter((l) => l.colonne === "d-vendus" && l.lotDe).map((l) => l.lotDe!));
   const parId = new Map(all.map((a) => [a.id, a]));
   const ops = new Map<string, Record<string, unknown>>();
   for (const o of opsBrutes) {
@@ -4583,7 +4625,7 @@ export async function getTableauDetail(agentSlug: string): Promise<{ blocs: KBlo
   /* L'agent de la fiche sert aux opérations ouvertes avant le 19/12, qui n'en
      portent pas. */
   const reperes = ids.size
-    ? await imLabelMap([...ids], ["adresse_ville", "adresse_dpt", "adresse_numero_rue", "adresse_rue", "photo_main_compressed", "AGENT"]).catch(() => new Map())
+    ? await imLabelMap([...ids], ["adresse_ville", "adresse_dpt", "adresse_numero_rue", "adresse_rue", "photo_main_compressed", "AGENT", "estimation_decoupe"]).catch(() => new Map())
     : new Map<string, Record<string, unknown>>();
   const parEtape = new Map<string, KCard[]>(ETAPES_DETAIL.map((e) => [e.cle, []]));
   for (const id of ids) {
@@ -4604,6 +4646,13 @@ export async function getTableauDetail(agentSlug: string): Promise<{ blocs: KBlo
     } : undefined);
     if (!base) continue;
     const ag = agentId ? parId.get(agentId) : undefined;
+    /* Le montage de l'opération : acompte acquis à la signature, solde au
+       premier lot vendu ; espéré tant que rien n'est signé. */
+    const em = H.etatMontage(H.montageDeLaFiche(rep?.estimation_decoupe), etape, lotVenduDe.has(id));
+    const part = (n: number) => H.partMontage(n, lecteur, agentId ?? undefined, !!agentId && agentsCo.has(agentId));
+    totaux.montageAcquis += part(em.acquis);
+    totaux.montageAVenir += part(em.aVenir);
+    ajouterFee(etape, part(em.acquis + em.aVenir + em.espere));
     const vers = etapeSuivante(etape);
     const label = libelleBouton(etape);
     parEtape.get(etape)!.push({
@@ -4621,7 +4670,7 @@ export async function getTableauDetail(agentSlug: string): Promise<{ blocs: KBlo
      immeuble ») : les fiches de lots, et les biens vendus au détail, rangés
      selon leur statut ; chacun avec sa photo, ce qui lui manque pour partir
      en ligne, et les compteurs de sa vente (propositions, visites, offres). */
-  for (const l of await lotsDuTableauDetail().catch(() => [])) {
+  for (const l of lotsDetail) {
     const op = l.lotDe ? ops.get(l.lotDe) : undefined;
     const agentLot = l.agent;
     const agentOp = op ? agentDeLaCarte(reperes.get(l.lotDe!) ?? null, op) : null;
@@ -4643,11 +4692,18 @@ export async function getTableauDetail(agentSlug: string): Promise<{ blocs: KBlo
     };
     if (!parEtape.has(l.colonne)) parEtape.set(l.colonne, []);
     parEtape.get(l.colonne)!.push(carte);
+    /* Les honoraires de vente d'un lot : sous offre ou en compromis, à venir ;
+       vendu, réalisé. */
+    if (l.colonne === "d-offres" || l.colonne === "d-compromis" || l.colonne === "d-vendus") {
+      const v = H.partVente(parc.honosVente[l.id], lecteur);
+      if (l.colonne === "d-vendus") totaux.venteRealise += v; else totaux.venteAVenir += v;
+      ajouterFee(l.colonne, v);
+    }
   }
   const col = (cle: string, icon: KCol["icon"], titre?: string): KCol => {
     const e = ETAPES_DETAIL.find((x) => x.cle === cle);
     const cards = parEtape.get(cle) ?? [];
-    return { key: cle, titre: titre ?? e?.titre ?? cle, icon, count: cards.length, cards };
+    return { key: cle, titre: titre ?? e?.titre ?? cle, icon, count: cards.length, cards, fee: H.feeColonne(feeCol.get(cle) ?? 0) };
   };
   const bloc = (key: string, titre: string, icon: KBloc["icon"], cols: [KCol, KCol, KCol]): KBloc => {
     const n = cols.reduce((s, c) => s + c.count, 0);
@@ -4659,9 +4715,9 @@ export async function getTableauDetail(agentSlug: string): Promise<{ blocs: KBlo
     bloc("d-commercialisation", "COMMERCIALISATION", "megaphone", [
       col("commercialisation", "pdf"), col("d-en-ligne", "globe", "Lots en ligne"), col("d-visites", "building", "Visites"),
     ]),
-    bloc("d-ventes", "VENTES", "flag", [
+    { ...bloc("d-ventes", "VENTES", "flag", [
       col("d-offres", "tool", "Offres acceptées"), col("d-compromis", "bank", "Compromis signés"), col("d-vendus", "flag", "Vendus"),
-    ]),
+    ]), ventes: H.barreDetail(totaux) },
   ];
   return { blocs, total: blocs.reduce((s, b) => s + b.nsq, 0), agentName: tous ? "tous les agents" : agent?.name ?? "" };
 }

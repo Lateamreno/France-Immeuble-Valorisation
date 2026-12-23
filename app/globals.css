@@ -10886,3 +10886,6 @@ body:has(.dos.nu) .salve-pastille, body:has(.dos.nu) .salve-panneau { display: n
 .lc-quot { border-collapse: collapse; font-size: 13px; margin: 4px 0 12px; width: 100%; max-width: 720px; }
 .lc-quot td { padding: 5px 8px; border-bottom: 1px solid var(--line, #e3e3e3); }
 .lc-quot td:first-child { color: var(--muted, #6b6b6b); white-space: nowrap; width: 1%; }
+
+/* Vente au détail : sous la barre des ventes, la part du montage (23/12). */
+.vbar-detail { font-size: 11.5px; color: var(--slate-2, #6b6b6b); margin: 4px 18px 0; text-align: right; }
