@@ -4589,11 +4589,15 @@ async function lotsDuTableauDetail(): Promise<LotTableau[]> {
  * carte du tableau de bord Bloc (le même objet). La vue d'un agent montre ses
  * fiches ; « tous les agents », tout, avec les initiales sur la vignette.
  */
-export async function getTableauDetail(agentSlug: string): Promise<{ blocs: KBloc[]; total: number; agentName: string }> {
+/** Un délai d'offre au locataire, pour le bandeau du tableau de bord Détail. */
+export type DelaiLocataire = { immeubleId: string; ville: string; adresse: string; lot: string; texte: string; jours?: number; ton: "rouge" | "or" };
+
+export async function getTableauDetail(agentSlug: string): Promise<{ blocs: KBloc[]; total: number; agentName: string; delais: DelaiLocataire[] }> {
   const {
     ETAPES_DETAIL, etapeDeLaFiche, agentDeLaCarte, etapeSuivante, libelleBouton,
   } = await import("@/lib/bo/detail-etapes");
   const H = await import("@/lib/bo/honoraires-detail");
+  const D = await import("@/lib/bo/delais-locataires");
   const [all, parc, prosp, opsBrutes, lotsDetail] = await Promise.all([
     agents(),
     parcComplet().catch(() => ({ cartes: {} as Record<string, KCard>, honosVente: {} as NonNullable<DashboardLive["honosVente"]>, agentsCo: [] as string[] })),
@@ -4625,9 +4629,21 @@ export async function getTableauDetail(agentSlug: string): Promise<{ blocs: KBlo
   /* L'agent de la fiche sert aux opérations ouvertes avant le 19/12, qui n'en
      portent pas. */
   const reperes = ids.size
-    ? await imLabelMap([...ids], ["adresse_ville", "adresse_dpt", "adresse_numero_rue", "adresse_rue", "photo_main_compressed", "AGENT", "estimation_decoupe"]).catch(() => new Map())
+    ? await imLabelMap([...ids], ["adresse_ville", "adresse_dpt", "adresse_numero_rue", "adresse_rue", "photo_main_compressed", "AGENT", "estimation_decoupe", "offres_locataires"]).catch(() => new Map())
     : new Map<string, Record<string, unknown>>();
   const parEtape = new Map<string, KCard[]>(ETAPES_DETAIL.map((e) => [e.cle, []]));
+  /* Les délais des offres aux locataires (lot C3) : les lots suivis, leur
+     destination (le délai en dépend) et leur numéro. */
+  const lotsSuivis = [...reperes.values()].flatMap((r) =>
+    r.offres_locataires && typeof r.offres_locataires === "object" ? Object.keys(r.offres_locataires as object) : []);
+  const lotsInfos = lotsSuivis.length
+    ? (await parIds("lot", lotsSuivis, 100, ["Destination", "numero"]).catch(() => [])).map((l) => ({
+      id: String(l._id), numero: l.numero !== undefined && l.numero !== null ? String(l.numero) : undefined,
+      destination: typeof l.Destination === "string" ? l.Destination : undefined,
+    }))
+    : [];
+  const aujourdHui = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const delais: DelaiLocataire[] = [];
   for (const id of ids) {
     const op = ops.get(id) ?? null;
     const im = prosp[id] ?? null;
@@ -4655,8 +4671,14 @@ export async function getTableauDetail(agentSlug: string): Promise<{ blocs: KBlo
     ajouterFee(etape, part(em.acquis + em.aVenir + em.espere));
     const vers = etapeSuivante(etape);
     const label = libelleBouton(etape);
+    const alertes = D.alertesOffres(rep?.offres_locataires, lotsInfos, aujourdHui);
+    for (const a of alertes) {
+      delais.push({ immeubleId: id, ville: base.villeNom ?? base.ville, adresse: base.adresse, lot: a.numero, texte: a.texte, jours: a.jours, ton: a.ton });
+    }
     parEtape.get(etape)!.push({
       ...base,
+      /* Un délai de locataire qui court passe avant la pastille du statut. */
+      ...(alertes.length ? { pastille: D.pastilleOffres(alertes) } : {}),
       /* Les initiales ne servent que sur la vue de tous (retour #509). */
       rv: tous, rvText: ag?.initials, rvCouleur: ag?.color,
       action: label && vers ? { label } : undefined,
@@ -4719,5 +4741,6 @@ export async function getTableauDetail(agentSlug: string): Promise<{ blocs: KBlo
       col("d-offres", "tool", "Offres acceptées"), col("d-compromis", "bank", "Compromis signés"), col("d-vendus", "flag", "Vendus"),
     ]), ventes: H.barreDetail(totaux) },
   ];
-  return { blocs, total: blocs.reduce((s, b) => s + b.nsq, 0), agentName: tous ? "tous les agents" : agent?.name ?? "" };
+  delais.sort((a, b) => (a.ton === b.ton ? 0 : a.ton === "rouge" ? -1 : 1) || (a.jours ?? 500) - (b.jours ?? 500));
+  return { blocs, total: blocs.reduce((s, b) => s + b.nsq, 0), agentName: tous ? "tous les agents" : agent?.name ?? "", delais };
 }

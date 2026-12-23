@@ -1729,8 +1729,17 @@ mandat n° 2106).
   texte depuis une session. À refaire si la loi change.
 - Le courrier d'information (première tranche) dit désormais que l'offre est
   notifiée par recommandé, plus « par le notaire ».
-- **Pas encore** : l'alerte du tableau de bord et du calendrier sur les délais
-  qui courent, la re-notification au locataire d'une vente à un tiers à
+- **L'alerte des délais (livrée le 23/12)** : en tête du tableau de bord
+  Détail, un bandeau « Délais des locataires » liste ce qui demande un geste
+  ou une date à tenir — pli non retiré (commissaire de justice), réception à
+  noter, réponse du locataire attendue avant le …, vente au locataire à signer
+  avant le … —, rouge à dix jours, les plus pressés d'abord, chaque ligne
+  ouvrant Découpe › Locataires de la fiche ; la carte de l'opération porte
+  « Locataire(s) J-n » à la place de son statut (`alertesOffres`,
+  `pastilleOffres`, `lib/bo/delais-locataires.ts`, pur, testé ; lu dans
+  `getTableauDetail`). Rien pour un lot à préparer ou à notifier, refusé,
+  purgé, caduc ou vendu. Le BO n'a pas de calendrier : pas d'alerte ailleurs.
+- **Pas encore** : la re-notification au locataire d'une vente à un tiers à
   meilleur prix (le texte de loi la prévoit, l'écran la rappelle), le prix du
   lot de commerce de Nanterre (n° 10 et 11 à l'état locatif, 101 et 102 au
   mandat : pas de rapprochement, prix à taper).

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { TopBar } from "@/components/topbar";
 import { DashboardBlocs } from "@/components/dashboard-blocs";
 import { getAgents, getTableauDetail, TOUS_AGENTS } from "@/lib/bubble/server";
@@ -42,6 +43,21 @@ export default async function DecoupePage({
         <div className="vs-bandeau" style={{ cursor: "default" }}>
           Rien en découpe pour l&apos;instant. Dans Immeubles (mode Bloc), cochez des fiches puis « Prospecter en
           découpe » ; ou créez un immeuble par la barre du bas en cochant « À prospecter en découpe ».
+        </div>
+      )}
+      {/* Les délais des offres aux locataires qui courent (lot C3, 23/12) :
+          ce qui demande un geste ou une date à tenir, les plus pressés d'abord. */}
+      {t && t.delais.length > 0 && (
+        <div className="dl-loc">
+          <div className="dl-loc-t">Délais des locataires</div>
+          {t.delais.slice(0, 8).map((d, i) => (
+            <Link key={i} href={`/bien/${d.immeubleId}?ecran=decoupe&sous=locataires`} className={`dl-loc-l ${d.ton}`}>
+              <b>{d.jours !== undefined ? `J-${d.jours}` : "À faire"}</b>
+              <span>{d.ville}{d.adresse ? ` · ${d.adresse}` : ""}{d.lot ? ` · lot ${d.lot}` : ""}</span>
+              <span>{d.texte}</span>
+            </Link>
+          ))}
+          {t.delais.length > 8 && <div className="dl-loc-plus">et {t.delais.length - 8} autres : voir l&apos;onglet Locataires de chaque opération.</div>}
         </div>
       )}
       <DashboardBlocs blocs={t?.blocs ?? []} recherche={q}
