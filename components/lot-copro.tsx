@@ -27,6 +27,8 @@ import { INDICES_BAIL } from "@/lib/referentiels";
 import { ATOUTS } from "@/lib/bo/atouts-local";
 import { BlocQuartier } from "@/components/quartier-commerce";
 import { useBaseSaisie } from "@/lib/base-saisie";
+import { auQuotidien, DONNE_SUR, infosLogementDe, ORIENTATIONS, type InfosLogement } from "@/lib/bo/dossier-logement";
+import { releveDe } from "@/lib/bo/quartier";
 import { BarreEnregistrer } from "@/components/barre-enregistrer";
 import { Modale } from "@/components/modale";
 import { Champ } from "@/components/champ";
@@ -859,6 +861,69 @@ export function LeLocalSection({ b }: { b: BienData }) {
         })}
         onAnnuler={() => setAtouts(avant().atouts)}
         brouillon={{ fiche: id, ecran: "local", etat: courant, base: avant(), restaurer: (v) => setAtouts(v.atouts) }} />
+    </div>
+  );
+}
+
+/**
+ * « Le logement » (23/12) : ce que le dossier d'un logement vide ne peut pas
+ * deviner — l'exposition, ce sur quoi il donne, la vue — et un mot sur les
+ * écoles et les commerces. Le tableau « Au quotidien » se calcule, lui, sur le
+ * relevé du quartier de l'onglet Emplacement.
+ */
+export function LeLogementSection({ b, versEmplacement }: { b: BienData; versEmplacement?: () => void }) {
+  const router = useRouter();
+  const id = String(b.im._id);
+  const [l, setL] = useState<InfosLogement>(() => infosLogementDe(b.im));
+  const { modifie, avant, poser } = useBaseSaisie(l);
+  const [pending, start] = useTransition();
+  const maj = (p: Partial<InfosLogement>) => setL((x) => nettoyer({ ...x, ...p }));
+  const expo = l.exposition ?? [];
+  const releve = releveDe(emplacementCommerceDe(b.im).quartier);
+  const quotidien = auQuotidien(releve);
+  return (
+    <div className="lc">
+      <div className="lc-bloc">
+        <Titre>Exposition et vue</Titre>
+        <p className="mhint">Le dossier l&apos;imprime sur la page « Le logement ». Cochez l&apos;orientation des pièces principales.</p>
+        <div className="lc-atouts">
+          {ORIENTATIONS.map((o) => (
+            <label key={o} className={`lc-atout${expo.includes(o) ? " on" : ""}`} style={{ flexDirection: "row", alignItems: "center", cursor: "pointer" }}>
+              <input type="checkbox" checked={expo.includes(o)}
+                onChange={() => maj({ exposition: expo.includes(o) ? expo.filter((x) => x !== o) : [...expo, o] })} /> {o}
+            </label>
+          ))}
+          <label className={`lc-atout${l.traversant ? " on" : ""}`} style={{ flexDirection: "row", alignItems: "center", cursor: "pointer" }}>
+            <input type="checkbox" checked={!!l.traversant} onChange={() => maj({ traversant: !l.traversant || undefined })} /> Traversant
+          </label>
+        </div>
+        <div className="lc-grille">
+          <Choix libelle="Donne sur" valeur={l.donne_sur} options={DONNE_SUR} onChange={(v) => maj({ donne_sur: v || undefined })} />
+          <Texte libelle="Vue" aide="Facultatif : « dégagée sur les toits », « sur le parc »…" valeur={l.vue} onChange={(v) => maj({ vue: v || undefined })} />
+        </div>
+      </div>
+      <div className="lc-bloc">
+        <Titre>Écoles et commerces</Titre>
+        {quotidien.length ? (
+          <>
+            <p className="mhint">Ce que le dossier imprimera sous « Au quotidien », d&apos;après le relevé du quartier du {releve!.le.split("-").reverse().join("/")} :</p>
+            <table className="lc-quot"><tbody>{quotidien.map(([k, v]) => <tr key={k}><td>{k}</td><td>{v}</td></tr>)}</tbody></table>
+          </>
+        ) : (
+          <p className="mhint warn">Le quartier n&apos;a pas été relevé : le dossier n&apos;aura pas les écoles ni les commerces.{" "}
+            {versEmplacement && <button type="button" className="lnk" onClick={versEmplacement}>Relever le quartier (onglet Emplacement)</button>}</p>
+        )}
+        <Texte libelle="Un mot sur le quotidien" lignes={3}
+          aide="Facultatif, imprimé sous le tableau : « Groupe scolaire au bout de la rue, marché le dimanche place… »."
+          valeur={l.quotidien_note} onChange={(v) => maj({ quotidien_note: v || undefined })} />
+      </div>
+      <BarreEnregistrer modifie={modifie} pending={pending}
+        onEnregistrer={() => start(async () => {
+          await updateLotCopro(id, { logement: l });
+          poser(l); router.refresh();
+        })}
+        onAnnuler={() => setL(avant())}
+        brouillon={{ fiche: id, ecran: "logement", etat: l, base: avant(), restaurer: (v) => setL(v) }} />
     </div>
   );
 }

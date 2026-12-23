@@ -10881,3 +10881,8 @@ body:has(.dos.nu) .salve-pastille, body:has(.dos.nu) .salve-panneau { display: n
 .ppl-mail textarea { width: 100%; font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
 .ppl-alerte { margin: 4px 0 0; font-size: 12px; color: #b45309; }
 .ppl-bilan { margin-bottom: 10px; font-size: 13px; }
+
+/* « Le logement » : l'aperçu de « Au quotidien » (23/12). */
+.lc-quot { border-collapse: collapse; font-size: 13px; margin: 4px 0 12px; width: 100%; max-width: 720px; }
+.lc-quot td { padding: 5px 8px; border-bottom: 1px solid var(--line, #e3e3e3); }
+.lc-quot td:first-child { color: var(--muted, #6b6b6b); white-space: nowrap; width: 1%; }

@@ -41,7 +41,8 @@ import { AddMandatButton } from "@/components/mandat-create";
 import { AjouterDelegation, AvenantDelegation, ModifierDelegation, estDelegation, partFi } from "@/components/delegation";
 import { lireEtat } from "@/lib/diffusion";
 import { EmplacementTabs, ONGLETS_EMPLACEMENT, libelleOngletEmplacement } from "@/components/emplacement";
-import { BailLocataireSection, CoproSection, LeLocalSection, PuceCopro } from "@/components/lot-copro";
+import { BailLocataireSection, CoproSection, LeLocalSection, LeLogementSection, PuceCopro } from "@/components/lot-copro";
+import { estLogementVide } from "@/lib/bo/dossier-logement";
 import { LienLots, ReunirLots, VenteParLot } from "@/components/scission";
 import { ProposerLots } from "@/components/proposer-lots";
 import { aUnCommerce, enCopropriete, immeubleEnCopro } from "@/lib/bo/lot-copro";
@@ -107,6 +108,8 @@ type SectionKey =
   /* Le bien vendu par lot (20/11/26, CLAUDE.md §7.11) : ces pages n'existent
      que pour un bien en copropriété. */
   | "bail" | "copro" | "commerce"
+  /* Un logement vide vendu seul (23/12) : exposition, écoles et commerces. */
+  | "logement"
   /* Écran greffé sur la fiche (l'estimation, le mandat) : il reste monté
      pendant qu'on visite les autres sections, pour ne rien perdre de la
      saisie (#96, #125). */
@@ -119,7 +122,7 @@ const SECTIONS: readonly SectionKey[] = [
   "photos", "plans", "estimations", "mandats", "dossiers", "tous-docs", "diffusion",
   "acheteurs", "notes", "decoupe", "encours",
   "commercialisations", "propositions", "visites", "offres", "vente",
-  "bail", "copro", "commerce",
+  "bail", "copro", "commerce", "logement",
 ];
 
 /**
@@ -154,6 +157,7 @@ const I = {
   user: <><circle cx="12" cy="8" r="3.4" /><path d="M5.5 20c.7-4 3.6-5.6 6.5-5.6s5.8 1.6 6.5 5.6" /></>,
   pin: <><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.6" /></>,
   signpost: <><path d="M12 3v3M12 13v8M8 21h8" /><path d="M5 6h12l2 2.5L17 11H5z" /></>,
+  maison: <><path d="M4 11 12 4l8 7" /><path d="M6 10v10h12V10" /></>,
   key: <><circle cx="8" cy="14" r="4" /><path d="M11 11 20 2M16 6l2.5 2.5M13 9l2 2" /></>,
   tech: <><path d="M12 3v4M12 17v4M3 12h4M17 12h4" /><circle cx="12" cy="12" r="4.5" /></>,
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 10.5V17M12 7.2v.2" /></>,
@@ -587,8 +591,11 @@ export function BienFiche({
     /* La copropriété, et elle seule, ouvre ces pages (MAV, 20/11) ;
        l'emplacement commercial s'y ajoute quand l'état locatif porte un
        commerce — le type du bien ne se demande plus, il se lit là. */
+    /* Un logement vide (23/12) : pas de bail ni de locataire, mais
+       l'exposition, les écoles et les commerces. */
+    ...(estLogementVide(im, b.lots) ? [{ key: "logement" as const, label: "Le logement", icon: I.maison }] : []),
     ...(enCopropriete(im) ? [
-      { key: "bail" as const, label: "Bail et locataire", icon: I.brief },
+      ...(estLogementVide(im, b.lots) ? [] : [{ key: "bail" as const, label: "Bail et locataire", icon: I.brief }]),
       { key: "copro" as const, label: "Copropriété", icon: I.folder },
       ...(aUnCommerce(b.lots) ? [{ key: "commerce" as const, label: "Le local", icon: I.signpost }] : []),
     ] : immeubleEnCopro(im) ? [
@@ -688,6 +695,12 @@ export function BienFiche({
                 <>
                   <SectTitle icon={I.folder} title="Copropriété" />
                   <CoproSection b={b} versLocatif={() => setSect("locatif")} />
+                </>
+              )}
+              {sect === "logement" && (
+                <>
+                  <SectTitle icon={I.maison} title="Le logement" />
+                  <LeLogementSection b={b} versEmplacement={() => setSect("emplacement")} />
                 </>
               )}
               {sect === "commerce" && (
