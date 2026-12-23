@@ -54,12 +54,12 @@ export function alertesOffres(
   return out.sort((a, b) => poids(a) - poids(b));
 }
 
-/** La pastille de la carte : l'alerte la plus pressée, en court. */
+/** La pastille de la carte : l'alerte la plus pressée, en court (la place
+ *  est celle d'un statut ; le détail est dans le bandeau). */
 export function pastilleOffres(alertes: AlerteOffre[]): { texte: string; ton: "rouge" | "or" } | undefined {
   const a = alertes[0];
   if (!a) return undefined;
-  const plus = alertes.length > 1 ? ` · +${alertes.length - 1}` : "";
-  const lot = a.numero ? `Lot ${a.numero} : ` : "";
-  if (a.jours !== undefined) return { texte: `${lot}locataire J-${a.jours}${plus}`, ton: a.ton };
-  return { texte: `${lot}${a.texte.startsWith("Pli") ? "pli non retiré" : "réception à noter"}${plus}`, ton: a.ton };
+  const qui = alertes.length > 1 ? "Locataires" : "Locataire";
+  if (a.jours !== undefined) return { texte: `${qui} J-${a.jours}`, ton: a.ton };
+  return { texte: a.texte.startsWith("Pli") ? "Pli non retiré" : "Réception à noter", ton: a.ton };
 }

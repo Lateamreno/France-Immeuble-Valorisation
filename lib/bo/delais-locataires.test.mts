@@ -27,7 +27,7 @@ test("les délais qui courent, les plus pressés d'abord", () => {
   assert.equal(a[0].ton, "rouge");
   assert.equal(a[2].texte, "Réponse du locataire avant le 03/02/2027");
   assert.equal(a[2].ton, "or");
-  assert.deepEqual(pastilleOffres(a), { texte: "Lot 3 : locataire J-2 · +3", ton: "rouge" });
+  assert.deepEqual(pastilleOffres(a), { texte: "Locataires J-2", ton: "rouge" });
 });
 
 test("acceptée : la vente à signer avant la date", () => {
