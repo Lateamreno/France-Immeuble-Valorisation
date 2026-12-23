@@ -177,3 +177,23 @@ test("référence, téléphone, siège", () => {
   assert.deepEqual(decouperSiege("66 avenue des Champs-Élysées, 75008 Paris"), { adresse: "66 avenue des Champs-Élysées", codePostal: "75008", ville: "Paris" });
   assert.deepEqual(decouperSiege("n'importe quoi"), { codePostal: "", ville: "" });
 });
+
+test("la signature des retours : HMAC-SHA256 de X-Auth-Date avec la clé d'API (Leboncoin, 23/12)", async () => {
+  const { createHmac } = await import("node:crypto");
+  const { signatureRetourValide } = await import("./leboncoin.ts");
+  const calc = (k: string, d: string) => createHmac("sha256", k).update(d).digest();
+  const maintenant = new Date("2026-12-23T10:00:00Z");
+  const date = "2026-12-23T09:58:00Z";
+  const hex = calc("cle-api", date).toString("hex");
+  assert.equal(signatureRetourValide(date, hex, "cle-api", maintenant, calc), true);
+  assert.equal(signatureRetourValide(date, hex.toUpperCase(), "cle-api", maintenant, calc), true);
+  assert.equal(signatureRetourValide(date, calc("cle-api", date).toString("base64"), "cle-api", maintenant, calc), true);
+  assert.equal(signatureRetourValide(date, hex, "autre-cle", maintenant, calc), false);
+  assert.equal(signatureRetourValide(date, hex, undefined, maintenant, calc), false);
+  /* Une date d'il y a une heure : un vieux message rejoué. */
+  const vieille = "2026-12-23T09:00:00Z";
+  assert.equal(signatureRetourValide(vieille, calc("cle-api", vieille).toString("hex"), "cle-api", maintenant, calc), false);
+  /* Horodatage en secondes. */
+  const sec = String(Math.floor(maintenant.getTime() / 1000) - 30);
+  assert.equal(signatureRetourValide(sec, calc("cle-api", sec).toString("hex"), "cle-api", maintenant, calc), true);
+});
