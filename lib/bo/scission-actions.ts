@@ -15,7 +15,7 @@ import { authActive, compteCourant } from "@/lib/auth/comptes";
 import { invaliderTable } from "@/lib/bo/cache-tables";
 import { mandatEnVigueur } from "@/lib/diffusion";
 import {
-  concerne, copiePour, docFicheLot, ficheDeLUnite, ficheLotDe, grilleDesMandats, unitesDeVente,
+  concerne, copiePour, docFicheLot, docFicheReunie, ficheDeLUnite, ficheLotDe, grilleDesMandats, refusReunion, unitesDeVente,
 } from "@/lib/bo/scission";
 
 const SB_URL = process.env.SUPABASE_URL ?? "https://sojtmhdrzmdbtqborxsi.supabase.co";
@@ -134,4 +134,72 @@ export async function scinderLots(immeubleId: string, unites: string[]): Promise
   revalidatePath("/decoupe");
   revalidatePath(`/bien/${immeubleId}`);
   return { ok: true, creees, dejaFaites };
+}
+
+export type ResultatReunion = { ok: true; id: string; libelle: string } | { ok: false; message: string };
+
+/**
+ * Une offre sur plusieurs lots (MAV, 20/11) : les fiches choisies se
+ * réunissent en une seule, qui porte l'offre et le suivi de la vente. Chaque
+ * fiche réunie est archivée (« Réunie dans … ») et ses lignes d'état locatif
+ * sont recopiées dans la nouvelle, liées à leur ligne de l'immeuble. Le mandat
+ * qui couvrait les lots couvre la fiche réunie.
+ */
+export async function reunirLots(immeubleId: string, ficheIds: string[]): Promise<ResultatReunion> {
+  if (!ID.test(immeubleId) || ficheIds.some((f) => !ID.test(f))) return { ok: false, message: "Demande incomplète." };
+  const moi = await compteCourant();
+  if (!moi && authActive()) return { ok: false, message: "Session expirée : reconnectez-vous." };
+  const ids = [...new Set(ficheIds)];
+  const fiches = (await Promise.all(ids.map((id) => fetchAll("immeuble", egal("_id", id), 1).then((r) => r[0])))).filter(Boolean);
+  if (fiches.length !== ids.length) return { ok: false, message: "Un des lots est introuvable : rechargez la page." };
+  const refus = refusReunion(fiches, immeubleId);
+  if (refus) return { ok: false, message: refus };
+
+  const maintenant = new Date().toISOString();
+  const nouvelleId = newId();
+  const doc = docFicheReunie(fiches, maintenant);
+  await rpc("bo_insert_doc", {
+    p_table: "bo_immeuble", p_id: nouvelleId,
+    p_doc: { ...doc, ...(moi?.agent_id ? { "Created By": moi.agent_id } : {}) },
+  });
+  for (const f of fiches) {
+    const fid = String(f._id);
+    const [lots, baux, locataires] = await Promise.all([
+      fetchAll("lot", egal("IMMEUBLE", fid), 100),
+      fetchAll("bail", egal("IMMEUBLE", fid), 50).catch(() => []),
+      fetchAll("locataire", egal("IMMEUBLE", fid), 50).catch(() => []),
+    ]);
+    const corr = new Map<string, string>();
+    for (const d of [...lots, ...baux, ...locataires]) corr.set(String(d._id), newId());
+    const inserer = (table: string, d: Record<string, unknown>) => rpc("bo_insert_doc", {
+      p_table: table, p_id: corr.get(String(d._id)),
+      /* Le lien reste vers la ligne de l'IMMEUBLE, pas vers la copie du lot. */
+      p_doc: { ...copiePour(d, nouvelleId, maintenant, corr), origine: typeof d.origine === "string" && d.origine ? d.origine : String(d._id) },
+    });
+    await Promise.all([
+      ...lots.map((l) => inserer("bo_lot", l)),
+      ...baux.map((b) => inserer("bo_bail", b)),
+      ...locataires.map((l) => inserer("bo_locataire", l)),
+    ]);
+    await rpc("bo_patch_doc", {
+      p_table: "bo_immeuble", p_id: fid,
+      p_patch: {
+        archived: true, motif_archivage: `Réuni avec d'autres lots pour une offre (${String(doc.lot_libelle)})`,
+        date_archivage: maintenant, reuni_dans: nouvelleId,
+      },
+    });
+  }
+  await rpc("bo_recompute_immeuble", { p_id: nouvelleId });
+
+  /* Le mandat qui couvrait ces lots couvre la fiche réunie. */
+  const mandats = await fetchAll("mandat", [{ key: "IMMEUBLEs", constraint_type: "contains", value: ids[0] }], 20).catch(() => []);
+  for (const m of mandats) {
+    const couverts = Array.isArray(m.IMMEUBLEs) ? (m.IMMEUBLEs as unknown[]).map(String) : [];
+    await rpc("bo_patch_doc", { p_table: "bo_mandat", p_id: String(m._id), p_patch: { IMMEUBLEs: [...new Set([...couverts, nouvelleId])] } });
+  }
+
+  revalidatePath("/", "layout");
+  revalidatePath("/decoupe");
+  revalidatePath(`/bien/${immeubleId}`);
+  return { ok: true, id: nouvelleId, libelle: String(doc.lot_libelle) };
 }

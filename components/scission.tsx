@@ -16,7 +16,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { BienData } from "@/lib/bubble/server";
 import { useQuestion } from "@/components/modale";
-import { scinderLots } from "@/lib/bo/scission-actions";
+import { reunirLots, scinderLots } from "@/lib/bo/scission-actions";
 import { aSavoirAvant, ficheDeLUnite, grilleDesMandats, reglementAuCoffre, statutInitial, unitesDeVente, type Unite } from "@/lib/bo/scission";
 
 const euros = (n?: number) => (n ? `${new Intl.NumberFormat("fr-FR").format(Math.round(n))} €` : "");
@@ -152,6 +152,77 @@ export function LienLots({ b }: { b: BienData }) {
       <Link href={`/bien/${String(b.im._id)}?ecran=locatif&sous=copro`}>
         {actives.length === 1 ? "1 lot en vente à part" : `${actives.length} lots en vente à part`} ›
       </Link>
+    </div>
+  );
+}
+
+/**
+ * Une offre sur plusieurs lots (MAV, 20/11 : « on choisit les lots depuis la
+ * fiche de l'immeuble, ils se réunissent en une seule fiche pour le suivi de
+ * la vente »). Découpe › Lots en vente.
+ */
+export function ReunirLots({ b }: { b: BienData }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const { confirmer, question } = useQuestion();
+  const [choix, setChoix] = useState<string[]>([]);
+  const [fait, setFait] = useState<{ id: string; libelle: string } | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const rang = (s: string) => parseInt(s, 10) || 0;
+  const possibles = b.lotsEnVente.filter((f) => !f.archivee && rang(f.statut) < 8);
+  if (possibles.length < 2 && !fait) return null;
+  const choisis = possibles.filter((f) => choix.includes(f.id));
+  const total = choisis.reduce((t, f) => t + (f.prixHai ?? 0), 0);
+
+  const reunir = async () => {
+    const ok = await confirmer(
+      <>Réunir <b>{choisis.length} lots</b> en une seule fiche ({euros(total) || "prix à revoir"} HAI au total) ? Les fiches
+        de ces lots sont archivées (« réunies ») et sortent des propositions et des annonces ; la nouvelle fiche porte
+        l&apos;offre et le suivi de la vente.</>,
+      { titre: "Une offre sur plusieurs lots", oui: "Réunir" },
+    );
+    if (!ok) return;
+    start(async () => {
+      setErreur(null);
+      const r = await reunirLots(String(b.im._id), choisis.map((f) => f.id)).catch(() => ({ ok: false as const, message: "Le BO n'a pas répondu." }));
+      if (r.ok) { setFait({ id: r.id, libelle: r.libelle }); setChoix([]); router.refresh(); } else setErreur(r.message);
+    });
+  };
+
+  return (
+    <div className="ppl">
+      <div className="ppl-tete">
+        <h3>Une offre sur plusieurs lots</h3>
+        <span className="ppl-aide">
+          Cochez les lots visés par l&apos;offre : ils se réunissent en une seule fiche, où l&apos;offre se saisit et
+          la vente se suit. Leurs prix s&apos;additionnent ; corrigez le prix sur la fiche si l&apos;offre est globale.
+        </span>
+      </div>
+      {fait && (
+        <p className="ppl-aide">
+          Fiche créée : <Link href={`/bien/${fait.id}`}><b>{fait.libelle}</b></Link> — ouvrez-la pour saisir l&apos;offre.
+        </p>
+      )}
+      {possibles.length >= 2 && (
+        <>
+          <span className="ppl-lots">
+            {possibles.map((f) => (
+              <label key={f.id} className={`ppl-lot${choix.includes(f.id) ? " on" : ""}`}>
+                <input type="checkbox" checked={choix.includes(f.id)}
+                  onChange={() => setChoix((c) => (c.includes(f.id) ? c.filter((x) => x !== f.id) : [...c, f.id]))} />
+                {f.libelle}{f.prixHai ? ` · ${euros(f.prixHai)}` : ""}
+              </label>
+            ))}
+          </span>
+          <div className="ppl-pied">
+            <button type="button" className="kgo" disabled={pending || choisis.length < 2} onClick={reunir}>
+              <span className="ch">›</span> {pending ? "Réunion…" : choisis.length < 2 ? "Cochez au moins deux lots" : `Réunir ${choisis.length} lots en une fiche`}
+            </button>
+          </div>
+        </>
+      )}
+      {erreur && <p className="claude-err">{erreur}</p>}
+      {question}
     </div>
   );
 }

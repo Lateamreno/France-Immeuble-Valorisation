@@ -57,3 +57,20 @@ test("logement sans DPE : la publication attend", () => {
   assert.deepEqual(ok, { dpeLot: undefined, dpeAnnonce: undefined });
   assert.deepEqual(dpeExige({ lot_de: "i" }, [{ Destination: "Commerce" }], false), {}, "un local n'a pas de DPE de logement à exiger");
 });
+
+test("l'offre d'un lot : l'immeuble passe sous offre, puis vendu à la découpe", async () => {
+  const { effetSurLImmeuble } = await import("./vente-detail.ts");
+  const t = new Date("2026-12-23T10:00:00Z");
+  assert.deepEqual(effetSurLImmeuble("Acceptée", { Statut: "6 - Commercialisé (all)" }, t, "Lot 2"),
+    { Statut: "7 - Sous offre", sous_offre_par_lot: "Lot 2", sous_offre_par_lot_le: "2026-12-23T10:00:00.000Z" });
+  /* Pas encore en vente en bloc, ou déjà plus loin : rien ne bouge. */
+  assert.equal(effetSurLImmeuble("Acceptée", { Statut: "4 - OK pour vendre" }, t), undefined);
+  assert.equal(effetSurLImmeuble("Compromis signé", { Statut: "9 - Sous compromis" }, t), undefined);
+  assert.equal(effetSurLImmeuble("En cours", { Statut: "6 - Commercialisé (all)" }, t), undefined);
+  assert.equal(effetSurLImmeuble("Refusée", { Statut: "7 - Sous offre" }, t), undefined);
+  const vendu = effetSurLImmeuble("Vendu", { Statut: "7 - Sous offre" }, t, "Lot 2");
+  assert.equal(vendu?.Statut, "0 - RETIRé");
+  assert.equal(vendu?.vendu_decoupe, true);
+  assert.equal(effetSurLImmeuble("Vendu", { Statut: "0 - RETIRé", vendu_decoupe: true }, t), undefined);
+  assert.equal(effetSurLImmeuble("Vendu", { Statut: "6 - Commercialisé (all)", archived: true }, t), undefined);
+});

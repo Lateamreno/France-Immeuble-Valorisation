@@ -139,3 +139,26 @@ test("le prix signé au mandat par lots l'emporte sur les prix retenus", () => {
   assert.equal(u[2].prixHai, undefined, "une ligne à 0 € ne fixe rien");
   assert.equal(u[0].source, "retenus");
 });
+
+test("une offre sur plusieurs lots : une fiche qui les réunit (MAV, 20/11)", async () => {
+  const { docFicheReunie, refusReunion } = await import("./scission.ts");
+  const f1 = { _id: "f1", lot_de: "imm", lot_libelle: "Lot 1 — T2", lots_origine: ["l1"], Statut: "6 - Commercialisé (all)", prix_hai: 210000, prix_nv: 200000, prix_honos_ttc: 10000, adresse_ville: "Ivry-sur-Seine", AGENT: "a1", vente_detail: true, photo_main_compressed: "x" };
+  const f2 = { _id: "f2", lot_de: "imm", lot_libelle: "Lot 2 — T3", lots_origine: ["l2", "c12"], Statut: "7 - Sous offre", prix_hai: 315000, prix_nv: 300000, prix_honos_ttc: 15000 };
+  const d = docFicheReunie([f1, f2], "2026-12-23T10:00:00Z");
+  assert.equal(d.lot_libelle, "Lots réunis : Lot 1 — T2 + Lot 2 — T3");
+  assert.deepEqual(d.lots_origine, ["l1", "l2", "c12"]);
+  assert.deepEqual(d.lots_reunis, ["f1", "f2"]);
+  assert.equal(d.prix_hai, 525000);
+  assert.equal(d.prix_nv, 500000);
+  assert.equal(d.Statut, "7 - Sous offre");
+  assert.equal(d.lot_de, "imm");
+  assert.equal(d.AGENT, "a1");
+  assert.equal(d.adresse_ville, "Ivry-sur-Seine");
+  assert.equal(d.photo_main_compressed, undefined);
+  /* Un prix manquant : pas de somme fausse. */
+  assert.equal(docFicheReunie([f1, { ...f2, prix_hai: undefined }], "x").prix_hai, undefined);
+  assert.equal(refusReunion([f1], "imm"), "Choisissez au moins deux lots.");
+  assert.equal(refusReunion([f1, { ...f2, lot_de: "autre" }], "imm"), "Ces lots ne sont pas tous de cet immeuble.");
+  assert.equal(refusReunion([f1, { ...f2, Statut: "9 - Sous compromis" }], "imm"), "Un de ces lots est déjà sous compromis ou vendu.");
+  assert.equal(refusReunion([f1, f2], "imm"), undefined);
+});
