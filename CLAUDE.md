@@ -1992,6 +1992,37 @@ plusieurs lots et l'immeuble sous offre** (décisions du 20/11, validées le
   l'immeuble « Sous offre ». Le passage « Vendu » n'a été vérifié que par les
   tests.
 
+**Les honoraires au tableau de bord Détail, livrés le 23/12** (MAV, 18/12 :
+« les honoraires de montage comptent dans le réalisé » ; « l'agent qui a
+rentré le mandat a droit à 20 % des honoraires de montage ; l'agent vendeur
+d'un lot n'a rien sur le montage » ; « Go tableau de bord Détail avec
+honoraires de montage », 23/12).
+- **La barre du bloc VENTES**, comme celle du BO Bloc : réalisé à gauche, à
+  venir à droite, et dessous « dont montage : x k€ HT acquis, y k€ HT à
+  venir » (`barreDetail`, `lib/bo/honoraires-detail.ts`, pur, testé ;
+  `vbar-detail`, `components/dashboard-blocs.tsx`). Réalisé = honoraires des
+  lots vendus + montage acquis ; à venir = lots sous offre ou en compromis +
+  montage restant.
+- **Le montage** vient de l'**estimation de découpe enregistrée**
+  (`montageDeLaFiche` : formule forfaitaire, forfait par lot occupé ou libre),
+  ramené au HT. Il suit le contrat de mission (art. 6) : **l'acompte est
+  acquis dès que l'opération a passé « Mandat signé »**, le **solde au premier
+  lot vendu** ; avant la signature, le montage est seulement espéré
+  (`etatMontage`). Une opération sans estimation enregistrée ne compte pas.
+- **La part de chacun** : vue de tous, l'affaire entière ; un agent
+  commercial lit **20 % du montage** des opérations qu'il suit (agent de
+  l'opération), rien sur celles des autres ; la direction lit la part de
+  l'agence (80 %, ou 100 % sur ses propres opérations) — `partMontage`. Les
+  ventes de lots suivent **la répartition du BO Bloc** (`repartir`, cumuls de
+  l'année), sortie de la vue « parc » (`honosVente`, `agentsCo` de
+  `getDashboardLive`, `parcComplet`) — `partVente`.
+- **Les colonnes** portent leur montant (« 10 k€ HT ») : montage espéré ou
+  signé des opérations de la colonne, honoraires des lots sous offre, en
+  compromis ou vendus.
+- Pas encore : l'année du réalisé (le solde et les ventes comptent depuis le
+  début, pas seulement 2026), la date réelle de signature du contrat (seule
+  l'étape la dit), la formule « au succès ».
+
 **Le dossier du logement vide, livré le 23/12** (MAV, 18/12 : « comme celui
 d'un lot de copropriété, mais pour un logement vide ni locataire ni état
 financier […] la taxe foncière passe dans la partie copropriété » ; « Go
