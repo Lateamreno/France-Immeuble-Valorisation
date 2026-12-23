@@ -14,7 +14,7 @@ import { useState, useTransition } from "react";
 import { Modale } from "@/components/modale";
 import { Pastille } from "@/components/pastille";
 import { Copier } from "@/components/copier";
-import { changerActif, changerCouleurAgent, changerPhotoAgent, changerRole, creerAgent, inviterAgent, lienAgent, poserMotDePasse, supprimerPhotoAgent } from "@/lib/auth/actions";
+import { changerActif, changerCouleurAgent, changerPhotoAgent, changerRole, creerAgent, inviterAgent, lienAgent, modifierAgent, poserMotDePasse, supprimerPhotoAgent } from "@/lib/auth/actions";
 import { Avatar } from "@/components/avatar";
 
 /* Retour #641 : une couleur par agent, celle de ses initiales en haut du
@@ -33,6 +33,8 @@ export type LigneEquipe = {
   initiales?: string;
   /** L'agent est encore dans la maison (fiche agent active). */
   actifBo: boolean;
+  /** Sa fiche, pour la modifier (retour #702). */
+  fiche: { prenom: string; nom: string; portable: string; poste: string; email: string };
   compte: {
     id: string; email: string; role: Role; actif: boolean;
     /** Le lien d'accès est parti au moins une fois. */
@@ -52,6 +54,7 @@ export function Equipe({ lignes, gereMdp }: { lignes: LigneEquipe[]; gereMdp: bo
   const [nouveau, setNouveau] = useState(false);
   const [anciens, setAnciens] = useState(false);
   const [acces, setAcces] = useState<LigneEquipe | null>(null);
+  const [fiche, setFiche] = useState<LigneEquipe | null>(null);
   const [pending, start] = useTransition();
   const agir = (f: () => Promise<{ ok: boolean; message: string }>) => start(async () => {
     setMsg(null);
@@ -84,7 +87,10 @@ export function Equipe({ lignes, gereMdp }: { lignes: LigneEquipe[]; gereMdp: bo
               const c = l.compte;
               return (
                 <tr key={l.agentId} className={!l.actifBo && !c ? "eqp-ancien" : undefined}>
-                  <td><b>{l.nom}</b>{c && <span className="eqp-mail">{c.email}</span>}</td>
+                  <td>
+                    <b>{l.nom}</b>{c && <span className="eqp-mail">{c.email}</span>}
+                    <span className="eqp-mail">{l.fiche.portable || "pas de portable"}</span>
+                  </td>
                   <td>
                     <PhotoAgent ligne={l} disabled={pending}
                       onFichier={(f) => { const fd = new FormData(); fd.set("file", f); agir(() => changerPhotoAgent(l.agentId, fd)); }}
@@ -113,6 +119,8 @@ export function Equipe({ lignes, gereMdp }: { lignes: LigneEquipe[]; gereMdp: bo
                   </td>
                   <td>{c ? date(c.derniere) : "—"}</td>
                   <td className="eqp-a">
+                    <button type="button" className="fadd" disabled={pending} onClick={() => { setMsg(null); setFiche(l); }}
+                      title="Prénom, nom, portable, poste">Fiche</button>
                     {gereMdp && (c ? c.actif : l.actifBo) && (
                       <button type="button" className="fadd" disabled={pending} onClick={() => { setMsg(null); setAcces(l); }}
                         title="Définir son mot de passe, copier un lien ou l'envoyer par e-mail">
@@ -137,6 +145,7 @@ export function Equipe({ lignes, gereMdp }: { lignes: LigneEquipe[]; gereMdp: bo
       </label>
       {msg && <div className={`vs-msg${msg.ok ? "" : " ko"}`}>{msg.t}</div>}
 
+      {fiche && <FicheAgent ligne={fiche} onFermer={() => setFiche(null)} onFait={(t) => { setFiche(null); setMsg({ ok: true, t }); }} />}
       {acces && <Acces ligne={acces} onFermer={() => setAcces(null)} onFait={(t) => { setAcces(null); setMsg({ ok: true, t }); }} />}
       {nouveau && <NouvelAgent onFermer={() => setNouveau(false)} onFait={(t) => { setNouveau(false); setMsg({ ok: true, t }); }} />}
     </section>
@@ -286,6 +295,46 @@ function Acces({ ligne, onFermer, onFait }: { ligne: LigneEquipe; onFermer: () =
         </div>
       )}
       {info && <p className="mhint">{info}</p>}
+      {err && <p className="claude-err">{err}</p>}
+    </Modale>
+  );
+}
+
+/* Retour #702 (MAV, 23/12) : « je veux modifier par exemple le numéro de
+   téléphone ». La fiche de l'agent : ce que les e-mails, les dossiers, les
+   mandats et les annonces impriment de lui. L'e-mail reste celui du compte. */
+function FicheAgent({ ligne, onFermer, onFait }: { ligne: LigneEquipe; onFermer: () => void; onFait: (message: string) => void }) {
+  const [v, setV] = useState({ prenom: ligne.fiche.prenom, nom: ligne.fiche.nom, portable: ligne.fiche.portable, poste: ligne.fiche.poste });
+  const [err, setErr] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const champ = (k: keyof typeof v, label: string, type = "text") => (
+    <>
+      <span className="mlab">{label}</span>
+      <input className="min" type={type} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+    </>
+  );
+  const enregistrer = () => start(async () => {
+    setErr(null);
+    const r = await modifierAgent(ligne.agentId, v).catch(() => ({ ok: false, message: "Le BO n'a pas répondu." }));
+    if (r.ok) onFait(r.message); else setErr(r.message);
+  });
+  return (
+    <Modale titre={`Fiche de ${ligne.nom}`} onFermer={onFermer} className="etroit" fermeDehors={false}
+      pied={(
+        <>
+          <button type="button" className="ltb annul" onClick={onFermer}>Annuler</button>
+          <button type="button" className="kgo" disabled={pending || !v.prenom.trim() || !v.nom.trim()} onClick={enregistrer}>
+            <span className="ch">›</span> {pending ? "Enregistrement…" : "Enregistrer"}
+          </button>
+        </>
+      )}>
+      {champ("prenom", "Prénom")}
+      {champ("nom", "Nom")}
+      {champ("portable", "Portable", "tel")}
+      {champ("poste", "Poste (facultatif)")}
+      <span className="mlab">E-mail</span>
+      <input className="min" value={ligne.fiche.email} disabled title="C'est l'identifiant de connexion : il ne se change pas ici" />
+      <p className="mhint">Le portable part dans la signature des e-mails, les dossiers, les mandats et les annonces (le numéro à appeler).</p>
       {err && <p className="claude-err">{err}</p>}
     </Modale>
   );

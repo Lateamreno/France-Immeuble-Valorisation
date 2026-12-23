@@ -1043,7 +1043,9 @@ export function chargeUtile(
       nom: [S(agent?.["prénom"]), S(agent?.nom)].filter(Boolean).join(" ") || undefined,
       poste: S(agent?.Poste),
       email: S(agent?.email),
-      telephone: S(agent?.portable) ?? S(agent?.fixe),
+      /* « portable (TXT) » d'abord, comme partout ailleurs : un agent créé dans le
+         BO n'avait que lui, et ses annonces partaient sans numéro (#702). */
+      telephone: S(agent?.["portable (TXT)"]) ?? S(agent?.portable) ?? S(agent?.fixe),
       initiales: S(agent?.initiales),
     },
     lots,
