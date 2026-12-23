@@ -6759,6 +6759,21 @@ export async function biensPourProposition(immeubleIds: string[]): Promise<BienP
         enCopro: im.en_copropriete === true,
         agentNom: agent?.name,
         agentTel: agent?.tel,
+        /* Une fiche de la vente au détail se présente comme un lot (MAV, 18/12). */
+        lot: await (async () => {
+          const { estDetail } = await import("@/lib/bo/vente-detail");
+          if (!estDetail(im)) return undefined;
+          const { detailDesLots } = await import("@/lib/bo/particuliers");
+          const d = detailDesLots(lots);
+          const parent = s(im.lot_de);
+          return {
+            libelle: s(im.lot_libelle) || undefined,
+            type: d.type,
+            loue: d.loue,
+            immeubleId: parent || id,
+            adresse: [s(im.adresse_numero_rue), s(im.adresse_rue)].filter(Boolean).join(" ") || undefined,
+          };
+        })(),
       },
       lien: lien && !lien.aRemplacer ? lien.url : undefined,
       piece: d && src ? { nom: nomPieceDossier(s(im.adresse_ville) || undefined, d.version), ...src } : undefined,
@@ -7063,6 +7078,12 @@ export async function chargerExclusions(rechercheId: string) {
 /* ------------- Proposer des biens depuis une recherche (retour #331) ------ */
 
 /** Charge les biens qu'on pourrait proposer à une recherche. */
+/** Les lots d'un immeuble découpé à proposer, réunis par personne (MAV, 18/12). */
+export async function chargerLotsAProposer(immeubleId: string) {
+  const { lotsAProposer } = await import("@/lib/bubble/server");
+  return lotsAProposer(immeubleId);
+}
+
 export async function chargerAProposer(rechercheId: string) {
   const { getAProposer } = await import("@/lib/bubble/server");
   return getAProposer(rechercheId);

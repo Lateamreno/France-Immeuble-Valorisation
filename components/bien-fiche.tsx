@@ -43,6 +43,7 @@ import { lireEtat } from "@/lib/diffusion";
 import { EmplacementTabs, ONGLETS_EMPLACEMENT, libelleOngletEmplacement } from "@/components/emplacement";
 import { BailLocataireSection, CoproSection, LeLocalSection, PuceCopro } from "@/components/lot-copro";
 import { LienLots, VenteParLot } from "@/components/scission";
+import { ProposerLots } from "@/components/proposer-lots";
 import { aUnCommerce, enCopropriete, immeubleEnCopro } from "@/lib/bo/lot-copro";
 import { TechniqueTabs, ONGLETS_TECHNIQUE } from "@/components/technique";
 import { AddDossierButton } from "@/components/dossier-create";
@@ -773,6 +774,8 @@ export function BienFiche({
                 <>
                   <SectTitle icon={I.decoupe} title="Découpe · Lots en vente" />
                   <VenteParLot b={b} vide />
+                  {/* MAV, 18/12 : plusieurs lots pour une même personne, un e-mail. */}
+                  <ProposerLots immeubleId={String(b.im._id)} />
                 </>
               )}
               {/* Retour #596 : « fusionner les deux et conserver un seul menu ».
