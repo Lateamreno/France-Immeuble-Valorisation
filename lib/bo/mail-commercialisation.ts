@@ -56,6 +56,18 @@ export type BienMail = {
   destinations?: string[];
   /** Un bien en copropriété (un local, un logement) : ce n'est pas un immeuble (retour #690). */
   enCopro?: boolean;
+  /** Une fiche de la vente au détail (§7.11) : le lot se présente par ce
+   *  qu'il est, et plusieurs lots d'un même immeuble partent dans un seul
+   *  e-mail (MAV, 18/12). */
+  lot?: {
+    /** « Lot 2 — T3, 2e étage, 61 m² + cave 12 ». */
+    libelle?: string;
+    type?: "appartement" | "maison" | "local";
+    loue?: boolean;
+    /** L'immeuble du lot (son identifiant) et son adresse, pour réunir les lots. */
+    immeubleId?: string;
+    adresse?: string;
+  };
   agentNom?: string;
   agentTel?: string;
 };
@@ -121,6 +133,9 @@ export const groupeNominal = (nature: string) =>
  * local commercial ». Un bien en copropriété se nomme par ce qu'il est.
  */
 export function designation(b: BienMail): { article: string; nom: string; sujet: string } {
+  if (b.lot?.type === "appartement") return { article: "un appartement", nom: "Appartement", sujet: "L'appartement" };
+  if (b.lot?.type === "maison") return { article: "une maison", nom: "Maison", sujet: "La maison" };
+  if (b.lot?.type === "local") return { article: "un local commercial", nom: "Local commercial", sujet: "Le local" };
   if (!b.enCopro) {
     const g = groupeNominal(natureImmeuble(b.destinations));
     return { article: g, nom: "Immeuble", sujet: "L'immeuble" };
@@ -185,6 +200,9 @@ export function motRendement(b: BienMail): string {
 export function phraseRendement(b: BienMail): string | undefined {
   const occ = nb(b.occupation);
   const rp = nb(b.rentaPotentielle);
+  /* Un lot libre se vend à qui veut l'habiter : on dit qu'il est libre, pas
+     ce qu'il rapporterait (vente au détail, MAV 18/12). */
+  if (b.lot && b.lot.loue === false) return `${designation(b).sujet} est libre de toute occupation.`;
   if (rp === undefined) return undefined;
   const sujet = designation(b).sujet;
   const mot = motRendement(b);
@@ -209,7 +227,31 @@ export function objetCommercialisationPlusieurs(biens: BienMail[]): string {
     const dept = deptDeCp(b.codePostal);
     return [villeNue(b.ville), dept ? `(${dept})` : ""].filter(Boolean).join(" ");
   }).filter(Boolean))];
-  return `${biens.length} immeubles à vendre${lieux.length ? ` - ${lieux.join(", ")}` : ""}`;
+  return `${biens.length} ${motPlusieurs(biens)} à vendre${lieux.length ? ` - ${lieux.join(", ")}` : ""}`;
+}
+
+/** « lots » quand ce ne sont que des lots, « immeubles » que des immeubles, « biens » sinon. */
+export function motPlusieurs(biens: BienMail[]): "lots" | "immeubles" | "biens" {
+  if (biens.every((b) => b.lot)) return "lots";
+  if (biens.every((b) => !b.enCopro && !b.lot)) return "immeubles";
+  return "biens";
+}
+
+/** Les lots viennent tous du même immeuble : son adresse, sinon rien. */
+export function adresseCommune(biens: BienMail[]): string | undefined {
+  const ids = new Set(biens.map((b) => b.lot?.immeubleId ?? ""));
+  if (ids.size !== 1 || ids.has("")) return undefined;
+  return biens[0].lot?.adresse || undefined;
+}
+
+/** La ligne d'un lot dans l'e-mail : « · Lot 2 — T3, 2e étage, 61 m² : 320 000 € HAI, libre ». */
+export function ligneLotMail(b: BienMail): string {
+  const prix = nb(b.prixHai);
+  const rp = nb(b.rentaPotentielle);
+  const etat = b.lot?.loue === false ? "libre"
+    : b.lot?.loue ? `loué${rp !== undefined ? `, ${motRendement(b)} de ${fr(rp)} %` : ""}` : "";
+  const nom = b.lot?.libelle || designation(b).nom;
+  return `· ${nom}${prix !== undefined ? ` : ${fr(Math.round(prix), 0)} € HAI` : ""}${etat ? `, ${etat}` : ""}`;
 }
 
 export function messageCommercialisationPlusieurs(
@@ -220,6 +262,8 @@ export function messageCommercialisationPlusieurs(
   const signe = (m: BienMail): BienMail => (signataire?.nom ? { ...m, agentNom: signataire.nom, agentTel: signataire.tel } : m);
   if (biens.length === 1) return messageCommercialisation(signe(biens[0].mail), biens[0].lien ?? "");
   const premier = signe(biens[0]?.mail ?? {});
+  const mot = motPlusieurs(biens.map((b) => b.mail));
+  if (mot === "lots") return messageLots(biens, premier);
   const lignes = biens.flatMap(({ mail: b, lien }) => {
     const surface = nb(b.surfaceCarrez);
     const prix = nb(b.prixHai);
@@ -236,7 +280,7 @@ export function messageCommercialisationPlusieurs(
   return [
     "Bonjour,",
     "",
-    `Vous trouverez ci-joint les dossiers de ${biens.length} immeubles :`,
+    `Vous trouverez ci-joint les dossiers de ${biens.length} ${mot} :`,
     "",
     ...lignes,
     "Si l'un d'eux vous intéresse et que vous avez la moindre question, n'hésitez pas à me contacter je me ferai un plaisir d'y répondre.",
@@ -247,6 +291,37 @@ export function messageCommercialisationPlusieurs(
   ]
     .filter((l) => l !== undefined && l !== null)
     .map((l) => String(l))
+    .filter((l, i, a) => !(l === "" && (i === 0 || a[i - 1] === "")))
+    .join("\n")
+    .trimEnd();
+}
+
+/**
+ * Plusieurs lots pour une même personne (MAV, 18/12 : « un e-mail, tous les
+ * lots » ; une proposition par lot pour le suivi). L'adresse de l'immeuble en
+ * tête quand ils en viennent tous, puis une ligne par lot et son lien.
+ */
+function messageLots(biens: { mail: BienMail; lien?: string }[], signe: BienMail): string {
+  const adresse = adresseCommune(biens.map((b) => b.mail));
+  const b0 = biens[0].mail;
+  const cp = String(b0.codePostal ?? "").trim();
+  const ville = `${villeNue(b0.ville)}${/^\d{5}$/.test(cp) ? ` (${cp})` : ""}`;
+  const intro = adresse
+    ? `Vous trouverez ci-dessous ${biens.length} lots à vendre au ${adresse}, à ${ville}, qui correspondent à votre recherche :`
+    : `Vous trouverez ci-dessous ${biens.length} lots à vendre qui correspondent à votre recherche :`;
+  const lignes = biens.flatMap(({ mail, lien }) => [ligneLotMail(mail), lien ? `  Dossier, photos et plans : ${lien}` : "", ""]);
+  return [
+    "Bonjour,",
+    "",
+    intro,
+    "",
+    ...lignes,
+    "Si l'un d'eux vous intéresse, je reste à votre disposition pour en parler ou organiser une visite.",
+    "",
+    PAS_INTERESSE,
+    "",
+    ...signatureMail({ nom: signe.agentNom, tel: signe.agentTel }),
+  ]
     .filter((l, i, a) => !(l === "" && (i === 0 || a[i - 1] === "")))
     .join("\n")
     .trimEnd();

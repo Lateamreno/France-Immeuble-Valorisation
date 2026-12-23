@@ -195,3 +195,28 @@ test("#693 : rendement tout court quand l'actuel égale le potentiel", async () 
   assert.equal(phraseRendement({ occupation: 100, renta: 6.5, rentaPotentielle: 6.5, enCopro: true, destinations: ["Commerce"] }),
     "Le local est loué, pour un rendement brut de 6,5 %.");
 });
+
+test("plusieurs lots d'un même immeuble : un e-mail, une ligne par lot (MAV, 18/12)", async () => {
+  const m = await import("./mail-commercialisation.ts");
+  const lot = (n: number, prix: number, loue: boolean) => ({
+    ville: "Ivry-sur-Seine", codePostal: "94200", prixHai: prix, enCopro: true, rentaPotentielle: loue ? 5.2 : undefined,
+    lot: { libelle: `Lot ${n} — T${n + 1}`, type: "appartement" as const, loue, immeubleId: "imm", adresse: "12 rue de l'Essai" },
+    agentNom: "Marc-Antoine VOCI", agentTel: "0630768381",
+  });
+  const biens = [lot(1, 210000, false), lot(2, 320000, true)];
+  assert.equal(m.objetCommercialisationPlusieurs(biens), "2 lots à vendre - Ivry-sur-Seine (94)");
+  const msg = m.messageCommercialisationPlusieurs(biens.map((b, i) => ({ mail: b, lien: `https://transfer.it/t/${i}` })))
+    .replace(/[\u202f\u00a0]/g, " ");
+  assert.match(msg, /2 lots à vendre au 12 rue de l'Essai, à Ivry-sur-Seine \(94200\)/);
+  assert.match(msg, /· Lot 1 — T2 : 210 000 € HAI, libre/);
+  assert.match(msg, /· Lot 2 — T3 : 320 000 € HAI, loué, rendement brut potentiel de 5,2 %/);
+  assert.match(msg, /Dossier, photos et plans : https:\/\/transfer.it\/t\/1/);
+  assert.doesNotMatch(msg, /immeubles\b|un immeuble/);
+  /* Un lot seul : il se nomme par ce qu'il est, et un lot libre se dit libre. */
+  assert.equal(m.designation(biens[0]).nom, "Appartement");
+  assert.equal(m.phraseRendement(biens[0]), "L'appartement est libre de toute occupation.");
+  assert.match(m.objetCommercialisation(biens[0]), /^Appartement à vendre à Ivry-sur-Seine \(94\)/);
+  /* Des immeubles restent des immeubles ; un mélange, des biens. */
+  assert.equal(m.motPlusieurs([{}, {}]), "immeubles");
+  assert.equal(m.motPlusieurs([{}, biens[0]]), "biens");
+});

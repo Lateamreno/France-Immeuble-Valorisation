@@ -6759,6 +6759,21 @@ export async function biensPourProposition(immeubleIds: string[]): Promise<BienP
         enCopro: im.en_copropriete === true,
         agentNom: agent?.name,
         agentTel: agent?.tel,
+        /* Une fiche de la vente au détail se présente comme un lot (MAV, 18/12). */
+        lot: await (async () => {
+          const { estDetail } = await import("@/lib/bo/vente-detail");
+          if (!estDetail(im)) return undefined;
+          const { detailDesLots } = await import("@/lib/bo/particuliers");
+          const d = detailDesLots(lots);
+          const parent = s(im.lot_de);
+          return {
+            libelle: s(im.lot_libelle) || undefined,
+            type: d.type,
+            loue: d.loue,
+            immeubleId: parent || id,
+            adresse: [s(im.adresse_numero_rue), s(im.adresse_rue)].filter(Boolean).join(" ") || undefined,
+          };
+        })(),
       },
       lien: lien && !lien.aRemplacer ? lien.url : undefined,
       piece: d && src ? { nom: nomPieceDossier(s(im.adresse_ville) || undefined, d.version), ...src } : undefined,
