@@ -183,7 +183,7 @@ export type KBloc = {
   nred: number;
   nsq: number;
   /** Bandeau VENTES : « 0 k€ HT → 45 k€ HT » + barre de progression. */
-  ventes?: { left: string; right: string; pctGreen: number };
+  ventes?: { left: string; right: string; pctGreen: number; detail?: string };
   openDefault: boolean;
   cols: [KCol, KCol, KCol];
 };
