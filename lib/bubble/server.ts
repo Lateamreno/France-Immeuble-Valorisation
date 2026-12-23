@@ -26,6 +26,7 @@ import { correspond, destinationsDesLots, type CriteresBien } from "@/lib/bo/mat
 import { lireExclusionsDe, toutesLesExclusions } from "@/lib/bo/exclusions";
 import { activitesDuLocataire, activitesDuLot } from "@/lib/bo/activites-locataires";
 import { estDetail } from "@/lib/bo/vente-detail";
+import { detailDesLots, estContactParticulier, estRechercheParticulier } from "@/lib/bo/particuliers";
 import { codeDepartement, regionDe } from "@/lib/geo-fr";
 import { adresseComplete, villeArrondissement } from "@/lib/ville";
 import { ficheLotDe, type FicheLot } from "@/lib/bo/scission";
@@ -3808,7 +3809,9 @@ export async function repartitionDes(ids: string[]): Promise<Map<string, NonNull
   const nb = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() && Number.isFinite(Number(v)) ? Number(v) : undefined);
   for (let i = 0; i < uniques.length; i += 80) {
     const lots = await fetchAll("lot", [{ key: "IMMEUBLE", constraint_type: "in", value: uniques.slice(i, i + 80) }], 20000, undefined,
-      ["IMMEUBLE", "Destination", "loyer", "loyer_max", "surface_carrez", "surface_sol", "Type_bail", "Type_lot", "commentaire"]).catch(() => []);
+      ["IMMEUBLE", "Destination", "loyer", "loyer_max", "surface_carrez", "surface_sol", "Type_bail", "Type_lot", "commentaire", "etage"]).catch(() => []);
+    const parFiche = new Map<string, Record<string, unknown>[]>();
+    for (const l of lots) { const k = String(l.IMMEUBLE ?? ""); if (k) parFiche.set(k, [...(parFiche.get(k) ?? []), l]); }
     /* Retour #634 (MAV, 25/11) : « l'occupation, tu l'as faite au nombre de
        lots alors que les annexes (caves, parkings) ne devraient pas compter ».
        Même règle que l'annonce Plein Bail : lots principaux seulement, sans
@@ -3844,6 +3847,8 @@ export async function repartitionDes(ids: string[]): Promise<Map<string, NonNull
       const r = out.get(im);
       if (r && c.principaux > 0) r.occupation = Math.round((c.occupes / c.principaux) * 100);
     }
+    /* La base des particuliers lit le type, les chambres, l'étage d'un lot. */
+    for (const [im, r] of out) r.detail = detailDesLots(parFiche.get(im) ?? []);
   }
   return out;
 }
