@@ -32,6 +32,7 @@ import { ventilerHai } from "@/lib/bareme";
 import { prixSecteurPrincipal } from "./prix-secteur-principal";
 import { pagesDePlans, titrePlan } from "./plans";
 import { dossierCommerce, estLocalCommercial } from "./dossier-commerce";
+import { dossierLogement, estLogementVide } from "./dossier-logement";
 import { blocCopro } from "./dossier-copro";
 
 /** Lignes de tableau que le bloc « La copropriété » prend sur la page État financier. */
@@ -450,6 +451,14 @@ export function construireDossierVente(
         `${S(im.adresse_zipcode)} ${S(im.adresse_ville)}`.trim(),
       ].filter(Boolean).join(", "),
     }),
+
+    /* Un logement vide vendu seul (MAV, 18/12) : ni état locatif ni état
+       financier ; « Le logement », puis « Conditions financières et
+       copropriété ». `null` pour tout autre bien. */
+    logement: estLogementVide(im, lots) ? {
+      ...dossierLogement(im, lots, travaux),
+      chargeVendeur: (S(mandatEnVigueur(b.mandats ?? [])?.Charge_hono) || S(im.prix_Charge_honos)) === "Vendeur",
+    } : null,
 
     /* Page 6 — état financier */
     revenus, revenusTot: { actuel: loyers, potentiel: loyersMax, occupation },

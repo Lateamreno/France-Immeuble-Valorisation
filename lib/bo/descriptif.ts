@@ -111,6 +111,9 @@ function enBienSeul(texte: string, b: SourceDescriptif): string {
   const copro = b.im.en_copropriete === true || b.im.en_copropriete === "true";
   if (!copro) return texte;
   const commerce = b.lots.some((l) => /commerce/i.test(S(l.Destination ?? l.destination ?? l.Type)));
+  const principaux = b.lots.filter((l) => !/^(cave|parking|annexe)$/i.test(S(l.Destination ?? l.destination ?? l.Type)));
+  const logement = !commerce && principaux.length === 1 && /^(logement|habitation)/i.test(S(principaux[0].Destination ?? principaux[0].destination));
+  const maison = logement && /maison/i.test(S(principaux[0].Type_lot));
   const nom = commerce ? "local commercial" : "bien";
   /* MAV, 14/12 : « tu prends dans le descriptif la surface totale et la
      pondérée ». La phrase « comporte 1 lot pour une surface utile… » lisait la
@@ -131,7 +134,10 @@ function enBienSeul(texte: string, b: SourceDescriptif): string {
   }
   return texte
     /* « Un immeuble de rapport commercial situé… » : la nature redirait le nom. */
-    .replace(/Un immeuble de rapport(?: [a-zéè-]+)?(?= situé|[,.])/g, commerce ? "Un local commercial en copropriété" : "Un bien en copropriété")
+    /* « d'habitation » a une apostrophe : sans elle dans la classe, la phrase
+       restait « Un immeuble de rapport d'habitation » pour un appartement. */
+    .replace(/Un immeuble de rapport(?: [a-zéè'’-]+)?(?= situé|[,.])/g, commerce ? "Un local commercial en copropriété"
+      : logement ? (maison ? "Une maison" : "Un appartement en copropriété") : "Un bien en copropriété")
     .replace(/L'immeuble comporte/g, `Le ${nom} comporte`)
     .replace(/L'immeuble est/g, `Le ${nom} est`);
 }

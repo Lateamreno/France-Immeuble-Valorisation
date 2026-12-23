@@ -1992,6 +1992,37 @@ plusieurs lots et l'immeuble sous offre** (décisions du 20/11, validées le
   l'immeuble « Sous offre ». Le passage « Vendu » n'a été vérifié que par les
   tests.
 
+**Le dossier du logement vide, livré le 23/12** (MAV, 18/12 : « comme celui
+d'un lot de copropriété, mais pour un logement vide ni locataire ni état
+financier […] la taxe foncière passe dans la partie copropriété » ; « Go
+dossier logement », 23/12).
+- **Quand** : `estLogementVide` (`lib/bo/dossier-logement.ts`, pur, testé) — un
+  bien en copropriété ou une fiche de la vente au détail dont tous les lots
+  principaux sont des logements, aucun loué. Un logement loué garde le dossier
+  de l'investisseur (état locatif, rendement) ; un local commercial garde le
+  sien.
+- **Les pages** (`components/dossier-logement.tsx`) : couverture « Appartement »
+  ou « Maison » (surface, « Appartement libre » et sa typologie, DPE, prix au
+  m², prix, étage), photos, plans, emplacement (« À pied du logement »), puis
+  **« Le logement »** à la place de l'état technique (type, pièces et chambres,
+  étage, surfaces, extérieur, annexes, état, **DPE expliqué** — seuils de 2021,
+  et ce que la loi dit d'un F ou d'un G —, « Libre à la vente », travaux ; puis
+  l'immeuble : année, état général, composants), et **« Conditions financières
+  et copropriété »** qui réunit tout : coût d'acquisition (frais d'acte
+  estimés à 7,5 %), le bloc « La copropriété », les lots dans la copropriété,
+  **charges et taxe foncière** (une ligne chacune, sans récupérable), travaux
+  votés et à prévoir, profil et motif du vendeur, financement, notre avis, le
+  prix. **Ni état locatif, ni état financier, ni rendement** : avant, un
+  appartement vide sortait avec « 0,0 % » de rendement brut et « -0,9 % » net.
+- Le descriptif automatique d'un logement seul dit « Un appartement en
+  copropriété » (« Une maison ») : l'apostrophe de « d'habitation » échappait
+  à la règle et laissait « Un immeuble de rapport d'habitation »
+  (`enBienSeul`, `lib/bo/descriptif.ts`).
+- La fabrication réclame toujours la taxe foncière, le DPE du logement et le
+  vendeur ; rien sur les loyers.
+- Pas encore : frais d'acte au barème réel (7,5 % comme le reste du BO),
+  exposition, écoles et commerces commentés.
+
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
 Demande de MAV (20/11) : « remplir la constructibilité par IA quand on fait les
@@ -3043,6 +3074,15 @@ le Mandataire s'interdit toute annonce… ». Les deux phrases sortent de
 la page des obligations n'a que quatre lignes de marge avant son pied. Le banc
 d'essai (`/mandat-essai/<cas>?sanspub=1`) rend chaque scénario sans
 publication. Rédaction à faire valider par MAV avant tout changement.
+
+**La recherche d'un bien par ville ou par rue (MAV, 23/12 : « il me montre
+que les immeubles, le commerce Paris 18 n'apparaît pas »).** Elle ne lit que
+`searchfield` (et `cherche`, sa copie sans accents), champ hérité de Bubble
+qu'aucune fiche créée dans le BO ne recevait : 17 fiches introuvables, dont le
+74 rue Damrémont. Un déclencheur de la base (`fi_immeuble_searchfield`,
+migration `immeuble_searchfield_auto`) le remplit quand il est vide — numéro,
+rue, code postal, ville, libellé du lot — et le tient à jour tant que c'est
+lui qui l'a écrit (`searchfield_auto`) ; les 17 fiches ont été reprises.
 
 **Supprimer un contact.** Les motifs sont ceux d'un contact
 (`lib/bo/contact-suppression.ts`), pas ceux d'un immeuble. Un **faux contact

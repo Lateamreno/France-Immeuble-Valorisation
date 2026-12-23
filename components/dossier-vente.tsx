@@ -12,6 +12,7 @@ import { group } from "@/lib/format";
 import { MENTIONS } from "@/lib/bo/textes-cible";
 import { PhotoDossier } from "@/components/photo-dossier";
 import { BlocCopro, CarteEmplacementVue, CouvertureCommerce, pictoPoint, PageEssentiel, PageEtatBail, PageLocal, PageSecteur, RevenusCharges, RueCommerce } from "@/components/dossier-commerce";
+import { CouvertureLogement, PageConditionsLogement, PageLogement } from "@/components/dossier-logement";
 
 const fr1 = (x?: number) => (x === undefined ? "n.c." : x.toFixed(1).replace(".", ","));
 const eur = (x?: number) => (x === undefined ? "n.c." : `${group(x)} €`);
@@ -142,7 +143,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
     <div className={`dv${nu ? " nu" : ""}`}>
       {/* ------------------------------------------------ 1. Couverture */}
       {/* Local commercial : la couverture C2 (MAV, 14/12/26). */}
-      {d.commerce ? <CouvertureCommerce d={d} /> : (
+      {d.commerce ? <CouvertureCommerce d={d} /> : d.logement ? <CouvertureLogement d={d} l={d.logement} /> : (
       <section className="dv-page dv-cv">
         <div className="dv-tranche">
           <span className="dv-tr-t">Dossier complet</span>
@@ -280,7 +281,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
         )}
         <div className="dv-adr-bar"><span className="lbl">Adresse :</span> {d.adresse}</div>
 
-        <h2 className="dv-h dv-h-pied">{d.commerce ? "À pied du local" : "À pied de l'immeuble"}</h2>
+        <h2 className="dv-h dv-h-pied">{d.commerce ? "À pied du local" : d.logement ? "À pied du logement" : "À pied de l'immeuble"}</h2>
         <table className={`dv-poi${d.aPied.length > 4 ? " serre" : ""}`}>
           <tbody>
             {d.aPied.map((p) => (
@@ -321,7 +322,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
 
       {/* -------------------------------------------- 4. État technique */}
       {/* Local commercial : la page « Le local » à sa place (MAV, 11-14/12). */}
-      {d.commerce ? <PageLocal d={d} pied={pied} /> : (
+      {d.commerce ? <PageLocal d={d} pied={pied} /> : d.logement ? <PageLogement d={d} l={d.logement} pied={pied} /> : (
       <Page titre="Etat technique" picto={I.pouls} pied={pied} enfants={<>
         {/* MAV (25/09, soir) : pas d'étages ici, « on le voit sur les photos
             et l'état locatif déjà ». */}
@@ -419,7 +420,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
           la dernière seulement. */}
       {d.commerce?.bail && <PageEtatBail c={d.commerce} pied={pied} />}
       {/* Le locataire est imprimé sur la page du bail (MAV, 16/12). */}
-      {!d.commerce?.bail && (() => {
+      {!d.commerce?.bail && !d.logement && (() => {
         /* Retour #318 — « quand on n'a pas les dates d'entrée ni le type de
             bail, le mieux c'est de ne pas mettre la ou les colonnes. »
             Une colonne de « n.c. » sur toute sa hauteur ne dit rien du bien :
@@ -593,7 +594,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
               </table>
             </>} />
       )}
-      {!d.commerce && d.lot?.copro && (
+      {!d.commerce && !d.logement && d.lot?.copro && (
         <Page titre="Copropriété" picto={I.brique} pied={pied} compact enfants={<>
           {d.lot.copro.lignes.length > 0 && (
             <>
@@ -638,6 +639,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
         </>} />
       )}
 
+      {!d.logement && (<>
       {/* -------------------------------------------- 6. État financier */}
       <Page titre="Etat financier" picto={I.euro} pied={pied} compact tasse={d.chargesPage.tasse} enfants={<>
         <h2 className="dv-h"><Ic d={I.camembert} /> Coût d&apos;acquisition</h2>
@@ -820,6 +822,9 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
         </>} />
       )}
 
+      </>)}
+
+      {d.logement ? <PageConditionsLogement d={d} l={d.logement} pied={pied} /> : (<>
       {/* --------------------------------------- 7. Conditions de vente */}
       <Page titre="Conditions de la vente" picto={I.ampoule} pied={pied} enfants={<>
         <h2 className="dv-h"><Ic d={I.perso} /> Vendeur</h2>
@@ -896,6 +901,8 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
         </p>
       </>} />
 
+      </>)}
+
       {/* -------------------------------------------------------- 8. Dos */}
       <Page nu enfants={
         <div className="dv-dos">
@@ -916,7 +923,7 @@ export function DossierVente({ d, nu }: { d: DossierVente; nu?: boolean }) {
 }
 
 /** « Acceptées » / « Refusées » (retour #418), quelle que soit la façon dont Bubble l'a écrit. */
-const accepte = (v: unknown) => {
+export const accepte = (v: unknown) => {
   if (v === true || v === "true" || v === "oui" || v === "Oui") return "Acceptées";
   if (v === false || v === "false" || v === "non" || v === "Non") return "Refusées";
   return typeof v === "string" && v.trim() ? v : "n.c.";
