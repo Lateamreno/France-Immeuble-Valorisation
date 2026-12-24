@@ -1807,9 +1807,13 @@ mandat n° 2106).
   (rien d'envoyé ni de publié), 2 912 590 € HAI au total (le total signé),
   29 lignes d'état locatif copiées, toutes couvertes par le mandat n° 2106
   (`IMMEUBLEs`). L'immeuble reste proposé en bloc. Restent : le règlement de
-  copropriété à déposer au coffre, photos et dossier de chaque lot, et
-  l'opération, encore à l'étape « Estimation de découpe » du tableau de bord
-  Détail alors que le mandat est signé.
+  copropriété à déposer au coffre, photos et dossier de chaque lot. Le même
+  jour (MAV : « Avancer l'opération »), l'opération est passée de
+  « Estimations de découpe » à « Commercialisation » (`etape`, `statut`,
+  `etape_posee_le`, `etape_motif`) : sa carte est en tête de « Lots à
+  préparer », au-dessus de ses lots. Les offres aux locataires restent « à
+  notifier » (aucun suivi saisi), et le montage ne compte pas au réalisé :
+  la fiche n'a pas d'estimation de découpe enregistrée.
 - Essayé de bout en bout sur un immeuble d'essai (supprimé ensuite, PDF
   compris) : saisie, compte à rebours, historique, PDF d'un logement (deux
   pages) et d'un commerce (une page).
