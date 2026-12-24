@@ -162,3 +162,31 @@ test("une offre sur plusieurs lots : une fiche qui les réunit (MAV, 20/11)", as
   assert.equal(refusReunion([f1, { ...f2, Statut: "9 - Sous compromis" }], "imm"), "Un de ces lots est déjà sous compromis ou vendu.");
   assert.equal(refusReunion([f1, f2], "imm"), undefined);
 });
+
+test("Nanterre : le numéro au mandat se lit au « N° copro », les annexes rattachées suivent leur lot", async () => {
+  const { unitesDeVente, numerosAuMandat } = await import("./scission.ts");
+  const lots = [
+    { _id: "c10", numero: "10", Destination: "Commerce", lots_copro: "101", loyer: 2272.61 },
+    { _id: "c11", numero: "11", Destination: "Commerce", lots_copro: "102", loyer: 883.08 },
+    { _id: "p19", numero: "19", Destination: "Parking", Type_bail: "Rattaché à un lot", lot_rattache: "c11" },
+    { _id: "l1", numero: "1", Destination: "Logement", loyer: 1180 },
+    { _id: "p12", numero: "12", Destination: "Parking" },
+  ];
+  const grille = [
+    { numero: "1", hai: 300000, annexes: [] },
+    { numero: "101", hai: 320840, annexes: ["parking 201", "parking 202"] },
+    { numero: "102", hai: 147000, annexes: ["parking 208"] },
+  ];
+  assert.deepEqual(numerosAuMandat(lots[0]), ["101", "10"]);
+  const u = unitesDeVente(lots, grille);
+  const c10 = u.find((x) => x.id === "c10")!;
+  const c11 = u.find((x) => x.id === "c11")!;
+  assert.equal(c10.prixHai, 320840);
+  assert.equal(c10.mandat?.numero, "101");
+  assert.match(c10.ecartAnnexes ?? "", /^Au mandat, le lot 101 se vend avec parking 201, parking 202 ; à l'état locatif, aucune annexe ne lui est rattachée/);
+  assert.equal(c11.prixHai, 147000);
+  assert.deepEqual(c11.lotIds, ["c11", "p19"], "le parking rattaché part avec le commerce");
+  assert.equal(c11.ecartAnnexes, undefined);
+  assert.equal(u.find((x) => x.id === "l1")?.prixHai, 300000);
+  assert.equal(u.find((x) => x.id === "p12")?.source, undefined, "parking seul sans N° copro : pas de prix du mandat");
+});

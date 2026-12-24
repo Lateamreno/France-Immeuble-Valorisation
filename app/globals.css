@@ -10914,3 +10914,6 @@ body:has(.dos.nu) .salve-pastille, body:has(.dos.nu) .salve-panneau { display: n
 /* Avant d'accepter une offre sur un lot : le droit du locataire (24/12). */
 .oa-droit ul { margin: 6px 0 8px 18px; padding: 0; }
 .oa-droit li { margin: 3px 0; color: #8d2020; }
+
+/* Scission : le mandat et l'état locatif ne comptent pas les mêmes annexes (24/12). */
+.vpl-liste .vpl-ecart { grid-column: 1 / -1; font-size: 12px; color: #8a5a12; background: #fdf8ef; border: 1px solid #ecd3a5; border-radius: 4px; padding: 3px 7px; margin-top: 4px; }

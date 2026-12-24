@@ -144,8 +144,9 @@ export function offresDeLOperation(b: BienData, aujourdHui = new Date().toLocale
   const g = ml ? lireGrilleMandat(ml) : null;
   return offresDuBien({
     unites: lignes,
-    mandat: g?.lignes.map((l) => ({ numero: l.numero, nv: l.nv })),
+    mandat: g?.lignes.map((l) => ({ numero: l.numero, nv: l.nv, annexes: l.annexes })),
     tauxVente: formules.tauxForfait || 5,
+    lots: b.lots,
     locataires: b.locataires,
     suivis: b.im.offres_locataires,
     aujourdHui,

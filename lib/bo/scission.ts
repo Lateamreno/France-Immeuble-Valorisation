@@ -36,6 +36,10 @@ export type Unite = {
   prixHai?: number;
   /** D'où vient le prix : la grille du mandat par lots, ou les prix retenus. */
   source?: "mandat" | "retenus";
+  /** La ligne du mandat par lots qui donne le prix : son numéro et ses annexes. */
+  mandat?: { numero: string; annexes: string[] };
+  /** Le mandat et l'état locatif ne comptent pas les mêmes annexes avec ce lot. */
+  ecartAnnexes?: string;
   /** …sinon ceux qui manquent, pour le dire. */
   sansPrix: string[];
   surface?: number;
@@ -72,7 +76,28 @@ const nomAnnexe = (lot: Doc) => {
 };
 
 /** Une ligne de la grille du mandat par lots, ce que la scission en lit. */
-export type LigneGrilleLot = { numero: string; hai: number };
+export type LigneGrilleLot = { numero: string; hai: number; annexes?: string[] };
+
+/**
+ * Les numéros sous lesquels un lot peut figurer à la grille du mandat par
+ * lots : ses lots de copropriété (« N° copro » de l'état locatif, le numéro
+ * de l'EDD) d'abord, puis son numéro à l'état locatif. Nanterre (MAV, 24/12) :
+ * les commerces sont les lots 10 et 11 de l'état locatif, 101 et 102 au
+ * mandat n° 2106.
+ */
+export function numerosAuMandat(lot: Doc): string[] {
+  const copro = S(lot.lots_copro).split(/[,;/\s]+/).map((x) => x.trim()).filter(Boolean);
+  return [...new Set([...copro, S(lot.numero)].filter(Boolean))];
+}
+
+/** La ligne du mandat par lots qui porte ce lot, s'il y en a une avec un prix. */
+export function ligneDuMandat<T extends { numero: string }>(lot: Doc, grille: T[]): T | undefined {
+  for (const n of numerosAuMandat(lot)) {
+    const g = grille.find((x) => S(x.numero) === n);
+    if (g) return g;
+  }
+  return undefined;
+}
 
 /**
  * Les unités de vente d'un état locatif. Une cave ou un parking rattaché à un
@@ -85,9 +110,12 @@ export type LigneGrilleLot = { numero: string; hai: number };
  */
 export function unitesDeVente(lots: Doc[], grille: LigneGrilleLot[] = []): Unite[] {
   const parId = new Map(lots.map((l) => [S(l._id), l]));
+  /* « Vendu avec » (vue Copropriété), sinon, pour une cave ou un parking,
+     « Rattaché à un lot » — la règle de l'estimation de découpe (24/12). */
+  const cibleDe = (l: Doc) => S(l.vente_avec) || (estAnnexe(l) ? S(l.lot_rattache) : "");
   const rattache = (l: Doc) => {
-    const cible = S(l.vente_avec);
-    return cible && cible !== S(l._id) && parId.has(cible) && !S(parId.get(cible)!.vente_avec) ? cible : "";
+    const cible = cibleDe(l);
+    return cible && cible !== S(l._id) && parId.has(cible) && !cibleDe(parId.get(cible)!) ? cible : "";
   };
   return lots.filter((l) => !rattache(l)).map((principal) => {
     const id = S(principal._id);
@@ -95,9 +123,16 @@ export function unitesDeVente(lots: Doc[], grille: LigneGrilleLot[] = []): Unite
     const tous = [principal, ...annexes];
     const sansPrix = tous.filter((l) => !(N(l.prix_retenu) && N(l.prix_retenu)! > 0)).map((l) => (l === principal ? libelleLot(l) : nomAnnexe(l)));
     const loyer = tous.reduce((t, l) => t + (N(l.loyer) ?? 0), 0);
-    const signe = S(principal.numero) ? grille.find((g) => S(g.numero) === S(principal.numero) && g.hai > 0) : undefined;
+    const ligne = ligneDuMandat(principal, grille);
+    const signe = ligne && ligne.hai > 0 ? ligne : undefined;
     if (signe) {
+      const auMandat = signe.annexes ?? [];
+      const ecart = signe.annexes && auMandat.length !== annexes.length
+        ? `Au mandat, le lot ${signe.numero} se vend ${auMandat.length ? `avec ${auMandat.join(", ")}` : "sans annexe"} ; à l'état locatif, ${annexes.length ? `avec ${annexes.map(nomAnnexe).join(", ")}` : "aucune annexe ne lui est rattachée"}. Le prix signé les comprend : rattacher les mêmes annexes avant de scinder.`
+        : undefined;
       return {
+        mandat: { numero: signe.numero, annexes: auMandat },
+        ...(ecart ? { ecartAnnexes: ecart } : {}),
         id, principal, annexes,
         lotIds: tous.map((l) => S(l._id)),
         libelle: annexes.length ? `${libelleLot(principal)} + ${annexes.map(nomAnnexe).join(", ")}` : libelleLot(principal),
@@ -136,7 +171,7 @@ export function grilleDesMandats(mandats: Doc[]): { lignes: LigneGrilleLot[]; ta
     || S(b.date_effet ?? b["Created Date"]).localeCompare(S(a.date_effet ?? a["Created Date"])))[0];
   const lignes = (m.grille_lots as unknown[])
     .filter((x): x is Doc => !!x && typeof x === "object")
-    .map((x) => ({ numero: S(x.numero), hai: N(x.hai) ?? 0 }));
+    .map((x) => ({ numero: S(x.numero), hai: N(x.hai) ?? 0, annexes: Array.isArray(x.annexes) ? (x.annexes as unknown[]).map(S).filter(Boolean) : [] }));
   const taux = Number(S(m.honos_taux).replace(",", "."));
   return { lignes, taux: taux > 0 ? taux : undefined };
 }

@@ -1774,8 +1774,27 @@ mandat n° 2106).
   offre sur plusieurs lots est signalée « globale, à vérifier ». S'il y a
   quelque chose, une fenêtre le liste avec « Accepter quand même » / « Ne pas
   accepter » ; sinon l'offre est acceptée sans question.
-- **Pas encore** : le prix du lot de commerce de Nanterre (n° 10 et 11 à l'état locatif, 101 et 102 au
-  mandat : pas de rapprochement, prix à taper).
+- **Le numéro au mandat se lit au « N° copro » (MAV, 24/12 : « Go prix du
+  commerce de Nanterre »).** La grille du mandat par lots se rapproche d'un lot
+  par ses lots de copropriété (`lots_copro`, colonne « N° copro » de l'état
+  locatif, vue Copropriété) d'abord, puis par son numéro (`numerosAuMandat`,
+  `ligneDuMandat`, `lib/bo/scission.ts`, purs, testés) — pour la scission et
+  pour l'offre au locataire. Nanterre : commerces 10 et 11 de l'état locatif =
+  lots 101 et 102 du mandat n° 2106 (mêmes surfaces, 186,17 et 35,67 m²),
+  « N° copro » posé le 24/12 (`lots_copro_pose_le`, `lots_copro_motif`) ;
+  prix au mandat : 320 840 € HAI (305 561,90 € net) et 147 000 € HAI
+  (140 000 € net). **La scission suit la règle de l'estimation** : une cave
+  ou un parking part avec son lot par « Vendu avec », sinon par « Rattaché à
+  un lot » (avant : « Vendu avec » seulement — à Nanterre, toutes les annexes
+  seraient parties seules). Quand le mandat et l'état locatif ne comptent pas
+  les mêmes annexes avec un lot, le panneau de scission le dit
+  (`ecartAnnexes`) : le lot 101 se vend au mandat avec les parkings 201 et
+  202, qu'aucun parking de l'état locatif ne rejoint encore. La fenêtre de
+  l'offre dit « mandat par lots, lot 101, avec parking 201 et parking 202 ».
+  **Écart à connaître** : la grille signée dit le lot 101 libre, l'état
+  locatif le dit loué (association, bail 3/6/9 de 2011, 2 272,61 €/mois).
+  Restent sans prix du mandat les parkings et caves vendus seuls (207, 209,
+  302, 309) : l'état locatif ne dit pas lesquels sont 12, 13, 18, 20, 22, 29.
 - Essayé de bout en bout sur un immeuble d'essai (supprimé ensuite, PDF
   compris) : saisie, compte à rebours, historique, PDF d'un logement (deux
   pages) et d'un commerce (une page).

@@ -178,3 +178,16 @@ test("avant d'accepter une offre sur une fiche de lot : la question", async () =
   assert.deepEqual(avantAcceptation({ lots: [lot("d", "4", "Logement", false), lot("e", "5", "Cave")], suivis, prixNv: 1, aujourdHui: "2026-12-24" }), []);
   assert.match(avantAcceptation({ lots: [lot("a", "1"), lot("a2", "9")], suivis: { ...suivis, a2: suivis.a }, prixNv: 400000, aujourdHui: "2026-12-24" })[0], /offre globale/);
 });
+
+test("offre au locataire : le prix du mandat par le « N° copro » (Nanterre, commerce 10 = lot 101)", async () => {
+  const { offresDuBien } = await import("./offre-locataire.ts");
+  const ls = offresDuBien({
+    unites: [{ id: "c10", numero: "10", designation: "Commerce", annexes: [], destination: "Commerce", occupe: true, annexeSeule: false, prixHai: 0 }],
+    mandat: [{ numero: "101", nv: 305561.9, annexes: ["parking 201", "parking 202"] }],
+    tauxVente: 5, locataires: [], suivis: {}, aujourdHui: "2026-12-24",
+    lots: [{ _id: "c10", numero: "10", lots_copro: "101" }],
+  });
+  assert.equal(ls[0].prix, 305561.9);
+  assert.equal(ls[0].sourcePrix, "mandat");
+  assert.deepEqual(ls[0].ligneMandat, { numero: "101", annexes: ["parking 201", "parking 202"] });
+});
