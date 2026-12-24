@@ -8490,6 +8490,33 @@ export async function reprendreGrilleMandat(mandatId: string, immeubleId: string
  * réception, réponse, vente — rangé sur la fiche, `offres_locataires[lot]`.
  * Chaque date nouvelle s'ajoute à l'historique de l'offre (journal horodaté).
  */
+/**
+ * Avant d'accepter une offre sur une fiche de lot (vente au détail) : ce que
+ * le droit du locataire demande encore (MAV, 24/12 : « poser une question »).
+ * Rien pour une fiche qui n'est pas un lot, ou un lot sans locataire à droit.
+ */
+export async function avantAcceptationOffre(ficheId: string, offreId: string): Promise<string[]> {
+  const fiche = await bqOne("bo_immeuble", ficheId).catch(() => null);
+  const parentId = typeof fiche?.lot_de === "string" ? fiche.lot_de : "";
+  if (!fiche || !parentId) return [];
+  const [parent, offre] = await Promise.all([bqOne("bo_immeuble", parentId).catch(() => null), bqOne("bo_offre", offreId).catch(() => null)]);
+  if (!parent) return [];
+  const ids = Array.isArray(fiche.lots_origine) ? (fiche.lots_origine as unknown[]).map(String) : [];
+  const { lotOccupe } = await import("./estimation-decoupe");
+  const { avantAcceptation } = await import("./offre-locataire");
+  const lots = (await Promise.all(ids.map((i) => bqOne("bo_lot", i).catch(() => null))))
+    .filter((l): l is Record<string, unknown> => !!l)
+    .map((l) => ({
+      id: String(l._id ?? ""), numero: l.numero !== undefined && l.numero !== null ? String(l.numero) : undefined,
+      destination: typeof l.Destination === "string" ? l.Destination : undefined, occupe: lotOccupe(l),
+    }));
+  const nv = typeof offre?.prix_nv === "number" ? offre.prix_nv : Number(offre?.prix_nv) || undefined;
+  return avantAcceptation({
+    lots, suivis: parent.offres_locataires, prixNv: nv,
+    aujourdHui: new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }),
+  });
+}
+
 export async function enregistrerOffreLocataire(immeubleId: string, lotId: string, suivi: Record<string, unknown>) {
   const { lireSuivi } = await import("./offre-locataire");
   const im = await bqOne("bo_immeuble", immeubleId);
