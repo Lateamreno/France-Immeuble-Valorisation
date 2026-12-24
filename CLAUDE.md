@@ -1763,9 +1763,17 @@ mandat n° 2106).
   donne le nouveau prix en lettres et les conditions, et reproduit les mêmes
   alinéas de la loi. Calcul pur et testé : `etatRenotif`, `prixNotifie`,
   `aRenotifier` (`lib/bo/offre-locataire.ts`). Le prix de la première offre
-  est figé à l'envoi (la grille peut bouger ensuite). Pas encore :
-  l'acceptation d'une offre sous le prix notifié n'est pas bloquée sur la
-  fiche du lot (le rappel est au tableau de bord et dans l'onglet Locataires).
+  est figé à l'envoi (la grille peut bouger ensuite).
+  **Avant d'accepter une offre sur une fiche de lot, une question (MAV,
+  24/12 : « poser une question », pas un blocage)** : « Accepter » relit le
+  droit du locataire de chaque lot vendu par la fiche (`avantAcceptationOffre`,
+  `lib/bo/actions.ts` ; `avantAcceptation`, `lib/bo/offre-locataire.ts`, pur,
+  testé) — offre pas notifiée, délai qui court ou pli non retiré (droit pas
+  purgé, décision du 18/12 : « seule l'acceptation d'une offre attend la
+  purge »), ou net vendeur de l'offre sous le prix notifié (re-notifier) ; une
+  offre sur plusieurs lots est signalée « globale, à vérifier ». S'il y a
+  quelque chose, une fenêtre le liste avec « Accepter quand même » / « Ne pas
+  accepter » ; sinon l'offre est acceptée sans question.
 - **Pas encore** : le prix du lot de commerce de Nanterre (n° 10 et 11 à l'état locatif, 101 et 102 au
   mandat : pas de rapprochement, prix à taper).
 - Essayé de bout en bout sur un immeuble d'essai (supprimé ensuite, PDF
