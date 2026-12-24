@@ -5,7 +5,7 @@
 import { useState, useTransition } from "react";
 import type { BienData } from "@/lib/bubble/server";
 import { dmy, S } from "@/lib/format";
-import { noterRetourVendeur, setOffreStatut, setVisiteStatut } from "@/lib/bo/actions";
+import { avantAcceptationOffre, noterRetourVendeur, setOffreStatut, setVisiteStatut } from "@/lib/bo/actions";
 import { transmettreOffre } from "@/lib/bo/compte-site-actions";
 import { Modale, useQuestion } from "@/components/modale";
 import { ModaleOffre, ModaleVisite } from "@/components/actions-rapides";
@@ -127,7 +127,7 @@ export function AddOffreButton({ b }: { b: BienData }) {
 
 export function OffreActions({ b, o }: { b: BienData; o: Record<string, unknown> }) {
   const [pending, start] = useTransition();
-  const { saisir, question } = useQuestion();
+  const { saisir, confirmer, question } = useQuestion();
   const immeubleId = String(b.im._id);
   const id = String(o._id);
   const st = S(o.Statut);
@@ -152,7 +152,24 @@ export function OffreActions({ b, o }: { b: BienData; o: Record<string, unknown>
         {transmettre}
         {["En cours", "Contre offre"].includes(st) && (
           <>
-            <button className="fadd" type="button" disabled={pending} onClick={() => start(() => setOffreStatut(immeubleId, id, "Acceptée"))}>Accepter</button>
+            <button className="fadd" type="button" disabled={pending} onClick={() => start(async () => {
+              /* Fiche d'un lot : le droit du locataire passe avant (offre au
+                 locataire purgée, prix pas sous celui notifié) — une question,
+                 pas un blocage (MAV, 24/12). */
+              const alertes = await avantAcceptationOffre(immeubleId, id).catch(() => [] as string[]);
+              if (alertes.length) {
+                const ok = await confirmer(
+                  <div className="oa-droit">
+                    <p>Le droit du locataire n&apos;est pas réglé pour cette vente :</p>
+                    <ul>{alertes.map((a, i) => <li key={i}>{a}</li>)}</ul>
+                    <p>Voir Découpe › Locataires sur la fiche de l&apos;immeuble. Accepter quand même ?</p>
+                  </div>,
+                  { titre: "Avant d'accepter l'offre", oui: "Accepter quand même", non: "Ne pas accepter", danger: true },
+                );
+                if (!ok) return;
+              }
+              await setOffreStatut(immeubleId, id, "Acceptée");
+            })}>Accepter</button>
             <button
               className="fadd" type="button" disabled={pending} style={{ color: "var(--red)", borderColor: "#e6b3b3" }}
               onClick={async () => {

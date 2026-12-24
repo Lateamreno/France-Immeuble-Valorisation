@@ -449,3 +449,44 @@ export function resumeOffres(ls: LigneOffre[]): { aFaire: number; total: number;
   ].filter(Boolean);
   return { aFaire: avecDroit.length - notifiees, total: avecDroit.length, texte: morceaux.join(" · ") };
 }
+
+/* ------------------------------------------------------------------ */
+/* Avant d'accepter une offre sur une fiche de lot                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * La question posée avant d'accepter une offre sur une fiche de la vente au
+ * détail (MAV, 24/12 : « poser une question » plutôt que bloquer). Pour
+ * chaque lot vendu par la fiche qui ouvre un droit au locataire : droit pas
+ * encore purgé (offre à notifier, délai qui court, pli non retiré…), ou purgé
+ * mais à un prix plus haut que celui de cette offre (re-notifier). Une offre
+ * sur plusieurs lots à un prix global ne se compare pas lot par lot : elle
+ * le dit. Rien : la liste est vide, on accepte sans question.
+ */
+export function avantAcceptation(p: {
+  lots: { id: string; numero?: string; destination?: string; occupe: boolean }[];
+  suivis: unknown;
+  prixNv?: number;
+  aujourdHui: string;
+}): string[] {
+  const suivis = p.suivis && typeof p.suivis === "object" ? (p.suivis as Record<string, unknown>) : {};
+  const avecDroit = p.lots.filter((l) => l.occupe && regimeDe(l.destination ?? "") !== "aucun");
+  const global = avecDroit.length > 1;
+  const out: string[] = [];
+  for (const l of avecDroit) {
+    const regime = regimeDe(l.destination ?? "") as Exclude<Regime, "aucun">;
+    const nom = `Lot ${l.numero || "?"}`;
+    const s = lireSuivi(suivis[l.id]);
+    if (!s.envoyeeLe) { out.push(`${nom} : l'offre au locataire n'a pas été notifiée — son droit n'est pas purgé.`); continue; }
+    const premiere = etatOffre(regime, s, s.prix ?? 1, p.aujourdHui);
+    const derniere = s.renotifs?.[s.renotifs.length - 1];
+    const e = derniere && premiere.libreAuxTiers ? etatRenotif(regime, derniere, p.aujourdHui) : premiere;
+    if (!e.libreAuxTiers) { out.push(`${nom} : ${e.libelle.charAt(0).toLowerCase()}${e.libelle.slice(1)} — le droit du locataire n'est pas purgé.`); continue; }
+    const notifie = prixNotifie(s, s.prix);
+    if (global) { if (notifie) out.push(`${nom} : offre globale sur plusieurs lots — vérifier que la part de ce lot ne passe pas sous les ${Math.round(notifie).toLocaleString("fr-FR")} € notifiés.`); continue; }
+    if (notifie && p.prixNv && p.prixNv < notifie) {
+      out.push(`${nom} : ${Math.round(p.prixNv).toLocaleString("fr-FR")} € net, sous les ${Math.round(notifie).toLocaleString("fr-FR")} € notifiés au locataire — il faut lui notifier ce nouveau prix (un mois pour répondre), sinon la vente est nulle.`);
+    }
+  }
+  return out.map((x) => x.replace(/[\u202f\u00a0]/g, " "));
+}

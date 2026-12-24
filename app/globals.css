@@ -10910,3 +10910,7 @@ body:has(.dos.nu) .salve-pastille, body:has(.dos.nu) .salve-panneau { display: n
 .ofl-nf-g > p { margin: 4px 0 0; }
 .dcd-form .ofl-nf .dcd-act.large { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .ofl-nf .coche input { flex: 0 0 auto; }
+
+/* Avant d'accepter une offre sur un lot : le droit du locataire (24/12). */
+.oa-droit ul { margin: 6px 0 8px 18px; padding: 0; }
+.oa-droit li { margin: 3px 0; color: #8d2020; }

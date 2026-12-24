@@ -161,3 +161,20 @@ test("re-notification : une offre d'un tiers sous le prix notifié, une fois le 
   assert.match(t[1], /désormais de <b>230 000 €<\/b>.*Sans condition suspensive de prêt\. Aucun honoraire/);
   assert.match(t[2], /valable <b>un mois<\/b>/);
 });
+
+test("avant d'accepter une offre sur une fiche de lot : la question", async () => {
+  const { avantAcceptation } = await import("./offre-locataire.ts");
+  const lot = (id: string, numero: string, destination = "Logement", occupe = true) => ({ id, numero, destination, occupe });
+  const suivis = {
+    a: { prix: 250000, envoyeeLe: "2026-09-01", recueLe: "2026-09-03" },                  // purgée
+    b: { prix: 250000, envoyeeLe: "2026-12-10", recueLe: "2026-12-12" },                  // court jusqu'au 12/02
+  };
+  assert.deepEqual(avantAcceptation({ lots: [lot("a", "1")], suivis, prixNv: 260000, aujourdHui: "2026-12-24" }), []);
+  assert.deepEqual(avantAcceptation({ lots: [lot("a", "1")], suivis, prixNv: 230000, aujourdHui: "2026-12-24" }),
+    ["Lot 1 : 230 000 € net, sous les 250 000 € notifiés au locataire — il faut lui notifier ce nouveau prix (un mois pour répondre), sinon la vente est nulle."]);
+  assert.match(avantAcceptation({ lots: [lot("b", "2")], suivis, prixNv: 300000, aujourdHui: "2026-12-24" })[0],
+    /^Lot 2 : le locataire a jusqu'au 12\/02\/2027 pour répondre — le droit du locataire n'est pas purgé\.$/);
+  assert.match(avantAcceptation({ lots: [lot("c", "3")], suivis, prixNv: 1, aujourdHui: "2026-12-24" })[0], /n'a pas été notifiée/);
+  assert.deepEqual(avantAcceptation({ lots: [lot("d", "4", "Logement", false), lot("e", "5", "Cave")], suivis, prixNv: 1, aujourdHui: "2026-12-24" }), []);
+  assert.match(avantAcceptation({ lots: [lot("a", "1"), lot("a2", "9")], suivis: { ...suivis, a2: suivis.a }, prixNv: 400000, aujourdHui: "2026-12-24" })[0], /offre globale/);
+});
