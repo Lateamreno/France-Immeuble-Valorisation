@@ -110,7 +110,7 @@ export function VenteParLot({ b, vide }: {
               <span className="l">{u.libelle}</span>
               <span className="o">{u.loue ? `loué ${euros(u.loyer)} / mois` : "libre"}</span>
               <span className="p" title={u.source === "mandat" ? "Prix de la grille du mandat par lots" : u.source === "retenus" ? "Prix retenu (état locatif, vue Valeurs)" : undefined}>
-                {u.prixHai ? <>{euros(u.prixHai)} HAI{u.source === "mandat" && <small> · mandat</small>}</> : <i>sans prix</i>}
+                {u.prixHai ? <>{euros(u.prixHai)} HAI{u.source === "mandat" && <small> · mandat{u.mandat && u.mandat.numero !== String(u.principal.numero ?? "") ? `, lot ${u.mandat.numero}` : ""}</small>}</> : <i>sans prix</i>}
               </span>
               {fiche ? (
                 <span className="a">
@@ -124,6 +124,7 @@ export function VenteParLot({ b, vide }: {
                   </button>
                 </span>
               )}
+              {u.ecartAnnexes && <span className="vpl-ecart">{u.ecartAnnexes}</span>}
             </li>
           );
         })}

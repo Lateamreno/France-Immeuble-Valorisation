@@ -237,7 +237,7 @@ function useOffres(b: BienData): LigneOffre[] {
       .sort((a, c) => S(c["Created Date"]).localeCompare(S(a["Created Date"])))[0];
     const gm = ml ? lireGrilleMandat(ml) : null;
     return offresDuBien({
-      unites: lignes, mandat: gm?.lignes.map((l) => ({ numero: l.numero, nv: l.nv })),
+      unites: lignes, mandat: gm?.lignes.map((l) => ({ numero: l.numero, nv: l.nv, annexes: l.annexes })), lots: b.lots,
       tauxVente: lireReglages(g).formules.tauxForfait || 5,
       locataires: b.locataires, suivis: b.im.offres_locataires, aujourdHui: aujourdhui(),
       offresTiers: b.offresTiers,
@@ -356,7 +356,9 @@ function FenetreOffre({ immeubleId, o, historique, onFermer }: {
               onChange={(e) => set("prix", e.target.value ? Number(e.target.value.replace(/\s/g, "").replace(",", ".")) || undefined : undefined)} /></label>
           <label><span>Lots de l&apos;EDD</span>
             <input value={s.lotsEdd ?? ""} placeholder="lots n° 12 (appartement) et 45 (cave)" onChange={(e) => set("lotsEdd", e.target.value)} /></label>
-          <p className="dcd-aide">Prix de la grille : {euro(o.prixGrille)}{o.sourcePrix === "mandat" ? " (mandat par lots)" : o.sourcePrix === "operation" ? " (estimation de découpe)" : ""}. Un prix plus bas avantage le locataire ; jamais plus haut que le net vendeur.</p>
+          <p className="dcd-aide">Prix de la grille : {euro(o.prixGrille)}{o.sourcePrix === "mandat"
+            ? ` (mandat par lots${o.ligneMandat && o.ligneMandat.numero !== o.numero ? `, lot ${o.ligneMandat.numero}` : ""}${o.ligneMandat?.annexes.length ? `, avec ${o.ligneMandat.annexes.join(" et ")}` : ""})`
+            : o.sourcePrix === "operation" ? " (estimation de découpe)" : ""}. Un prix plus bas avantage le locataire ; jamais plus haut que le net vendeur.</p>
           <div className="dcd-act">
             <Link className="fbtn" href={`/bien/${immeubleId}/offres-locataires/imprimer?lot=${o.lotId}`} target="_blank">Aperçu de l&apos;offre</Link>
             <Fabriquer immeubleId={immeubleId} quoi="offre" lotId={o.lotId} libelle="Fabriquer le PDF" />

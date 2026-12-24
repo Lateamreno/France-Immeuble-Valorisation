@@ -22,6 +22,8 @@
  * Immeuble la prépare (mandat n° 2106, article 5.2). Pur et testé.
  */
 
+import { numerosAuMandat } from "./scission";
+
 const S = (v: unknown) => (v === undefined || v === null ? "" : String(v).trim());
 const N = (v: unknown) => {
   const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/\s/g, "").replace(",", "."));
@@ -374,6 +376,8 @@ export type LigneOffre = {
   prixGrille?: number;
   /** D'où vient le prix de la grille. */
   sourcePrix?: "mandat" | "operation";
+  /** La ligne du mandat par lots qui donne le prix (numéro, annexes comprises dans le prix). */
+  ligneMandat?: { numero: string; annexes: string[] };
   /** Le prix retenu pour l'offre : saisi, sinon celui de la grille. */
   prix?: number;
   suivi: SuiviOffre;
@@ -397,8 +401,10 @@ export type LigneOffre = {
  */
 export function offresDuBien(p: {
   unites: UniteGrille[];
-  mandat?: { numero: string; nv: number }[];
+  mandat?: { numero: string; nv: number; annexes?: string[] }[];
   tauxVente: number;
+  /** Les lots de l'état locatif : leur « N° copro » peut porter le numéro du mandat (Nanterre : 10 → 101). */
+  lots?: Record<string, unknown>[];
   locataires: Record<string, unknown>[];
   suivis: unknown;
   aujourdHui: string;
@@ -409,7 +415,9 @@ export function offresDuBien(p: {
   const suivis = p.suivis && typeof p.suivis === "object" ? (p.suivis as Record<string, unknown>) : {};
   return p.unites.filter((u) => u.occupe && !u.annexeSeule).map((u) => {
     const regime = regimeDe(u.destination);
-    const m = p.mandat?.find((x) => x.numero === u.numero && x.nv > 0);
+    const lot = p.lots?.find((l) => S(l._id) === u.id);
+    const numeros = lot ? numerosAuMandat(lot) : [u.numero];
+    const m = numeros.map((n) => p.mandat?.find((x) => x.numero === n && x.nv > 0)).find(Boolean);
     const prixGrille = m ? m.nv : u.prixHai > 0 ? Math.round(u.prixHai / (1 + p.tauxVente / 100)) : undefined;
     const suivi = lireSuivi(suivis[u.id]);
     const prix = suivi.prix ?? prixGrille;
@@ -430,6 +438,7 @@ export function offresDuBien(p: {
     return {
       lotId: u.id, numero: u.numero, designation: u.designation, annexes: u.annexes, destination: u.destination,
       regime, locataires, prixGrille, sourcePrix: m ? "mandat" : prixGrille ? "operation" : undefined,
+      ...(m ? { ligneMandat: { numero: m.numero, annexes: m.annexes ?? [] } } : {}),
       prix, suivi, etat, etatPremiere, prixNotifie: notifie,
       renotifDue: r.due, renotifAVerifier: r.aVerifier, offreTiers: r.offre,
     };
