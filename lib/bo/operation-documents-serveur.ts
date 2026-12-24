@@ -149,6 +149,7 @@ export function offresDeLOperation(b: BienData, aujourdHui = new Date().toLocale
     locataires: b.locataires,
     suivis: b.im.offres_locataires,
     aujourdHui,
+    offresTiers: b.offresTiers,
   });
 }
 

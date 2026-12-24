@@ -15,9 +15,9 @@ const S = (v: unknown) => (v === undefined || v === null ? "" : String(v).trim()
 
 export default async function ImprimerOffre({
   params, searchParams,
-}: { params: Promise<{ id: string }>; searchParams: Promise<{ nu?: string; lot?: string }> }) {
+}: { params: Promise<{ id: string }>; searchParams: Promise<{ nu?: string; lot?: string; renotif?: string }> }) {
   const { id } = await params;
-  const { nu, lot } = await searchParams;
+  const { nu, lot, renotif } = await searchParams;
   const b = await getBien(id);
   if (!b) return <div style={{ padding: 40 }}>Fiche introuvable. <Link href="/immeubles">← Immeubles</Link></div>;
   const o = offresDeLOperation(b).find((x) => x.lotId === lot);
@@ -30,8 +30,17 @@ export default async function ImprimerOffre({
     adresse: (m.personne === "morale" ? S(m.societe?.siege) : S(m.adresse)) || "……",
   }));
   const loi = o.regime === "loi1975" ? ART10_LOI_1975 : L145_46_1;
+  /* La nouvelle notification : la dernière ouverte (`?renotif=1`). */
+  const r = renotif ? o.suivi.renotifs?.[o.suivi.renotifs.length - 1] : undefined;
+  if (renotif && !r) return <div style={{ padding: 40 }}>Aucune nouvelle offre ouverte pour ce lot. <Link href={`/bien/${id}?ecran=decoupe&sous=locataires`}>← Retour</Link></div>;
+  /* La lettre cite la notification d'avant : la nouvelle offre précédente
+     envoyée, sinon la première offre. */
+  const precedente = r
+    ? [...(o.suivi.renotifs ?? []).slice(0, -1)].reverse().find((x) => x.envoyeeLe) ?? { envoyeeLe: o.suivi.envoyeeLe, prix: o.prix }
+    : undefined;
+  const enLettres = (n: number) => `${n.toLocaleString("fr-FR", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })} € (${euroEnLettres(n)})`;
   const trous = [
-    !o.prix && "le prix",
+    !(r ? r.prix : o.prix) && "le prix",
     !o.suivi.lotsEdd && "les numéros de lots de l'état descriptif de division",
     bailleurs.some((x) => x.adresse === "……") && "l'adresse d'un bailleur",
     loi.alineas.length === 0 && "le texte de loi à reproduire",
@@ -40,7 +49,7 @@ export default async function ImprimerOffre({
     <>
       {!nu && (
         <BarreImpression retour={`/bien/${id}?ecran=decoupe&sous=locataires`} fiches={[id]}>
-          Offre de vente au locataire — lot {o.numero}{trous.length ? ` · à compléter : ${trous.join(", ")}` : ""}
+          {r ? "Nouvelle offre de vente au locataire" : "Offre de vente au locataire"} — lot {o.numero}{trous.length ? ` · à compléter : ${trous.join(", ")}` : ""}
         </BarreImpression>
       )}
       <OffreLocataireDoc
@@ -49,8 +58,14 @@ export default async function ImprimerOffre({
           adresse: [S(im.adresse_numero_rue), S(im.adresse_rue)].filter(Boolean).join(" "),
           ville: S(im.adresse_ville), cp: S(im.adresse_zipcode), bailleurs,
           date: new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" }),
-          prixLettres: o.prix ? `${o.prix.toLocaleString("fr-FR", { minimumFractionDigits: o.prix % 1 ? 2 : 0, maximumFractionDigits: 2 })} € (${euroEnLettres(o.prix)})` : "……",
+          prixLettres: o.prix ? enLettres(o.prix) : "……",
           loi,
+          renotif: r ? {
+            prixLettres: r.prix ? enLettres(r.prix) : "……",
+            conditions: r.conditions,
+            premiereLe: precedente?.envoyeeLe,
+            prixPremiereLettres: precedente?.prix ? enLettres(precedente.prix) : undefined,
+          } : undefined,
         }}
       />
     </>

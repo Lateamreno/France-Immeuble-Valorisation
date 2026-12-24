@@ -30,6 +30,7 @@ import { detailDesLots, estContactParticulier, estRechercheParticulier, libelleC
 import { codeDepartement, regionDe } from "@/lib/geo-fr";
 import { adresseComplete, villeArrondissement } from "@/lib/ville";
 import { ficheLotDe, type FicheLot } from "@/lib/bo/scission";
+import type { OffreTiers } from "@/lib/bo/offre-locataire";
 import { lireSociete, nommerSocietes, societesDeContact, societesDeContacts } from "@/lib/bo/societes-lecture";
 import type { SocieteNommee } from "@/lib/societes";
 import { cache } from "react";
@@ -1287,6 +1288,8 @@ export type BienData = {
   adr: Record<string, unknown> | null;
   /** Les fiches de lots mis en vente à part depuis cet immeuble (§7.11, étape 2). */
   lotsEnVente: FicheLot[];
+  /** Les offres des tiers sur ces fiches de lots : la re-notification du locataire en dépend (lot C3). */
+  offresTiers: OffreTiers[];
   /** Pour une fiche de lot : l'immeuble dont elle vient. */
   immeubleParent?: { id: string; adresse: string; statut: string };
   secteur: Record<string, unknown> | null;
@@ -1342,6 +1345,24 @@ async function immeublesDesProprietaires(ids: string[]): Promise<Record<string, 
   const vus = new Map<string, Record<string, unknown>>();
   for (const l of listes) for (const im of l) vus.set(String(im._id), im);
   return [...vus.values()];
+}
+
+/**
+ * Les offres faites sur des fiches de lots (vente au détail), avec les lots de
+ * l'immeuble que chaque fiche vend : comparées au prix notifié au locataire,
+ * elles disent s'il faut le notifier à nouveau (lot C3, 24/12).
+ */
+export async function offresTiersDesFiches(fiches: { id: string; lotsOrigine: string[] }[]): Promise<OffreTiers[]> {
+  const lignes = await Promise.all(fiches.map((f) =>
+    fetchAll("offre", [{ key: "IMMEUBLEs", constraint_type: "contains", value: f.id }], 50, undefined, ["Statut", "prix_nv", "Created Date"])
+      .then((rows) => rows.map((o): OffreTiers => ({
+        ficheId: f.id, lotsOrigine: f.lotsOrigine,
+        prixNv: typeof o.prix_nv === "number" ? o.prix_nv : Number(o.prix_nv) || 0,
+        statut: String(o.Statut ?? ""),
+        le: typeof o["Created Date"] === "string" ? o["Created Date"].slice(0, 10) : undefined,
+      })))
+      .catch(() => [] as OffreTiers[])));
+  return lignes.flat();
 }
 
 export async function getBien(id: string): Promise<BienData | null> {
@@ -1467,6 +1488,7 @@ export async function getBien(id: string): Promise<BienData | null> {
     ),
     adr: adresses[0] ?? null,
     lotsEnVente: (await lotsEnVenteP).map(ficheLotDe),
+    offresTiers: await offresTiersDesFiches((await lotsEnVenteP).map(ficheLotDe).filter((f) => !f.archivee)),
     immeubleParent: await parentP.then(([p]) => (p ? {
       id: String(p._id),
       adresse: [[p.adresse_numero_rue, p.adresse_rue].filter(Boolean).join(" "), p.adresse_ville].filter(Boolean).join(", "),
@@ -4644,6 +4666,14 @@ export async function getTableauDetail(agentSlug: string): Promise<{ blocs: KBlo
     : [];
   const aujourdHui = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const delais: DelaiLocataire[] = [];
+  /* Les offres des tiers sur les fiches de lots des immeubles dont une offre au
+     locataire est suivie : sous le prix notifié, il faut le notifier à nouveau. */
+  const avecSuivi = [...reperes.entries()].filter(([, r]) => r.offres_locataires && typeof r.offres_locataires === "object").map(([k]) => k);
+  const tiersPar = new Map<string, OffreTiers[]>(await Promise.all(avecSuivi.map(async (imId) => {
+    const fiches = await fetchAll("immeuble", [{ key: "lot_de", constraint_type: "equals", value: imId }], 300, undefined,
+      ["lots_origine", "archived", "lot_libelle", "Statut", "prix_hai"]).catch(() => []);
+    return [imId, await offresTiersDesFiches(fiches.map(ficheLotDe).filter((f) => !f.archivee))] as [string, OffreTiers[]];
+  })));
   for (const id of ids) {
     const op = ops.get(id) ?? null;
     const im = prosp[id] ?? null;
@@ -4671,7 +4701,7 @@ export async function getTableauDetail(agentSlug: string): Promise<{ blocs: KBlo
     ajouterFee(etape, part(em.acquis + em.aVenir + em.espere));
     const vers = etapeSuivante(etape);
     const label = libelleBouton(etape);
-    const alertes = D.alertesOffres(rep?.offres_locataires, lotsInfos, aujourdHui);
+    const alertes = D.alertesOffres(rep?.offres_locataires, lotsInfos, aujourdHui, tiersPar.get(id) ?? []);
     for (const a of alertes) {
       delais.push({ immeubleId: id, ville: base.villeNom ?? base.ville, adresse: base.adresse, lot: a.numero, texte: a.texte, jours: a.jours, ton: a.ton });
     }

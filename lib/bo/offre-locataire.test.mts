@@ -100,3 +100,64 @@ test("le texte de l'article 10 : cinq alinéas, recopiés de la base LEGI", asyn
   assert.match(ART10_LOI_1975.alineas[1], /^L'offre est valable pendant une durée de deux mois/);
   assert.match(ART10_LOI_1975.alineas[4], /nulle de plein droit\.$/);
 });
+
+test("re-notification : une offre d'un tiers sous le prix notifié, une fois le droit purgé", async () => {
+  const { offresDuBien, etatRenotif, paragrapheRenotif } = await import("./offre-locataire.ts");
+  const u = (id: string, numero: string, destination: string) => ({
+    id, numero, designation: "x", annexes: [], destination, occupe: true, annexeSeule: false, prixHai: 0,
+  });
+  const offres = [
+    { ficheId: "fa", lotsOrigine: ["a", "cave-a"], prixNv: 230000, statut: "En cours" },
+    { ficheId: "fb", lotsOrigine: ["b"], prixNv: 200000, statut: "Refusée" },
+    { ficheId: "fr", lotsOrigine: ["c", "d"], prixNv: 400000, statut: "Acceptée" },
+  ];
+  const ls = offresDuBien({
+    unites: [u("a", "1", "Logement"), u("b", "2", "Logement"), u("c", "3", "Logement"), u("d", "4", "Commerce"), u("e", "5", "Logement")],
+    tauxVente: 5, locataires: [],
+    suivis: {
+      a: { prix: 250000, envoyeeLe: "2026-09-01", recueLe: "2026-09-03" },                       // purgée le 03/11
+      b: { prix: 260000, envoyeeLe: "2026-09-01", recueLe: "2026-09-03" },                       // offre refusée : rien
+      c: { prix: 210000, envoyeeLe: "2026-09-01", recueLe: "2026-09-03", reponse: "refusee" },   // fiche réunie : à vérifier
+      e: { prix: 240000, envoyeeLe: "2026-12-10", recueLe: "2026-12-12" },                       // délai en cours
+    },
+    aujourdHui: "2026-12-24", offresTiers: offres,
+  });
+  const [a, b, c, , e] = ls;
+  assert.equal(a.etat.etape, "purgee");
+  assert.equal(a.prixNotifie, 250000);
+  assert.equal(a.renotifDue, true);
+  assert.equal(a.offreTiers?.prixNv, 230000);
+  assert.equal(b.renotifDue, false);
+  assert.equal(c.renotifDue, false);
+  assert.equal(c.renotifAVerifier, true);
+  assert.equal(e.renotifDue, false, "le délai court encore : le locataire a priorité");
+
+  // Nouvelle offre envoyée à 230 000 € : elle prend le relais, un mois après réception.
+  const suite = offresDuBien({
+    unites: [u("a", "1", "Logement")], tauxVente: 5, locataires: [],
+    suivis: { a: { prix: 250000, envoyeeLe: "2026-09-01", recueLe: "2026-09-03", renotifs: [{ prix: 230000, envoyeeLe: "2026-12-14", recueLe: "2026-12-16" }] } },
+    aujourdHui: "2026-12-24", offresTiers: offres,
+  })[0];
+  assert.equal(suite.etat.etape, "en_cours");
+  assert.equal(suite.etat.finOffre, "2027-01-16");
+  assert.equal(suite.etatPremiere.etape, "purgee");
+  assert.equal(suite.prixNotifie, 230000);
+  assert.equal(suite.renotifDue, false);
+  // Caduque sans réponse, puis une offre plus basse encore : à refaire.
+  const encore = offresDuBien({
+    unites: [u("a", "1", "Logement")], tauxVente: 5, locataires: [],
+    suivis: { a: { prix: 250000, envoyeeLe: "2026-09-01", recueLe: "2026-09-03", renotifs: [{ prix: 230000, envoyeeLe: "2026-10-14", recueLe: "2026-10-16" }] } },
+    aujourdHui: "2026-12-24", offresTiers: [{ ficheId: "fa", lotsOrigine: ["a"], prixNv: 215000, statut: "En cours" }],
+  })[0];
+  assert.equal(encore.etat.libelle, "Nouvelle offre sans réponse au 16/11/2026 : caduque");
+  assert.equal(encore.renotifDue, true);
+
+  assert.equal(etatRenotif("commerce", { prix: 1 }, "2026-12-24").etape, "a_envoyer");
+  assert.equal(etatRenotif("loi1975", { envoyeeLe: "2026-12-01", recueLe: "2026-12-02", reponse: "acceptee_pret", reponseLe: "2026-12-10" }, "2026-12-24").finRealisation, "2027-04-10");
+
+  const t = paragrapheRenotif({ regime: "loi1975", designation: "T2, 2e étage", annexes: ["la cave n° 12"], adresse: "12 rue X, 94200 Ivry", premiereLe: "2026-09-01", prixPremiereLettres: "250 000 €", prixLettres: "230 000 €", conditions: "sans condition suspensive de prêt" });
+  assert.match(t[0], /^Par lettre du 01\/09\/2026, nous vous avons notifié une offre de vente au prix de 250 000 €/);
+  assert.match(t[0], /alinéa 4, de la loi n° 75-1351/);
+  assert.match(t[1], /désormais de <b>230 000 €<\/b>.*Sans condition suspensive de prêt\. Aucun honoraire/);
+  assert.match(t[2], /valable <b>un mois<\/b>/);
+});
