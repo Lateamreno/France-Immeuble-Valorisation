@@ -344,7 +344,7 @@ export function paragrapheRenotif(p: {
       + "à des conditions ou à un prix plus avantageux pour l'acquéreur. "
       + `Conformément à ${texte}, nous vous notifions ces nouvelles conditions.`,
     `Le prix de la vente est désormais de <b>${p.prixLettres}</b>, payable comptant le jour de la signature de l'acte authentique. `
-      + (p.conditions ? `${p.conditions.replace(/\.?\s*$/, ".")} ` : "")
+      + (p.conditions ? `${p.conditions.charAt(0).toUpperCase()}${p.conditions.slice(1).replace(/\.?\s*$/, ".")} ` : "")
       + "Aucun honoraire de négociation n'est à votre charge. Les frais de l'acte (droits de mutation, émoluments du notaire) sont à la charge de l'acquéreur, comme dans toute vente. "
       + "Le bien est vendu en l'état, dans le cadre du règlement de copropriété de l'immeuble.",
     "La présente notification vaut <b>offre de vente à votre profit</b>. Elle est valable <b>un mois</b> à compter de sa réception ; "

@@ -10904,5 +10904,9 @@ body:has(.dos.nu) .salve-pastille, body:has(.dos.nu) .salve-panneau { display: n
 .ofl-renotif { display: block; margin-top: 4px; font-size: 12px; font-weight: 700; color: #8d2020; background: #fdf5f5; border: 1px solid #efc3c3; border-radius: 4px; padding: 3px 7px; }
 .ofl-renotif.verif { color: #8a5a12; background: #fdf8ef; border-color: #ecd3a5; }
 .ofl-nv { display: block; color: #8a5a12; }
-.ofl-nf { grid-column: 1 / -1; }
-.ofl-nf .large { grid-column: 1 / -1; }
+.dcd-form .ofl-nf { grid-column: 1 / -1; display: block; }
+.ofl-nf-g { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; align-items: center; }
+.ofl-nf-g > p, .ofl-nf-g > .ofl-renotif, .ofl-nf-g > .coche, .ofl-nf-g > .large, .ofl-nf-g > .dcd-act { grid-column: 1 / -1; }
+.ofl-nf-g > p { margin: 4px 0 0; }
+.dcd-form .ofl-nf .dcd-act.large { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ofl-nf .coche input { flex: 0 0 auto; }

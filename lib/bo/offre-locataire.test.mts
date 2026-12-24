@@ -155,7 +155,7 @@ test("re-notification : une offre d'un tiers sous le prix notifié, une fois le 
   assert.equal(etatRenotif("commerce", { prix: 1 }, "2026-12-24").etape, "a_envoyer");
   assert.equal(etatRenotif("loi1975", { envoyeeLe: "2026-12-01", recueLe: "2026-12-02", reponse: "acceptee_pret", reponseLe: "2026-12-10" }, "2026-12-24").finRealisation, "2027-04-10");
 
-  const t = paragrapheRenotif({ regime: "loi1975", designation: "T2, 2e étage", annexes: ["la cave n° 12"], adresse: "12 rue X, 94200 Ivry", premiereLe: "2026-09-01", prixPremiereLettres: "250 000 €", prixLettres: "230 000 €", conditions: "Sans condition suspensive de prêt" });
+  const t = paragrapheRenotif({ regime: "loi1975", designation: "T2, 2e étage", annexes: ["la cave n° 12"], adresse: "12 rue X, 94200 Ivry", premiereLe: "2026-09-01", prixPremiereLettres: "250 000 €", prixLettres: "230 000 €", conditions: "sans condition suspensive de prêt" });
   assert.match(t[0], /^Par lettre du 01\/09\/2026, nous vous avons notifié une offre de vente au prix de 250 000 €/);
   assert.match(t[0], /alinéa 4, de la loi n° 75-1351/);
   assert.match(t[1], /désormais de <b>230 000 €<\/b>.*Sans condition suspensive de prêt\. Aucun honoraire/);

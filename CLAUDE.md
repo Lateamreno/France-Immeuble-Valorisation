@@ -1739,9 +1739,34 @@ mandat n° 2106).
   `pastilleOffres`, `lib/bo/delais-locataires.ts`, pur, testé ; lu dans
   `getTableauDetail`). Rien pour un lot à préparer ou à notifier, refusé,
   purgé, caduc ou vendu. Le BO n'a pas de calendrier : pas d'alerte ailleurs.
-- **Pas encore** : la re-notification au locataire d'une vente à un tiers à
-  meilleur prix (le texte de loi la prévoit, l'écran la rappelle), le prix du
-  lot de commerce de Nanterre (n° 10 et 11 à l'état locatif, 101 et 102 au
+- **La re-notification (livrée le 24/12, MAV : « Go re-notification du
+  locataire »)** : l'offre purgée (refusée, sans réponse, caduque), si le lot
+  se vend à un tiers « à des conditions ou à un prix plus avantageux pour
+  l'acquéreur », le locataire doit en recevoir notification, à peine de
+  nullité de la vente (loi de 1975, art. 10, I, al. 4 ; code de commerce,
+  art. L. 145-46-1, al. 3). Elle vaut offre, valable **un mois** après
+  réception dans les deux régimes ; acceptée, deux mois pour signer, quatre
+  avec un prêt. **Le BO la détecte** : une offre non refusée sur la fiche du
+  lot (vente au détail, `offresTiersDesFiches`, `lib/bubble/server.ts`) à un
+  net vendeur (`prix_nv`) plus bas que le dernier prix notifié — message
+  rouge sur la ligne du lot, dans la fenêtre « Suivre » et en tête du
+  bandeau « Délais des locataires » (« À re-notifier » sur la carte). Une
+  offre sur une fiche réunie (plusieurs lots, prix global) est signalée « à
+  vérifier » ; des conditions plus avantageuses (sans prêt, délai…) ne se
+  lisent pas dans une offre : l'agent ouvre la nouvelle offre à la main.
+  « Suivre » › **Nouvelle offre** : prix (prérempli au net de l'offre du
+  tiers), conditions, envoi, réception, pli non retiré, réponse, vente ; elle
+  ne s'ouvre qu'une fois la notification d'avant purgée, et se répète si le
+  prix baisse encore (`renotifs` du suivi, la dernière fait foi ; historique
+  horodaté). La lettre (`?renotif=1`, `paragrapheRenotif`, PDF
+  `fabriquerDocumentOperation(…, "renotif")`) cite la notification d'avant,
+  donne le nouveau prix en lettres et les conditions, et reproduit les mêmes
+  alinéas de la loi. Calcul pur et testé : `etatRenotif`, `prixNotifie`,
+  `aRenotifier` (`lib/bo/offre-locataire.ts`). Le prix de la première offre
+  est figé à l'envoi (la grille peut bouger ensuite). Pas encore :
+  l'acceptation d'une offre sous le prix notifié n'est pas bloquée sur la
+  fiche du lot (le rappel est au tableau de bord et dans l'onglet Locataires).
+- **Pas encore** : le prix du lot de commerce de Nanterre (n° 10 et 11 à l'état locatif, 101 et 102 au
   mandat : pas de rapprochement, prix à taper).
 - Essayé de bout en bout sur un immeuble d'essai (supprimé ensuite, PDF
   compris) : saisie, compte à rebours, historique, PDF d'un logement (deux

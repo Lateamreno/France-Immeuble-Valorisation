@@ -380,6 +380,7 @@ function FenetreOffre({ immeubleId, o, historique, onFermer }: {
         </fieldset>
         {(peutOuvrir || r) && (
           <fieldset className="large ofl-nf"><legend>Nouvelle offre — vente à un tiers à un prix ou des conditions plus avantageux</legend>
+            <div className="ofl-nf-g">
             {renotifs.length > 1 && (
               <p className="dcd-aide">Nouvelles offres précédentes : {renotifs.slice(0, -1).map((x, i) => `n° ${i + 1} ${euro(x.prix)}${x.envoyeeLe ? `, envoyée le ${x.envoyeeLe.split("-").reverse().join("/")}` : ""}`).join(" · ")}</p>
             )}
@@ -400,7 +401,7 @@ function FenetreOffre({ immeubleId, o, historique, onFermer }: {
                 </select></label>
                 <label><span>N° du recommandé / de l&apos;acte</span><input value={r.reference ?? ""} onChange={(e) => setR("reference", e.target.value)} /></label>
                 {dateR("recueLe", "Reçue le (AR signé ou remise)")}
-                <label className="coche"><input type="checkbox" checked={!!r.nonRetire} onChange={(e) => setR("nonRetire", e.target.checked || undefined)} /> Pli non retiré : à faire signifier par commissaire de justice</label>
+                <label className="coche" style={{ justifyContent: "flex-start" }}><input type="checkbox" style={{ flex: "none", width: "auto" }} checked={!!r.nonRetire} onChange={(e) => setR("nonRetire", e.target.checked || undefined)} /> Pli non retiré : à faire signifier par commissaire de justice</label>
                 <label><span>Réponse</span><select value={r.reponse ?? ""} onChange={(e) => setR("reponse", e.target.value)}>
                   <option value="">Pas encore</option><option value="acceptee">Acceptée</option><option value="acceptee_pret">Acceptée avec un prêt</option><option value="refusee">Refusée</option>
                 </select></label>
@@ -425,6 +426,7 @@ function FenetreOffre({ immeubleId, o, historique, onFermer }: {
                 <button type="button" className="fbtn" onClick={() => setS((x) => ({ ...x, renotifs: [...(x.renotifs ?? []), { prix: o.offreTiers?.prixNv }] }))}>Ouvrir une nouvelle offre</button>
               </div>
             )}
+            </div>
           </fieldset>
         )}
         <label className="large"><span>Notes</span><textarea rows={2} value={s.notes ?? ""} onChange={(e) => set("notes", e.target.value)} /></label>
