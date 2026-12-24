@@ -1802,6 +1802,14 @@ mandat n° 2106).
   un lot », `rattache_le`), et chaque annexe porte son « N° copro »
   (`lots_copro_motif`) : les vendus seuls 18, 20, 22, 29 (= 207, 209, 302,
   309) ont désormais le prix du mandat (15 000 et 6 000 € HAI).
+  **Nanterre scindée le 24/12 (MAV : « Go scinder Nanterre »)**, par le
+  bouton du panneau : 15 fiches de lots au statut « 4 - OK pour vendre »
+  (rien d'envoyé ni de publié), 2 912 590 € HAI au total (le total signé),
+  29 lignes d'état locatif copiées, toutes couvertes par le mandat n° 2106
+  (`IMMEUBLEs`). L'immeuble reste proposé en bloc. Restent : le règlement de
+  copropriété à déposer au coffre, photos et dossier de chaque lot, et
+  l'opération, encore à l'étape « Estimation de découpe » du tableau de bord
+  Détail alors que le mandat est signé.
 - Essayé de bout en bout sur un immeuble d'essai (supprimé ensuite, PDF
   compris) : saisie, compte à rebours, historique, PDF d'un logement (deux
   pages) et d'un commerce (une page).

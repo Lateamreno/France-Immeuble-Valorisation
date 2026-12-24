@@ -89,7 +89,7 @@ export function VenteParLot({ b, vide }: {
           <p>
             Chaque lot mis en vente reçoit sa propre fiche, rattachée à cet immeuble : propositions, visites, offres et dossier
             s&apos;y font comme pour un immeuble, et elle se suit au tableau de bord Détail. Une cave ou un parking « vendu
-            avec » un lot part avec lui. {grille ? "Prix : la grille du mandat par lots, à défaut le prix retenu." : "Prix : le prix retenu de la vue Valeurs."}
+            avec » un lot, ou « rattaché à » lui, part avec lui. {grille ? "Prix : la grille du mandat par lots, à défaut le prix retenu." : "Prix : le prix retenu de la vue Valeurs."}
           </p>
         </div>
         {aFaire.length > 1 && (
