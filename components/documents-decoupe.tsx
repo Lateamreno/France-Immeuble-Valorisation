@@ -4,7 +4,7 @@
 import type { Bloc, Contrat } from "@/lib/bo/contrat-mission";
 import { paragrapheDroit, type CourrierLot, type ReglagesCourrier } from "@/lib/bo/courrier-locataires";
 import { MANDATAIRE } from "@/lib/bo/mandat-doc";
-import { paragrapheOffre, type LigneOffre } from "@/lib/bo/offre-locataire";
+import { paragrapheOffre, paragrapheRenotif, type LigneOffre } from "@/lib/bo/offre-locataire";
 
 const eur = (n: number) => `${Math.round(n).toLocaleString("fr-FR")} €`;
 /* Une case chiffrée (« 5 000 € », « 11 ») s'aligne à droite sur une ligne ; un texte reste à gauche et revient à la ligne. */
@@ -177,6 +177,8 @@ export type ContexteOffre = {
   prixLettres: string;
   /** Les alinéas que la loi impose de reproduire, et d'où ils viennent. */
   loi: { reference: string; alineas: string[] };
+  /** La nouvelle notification (prix ou conditions plus avantageux pour un tiers). */
+  renotif?: { prixLettres: string; conditions?: string; premiereLe?: string; prixPremiereLettres?: string };
 };
 
 const T = ({ t }: { t: string }) => <span dangerouslySetInnerHTML={{ __html: t }} />;
@@ -188,10 +190,16 @@ const T = ({ t }: { t: string }) => <span dangerouslySetInnerHTML={{ __html: t }
  */
 export function OffreLocataireDoc({ o, c, nu }: { o: LigneOffre; c: ContexteOffre; nu?: boolean }) {
   if (o.regime === "aucun") return <div className="ddc"><section className="ddc-feuille"><p>Ce lot n&apos;ouvre aucun droit de préemption ni de préférence : pas d&apos;offre à notifier.</p></section></div>;
-  const paras = paragrapheOffre({
-    regime: o.regime, designation: o.designation, annexes: o.annexes, lotsEdd: o.suivi.lotsEdd,
-    adresse: `${c.adresse}, ${c.cp} ${c.ville}`, prix: o.prix ?? 0, prixLettres: c.prixLettres,
-  });
+  const paras = c.renotif
+    ? paragrapheRenotif({
+      regime: o.regime, designation: o.designation, annexes: o.annexes, lotsEdd: o.suivi.lotsEdd,
+      adresse: `${c.adresse}, ${c.cp} ${c.ville}`, premiereLe: c.renotif.premiereLe,
+      prixPremiereLettres: c.renotif.prixPremiereLettres, prixLettres: c.renotif.prixLettres, conditions: c.renotif.conditions,
+    })
+    : paragrapheOffre({
+      regime: o.regime, designation: o.designation, annexes: o.annexes, lotsEdd: o.suivi.lotsEdd,
+      adresse: `${c.adresse}, ${c.cp} ${c.ville}`, prix: o.prix ?? 0, prixLettres: c.prixLettres,
+    });
   const repondre = c.bailleurs[0];
   return (
     <div className={`ddc ddc-lettre${nu ? " nu" : ""}`}>
@@ -202,7 +210,9 @@ export function OffreLocataireDoc({ o, c, nu }: { o: LigneOffre; c: ContexteOffr
         </div>
         <div className="date">Le {c.date}</div>
         <p className="mode"><b>Lettre recommandée avec demande d&apos;avis de réception</b></p>
-        <p><b>Objet : notification valant offre de vente — {o.regime === "loi1975" ? "article 10, I, de la loi n° 75-1351 du 31 décembre 1975" : "article L. 145-46-1 du code de commerce"}</b></p>
+        <p><b>Objet : {c.renotif ? "notification de nouvelles conditions de vente, valant offre de vente" : "notification valant offre de vente"} — {o.regime === "loi1975"
+          ? `article 10, I${c.renotif ? ", alinéa 4" : ""}, de la loi n° 75-1351 du 31 décembre 1975`
+          : `article L. 145-46-1${c.renotif ? ", alinéa 3" : ""}, du code de commerce`}</b></p>
         <p>Madame, Monsieur,</p>
         {paras.map((x, i) => <p key={i}><T t={x} /></p>)}
         <p>Votre réponse est à adresser à {repondre ? `${repondre.nom}, ${repondre.adresse}` : "l'adresse indiquée en tête de la présente"}.

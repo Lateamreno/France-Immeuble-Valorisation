@@ -36,3 +36,18 @@ test("acceptée : la vente à signer avant la date", () => {
   assert.equal(pastilleOffres([]), undefined);
   assert.deepEqual(alertesOffres(undefined, lots, "2026-12-23"), []);
 });
+
+test("re-notification : l'offre d'un tiers sous le prix notifié passe en tête", () => {
+  const suivis = {
+    a: { prix: 250000, envoyeeLe: "2026-09-01", recueLe: "2026-09-03" },                                  // purgée
+    e: { prix: 240000, envoyeeLe: "2026-09-01", recueLe: "2026-09-03", renotifs: [{ prix: 220000 }] },     // nouvelle offre prête
+    b: { prix: 260000, envoyeeLe: "2026-09-01", recueLe: "2026-09-03", renotifs: [{ prix: 230000, envoyeeLe: "2026-12-14", recueLe: "2026-12-16" }] },
+  };
+  const tiers = [{ ficheId: "f", lotsOrigine: ["a"], prixNv: 230000, statut: "En cours" }];
+  const a = alertesOffres(suivis, [...lots, { id: "e", numero: "5", destination: "Logement" }], "2026-12-24", tiers);
+  assert.deepEqual(a.map((x) => x.numero), ["1", "5", "2"]);
+  assert.equal(a[0].texte, "Offre d'un tiers à 230 000 € net, sous le prix notifié : notifier à nouveau le locataire");
+  assert.equal(a[1].texte, "Nouvelle offre à notifier au locataire");
+  assert.equal(a[2].texte, "Réponse du locataire à la nouvelle offre avant le 16/01/2027");
+  assert.deepEqual(pastilleOffres(a), { texte: "À re-notifier", ton: "rouge" });
+});

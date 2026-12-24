@@ -8354,8 +8354,8 @@ export async function contexteEnvoiDecoupe(immeubleId: string) {
  */
 export async function fabriquerDocumentOperation(
   immeubleId: string,
-  quoi: "contrat" | "courriers" | "offre" | "comparatif",
-  /** L'offre au locataire se fabrique lot par lot. */
+  quoi: "contrat" | "courriers" | "offre" | "renotif" | "comparatif",
+  /** L'offre au locataire (et sa nouvelle notification) se fabrique lot par lot. */
   lotId?: string,
 ): Promise<{ ok: true; nom: string; ko: number; path: string } | { ok: false; message: string }> {
   try {
@@ -8365,24 +8365,27 @@ export async function fabriquerDocumentOperation(
     const h = await headers();
     const hote = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
     const proto = h.get("x-forwarded-proto") ?? (hote.startsWith("localhost") ? "http" : "https");
-    if (quoi === "offre" && !lotId) throw new Error("Lot manquant pour l'offre au locataire.");
-    const route = quoi === "contrat" ? "contrat-mission" : quoi === "offre" ? "offres-locataires"
+    const parLot = quoi === "offre" || quoi === "renotif";
+    if (parLot && !lotId) throw new Error("Lot manquant pour l'offre au locataire.");
+    const route = quoi === "contrat" ? "contrat-mission" : parLot ? "offres-locataires"
       : quoi === "comparatif" ? "comparatif-devis" : "courriers-locataires";
-    const lot = quoi === "offre" ? `&lot=${encodeURIComponent(lotId!)}` : "";
+    const lot = parLot ? `&lot=${encodeURIComponent(lotId!)}${quoi === "renotif" ? "&renotif=1" : ""}` : "";
     const pdf = await pdfDepuisUrl(`${proto}://${hote}/bien/${immeubleId}/${route}/imprimer?nu=1${lot}`, h.get("cookie") ?? undefined);
     const jour = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
     let numeroLot = "";
-    if (quoi === "offre") {
+    if (parLot) {
       const l = await bqOne("bo_lot", lotId!).catch(() => null);
       numeroLot = String(l?.numero ?? "").trim();
     }
     const nom = quoi === "contrat" ? "Contrat de mission de structuration"
       : quoi === "comparatif" ? "Comparatif des devis"
       : quoi === "offre" ? `Offre de vente au locataire${numeroLot ? ` — lot ${numeroLot}` : ""}`
+      : quoi === "renotif" ? `Nouvelle offre de vente au locataire${numeroLot ? ` — lot ${numeroLot}` : ""}`
       : "Courriers d'information aux locataires";
     const fichier = quoi === "contrat" ? `Contrat-de-mission-${jour}.pdf`
       : quoi === "comparatif" ? `Comparatif-devis-${jour}.pdf`
       : quoi === "offre" ? `Offre-locataire${numeroLot ? `-lot-${numeroLot}` : ""}-${jour}.pdf`
+      : quoi === "renotif" ? `Nouvelle-offre-locataire${numeroLot ? `-lot-${numeroLot}` : ""}-${jour}.pdf`
       : `Courriers-locataires-${jour}.pdf`;
     const path = `operations/${immeubleId}/${Date.now()}-${quoi}.pdf`;
     const up = await fetch(`${SB_URL}/storage/v1/object/bo-files/${path}`, {
@@ -8506,9 +8509,25 @@ export async function enregistrerOffreLocataire(immeubleId: string, lotId: strin
   if (apres.recueLe !== avant.recueLe && apres.recueLe) note(`Reçue le ${fr(apres.recueLe)}`);
   if (apres.reponse !== avant.reponse && apres.reponse) note(`Réponse : ${REP[apres.reponse]}${apres.reponseLe ? ` (envoyée le ${fr(apres.reponseLe)})` : ""}`);
   if (apres.venteLe !== avant.venteLe && apres.venteLe) note(`Vendu au locataire le ${fr(apres.venteLe)}`);
+  /* La nouvelle notification (prix ou conditions plus avantageux pour un tiers). */
+  const rAv = avant.renotifs ?? [];
+  const rAp = apres.renotifs ?? [];
+  rAp.forEach((r, i) => {
+    const a = rAv[i] ?? {};
+    const n = rAp.length > 1 ? ` n° ${i + 1}` : "";
+    if (!rAv[i]) note(`Nouvelle offre${n} ouverte${r.prix ? ` à ${r.prix.toLocaleString("fr-FR")} €` : ""}`);
+    else if (r.prix !== a.prix && r.prix) note(`Nouvelle offre${n} : prix ${r.prix.toLocaleString("fr-FR")} €`);
+    if (r.conditions !== a.conditions && r.conditions) note(`Nouvelle offre${n} : conditions « ${r.conditions} »`);
+    if (r.envoyeeLe !== a.envoyeeLe && r.envoyeeLe) note(`Nouvelle offre${n} envoyée le ${fr(r.envoyeeLe)} (${r.mode ? MODE[r.mode] : "—"}${r.reference ? `, ${r.reference}` : ""})`);
+    if (r.nonRetire && !a.nonRetire) note(`Nouvelle offre${n} : pli non retiré`);
+    if (r.recueLe !== a.recueLe && r.recueLe) note(`Nouvelle offre${n} reçue le ${fr(r.recueLe)}`);
+    if (r.reponse !== a.reponse && r.reponse) note(`Nouvelle offre${n} : ${REP[r.reponse]}${r.reponseLe ? ` (envoyée le ${fr(r.reponseLe)})` : ""}`);
+    if (r.venteLe !== a.venteLe && r.venteLe) note(`Vendu au locataire le ${fr(r.venteLe)} (nouvelle offre${n})`);
+  });
+  if (rAp.length < rAv.length) note("Nouvelle offre retirée");
   await rpc("bo_patch_doc", {
     p_table: "bo_immeuble", p_id: immeubleId,
-    p_patch: { offres_locataires: { ...toutes, [lotId]: cleanPatch({ ...apres, historique: historique.slice(-30) }) } },
+    p_patch: { offres_locataires: { ...toutes, [lotId]: cleanPatch({ ...apres, ...(apres.renotifs ? { renotifs: apres.renotifs.map((r) => cleanPatch(r as Record<string, unknown>)) } : {}), historique: historique.slice(-30) }) } },
   });
   revalidatePath(`/bien/${immeubleId}`);
 }

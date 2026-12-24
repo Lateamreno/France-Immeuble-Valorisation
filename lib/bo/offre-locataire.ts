@@ -59,13 +59,65 @@ export type SuiviOffre = {
   /** La vente au locataire est signée : le droit est épuisé. */
   venteLe?: string;
   notes?: string;
+  /** Les nouvelles notifications, la plus récente en dernier (voir `Renotif`). */
+  renotifs?: Renotif[];
 };
+
+/**
+ * La re-notification (MAV, 04/12 ; « Go re-notification du locataire », 24/12) :
+ * l'offre purgée, le propriétaire décide de vendre à un tiers « à des
+ * conditions ou à un prix plus avantageux pour l'acquéreur » — le locataire
+ * doit en recevoir notification, à peine de nullité de la vente (loi de 1975,
+ * article 10, I, alinéa 4 ; code de commerce, article L. 145-46-1, alinéa 3).
+ * Elle vaut offre, valable UN mois à compter de sa réception dans les deux
+ * régimes ; acceptée, deux mois pour réaliser, quatre avec un prêt. Le notaire
+ * la fait si le bailleur ne l'a pas faite : le BO la prépare pour le bailleur.
+ */
+export type Renotif = {
+  /** Le nouveau prix offert, net vendeur. */
+  prix?: number;
+  /** Les conditions plus avantageuses, en clair (« sans condition suspensive de prêt »…). */
+  conditions?: string;
+  envoyeeLe?: string;
+  mode?: "lrar" | "commissaire" | "main_propre";
+  reference?: string;
+  recueLe?: string;
+  nonRetire?: boolean;
+  reponse?: "acceptee" | "acceptee_pret" | "refusee";
+  reponseLe?: string;
+  venteLe?: string;
+};
+
+export const DELAI_RENOTIF_MOIS = 1;
+
+function lireNotification(o: Record<string, unknown>) {
+  const mode = S(o.mode);
+  const rep = S(o.reponse);
+  return {
+    prix: N(o.prix) || undefined,
+    envoyeeLe: S(o.envoyeeLe).slice(0, 10) || undefined,
+    mode: mode === "lrar" || mode === "commissaire" || mode === "main_propre" ? mode as Renotif["mode"] : undefined,
+    reference: S(o.reference) || undefined,
+    recueLe: S(o.recueLe).slice(0, 10) || undefined,
+    nonRetire: o.nonRetire === true || undefined,
+    reponse: rep === "acceptee" || rep === "acceptee_pret" || rep === "refusee" ? rep as Renotif["reponse"] : undefined,
+    reponseLe: S(o.reponseLe).slice(0, 10) || undefined,
+    venteLe: S(o.venteLe).slice(0, 10) || undefined,
+  };
+}
+
+export function lireRenotif(v: unknown): Renotif {
+  if (!v || typeof v !== "object") return {};
+  const o = v as Record<string, unknown>;
+  return { ...lireNotification(o), conditions: S(o.conditions) || undefined };
+}
 
 export function lireSuivi(v: unknown): SuiviOffre {
   if (!v || typeof v !== "object") return {};
   const o = v as Record<string, unknown>;
   const mode = S(o.mode);
   const rep = S(o.reponse);
+  const renotifs = Array.isArray(o.renotifs) ? o.renotifs.map(lireRenotif) : [];
   return {
     prix: N(o.prix) || undefined,
     lotsEdd: S(o.lotsEdd) || undefined,
@@ -78,6 +130,7 @@ export function lireSuivi(v: unknown): SuiviOffre {
     reponseLe: S(o.reponseLe).slice(0, 10) || undefined,
     venteLe: S(o.venteLe).slice(0, 10) || undefined,
     notes: S(o.notes) || undefined,
+    ...(renotifs.length ? { renotifs } : {}),
   };
 }
 
@@ -162,6 +215,75 @@ export function etatOffre(regime: Regime, s: SuiviOffre, prix: number | undefine
     : { regime, etape: "en_cours", libelle: `Le locataire a jusqu'au ${fr(finOffre)} pour répondre`, finOffre, joursRestants: reste, libreAuxTiers: false };
 }
 
+/**
+ * L'état d'une nouvelle notification : un mois pour répondre à compter de la
+ * réception, dans les deux régimes ; acceptée, deux mois pour réaliser
+ * (quatre avec un prêt) depuis l'envoi de la réponse ; sans réponse, caduque.
+ */
+export function etatRenotif(regime: Exclude<Regime, "aucun">, r: Renotif, aujourdHui: string): EtatOffre {
+  if (r.venteLe) return { regime, etape: "vendue", libelle: `Vendu au locataire le ${fr(r.venteLe)} (nouvelle offre)`, libreAuxTiers: false };
+  if (!r.envoyeeLe) {
+    return r.prix || r.conditions
+      ? { regime, etape: "a_envoyer", libelle: "Nouvelle offre à notifier", libreAuxTiers: false }
+      : { regime, etape: "a_preparer", libelle: "Nouvelle offre : prix ou conditions à fixer", libreAuxTiers: false };
+  }
+  if (!r.recueLe) {
+    return r.nonRetire
+      ? { regime, etape: "non_retiree", libelle: "Nouvelle offre : pli non retiré, faire signifier par commissaire de justice", libreAuxTiers: false }
+      : { regime, etape: "envoyee", libelle: `Nouvelle offre envoyée le ${fr(r.envoyeeLe)} — réception à noter`, libreAuxTiers: false };
+  }
+  const finOffre = ajouterMois(r.recueLe, DELAI_RENOTIF_MOIS);
+  if (r.reponse === "refusee") return { regime, etape: "refusee", libelle: "Nouvelle offre refusée par le locataire", finOffre, libreAuxTiers: true };
+  if (r.reponse === "acceptee" || r.reponse === "acceptee_pret") {
+    const finRealisation = ajouterMois(r.reponseLe ?? r.recueLe, r.reponse === "acceptee_pret" ? 4 : 2);
+    const reste = joursEntre(aujourdHui, finRealisation);
+    return reste < 0
+      ? { regime, etape: "caduque", libelle: `Nouvelle offre acceptée, vente non réalisée au ${fr(finRealisation)} : acceptation sans effet`, finOffre, finRealisation, libreAuxTiers: true }
+      : { regime, etape: "acceptee", libelle: `Nouvelle offre acceptée${r.reponse === "acceptee_pret" ? " avec prêt" : ""} — vente à réaliser au plus tard le ${fr(finRealisation)}`, finOffre, finRealisation, joursRestants: reste, libreAuxTiers: false };
+  }
+  const reste = joursEntre(aujourdHui, finOffre);
+  return reste < 0
+    ? { regime, etape: "purgee", libelle: `Nouvelle offre sans réponse au ${fr(finOffre)} : caduque`, finOffre, libreAuxTiers: true }
+    : { regime, etape: "en_cours", libelle: `Le locataire a jusqu'au ${fr(finOffre)} pour répondre à la nouvelle offre`, finOffre, joursRestants: reste, libreAuxTiers: false };
+}
+
+/** Une offre d'un tiers sur la fiche qui vend le lot (vente au détail). */
+export type OffreTiers = { ficheId: string; lotsOrigine: string[]; prixNv: number; statut: string; le?: string };
+
+/** Le prix le plus bas déjà notifié au locataire (offre puis nouvelles offres envoyées). */
+export function prixNotifie(s: SuiviOffre, prixPremiere?: number): number | undefined {
+  const prix = [
+    s.envoyeeLe ? prixPremiere : undefined,
+    ...(s.renotifs ?? []).filter((r) => r.envoyeeLe).map((r) => r.prix),
+  ].filter((x): x is number => !!x && x > 0);
+  return prix.length ? Math.min(...prix) : undefined;
+}
+
+/**
+ * Faut-il notifier à nouveau ? Le droit du locataire est purgé (le lot est
+ * libre aux tiers) et une offre d'un tiers, non refusée, porte sur ce lot à un
+ * net vendeur plus bas que le dernier prix notifié. Une offre sur plusieurs
+ * lots à un prix global ne se compare pas lot par lot : elle est signalée
+ * « à vérifier ». Les conditions (sans prêt, délai…) ne se lisent pas dans
+ * une offre : l'agent ouvre une nouvelle notification à la main.
+ */
+export function aRenotifier(p: {
+  lotId: string;
+  etat: EtatOffre;
+  prixNotifie?: number;
+  offres: OffreTiers[];
+  /** Les lots principaux des autres unités : une fiche qui en contient un est une fiche réunie. */
+  autresUnites: string[];
+}): { due: boolean; aVerifier: boolean; offre?: OffreTiers } {
+  if (!p.etat.libreAuxTiers || !p.prixNotifie) return { due: false, aVerifier: false };
+  const vivantes = p.offres.filter((o) => o.lotsOrigine.includes(p.lotId) && !/refus|annul/i.test(o.statut) && o.prixNv > 0);
+  const seules = vivantes.filter((o) => !o.lotsOrigine.some((l) => p.autresUnites.includes(l)));
+  const plusBasse = seules.filter((o) => o.prixNv < p.prixNotifie!).sort((a, b) => a.prixNv - b.prixNv)[0];
+  if (plusBasse) return { due: true, aVerifier: false, offre: plusBasse };
+  const globale = vivantes.find((o) => o.lotsOrigine.some((l) => p.autresUnites.includes(l)));
+  return globale ? { due: false, aVerifier: true, offre: globale } : { due: false, aVerifier: false };
+}
+
 const fr = (iso: string) => {
   const [a, m, j] = iso.split("-");
   return `${j}/${m}/${a}`;
@@ -197,6 +319,40 @@ export function paragrapheOffre(p: {
   ];
 }
 
+/** Le texte de la nouvelle notification : ce qui change, et le délai d'un mois. */
+export function paragrapheRenotif(p: {
+  regime: Exclude<Regime, "aucun">;
+  designation: string;
+  annexes: string[];
+  lotsEdd?: string;
+  adresse: string;
+  premiereLe?: string;
+  prixPremiereLettres?: string;
+  prixLettres: string;
+  conditions?: string;
+}): string[] {
+  const lots = p.lotsEdd ? ` (${p.lotsEdd} de l'état descriptif de division)` : "";
+  const annexes = p.annexes.length ? `, avec ${p.annexes.join(" et ")}` : "";
+  const texte = p.regime === "loi1975"
+    ? "l'article 10, I, alinéa 4, de la loi n° 75-1351 du 31 décembre 1975"
+    : "l'article L. 145-46-1, alinéa 3, du code de commerce";
+  const avant = p.premiereLe
+    ? `Par lettre du ${fr(p.premiereLe)}, nous vous avons notifié une offre de vente${p.prixPremiereLettres ? ` au prix de ${p.prixPremiereLettres}` : ""}, à laquelle il n'a pas été donné suite. `
+    : "";
+  return [
+    `${avant}Nous avons décidé de vendre le ${p.regime === "loi1975" ? "logement" : "local"} que vous occupez dans l'immeuble situé ${p.adresse} : ${p.designation}${annexes}${lots}, `
+      + "à des conditions ou à un prix plus avantageux pour l'acquéreur. "
+      + `Conformément à ${texte}, nous vous notifions ces nouvelles conditions.`,
+    `Le prix de la vente est désormais de <b>${p.prixLettres}</b>, payable comptant le jour de la signature de l'acte authentique. `
+      + (p.conditions ? `${p.conditions.replace(/\.?\s*$/, ".")} ` : "")
+      + "Aucun honoraire de négociation n'est à votre charge. Les frais de l'acte (droits de mutation, émoluments du notaire) sont à la charge de l'acquéreur, comme dans toute vente. "
+      + "Le bien est vendu en l'état, dans le cadre du règlement de copropriété de l'immeuble.",
+    "La présente notification vaut <b>offre de vente à votre profit</b>. Elle est valable <b>un mois</b> à compter de sa réception ; "
+      + "l'offre qui n'a pas été acceptée dans ce délai est caduque. Votre réponse est à faire connaître par lettre recommandée avec demande d'avis de réception. "
+      + "Si vous entendez recourir à un prêt pour financer cette acquisition, merci de le préciser dans votre réponse.",
+  ];
+}
+
 /* ------------------------------------------------------------------ */
 /* Les offres d'un immeuble                                             */
 /* ------------------------------------------------------------------ */
@@ -221,7 +377,17 @@ export type LigneOffre = {
   /** Le prix retenu pour l'offre : saisi, sinon celui de la grille. */
   prix?: number;
   suivi: SuiviOffre;
+  /** L'état de la notification en cours : la dernière nouvelle offre s'il y en a une, sinon la première. */
   etat: EtatOffre;
+  /** L'état de la première offre, gardé quand une nouvelle offre a pris le relais. */
+  etatPremiere: EtatOffre;
+  /** Le prix le plus bas déjà notifié. */
+  prixNotifie?: number;
+  /** Une offre d'un tiers sous le prix notifié : notifier à nouveau. */
+  renotifDue: boolean;
+  /** Une offre globale sur plusieurs lots : à vérifier à la main. */
+  renotifAVerifier: boolean;
+  offreTiers?: OffreTiers;
 };
 
 /**
@@ -236,7 +402,10 @@ export function offresDuBien(p: {
   locataires: Record<string, unknown>[];
   suivis: unknown;
   aujourdHui: string;
+  /** Les offres des tiers sur les fiches de lots de l'immeuble. */
+  offresTiers?: OffreTiers[];
 }): LigneOffre[] {
+  const principaux = p.unites.filter((u) => !u.annexeSeule).map((u) => u.id);
   const suivis = p.suivis && typeof p.suivis === "object" ? (p.suivis as Record<string, unknown>) : {};
   return p.unites.filter((u) => u.occupe && !u.annexeSeule).map((u) => {
     const regime = regimeDe(u.destination);
@@ -248,10 +417,21 @@ export function offresDuBien(p: {
       .filter((x) => Array.isArray(x.LOTs) && (x.LOTs as unknown[]).map(String).includes(u.id))
       .map((x) => S(x.formatted_name) || S(x.pm_nom))
       .filter(Boolean);
+    const etatPremiere = etatOffre(regime, suivi, prix, p.aujourdHui);
+    const derniere = suivi.renotifs?.[suivi.renotifs.length - 1];
+    /* Une nouvelle offre ne prend le relais qu'une fois la première purgée. */
+    const etat = regime !== "aucun" && derniere && etatPremiere.libreAuxTiers
+      ? etatRenotif(regime, derniere, p.aujourdHui)
+      : etatPremiere;
+    const notifie = prixNotifie(suivi, prix);
+    const r = regime === "aucun"
+      ? { due: false, aVerifier: false }
+      : aRenotifier({ lotId: u.id, etat, prixNotifie: notifie, offres: p.offresTiers ?? [], autresUnites: principaux.filter((x) => x !== u.id) });
     return {
       lotId: u.id, numero: u.numero, designation: u.designation, annexes: u.annexes, destination: u.destination,
       regime, locataires, prixGrille, sourcePrix: m ? "mandat" : prixGrille ? "operation" : undefined,
-      prix, suivi, etat: etatOffre(regime, suivi, prix, p.aujourdHui),
+      prix, suivi, etat, etatPremiere, prixNotifie: notifie,
+      renotifDue: r.due, renotifAVerifier: r.aVerifier, offreTiers: r.offre,
     };
   });
 }
