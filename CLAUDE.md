@@ -1793,8 +1793,15 @@ mandat n° 2106).
   l'offre dit « mandat par lots, lot 101, avec parking 201 et parking 202 ».
   **Écart à connaître** : la grille signée dit le lot 101 libre, l'état
   locatif le dit loué (association, bail 3/6/9 de 2011, 2 272,61 €/mois).
-  Restent sans prix du mandat les parkings et caves vendus seuls (207, 209,
-  302, 309) : l'état locatif ne dit pas lesquels sont 12, 13, 18, 20, 22, 29.
+  **Annexes de Nanterre (MAV, 24/12 : « Go rattacher les parkings 201 et 202
+  au commerce 10 »)** : l'état locatif numérote les parkings 12 à 20 et les
+  caves 21 à 29, le mandat 201 à 209 et 301 à 309 — un décalage constant
+  (+189, +280), vérifié sur les neuf annexes déjà rattachées (parking 14 =
+  203 avec le lot 6, cave 24 = 304 avec le lot 1…). Les parkings 12 et 13
+  (= 201, 202) sont rattachés au commerce 10 (`lot_rattache`, « Rattaché à
+  un lot », `rattache_le`), et chaque annexe porte son « N° copro »
+  (`lots_copro_motif`) : les vendus seuls 18, 20, 22, 29 (= 207, 209, 302,
+  309) ont désormais le prix du mandat (15 000 et 6 000 € HAI).
 - Essayé de bout en bout sur un immeuble d'essai (supprimé ensuite, PDF
   compris) : saisie, compte à rebours, historique, PDF d'un logement (deux
   pages) et d'un commerce (une page).
