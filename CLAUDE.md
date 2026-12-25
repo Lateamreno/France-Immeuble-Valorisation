@@ -1288,9 +1288,22 @@ renseignements arrivent au fil de l'eau : une ligne vide ne s'imprime pas.
 - **La fiche du lot a ses propres lignes** : copie du lot, de son bail, de son
   locataire et de l'adresse, chacune avec `origine` (la ligne de l'immeuble).
   Choix assumé : tout ce qui lit « les lots d'une fiche » marche sans rien
-  changer, version en ligne comprise. Contrepartie : après la scission, une
-  ligne modifiée d'un côté ne l'est pas de l'autre — à synchroniser dans une
-  tranche suivante.
+  changer, version en ligne comprise. **Les lignes restent synchronisées
+  (MAV, 25/12 : « Go synchro après scission »)** : une ligne et ses copies
+  forment un groupe (`origine`) ; tout champ modifié sur l'une — par
+  n'importe quel écran, la reprise Bubble comprise — passe aux autres,
+  renvois traduits vers la ligne du même groupe dans chaque fiche (`LOTs`,
+  `LOCATAIREs`, `BAILs`, `BAUXs`, `lot_rattache`, `vente_avec`), puis la fiche
+  visée se recalcule (`bo_recompute_immeuble`). Un déclencheur de la base,
+  pour `bo_lot`, `bo_bail`, `bo_locataire` : `fi_synchro_lignes`,
+  `fi_copie_dans` (migration `synchro_lignes_scission`) ; chaque ligne mise à
+  jour porte `synchro_le` et `synchro_de`. Une copie modifiée remonte à
+  l'origine et redescend aux autres copies (fiche réunie comprise). **Ne passent
+  pas** : une ligne ajoutée ou supprimée, l'adresse, et un rattachement vers un
+  lot que l'autre fiche n'a pas (il y devient vide). L'état locatif le dit en
+  tête (`SynchroLignes`, `components/scission.tsx`). Essayé sur des lignes
+  d'essai (supprimées) : loyer, DPE, rattachement, lots d'un bail, nom d'un
+  locataire, dans les deux sens, deux copies, deux lignes d'un coup.
 - **Statut de départ** : celui de l'immeuble avant la vente, « 4 - OK pour
   vendre » au-delà. Jamais commercialisé d'office.
 - **Un seul mandat** : les fiches créées sont ajoutées aux `IMMEUBLEs` du

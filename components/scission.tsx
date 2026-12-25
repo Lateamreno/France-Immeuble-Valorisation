@@ -135,6 +135,29 @@ export function VenteParLot({ b, vide }: {
 }
 
 /** En tête de la fiche : d'où vient ce lot, ou combien de lots l'immeuble vend à part. */
+/**
+ * Sur l'état locatif : les lignes d'un lot vendu à part sont tenues à jour des
+ * deux côtés (déclencheur `fi_synchro_lignes`, 25/12). On le dit à l'agent.
+ */
+export function SynchroLignes({ b }: { b: BienData }) {
+  if (b.immeubleParent) {
+    return (
+      <p className="synchro-lignes">
+        Ces lignes sont celles de l&apos;immeuble : un loyer, un bail ou un locataire modifié ici l&apos;est aussi sur la
+        fiche de l&apos;immeuble, et inversement.
+      </p>
+    );
+  }
+  const actives = b.lotsEnVente.filter((f) => !f.archivee);
+  if (actives.length === 0) return null;
+  return (
+    <p className="synchro-lignes">
+      {/* En une seule chaîne : découpé autour de l'accolade, le texte perdait l'espace avant « : ». */}
+      {`${actives.length === 1 ? "1 lot est en vente à part" : `${actives.length} lots sont en vente à part`} : un loyer, un bail ou un locataire modifié ici l'est aussi sur la fiche du lot, et inversement. Ajouter ou supprimer une ligne ne passe pas d'une fiche à l'autre.`}
+    </p>
+  );
+}
+
 export function LienLots({ b }: { b: BienData }) {
   if (b.immeubleParent) {
     return (
