@@ -1,0 +1,29 @@
+/* La carte de la page Emplacement du dossier (MAV, 16/12) — partagée entre le
+   dossier et l'onglet Emplacement du BO (MAV, 17/12 : « voir directement dans
+   le BO la map que c'est censé afficher »). Unités en mm : la carte a la même
+   taille à l'écran que sur la page A4. */
+.dc-carte { position: relative; margin: 0 8mm; aspect-ratio: 640 / 340; border-radius: 1.5mm; overflow: hidden; border: .3mm solid var(--dv-or, #b99b63); background: #4a4b55; }
+.dc-carte > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; }
+.dc-poi, .dc-local { position: absolute; transform: translate(-50%, -50%); width: 6mm; height: 6mm; line-height: 0; }
+.dc-poi svg, .dc-local svg { width: 100%; height: 100%; filter: drop-shadow(0 .3mm .5mm rgba(0,0,0,.35)); }
+.dc-poi.pt { width: 3.6mm; height: 3.6mm; }
+.dc-poi.petit:not(.pt) { width: 4.5mm; height: 4.5mm; }
+.dc-local { width: 6mm; height: 9.6mm; transform: translate(-50%, -100%); z-index: 2; }
+.dc-carte.dc-emp { aspect-ratio: 640 / 470; margin-top: 2mm; }
+.dc-emp .dc-poi { width: 5.4mm; height: 5.4mm; }
+.dc-emp .dc-poi.pt { width: 2.9mm; height: 2.9mm; }
+.dc-emp .dc-poi.ec { width: 4.4mm; height: 4.4mm; }
+.dc-emp .dc-local { width: 5.4mm; height: 8.6mm; }
+.dc-leg-in { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; background: rgba(40,41,48,.93);
+  padding: 1.6mm 3mm 1.9mm; display: flex; flex-wrap: wrap; gap: 1mm 4mm; font-size: 8pt; color: #fff; }
+.dc-leg-in span { display: inline-flex; align-items: center; gap: 1.2mm; white-space: nowrap; }
+.dc-leg-in i { width: 3.4mm; height: 3.4mm; line-height: 0; display: inline-block; }
+.dc-leg-in svg { width: 100%; height: 100%; }
+.dc-leg-in b { font-size: 9.5pt; margin-right: .3mm; }
+.dc-leg-in .tot { color: var(--dv-or-clair, #d8bd8b); font-weight: 700; }
+.dc-france { position: absolute; top: 2.5mm; left: 2.5mm; width: 29%; aspect-ratio: 300 / 270; z-index: 3;
+  border: .5mm solid #fff; border-radius: 1.2mm; overflow: hidden; box-shadow: 0 .8mm 2.5mm rgba(0,0,0,.35); background: #ddd; }
+.dc-france > img { width: 100%; height: 100%; display: block; object-fit: fill; }
+.dc-france .dc-local.mini { width: 3.2mm; height: 5.1mm; }
+.dc-cercle { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: .5mm dashed #b99b63; background: rgba(185,155,99,.12); z-index: 1; pointer-events: none; }
+.dc-cercle i { position: absolute; right: 2%; bottom: 8%; transform: translate(100%, 0); font-style: normal; font-weight: 700; font-size: 8pt; color: #8a6d3b; }
