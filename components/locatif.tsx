@@ -9,7 +9,7 @@
 // enregistrement, une seule barre. MAV : « de cette façon j'ai accès aux infos
 // totales du bien en cliquant sur ce dont j'ai besoin ».
 import { EtudeDecoupe } from "@/components/etude-decoupe";
-import { VenteParLot } from "@/components/scission";
+import { VenteParLot, SynchroLignes } from "@/components/scission";
 import { useEffect, useState, useTransition } from "react";
 import type { BienData } from "@/lib/bubble/server";
 import { Picto } from "@/components/pictos";
@@ -490,6 +490,7 @@ export function LocatifTabs({ b, tab: pilote, onTab }: {
           immeuble entier. Une fiche de lot, ou un bien en copropriété vendu
           seul, ne se scinde pas. */}
       {onglet === "lots" && vue === "copro" && b.im.en_copropriete !== true && <VenteParLot b={b} />}
+      {onglet === "lots" && <SynchroLignes b={b} />}
       {onglet === "lots" && (
         <LotsEditor key={cleLots} b={b} colonnes={colonnes} />
       )}
