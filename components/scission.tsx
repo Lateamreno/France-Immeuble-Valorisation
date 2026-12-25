@@ -152,9 +152,8 @@ export function SynchroLignes({ b }: { b: BienData }) {
   if (actives.length === 0) return null;
   return (
     <p className="synchro-lignes">
-      {actives.length === 1 ? "1 lot est en vente à part" : `${actives.length} lots sont en vente à part`} : un loyer, un
-      bail ou un locataire modifié ici l&apos;est aussi sur la fiche du lot, et inversement. Ajouter ou supprimer une
-      ligne ne passe pas d&apos;une fiche à l&apos;autre.
+      {/* En une seule chaîne : découpé autour de l'accolade, le texte perdait l'espace avant « : ». */}
+      {`${actives.length === 1 ? "1 lot est en vente à part" : `${actives.length} lots sont en vente à part`} : un loyer, un bail ou un locataire modifié ici l'est aussi sur la fiche du lot, et inversement. Ajouter ou supprimer une ligne ne passe pas d'une fiche à l'autre.`}
     </p>
   );
 }
