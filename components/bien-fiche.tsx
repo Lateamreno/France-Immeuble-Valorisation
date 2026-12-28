@@ -42,7 +42,7 @@ import { AjouterDelegation, AvenantDelegation, ModifierDelegation, estDelegation
 import { lireEtat } from "@/lib/diffusion";
 import { EmplacementTabs, ONGLETS_EMPLACEMENT, libelleOngletEmplacement } from "@/components/emplacement";
 import { BailLocataireSection, CoproSection, LeLocalSection, LeLogementSection, PuceCopro } from "@/components/lot-copro";
-import { estLogementVide } from "@/lib/bo/dossier-logement";
+import { estLogementSeul, estLogementVide } from "@/lib/bo/dossier-logement";
 import { LienLots, ReunirLots, VenteParLot } from "@/components/scission";
 import { ProposerLots } from "@/components/proposer-lots";
 import { aUnCommerce, enCopropriete, immeubleEnCopro } from "@/lib/bo/lot-copro";
@@ -593,7 +593,9 @@ export function BienFiche({
        commerce — le type du bien ne se demande plus, il se lit là. */
     /* Un logement vide (23/12) : pas de bail ni de locataire, mais
        l'exposition, les écoles et les commerces. */
-    ...(estLogementVide(im, b.lots) ? [{ key: "logement" as const, label: "Le logement", icon: I.maison }] : []),
+    /* Loué ou non (28/12) : les annonces d'un logement vendu seul ont besoin
+       de ses caractéristiques (pièces, extérieurs, équipements). */
+    ...(estLogementSeul(im, b.lots) ? [{ key: "logement" as const, label: "Le logement", icon: I.maison }] : []),
     ...(enCopropriete(im) ? [
       ...(estLogementVide(im, b.lots) ? [] : [{ key: "bail" as const, label: "Bail et locataire", icon: I.brief }]),
       { key: "copro" as const, label: "Copropriété", icon: I.folder },

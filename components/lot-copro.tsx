@@ -11,6 +11,7 @@
  * un investisseur — les clauses du bail, la société qui exploite, les repères.
  */
 
+import { piecesEtChambres, aCompleter, ETATS, CUISINES, CHAUFFAGES, ENERGIES, JARDINS } from "@/lib/bo/caracteristiques";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { BienData } from "@/lib/bubble/server";
@@ -881,8 +882,84 @@ export function LeLogementSection({ b, versEmplacement }: { b: BienData; versEmp
   const expo = l.exposition ?? [];
   const releve = releveDe(emplacementCommerceDe(b.im).quartier);
   const quotidien = auQuotidien(releve);
+  /* Les caractéristiques des annonces (MAV, 28/12) : ce que SeLoger et
+     Leboncoin acceptent tous les deux. La ligne de l'état locatif donne le
+     type (« Maison », « T3 ») et l'étage. */
+  const ligne = b.lots.find((x) => /^(logement|habitation)/i.test(String(x.Destination ?? "")) && String(x.Type_bail ?? "") !== "Rattaché à un lot");
+  const typeLot = typeof ligne?.Type_lot === "string" ? ligne.Type_lot : "";
+  const maison = /maison/i.test(typeLot);
+  const etageN = Number(ligne?.etage);
+  const duLot = { typeLot, maison, etage: Number.isFinite(etageN) && String(ligne?.etage ?? "") !== "" ? etageN : undefined, caves: 0, parkings: 0 };
+  const duType = piecesEtChambres({}, duLot);
+  const reste = aCompleter(l, duLot);
+  const coche = (k: keyof InfosLogement, libelle: string) => (
+    <label key={k} className={`lc-atout${l[k] ? " on" : ""}`} style={{ flexDirection: "row", alignItems: "center", cursor: "pointer" }}>
+      <input type="checkbox" checked={!!l[k]} onChange={() => maj({ [k]: l[k] ? undefined : true } as Partial<InfosLogement>)} /> {libelle}
+    </label>
+  );
   return (
     <div className="lc">
+      <div className="lc-bloc">
+        <Titre>Pour les annonces (SeLoger et Leboncoin)</Titre>
+        <p className="mhint">
+          {typeLot ? <>Type lu à l&apos;état locatif : <b>{typeLot}</b>{maison ? " — les annonces partent en « Maison »." : " — les annonces partent en « Appartement »."} </> : "Aucune ligne de logement à l'état locatif. "}
+          Les champs que les deux portails acceptent ; une case vide ne part pas. L&apos;exposition, l&apos;état et le chauffage, que Leboncoin ne sait pas recevoir en clair, sont écrits dans le texte de l&apos;annonce.
+        </p>
+        {reste.length > 0 && <p className="mhint warn">Conseillé avant de publier : {reste.join(", ")}.</p>}
+        <div className="lc-grille">
+          <Nombre libelle="Pièces" aide={duType.pieces ? `${duType.pieces} d'après « ${typeLot} » si vide.` : undefined} valeur={l.pieces} onChange={(v) => maj({ pieces: v })} />
+          <Nombre libelle="Chambres" aide={duType.chambres !== undefined ? `${duType.chambres} d'après « ${typeLot} » si vide.` : undefined} valeur={l.chambres} onChange={(v) => maj({ chambres: v })} />
+          <Nombre libelle="Salles de bains" valeur={l.salles_bain} onChange={(v) => maj({ salles_bain: v })} />
+          <Nombre libelle="Salles d'eau" valeur={l.salles_eau} onChange={(v) => maj({ salles_eau: v })} />
+          <Nombre libelle="WC" valeur={l.wc} onChange={(v) => maj({ wc: v })} />
+          <Nombre libelle={maison ? "Niveaux de la maison" : "Étages de l'immeuble"} valeur={l.niveaux} onChange={(v) => maj({ niveaux: v })} />
+        </div>
+        <div className="lc-grille">
+          <Nombre libelle="Balcons" valeur={l.balcons} onChange={(v) => maj({ balcons: v })} />
+          <Nombre libelle="Surface des balcons" suffixe="m²" valeur={l.surface_balcon} onChange={(v) => maj({ surface_balcon: v })} />
+          <Nombre libelle="Terrasses" valeur={l.terrasses} onChange={(v) => maj({ terrasses: v })} />
+          <Nombre libelle="Surface des terrasses" suffixe="m²" valeur={l.surface_terrasse} onChange={(v) => maj({ surface_terrasse: v })} />
+          <Choix libelle="Jardin" valeur={l.jardin} options={JARDINS} onChange={(v) => maj({ jardin: (v || undefined) as InfosLogement["jardin"] })} />
+          <Nombre libelle="Surface du jardin" suffixe="m²" valeur={l.surface_jardin} onChange={(v) => maj({ surface_jardin: v })} />
+          <Nombre libelle="Surface du terrain" suffixe="m²" valeur={l.surface_terrain} onChange={(v) => maj({ surface_terrain: v })} />
+          <Nombre libelle="Surface de la cave" suffixe="m²" valeur={l.surface_cave} onChange={(v) => maj({ surface_cave: v })} />
+          <Nombre libelle="Garages" valeur={l.garages} onChange={(v) => maj({ garages: v })} />
+          <Nombre libelle="Places de parking" valeur={l.places_parking} onChange={(v) => maj({ places_parking: v })} />
+        </div>
+        <div className="lc-grille">
+          <Choix libelle="État" valeur={l.etat} options={ETATS} onChange={(v) => maj({ etat: (v || undefined) as InfosLogement["etat"] })} />
+          <Nombre libelle="Année des derniers travaux" valeur={l.annee_renovation} onChange={(v) => maj({ annee_renovation: v })} />
+          <Choix libelle="Chauffage" valeur={l.chauffage} options={CHAUFFAGES} onChange={(v) => maj({ chauffage: (v || undefined) as InfosLogement["chauffage"] })} />
+          <Choix libelle="Cuisine" valeur={l.cuisine} options={CUISINES} onChange={(v) => maj({ cuisine: (v || undefined) as InfosLogement["cuisine"] })} />
+        </div>
+        <p className="mhint" style={{ marginTop: 10 }}>Énergie du chauffage</p>
+        <div className="lc-atouts">
+          {ENERGIES.map((e) => {
+            const en = l.energies ?? [];
+            return (
+              <label key={e} className={`lc-atout${en.includes(e) ? " on" : ""}`} style={{ flexDirection: "row", alignItems: "center", cursor: "pointer" }}>
+                <input type="checkbox" checked={en.includes(e)} onChange={() => maj({ energies: en.includes(e) ? en.filter((x) => x !== e) : [...en, e] })} /> {e}
+              </label>
+            );
+          })}
+        </div>
+        <p className="mhint" style={{ marginTop: 10 }}>Équipements</p>
+        <div className="lc-atouts">
+          {!maison && coche("ascenseur", "Ascenseur")}
+          {coche("cave", "Cave")}
+          {coche("cuisine_equipee", "Cuisine équipée")}
+          {coche("cheminee", "Cheminée")}
+          {coche("piscine", "Piscine")}
+          {coche("climatisation", "Climatisation")}
+          {coche("alarme", "Alarme")}
+          {coche("interphone", "Interphone")}
+          {coche("digicode", "Digicode")}
+          {!maison && coche("gardien", "Gardien")}
+          {coche("calme", "Calme")}
+          {coche("lumineux", "Lumineux")}
+          {coche("meuble", "Vendu meublé")}
+        </div>
+      </div>
       <div className="lc-bloc">
         <Titre>Exposition et vue</Titre>
         <p className="mhint">Le dossier l&apos;imprime sur la page « Le logement ». Cochez l&apos;orientation des pièces principales.</p>

@@ -2169,6 +2169,51 @@ dossier logement », 23/12).
   en ligne quelques minutes le 23/12 (commit 422273a) puis retiré : il est
   dans l'historique si le sujet revient.
 
+**Une maison ou un appartement vendu seul sur les portails (MAV, 28/12/26 :
+« la maison de Fontenay-sous-Bois […] que le type de bien soit celui de l'état
+locatif, c'est-à-dire une maison, et qu'on puisse rentrer toutes les infos dont
+SeLoger et Leboncoin ont besoin […] les balcons, exposition etc. »).**
+- **Le type vient de l'état locatif** : Type « Maison » → `habitation_maison`
+  → SeLoger `HOUSE / SINGLE_FAMILY_HOUSE`, Leboncoin « Maison » (1) ; un
+  « T3 » → appartement. Jusque-là, tout le code des annonces ne distinguait
+  que « immeuble entier » et « bien en copropriété » (`en_copropriete`) : une
+  maison de la vente au détail, hors copropriété, partait en **Immeuble**
+  (`APARTMENT_HOUSE`, « Immeuble » 21, « Immeuble de rapport », « immeuble
+  entier, hors copropriété »). Désormais `venduSeul` (`en_copropriete` ou
+  `estDetail`) décide « bien seul ou immeuble » (`venduSeul`,
+  `lib/bo/portails.ts` ; options `venduSeul` de `annonceSeLoger`,
+  `annonceLeboncoin`, `publicationReseau` ; `natureVente`, `lib/diffusion.ts`),
+  et `enCopropriete` ne sert plus qu'à ce qui touche la copropriété (`isCondo`,
+  `is_condominium`, lots et charges de copro). Une maison hors copropriété
+  écrit « Hors copropriété : ni syndic, ni charges de copropriété ».
+- **Les caractéristiques communes aux deux portails** (relevées dans leurs
+  schémas, `seloger-caas-v4.schemas.json`, `leboncoin-annonces.schemas.json`) :
+  pièces, chambres, salles de bains et d'eau, WC, niveaux ou étages, balcons,
+  terrasses, jardin (privatif ou commun), surfaces (balcon, terrasse, jardin,
+  terrain, cave), garages et places, ascenseur, cave, cheminée, piscine,
+  climatisation, alarme, interphone, digicode, gardien, calme, meublé, année
+  des derniers travaux ; plus l'exposition, l'état, la cuisine et le chauffage
+  que SeLoger nomme en clair — **Leboncoin les code par des chiffres dont le
+  sens n'est pas publié** : ils ne lui partent pas, le texte les donne
+  (paragraphe « LA MAISON » / « L'APPARTEMENT »). `lib/bo/caracteristiques.ts`
+  (pur, testé : `champsSeLoger`, `champsLeboncoin`, `lignesLogement`,
+  `aCompleter`, `piecesEtChambres` — à défaut de saisie, le « T » de l'état
+  locatif donne pièces et chambres). Une case vide ne part pas ; Leboncoin
+  refuse 0 chambre ou 0 balcon, rien ne part plutôt qu'un 0. Validé contre les
+  deux schémas (tests d'une maison complète et d'un appartement).
+- **Où ça se saisit** : onglet **« Le logement »** de la fiche (bloc « Pour
+  les annonces », au-dessus de l'exposition), gardé dans `logement`
+  (`InfosLogement` = `Caracteristiques` + exposition), enregistré par la
+  barre. L'onglet s'ouvre désormais pour **tout logement vendu seul, loué ou
+  non** (`estLogementSeul`, `lib/bo/dossier-logement.ts`) — avant, le
+  logement vide seulement. Diffusion › Portails › « Ce qui partira » dit « Le
+  logement » (ce que l'annonce en dira) et « À compléter » (conseils, rien
+  n'est bloquant).
+- **Passer une maison dans le tableau de bord Détail** : puce sous le prix ›
+  « Vente au détail » (elle quitte le tableau de bord des immeubles et ne part
+  plus qu'aux recherches qui acceptent les lots et aux particuliers), puis
+  état locatif › Type « Maison ».
+
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
 Demande de MAV (20/11) : « remplir la constructibilité par IA quand on fait les
