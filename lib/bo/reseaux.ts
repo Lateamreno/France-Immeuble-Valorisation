@@ -70,6 +70,8 @@ function dieses(c: ChargeUtile, ch: ChiffresAnnonce, enCopropriete: boolean, max
 
 export type OptionsPublication = {
   enCopropriete?: boolean;
+  /** Vendu seul sans être en copropriété : une maison (vente au détail, 28/12). */
+  venduSeul?: boolean;
   /** La page du bien sur le site, si elle existe : mise en lien là où il est cliquable. */
   lien?: string;
 };
@@ -94,13 +96,14 @@ export function publicationReseau(c: ChargeUtile, reseau: Reseau, o: OptionsPubl
   const r = RESEAUX[reseau];
   const ch = chiffresAnnonce(c);
   const enCopro = o.enCopropriete === true;
+  const seul = o.venduSeul ?? enCopro;
   const { ville, dep } = lieu(c);
-  const nature = natureDuBien(c, ch, { enCopropriete: enCopro });
+  const nature = natureDuBien(c, ch, { enCopropriete: enCopro, venduSeul: seul });
   const manques: string[] = [];
 
   const accroche = [
     `À vendre à ${ville}${dep ? ` (${dep})` : ""} : ${nature.toLowerCase()}`,
-    !enCopro && ch.lots > 1 ? ` de ${ch.lots} lots` : "",
+    !seul && ch.lots > 1 ? ` de ${ch.lots} lots` : "",
     ch.surface ? `, ${ch.surface} m²` : "",
     ".",
   ].join("");
@@ -127,14 +130,14 @@ export function publicationReseau(c: ChargeUtile, reseau: Reseau, o: OptionsPubl
     lien ? `\n${lien}` : "",
   ].join("");
 
-  const m = mentionsAnnonce(c, ch, { enCopropriete: enCopro });
+  const m = mentionsAnnonce(c, ch, { enCopropriete: enCopro, venduSeul: seul });
   /* Le DPE manquant ou la copropriété sans ses chiffres : mêmes manques que
      pour un portail, une publication est une publicité. */
   manques.push(...m.manques);
 
   const corps = [accroche, lignes.join("\n"), appel].filter(Boolean).join("\n\n");
   const pied = m.mentions.join("\n");
-  const tags = dieses(c, ch, enCopro, r.diesesMax);
+  const tags = dieses(c, ch, seul, r.diesesMax);
   /* Les mentions ne se coupent jamais : si la place manque, c'est le corps qui cède. */
   const place = r.texteMax - pied.length - tags.length - 4;
   const texte = [couper(corps, Math.max(200, place)), pied, tags].filter(Boolean).join("\n\n");

@@ -57,6 +57,8 @@ export type MandatSeLoger = { numero?: string; exclusif?: boolean; debut?: strin
 export type OptionsSeLoger = {
   /** Bien en copropriété vendu seul. */
   enCopropriete?: boolean;
+  /** Vendu seul sans être en copropriété : une maison (vente au détail, 28/12). */
+  venduSeul?: boolean;
   /** Adresses publiques des photos, dans l'ordre ; la première est déjà étiquetée. */
   photos: string[];
   /** Nom de la rue : ne part que si `reglages.lieu` vaut `quartier`. */
@@ -169,8 +171,10 @@ export function annonceSeLoger(
 ): AnnonceSeLoger {
   const r: ReglagesSeLoger = { ...REGLAGES_DEFAUT, ...o.reglages };
   const enCopro = o.enCopropriete === true;
+  /* Une maison vendue seule n'est pas un immeuble, même hors copropriété. */
+  const seul = o.venduSeul ?? enCopro;
   const ch = chiffresAnnonce(c);
-  const type = typeSeLoger(c, enCopro);
+  const type = typeSeLoger(c, seul);
   const manques: string[] = [];
   const remarques: string[] = [];
   if (type.aConfirmer) remarques.push(type.aConfirmer);
@@ -302,7 +306,7 @@ export function annonceSeLoger(
   });
 
   const fr: Record<string, unknown> = {};
-  if (!enCopro && parts.length > 1) fr.subdivisions = { buildings: [{ parts }] };
+  if (!seul && parts.length > 1) fr.subdivisions = { buildings: [{ parts }] };
   if (o.mandat?.numero) {
     const m: Record<string, unknown> = { mandateNumber: o.mandat.numero, mandateType: o.mandat.exclusif ? "EXCLUSIVE" : "SIMPLE" };
     if (o.mandat.debut) m.startDate = o.mandat.debut;
@@ -353,7 +357,7 @@ export function annonceSeLoger(
     texts: { headline: { fr: titre }, description: { fr: texte } },
     ...(energy ? { energy } : {}),
     management,
-    ...(!enCopro && usage.length ? { structure: { rooms: { numberOfUnits: usage.length } } } : {}),
+    ...(!seul && usage.length ? { structure: { rooms: { numberOfUnits: usage.length } } } : {}),
     ...(N(c.bien.annee_construction) ? { conditions: { yearOfConstruction: N(c.bien.annee_construction) } } : {}),
     ...(Object.keys(fr).length ? { countrySpecific: { fr } } : {}),
     metaData: {

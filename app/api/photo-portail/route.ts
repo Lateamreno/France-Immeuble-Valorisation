@@ -3,6 +3,7 @@
 //
 // L'étiquette se calcule ICI, depuis la fiche : l'adresse ne prend que
 // l'identifiant du bien, jamais un texte à écrire sur une image.
+import { estDetail } from "@/lib/bo/vente-detail";
 import { NextRequest } from "next/server";
 import { getAgentFiche, getBien } from "@/lib/bubble/server";
 import { chargeUtile, mandatEnVigueur, statutCible } from "@/lib/diffusion";
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
   /* Une photo par portail (MAV, 15/12, R2) : SeLoger garde le centre en 4:3,
      Leboncoin et les réseaux sont calés sur un carré. */
   const portail = req.nextUrl.searchParams.get("portail") === "seloger" ? "seloger" : "lbc";
-  const a = annoncePortail(charge, portail, { enCopropriete: b.im.en_copropriete === true });
+  const a = annoncePortail(charge, portail, { enCopropriete: b.im.en_copropriete === true, venduSeul: b.im.en_copropriete === true || estDetail(b.im) });
   const jpeg = await photoEtiquetee(brut, a.etiquette ? { ...a.etiquette, cadre: portail === "seloger" ? 4 / 3 : 1 } : undefined);
   return new Response(new Uint8Array(jpeg), {
     headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=60" },

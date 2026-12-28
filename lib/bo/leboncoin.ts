@@ -36,6 +36,8 @@ export type ReglagesLeboncoin = {
 
 export type OptionsLeboncoin = {
   enCopropriete?: boolean;
+  /** Vendu seul sans être en copropriété : une maison (vente au détail, 28/12). */
+  venduSeul?: boolean;
   /** Adresses publiques des photos, dans l'ordre ; la première est déjà étiquetée. */
   photos: string[];
   rue?: string;
@@ -112,8 +114,9 @@ export const TEXTE_MAX = 10_000;
 export function annonceLeboncoin(c: ChargeUtile, annonce: { titre: string; texte: string }, o: OptionsLeboncoin): AnnonceLeboncoin {
   const r = o.reglages;
   const enCopro = o.enCopropriete === true;
+  const seul = o.venduSeul ?? enCopro;
   const ch = chiffresAnnonce(c);
-  const type = typeLeboncoin(c, enCopro, r.typeImmeuble);
+  const type = typeLeboncoin(c, seul, r.typeImmeuble);
   const manques: string[] = [];
   const remarques: string[] = [];
   if (type.aConfirmer) remarques.push(type.aConfirmer);
@@ -167,7 +170,7 @@ export function annonceLeboncoin(c: ChargeUtile, annonce: { titre: string; texte
 
   const rooms: Record<string, unknown> = {};
   const premier = usage[0];
-  if (enCopro && premier && PIECES[premier.type_lot]) rooms.nb_rooms = PIECES[premier.type_lot];
+  if (seul && premier && PIECES[premier.type_lot]) rooms.nb_rooms = PIECES[premier.type_lot];
   const caves = c.lots.filter((l) => l.type_lot === "cave").length;
   const parkings = c.lots.filter((l) => l.type_lot.startsWith("parking") || l.type_lot.startsWith("box")).length;
   if (caves) rooms.nb_cellars = Math.min(caves, 99);
@@ -177,7 +180,7 @@ export function annonceLeboncoin(c: ChargeUtile, annonce: { titre: string; texte
   const details: Record<string, unknown> = {};
   const annee = N(c.bien.annee_construction);
   if (annee && annee >= 1000 && annee <= 2999) details.building_year = Math.round(annee);
-  if (enCopro && premier?.etage !== undefined && premier.etage >= 0 && premier.etage <= 99) details.floor_number = premier.etage;
+  if (seul && premier?.etage !== undefined && premier.etage >= 0 && premier.etage <= 99) details.floor_number = premier.etage;
   if (Object.keys(details).length) real_estate.details = details;
 
   /* MAV, 09/12 (revirement du 01/12, qui mettait la meilleure lettre des

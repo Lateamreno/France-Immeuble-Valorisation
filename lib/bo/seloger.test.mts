@@ -31,7 +31,7 @@ const charge = (plus: Partial<ChargeUtile> = {}): ChargeUtile => ({
 
 const PHOTOS = Array.from({ length: 10 }, (_, i) => `https://bo.exemple.fr/api/photo?s=portails/app_1/photo-${i}.jpg`);
 const construire = (c: ChargeUtile, o: Partial<Parameters<typeof annonceSeLoger>[2]> = {}) => {
-  const a = annoncePortail(c, "seloger", { enCopropriete: o.enCopropriete });
+  const a = annoncePortail(c, "seloger", { enCopropriete: o.enCopropriete, venduSeul: o.venduSeul });
   return annonceSeLoger(c, { titre: a.titre, texte: a.texte }, { photos: PHOTOS, mandat: { numero: "2110" }, ...o });
 };
 
@@ -238,4 +238,18 @@ test("immeuble de bureaux : un immeuble, envoyé sur SeLoger et conforme (MAV, 1
   assert.deepEqual(d.estateSubType, { house: "APARTMENT_HOUSE" });
   assert.deepEqual(a.corps.portals, ["SL"], "le site grand public, plus SeLoger Bureaux & Commerces");
   assert.deepEqual(verifier(a.corps).erreurs, []);
+});
+
+test("une maison vendue seule, hors copropriété (Fontenay, 28/12) : HOUSE / SINGLE_FAMILY_HOUSE, pas un immeuble", () => {
+  const c = charge({ lots: [{ designation: "Lot 1 — Maison", type_lot: "habitation_maison", surface_m2: 193.3, statut: "libre", dpe_lot: "D" }] });
+  assert.equal(typeSeLoger(c, true).estateSubType?.house, "SINGLE_FAMILY_HOUSE");
+  const a = construire(c, { venduSeul: true });
+  assert.deepEqual(verifier(a.corps).erreurs, []);
+  const data = (a.corps as Record<string, any>).data;
+  assert.equal(data.estateType, "HOUSE");
+  assert.equal(data.estateSubType.house, "SINGLE_FAMILY_HOUSE");
+  assert.equal(data.countrySpecific?.fr?.isCondo ?? false, false);
+  const t = annoncePortail(c, "seloger", { venduSeul: true });
+  assert.doesNotMatch(t.texte, /immeuble entier|immeuble de rapport/i);
+  assert.match(t.texte, /Maison libre à vendre/);
 });
