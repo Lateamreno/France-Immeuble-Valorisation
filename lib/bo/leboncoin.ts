@@ -11,6 +11,8 @@
  * texte qui les porte, et la première photo. Lecture de leur documentation :
  * `docs/PORTAILS-LEBONCOIN.md`.
  */
+import { champsLeboncoin } from "./caracteristiques";
+import type { InfosLogement } from "./dossier-logement";
 import { energieLeboncoin, lireDpeAnnonce, resumeDpe } from "./dpe-annonce";
 import type { ChargeUtile, LotAnnonce } from "../diffusion";
 import { chiffresAnnonce } from "./portails";
@@ -38,6 +40,8 @@ export type OptionsLeboncoin = {
   enCopropriete?: boolean;
   /** Vendu seul sans être en copropriété : une maison (vente au détail, 28/12). */
   venduSeul?: boolean;
+  /** Les caractéristiques du logement (onglet « Le logement ») et le type de sa ligne d'état locatif. */
+  logement?: { infos: InfosLogement; typeLot?: string };
   /** Adresses publiques des photos, dans l'ordre ; la première est déjà étiquetée. */
   photos: string[];
   rue?: string;
@@ -165,7 +169,24 @@ export function annonceLeboncoin(c: ChargeUtile, annonce: { titre: string; texte
   else manques.push("L'adresse du barème d'honoraires.");
   if (!o.mandat?.numero) manques.push("Le numéro du mandat de vente.");
 
-  if (ch.surface) real_estate.surfaces = { surface: ch.surface };
+  /* Maison ou appartement vendu seul (28/12) : ce que l'agent a saisi dans
+     « Le logement ». Leboncoin code l'exposition, l'état, la cuisine et le
+     chauffage par des chiffres dont le sens n'est pas publié : ils restent
+     dans le texte. */
+  const usageSeul = c.lots.filter((l) => !ANNEXES.has(l.type_lot));
+  const logementSeul = seul && usageSeul.length === 1 && usageSeul[0].type_lot.startsWith("habitation_");
+  const habitable = usageSeul.reduce((s, l) => s + (l.surface_carrez ?? l.surface_m2 ?? 0), 0);
+  const cl = logementSeul && o.logement ? champsLeboncoin(o.logement.infos, {
+    typeLot: o.logement.typeLot,
+    maison: usageSeul[0].type_lot === "habitation_maison",
+    etage: usageSeul[0].etage,
+    surfaceHabitable: habitable || undefined,
+    caves: c.lots.filter((l) => l.type_lot === "cave").length,
+    parkings: c.lots.filter((l) => l.type_lot.startsWith("parking") || l.type_lot.startsWith("box")).length,
+  }) : undefined;
+  if (cl?.is_furnished) real_estate.is_furnished = true;
+
+  if (ch.surface) real_estate.surfaces = { surface: ch.surface, ...(cl?.surfaces ?? {}) };
   else manques.push("La surface des lots.");
 
   const rooms: Record<string, unknown> = {};
@@ -175,12 +196,16 @@ export function annonceLeboncoin(c: ChargeUtile, annonce: { titre: string; texte
   const parkings = c.lots.filter((l) => l.type_lot.startsWith("parking") || l.type_lot.startsWith("box")).length;
   if (caves) rooms.nb_cellars = Math.min(caves, 99);
   if (parkings && type.type !== "4") rooms.nb_parkings = parkings;
+  if (cl?.rooms) Object.assign(rooms, cl.rooms);
   if (Object.keys(rooms).length) real_estate.rooms = rooms;
 
   const details: Record<string, unknown> = {};
   const annee = N(c.bien.annee_construction);
   if (annee && annee >= 1000 && annee <= 2999) details.building_year = Math.round(annee);
   if (seul && premier?.etage !== undefined && premier.etage >= 0 && premier.etage <= 99) details.floor_number = premier.etage;
+  if (cl?.details) Object.assign(details, cl.details);
+  /* Une maison n'a pas d'étage dans l'immeuble. */
+  if (cl && usageSeul[0].type_lot === "habitation_maison") delete details.floor_number;
   if (Object.keys(details).length) real_estate.details = details;
 
   /* MAV, 09/12 (revirement du 01/12, qui mettait la meilleure lettre des

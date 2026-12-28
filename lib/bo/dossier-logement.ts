@@ -5,6 +5,7 @@
 // charges » ; « la page Copropriété et les Conditions fusionnent en
 // Conditions financières et copropriété, qui récapitule tout »). Pur, testé.
 
+import type { Caracteristiques } from "./caracteristiques";
 import { situationLot } from "../referentiels";
 import type { PointQuartier, ReleveQuartier } from "./quartier";
 
@@ -73,8 +74,9 @@ export function pieces(typeLot: unknown): string | undefined {
   return `${n} pièces · ${n - 1} chambre${n - 1 > 1 ? "s" : ""}`;
 }
 
-/** Ce que l'agent saisit sur la fiche (onglet « Le logement », 23/12). */
-export type InfosLogement = {
+/** Ce que l'agent saisit sur la fiche (onglet « Le logement », 23/12 ; les
+ *  caractéristiques des portails s'y ajoutent le 28/12). */
+export type InfosLogement = Caracteristiques & {
   /** Orientations des pièces principales : « Sud », « Ouest »… */
   exposition?: string[];
   traversant?: boolean;

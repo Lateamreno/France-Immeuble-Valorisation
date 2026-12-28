@@ -13,6 +13,8 @@
  * locataire (§8.3), ni adresse au numéro. Rien de ce qui est écrit ici ne
  * peut donc en remettre.
  */
+import { lignesLogement } from "./caracteristiques";
+import type { InfosLogement } from "./dossier-logement";
 import type { ChargeUtile, LotAnnonce } from "../diffusion";
 
 export type Portail = "lbc" | "seloger";
@@ -221,6 +223,8 @@ export type OptionsAnnonce = {
    * `enCopropriete`.
    */
   venduSeul?: boolean;
+  /** Les caractéristiques du logement vendu seul (onglet « Le logement ») et le type de sa ligne. */
+  logement?: { infos: InfosLogement; typeLot?: string };
   /** Le numéro de l'agent dans le corps du texte. Certains portails le refusent : à couper alors ici. */
   telephoneDansTexte?: boolean;
   /** Pas une seule adresse dans le texte (SeLoger les supprime, MAV, 16/12). */
@@ -399,6 +403,20 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
       : !o.enCopropriete ? "Hors copropriété : ni syndic, ni charges de copropriété" : undefined,
   ].filter(Boolean) as string[];
   if (cles.length) P.push(["L'ESSENTIEL", ...cles.map((x) => `• ${x}`)].join("\n"));
+
+  /* 2 bis. Le logement vendu seul (28/12) : pièces, extérieurs, équipements.
+     Ce que Leboncoin ne sait pas coder (exposition, état, chauffage) s'y lit. */
+  if (venduSeul(o) && o.logement && usage.length === 1 && usage[0].type_lot.startsWith("habitation_")) {
+    const lignes = lignesLogement(o.logement.infos, {
+      typeLot: o.logement.typeLot,
+      maison: usage[0].type_lot === "habitation_maison",
+      etage: usage[0].etage,
+      surfaceHabitable: usage[0].surface_carrez ?? usage[0].surface_m2,
+      caves: c.lots.filter((l) => l.type_lot === "cave").length,
+      parkings: c.lots.filter((l) => l.type_lot.startsWith("parking") || l.type_lot.startsWith("box")).length,
+    });
+    if (lignes.length) P.push([usage[0].type_lot === "habitation_maison" ? "LA MAISON" : "L'APPARTEMENT", ...lignes.map((x) => `• ${x}`)].join("\n"));
+  }
 
   /* 3. L'état locatif, que ces portails n'ont pas : ligne à ligne, sans aucun nom. */
   if (usage.length) {

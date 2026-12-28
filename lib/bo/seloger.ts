@@ -10,6 +10,8 @@
  *
  * Lecture complète de leur documentation : `docs/PORTAILS-SELOGER.md`.
  */
+import { champsSeLoger } from "./caracteristiques";
+import type { InfosLogement } from "./dossier-logement";
 import { energieSeLoger, lireDpeAnnonce, resumeDpe } from "./dpe-annonce";
 import type { ChargeUtile, LotAnnonce } from "../diffusion";
 import { chiffresAnnonce } from "./portails";
@@ -59,6 +61,8 @@ export type OptionsSeLoger = {
   enCopropriete?: boolean;
   /** Vendu seul sans être en copropriété : une maison (vente au détail, 28/12). */
   venduSeul?: boolean;
+  /** Les caractéristiques du logement (onglet « Le logement ») et le type de sa ligne d'état locatif (« T3 », « Maison »). */
+  logement?: { infos: InfosLogement; typeLot?: string };
   /** Adresses publiques des photos, dans l'ordre ; la première est déjà étiquetée. */
   photos: string[];
   /** Nom de la rue : ne part que si `reglages.lieu` vaut `quartier`. */
@@ -346,6 +350,26 @@ export function annonceSeLoger(
   if (email) contact.email = email;
   if (!nom || !tel) manques.push("L'agent en charge et son portable : c'est son numéro que l'annonce affiche.");
 
+  /* --------------------------------------------- Le logement vendu seul (28/12) */
+  /* Maison ou appartement vendu seul : pièces, chambres, extérieurs,
+     équipements, état, chauffage — ce que l'agent a saisi dans « Le logement ». */
+  const logementSeul = seul && usage.length === 1 && estHabitation(usage[0]);
+  const cl = logementSeul && o.logement ? champsSeLoger(o.logement.infos, {
+    typeLot: o.logement.typeLot,
+    maison: usage[0].type_lot === "habitation_maison",
+    etage: usage[0].etage,
+    surfaceHabitable: surf(hab) || undefined,
+    caves: c.lots.filter((l) => l.type_lot === "cave").length,
+    parkings: c.lots.filter((l) => l.type_lot.startsWith("parking") || l.type_lot.startsWith("box")).length,
+  }) : undefined;
+  if (cl?.residential) spaces.residential = { ...(spaces.residential as object), ...cl.residential };
+  if (cl?.plotSpace) spaces.plotSpace = cl.plotSpace;
+  if (cl?.floorNumber !== undefined) location.floorNumber = cl.floorNumber;
+  const structure = cl ? Object.fromEntries(Object.entries({ rooms: cl.rooms, building: cl.building, parkingLots: cl.parkingLots }).filter(([, v]) => v)) : {};
+  const conditions: Record<string, unknown> = { ...(cl?.conditions ?? {}) };
+  if (N(c.bien.annee_construction)) conditions.yearOfConstruction = N(c.bien.annee_construction);
+  const energie = cl?.energyType ? { ...(energy ?? {}), energyType: cl.energyType } : energy;
+
   const identifiant = c.reference;
   const data: Record<string, unknown> = {
     estateType: type.estateType,
@@ -355,10 +379,12 @@ export function annonceSeLoger(
     prices: { currency: "EUR", buy, brokerageFee, showPrice: true },
     spaces,
     texts: { headline: { fr: titre }, description: { fr: texte } },
-    ...(energy ? { energy } : {}),
+    ...(energie ? { energy: energie } : {}),
     management,
     ...(!seul && usage.length ? { structure: { rooms: { numberOfUnits: usage.length } } } : {}),
-    ...(N(c.bien.annee_construction) ? { conditions: { yearOfConstruction: N(c.bien.annee_construction) } } : {}),
+    ...(Object.keys(structure).length ? { structure } : {}),
+    ...(cl?.features ? { features: cl.features } : {}),
+    ...(Object.keys(conditions).length ? { conditions } : {}),
     ...(Object.keys(fr).length ? { countrySpecific: { fr } } : {}),
     metaData: {
       source: {

@@ -206,3 +206,20 @@ test("une maison vendue seule, hors copropriété (Fontenay, 28/12) : type « Ma
   assert.equal((a.corps as Record<string, any>).ad.is_condominium ?? (a.corps as Record<string, any>).ad.details?.is_condominium ?? false, false);
   assert.deepEqual(verifier(a.corps).erreurs, []);
 });
+
+test("une maison avec ses caractéristiques (28/12) : conforme au schéma de Leboncoin", () => {
+  const c = charge({ lots: [{ designation: "Lot 1 — Maison", type_lot: "habitation_maison", surface_m2: 193.3, statut: "libre", dpe_lot: "D" }] });
+  const logement = { typeLot: "Maison", infos: { pieces: 6, chambres: 4, salles_bain: 1, salles_eau: 1, wc: 2, niveaux: 2, jardin: "Privatif" as const, surface_terrain: 420, garages: 1, piscine: true, meuble: true, calme: true } };
+  const a = construire(c, { venduSeul: true, logement });
+  assert.deepEqual(verifier(a.corps).erreurs, []);
+  const re = (a.corps as Record<string, any>).ad.real_estate;
+  assert.equal(re.real_estate_type, "1");
+  assert.equal(re.rooms.nb_rooms, 6);
+  assert.equal(re.rooms.nb_bedrooms, 4);
+  assert.equal(re.rooms.has_pool, true);
+  assert.equal(re.surfaces.land_plot_surface, 420);
+  assert.equal(re.details.nb_floors, 2);
+  assert.equal(re.details.is_quiet, true);
+  assert.equal(re.details.floor_number, undefined);
+  assert.equal(re.is_furnished, true);
+});

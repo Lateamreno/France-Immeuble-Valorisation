@@ -253,3 +253,34 @@ test("une maison vendue seule, hors copropriété (Fontenay, 28/12) : HOUSE / SI
   assert.doesNotMatch(t.texte, /immeuble entier|immeuble de rapport/i);
   assert.match(t.texte, /Maison libre à vendre/);
 });
+
+test("une maison avec ses caractéristiques (28/12) : pièces, jardin, terrain, chauffage, conforme au schéma", () => {
+  const c = charge({ lots: [{ designation: "Lot 1 — Maison", type_lot: "habitation_maison", surface_m2: 193.3, statut: "libre", dpe_lot: "D" }, { designation: "Lot 2 — Cave", type_lot: "cave", statut: "libre" }] });
+  const logement = { typeLot: "Maison", infos: { pieces: 6, chambres: 4, salles_bain: 1, salles_eau: 1, wc: 2, niveaux: 2, jardin: "Privatif" as const, surface_jardin: 300, surface_terrain: 420,
+    garages: 1, exposition: ["Sud"], chauffage: "Individuel" as const, energies: ["Gaz" as const], cuisine: "Séparée" as const, cuisine_equipee: true, etat: "Rénové" as const, annee_renovation: 2019, cheminee: true, alarme: true } };
+  const a = construire(c, { venduSeul: true, logement });
+  assert.deepEqual(verifier(a.corps).erreurs, []);
+  const d = (a.corps as Record<string, any>).data;
+  assert.equal(d.structure.rooms.numberOfRooms, 6);
+  assert.equal(d.structure.building.cellar, "YES");
+  assert.equal(d.structure.parkingLots.garage, 1);
+  assert.equal(d.spaces.plotSpace, 420);
+  assert.equal(d.spaces.residential.gardenSpace, 300);
+  assert.equal(d.conditions.buildState, "FULLY_RENOVATED");
+  assert.equal(d.conditions.lastModernisation, 2019);
+  assert.equal(d.energy.energyType.heatMethod, "INDIVIDUAL");
+  assert.equal(d.features.residential.chimney, "YES");
+  const t = annoncePortail(c, "seloger", { venduSeul: true, logement });
+  assert.match(t.texte, /LA MAISON\n• 6 pièces, dont 4 chambres/);
+});
+
+test("un appartement de la vente au détail : son étage part dans location.floorNumber", () => {
+  const c = charge({ lots: [{ designation: "Lot 2 — T3", type_lot: "habitation_t3", etage: 2, surface_m2: 61, statut: "libre", dpe_lot: "C" }] });
+  const a = construire(c, { venduSeul: true, enCopropriete: true, logement: { typeLot: "T3", infos: { ascenseur: true, balcons: 1, surface_balcon: 6 } } });
+  assert.deepEqual(verifier(a.corps).erreurs, []);
+  const d = (a.corps as Record<string, any>).data;
+  assert.equal(d.location.floorNumber, 2);
+  assert.equal(d.structure.rooms.numberOfRooms, 3);
+  assert.equal(d.structure.building.elevator.person, "YES");
+  assert.equal(d.spaces.residential.balconySpace, 6);
+});

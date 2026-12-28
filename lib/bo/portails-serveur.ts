@@ -9,6 +9,7 @@
 //    est RETIRÉ d'office des portails — c'est une protection, pas un envoi ;
 //  - une fiche qui change ne modifie pas l'annonce en ligne toute seule :
 //    l'écran le dit, l'agent met à jour.
+import { infosLogementDe } from "@/lib/bo/dossier-logement";
 import { estDetail } from "@/lib/bo/vente-detail";
 import "server-only";
 import { getAgentFiche, getBien } from "@/lib/bubble/server";
@@ -168,6 +169,10 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
   const enCopropriete = b.im.en_copropriete === true;
   /* Une maison de la vente au détail se vend seule sans copropriété (28/12). */
   const venduSeul = enCopropriete || estDetail(b.im);
+  /* Les caractéristiques du logement (onglet « Le logement », 28/12) et le
+     type de sa ligne d'état locatif (« T3 », « Maison »). */
+  const lignePrincipale = b.lots.find((l) => /^(logement|habitation)/i.test(String(l.Destination ?? "")) && String(l.Type_bail ?? "") !== "Rattaché à un lot");
+  const logement = venduSeul ? { infos: infosLogementDe(b.im), typeLot: typeof lignePrincipale?.Type_lot === "string" ? lignePrincipale.Type_lot : undefined } : undefined;
   const m = memoires(b.im);
   const [cfgSl, cfgLbc] = [configSeLoger(), await configLeboncoin()];
   const rue = typeof b.im.adresse_rue === "string" ? b.im.adresse_rue.trim() || undefined : undefined;
@@ -187,7 +192,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
 
   let plan: PhotoPrevue[] = [];
   const portails = (Object.keys(PORTAILS) as Portail[]).map((portail): PortailPret => {
-    const auto = annoncePortail(charge, portail, { enCopropriete, venduSeul });
+    const auto = annoncePortail(charge, portail, { enCopropriete, venduSeul, logement });
     const brute = m[portail] ?? {};
     /* L'annonce d'un autre environnement ne compte pas ici : ni « en ligne », ni à mettre à jour. */
     const memoire: Memoire = { ...brute, publie: ici(brute, portail) };
@@ -211,7 +216,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
     const contact = [charge.contact.nom, charge.contact.telephone].filter(Boolean).join(" · ") || "—";
     const lieu = [charge.bien.code_postal, charge.bien.ville].filter(Boolean).join(" ") || "—";
     if (portail === "seloger") {
-      const a = annonceSeLoger(charge, texte, { enCopropriete, venduSeul, photos: urls, rue, numero: numeroRue, codeInsee: insee, coordonnees, mandat: { numero, exclusif: regime === "exclusif" }, reglages: cfgSl.reglages, dpe: b.im.dpe_annonce });
+      const a = annonceSeLoger(charge, texte, { enCopropriete, venduSeul, logement, photos: urls, rue, numero: numeroRue, codeInsee: insee, coordonnees, mandat: { numero, exclusif: regime === "exclusif" }, reglages: cfgSl.reglages, dpe: b.im.dpe_annonce });
       const v = verifierAnnonce(a.corps);
       const data = a.corps.data as Champs;
       return {
@@ -235,7 +240,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
         },
       };
     }
-    const a = annonceLeboncoin(charge, texte, { enCopropriete, venduSeul, photos: urls, rue, mandat: { numero, regime }, reglages: cfgLbc.reglages, dpe: b.im.dpe_annonce });
+    const a = annonceLeboncoin(charge, texte, { enCopropriete, venduSeul, logement, photos: urls, rue, mandat: { numero, regime }, reglages: cfgLbc.reglages, dpe: b.im.dpe_annonce });
     const v = verifierAnnonceLeboncoin(a.corps);
     const re = (a.corps.ad as Champs).real_estate;
     const hono = re.outgoings.fees_at_the_expanse_of === "2"
