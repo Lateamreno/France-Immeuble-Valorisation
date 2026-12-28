@@ -252,6 +252,9 @@ test("une maison vendue seule, hors copropriété (Fontenay, 28/12) : HOUSE / SI
   const t = annoncePortail(c, "seloger", { venduSeul: true });
   assert.doesNotMatch(t.texte, /immeuble entier|immeuble de rapport/i);
   assert.match(t.texte, /Maison libre à vendre/);
+  // Hors copropriété : le dossier promis ne parle ni de copropriété ni de charges.
+  assert.match(t.texte, /Le dossier complet \(plans, diagnostics, taxe foncière\)/);
+  assert.doesNotMatch(t.texte, /copropriété, charges/);
 });
 
 test("une maison avec ses caractéristiques (28/12) : pièces, jardin, terrain, chauffage, conforme au schéma", () => {

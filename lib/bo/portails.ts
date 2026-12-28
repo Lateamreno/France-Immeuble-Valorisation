@@ -457,7 +457,9 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
   const tel = o.telephoneDansTexte === false ? undefined : telephone(S(c.contact.telephone));
   P.push([
     logementVide
-      ? "Le dossier complet (plans, diagnostics, copropriété, charges, taxe foncière) vous est envoyé sur simple appel."
+      ? o.enCopropriete
+        ? "Le dossier complet (plans, diagnostics, copropriété, charges, taxe foncière) vous est envoyé sur simple appel."
+        : "Le dossier complet (plans, diagnostics, taxe foncière) vous est envoyé sur simple appel."
       : local
       ? "Le dossier complet (bail, locataire, copropriété, diagnostics, taxe foncière) vous est envoyé sur simple appel."
       : "Le dossier complet (état locatif détaillé, baux, diagnostics, taxe foncière) vous est envoyé sur simple appel.",
