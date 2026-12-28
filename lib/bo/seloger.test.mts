@@ -255,6 +255,9 @@ test("une maison vendue seule, hors copropriété (Fontenay, 28/12) : HOUSE / SI
   // Hors copropriété : le dossier promis ne parle ni de copropriété ni de charges.
   assert.match(t.texte, /Le dossier complet \(plans, diagnostics, taxe foncière\)/);
   assert.doesNotMatch(t.texte, /copropriété, charges/);
+  // MAV, 28/12 : ni locataire ni copropriété, donc ni « situation locative » ni « copropriété ».
+  assert.doesNotMatch(t.texte, /SITUATION LOCATIVE|ÉTAT LOCATIF/);
+  assert.doesNotMatch(t.texte, /copropriété/i);
 });
 
 test("une maison avec ses caractéristiques (28/12) : pièces, jardin, terrain, chauffage, conforme au schéma", () => {

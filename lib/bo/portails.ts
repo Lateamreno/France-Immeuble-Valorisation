@@ -399,8 +399,10 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
     ch.taxeFonciere ? `Taxe foncière : ${ligneTaxeFonciere(ch.taxeFonciere, ch.taxeFonciereRecup)}` : undefined,
     ch.charges ? `Charges non récupérables : ${euros(ch.charges)} par an` : undefined,
     N(c.bien.annee_construction) ? `Construction : ${N(c.bien.annee_construction)}` : undefined,
-    !venduSeul(o) ? "Immeuble entier, hors copropriété : ni syndic, ni charges de copropriété"
-      : !o.enCopropriete ? "Hors copropriété : ni syndic, ni charges de copropriété" : undefined,
+    /* MAV, 28/12 : « s'il n'y a pas de copropriété, on ne parle pas de
+       copropriété ». Un bien vendu seul n'en dit rien ; l'immeuble entier garde
+       sa ligne (pour un investisseur, la monopropriété est un argument). */
+    !venduSeul(o) ? "Immeuble entier, hors copropriété : ni syndic, ni charges de copropriété" : undefined,
   ].filter(Boolean) as string[];
   if (cles.length) P.push(["L'ESSENTIEL", ...cles.map((x) => `• ${x}`)].join("\n"));
 
@@ -418,8 +420,11 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
     if (lignes.length) P.push([usage[0].type_lot === "habitation_maison" ? "LA MAISON" : "L'APPARTEMENT", ...lignes.map((x) => `• ${x}`)].join("\n"));
   }
 
-  /* 3. L'état locatif, que ces portails n'ont pas : ligne à ligne, sans aucun nom. */
-  if (usage.length) {
+  /* 3. L'état locatif, que ces portails n'ont pas : ligne à ligne, sans aucun nom.
+     MAV, 28/12 : « il n'y a pas de locataire, on ne parle pas d'état locatif » —
+     un logement vendu seul et libre n'a pas ce paragraphe. */
+  const logementLibre = venduSeul(o) && usage.length === 1 && usage[0].type_lot.startsWith("habitation_") && ch.loues === 0;
+  if (usage.length && !logementLibre) {
     /* Du rez-de-chaussée vers le haut (MAV, 15/12) ; un lot sans étage en dernier, l'ordre de l'état locatif départage. */
     const parEtage = usage.map((l, i) => ({ l, i })).sort((a, b) => (a.l.etage ?? 999) - (b.l.etage ?? 999) || a.i - b.i).map((x) => x.l);
     const lignes = parEtage.map((l) => ligneLot(l));
