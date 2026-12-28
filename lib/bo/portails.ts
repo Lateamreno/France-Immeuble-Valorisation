@@ -13,6 +13,8 @@
  * locataire (§8.3), ni adresse au numéro. Rien de ce qui est écrit ici ne
  * peut donc en remettre.
  */
+import { lignesLogement } from "./caracteristiques";
+import type { InfosLogement } from "./dossier-logement";
 import type { ChargeUtile, LotAnnonce } from "../diffusion";
 
 export type Portail = "lbc" | "seloger";
@@ -215,11 +217,22 @@ export function etiquettePhoto(ch: ChiffresAnnonce): { libelle: string; valeur: 
 export type OptionsAnnonce = {
   /** Bien en copropriété vendu seul (local, logement) : ni « immeuble », ni « hors copropriété ». */
   enCopropriete?: boolean;
+  /**
+   * Vendu seul, en copropriété ou non : une maison de la vente au détail
+   * (`vente_detail`, MAV, 28/12) n'est pas un immeuble. À défaut, vaut
+   * `enCopropriete`.
+   */
+  venduSeul?: boolean;
+  /** Les caractéristiques du logement vendu seul (onglet « Le logement ») et le type de sa ligne. */
+  logement?: { infos: InfosLogement; typeLot?: string };
   /** Le numéro de l'agent dans le corps du texte. Certains portails le refusent : à couper alors ici. */
   telephoneDansTexte?: boolean;
   /** Pas une seule adresse dans le texte (SeLoger les supprime, MAV, 16/12). */
   sansLien?: boolean;
 };
+
+/** Une maison, un appartement, un local vendu seul — pas un immeuble entier. */
+export const venduSeul = (o: Pick<OptionsAnnonce, "enCopropriete" | "venduSeul">) => o.venduSeul ?? o.enCopropriete === true;
 
 export type AnnoncePortail = {
   titre: string;
@@ -240,7 +253,7 @@ function objetDuBien(t: string | undefined): string {
 }
 
 export function natureDuBien(c: ChargeUtile, ch: ChiffresAnnonce, o: OptionsAnnonce): string {
-  if (!o.enCopropriete) return "Immeuble de rapport";
+  if (!venduSeul(o)) return "Immeuble de rapport";
   const premier = c.lots.find((l) => !ANNEXES.has(l.type_lot));
   const t = premier?.type_lot ?? "";
   const loue = ch.loues > 0 ? " loué" : "";
@@ -281,7 +294,7 @@ export function titreAnnonce(c: ChargeUtile, ch: ChiffresAnnonce, portail: Porta
   const { ville, dep } = lieu(c);
   const bouts = [
     natureDuBien(c, ch, o),
-    !o.enCopropriete && ch.lots > 1 ? `${ch.lots} lots` : undefined,
+    !venduSeul(o) && ch.lots > 1 ? `${ch.lots} lots` : undefined,
     ch.surface ? `${ch.surface} m²` : undefined,
     `${ville}${dep ? ` (${dep})` : ""}`,
     ch.rendementPotentiel !== undefined ? `rendement potentiel ${pourcent(ch.rendementPotentiel)}` : undefined,
@@ -361,7 +374,7 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
     : undefined;
   P.push([
     `À vendre à ${ville}${cp ? ` (${cp})` : ""} : ${nature.toLowerCase()}`,
-    !o.enCopropriete && ch.lots > 1 ? ` de ${ch.lots} lots` : "",
+    !venduSeul(o) && ch.lots > 1 ? ` de ${ch.lots} lots` : "",
     ch.surface ? `, ${ch.surface} m²` : "",
     occupation ? `, ${occupation}` : "",
     ".",
@@ -386,9 +399,24 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
     ch.taxeFonciere ? `Taxe foncière : ${ligneTaxeFonciere(ch.taxeFonciere, ch.taxeFonciereRecup)}` : undefined,
     ch.charges ? `Charges non récupérables : ${euros(ch.charges)} par an` : undefined,
     N(c.bien.annee_construction) ? `Construction : ${N(c.bien.annee_construction)}` : undefined,
-    !o.enCopropriete ? "Immeuble entier, hors copropriété : ni syndic, ni charges de copropriété" : undefined,
+    !venduSeul(o) ? "Immeuble entier, hors copropriété : ni syndic, ni charges de copropriété"
+      : !o.enCopropriete ? "Hors copropriété : ni syndic, ni charges de copropriété" : undefined,
   ].filter(Boolean) as string[];
   if (cles.length) P.push(["L'ESSENTIEL", ...cles.map((x) => `• ${x}`)].join("\n"));
+
+  /* 2 bis. Le logement vendu seul (28/12) : pièces, extérieurs, équipements.
+     Ce que Leboncoin ne sait pas coder (exposition, état, chauffage) s'y lit. */
+  if (venduSeul(o) && o.logement && usage.length === 1 && usage[0].type_lot.startsWith("habitation_")) {
+    const lignes = lignesLogement(o.logement.infos, {
+      typeLot: o.logement.typeLot,
+      maison: usage[0].type_lot === "habitation_maison",
+      etage: usage[0].etage,
+      surfaceHabitable: usage[0].surface_carrez ?? usage[0].surface_m2,
+      caves: c.lots.filter((l) => l.type_lot === "cave").length,
+      parkings: c.lots.filter((l) => l.type_lot.startsWith("parking") || l.type_lot.startsWith("box")).length,
+    });
+    if (lignes.length) P.push([usage[0].type_lot === "habitation_maison" ? "LA MAISON" : "L'APPARTEMENT", ...lignes.map((x) => `• ${x}`)].join("\n"));
+  }
 
   /* 3. L'état locatif, que ces portails n'ont pas : ligne à ligne, sans aucun nom. */
   if (usage.length) {
@@ -396,7 +424,7 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
     const parEtage = usage.map((l, i) => ({ l, i })).sort((a, b) => (a.l.etage ?? 999) - (b.l.etage ?? 999) || a.i - b.i).map((x) => x.l);
     const lignes = parEtage.map((l) => ligneLot(l));
     const ann = annexes(c);
-    P.push([o.enCopropriete && usage.length === 1 ? "SITUATION LOCATIVE" : "ÉTAT LOCATIF", ...lignes, ann ? `• Annexes : ${ann}` : undefined].filter(Boolean).join("\n"));
+    P.push([venduSeul(o) && usage.length === 1 ? "SITUATION LOCATIVE" : "ÉTAT LOCATIF", ...lignes, ann ? `• Annexes : ${ann}` : undefined].filter(Boolean).join("\n"));
   }
 
   /* 4. Les travaux, s'il y en a : les taire ferait perdre l'appel suivant. */
@@ -409,17 +437,17 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
 
   /* 5. Pour qui, et les mots que tapent les acheteurs. */
   /* MAV, 17/12 : un local commercial se dit comme tel, jusqu'à l'appel. */
-  const local = !!o.enCopropriete && usage[0]?.type_lot === "commerce";
+  const local = venduSeul(o) && usage[0]?.type_lot === "commerce";
   /* Lot D (MAV, 18/12) : un logement vide de la vente au détail s'adresse à
      qui veut l'habiter autant qu'à un investisseur — pas de « murs à vendre ». */
-  const logementVide = !!o.enCopropriete && (usage[0]?.type_lot ?? "").startsWith("habitation_") && ch.loues === 0;
-  const objet = !o.enCopropriete ? "l'immeuble" : objetDuBien(usage[0]?.type_lot);
+  const logementVide = venduSeul(o) && (usage[0]?.type_lot ?? "").startsWith("habitation_") && ch.loues === 0;
+  const objet = !venduSeul(o) ? "l'immeuble" : objetDuBien(usage[0]?.type_lot);
   P.push(
     logementVide
       ? `${usage[0]?.type_lot === "habitation_maison" ? "Maison" : "Appartement"} libre à vendre à ${ville}${nomDep && nomDep !== ville ? `, ${dansLeDepartement(nomDep)}` : ""}${dep ? ` (${dep})` : ""} : à habiter ou à louer.`
       : local
       ? `Murs commerciaux à vendre à ${ville}${nomDep && nomDep !== ville ? `, ${dansLeDepartement(nomDep)}` : ""}${dep ? ` (${dep})` : ""} : investissement locatif pour investisseur, SCI ou foncière, rendement lisible dès l'achat.`
-      : o.enCopropriete
+      : venduSeul(o)
       ? `Un investissement locatif à ${ville}${nomDep && nomDep !== ville ? `, ${nomDep}` : ""} : murs à vendre, rendement lisible dès l'achat.`
       : `Un immeuble de rapport à vendre à ${ville}${nomDep && nomDep !== ville ? `, ${dansLeDepartement(nomDep)}` : ""}${dep ? ` (${dep})` : ""} : investissement locatif en bloc pour investisseur, SCI ou marchand de biens.`,
   );
@@ -429,7 +457,9 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
   const tel = o.telephoneDansTexte === false ? undefined : telephone(S(c.contact.telephone));
   P.push([
     logementVide
-      ? "Le dossier complet (plans, diagnostics, copropriété, charges, taxe foncière) vous est envoyé sur simple appel."
+      ? o.enCopropriete
+        ? "Le dossier complet (plans, diagnostics, copropriété, charges, taxe foncière) vous est envoyé sur simple appel."
+        : "Le dossier complet (plans, diagnostics, taxe foncière) vous est envoyé sur simple appel."
       : local
       ? "Le dossier complet (bail, locataire, copropriété, diagnostics, taxe foncière) vous est envoyé sur simple appel."
       : "Le dossier complet (état locatif détaillé, baux, diagnostics, taxe foncière) vous est envoyé sur simple appel.",

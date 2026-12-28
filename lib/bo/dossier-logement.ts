@@ -5,6 +5,7 @@
 // charges » ; « la page Copropriété et les Conditions fusionnent en
 // Conditions financières et copropriété, qui récapitule tout »). Pur, testé.
 
+import type { Caracteristiques } from "./caracteristiques";
 import { situationLot } from "../referentiels";
 import type { PointQuartier, ReleveQuartier } from "./quartier";
 
@@ -26,12 +27,20 @@ const loue = (l: Doc) => situationLot(l.Type_bail) === "loue" || (N(l.loyer) ?? 
  * dossier de l'investisseur (état locatif, rendement).
  */
 export function estLogementVide(im: Doc, lots: Doc[]): boolean {
-  const detail = !!S(im.lot_de) || im.vente_detail === true;
+  return estLogementSeul(im, lots) && !principaux(lots).some(loue);
+}
+
+/**
+ * Un logement vendu seul, loué ou non : un bien en copropriété ou une fiche de
+ * la vente au détail dont tous les lots principaux sont des logements. Ouvre
+ * l'onglet « Le logement » (caractéristiques des annonces, 28/12).
+ */
+export function estLogementSeul(im: Doc, lots: Doc[]): boolean {
+  const detail = !!S(im.lot_de) || im.vente_detail === true || im.vente_detail === "true";
   if (im.en_copropriete !== true && !detail) return false;
   const p = principaux(lots);
   if (p.length === 0) return false;
-  if (!p.every((l) => /^(logement|habitation)/i.test(S(l.Destination)))) return false;
-  return !p.some(loue);
+  return p.every((l) => /^(logement|habitation)/i.test(S(l.Destination)));
 }
 
 /** Les seuils du DPE (décret de 2021, énergie primaire, kWh/m²/an). */
@@ -73,8 +82,9 @@ export function pieces(typeLot: unknown): string | undefined {
   return `${n} pièces · ${n - 1} chambre${n - 1 > 1 ? "s" : ""}`;
 }
 
-/** Ce que l'agent saisit sur la fiche (onglet « Le logement », 23/12). */
-export type InfosLogement = {
+/** Ce que l'agent saisit sur la fiche (onglet « Le logement », 23/12 ; les
+ *  caractéristiques des portails s'y ajoutent le 28/12). */
+export type InfosLogement = Caracteristiques & {
   /** Orientations des pièces principales : « Sud », « Ouest »… */
   exposition?: string[];
   traversant?: boolean;

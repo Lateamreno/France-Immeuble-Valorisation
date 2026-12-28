@@ -10,7 +10,7 @@
 // Les appels réseau sont dans lib/bo/diffusion.ts.
 
 import { masquerNoms } from "./masquer-noms";
-import { dpeExige, horsPleinBail, horsSite } from "./bo/vente-detail";
+import { dpeExige, estDetail, horsPleinBail, horsSite } from "./bo/vente-detail";
 import type { BienData } from "./bubble/server";
 import { synthese } from "./mandat";
 import { BAUX_LIBRES, situationLot } from "./referentiels";
@@ -280,8 +280,9 @@ export type NatureVente = {
   seul: boolean;
 };
 const ANNEXES_VENTE = new Set(["cave", "parking", "parking_ext", "parking_ss", "box", "box_ss"]);
-export function natureVente(enCopropriete: boolean, lots: { type_lot: string }[]): NatureVente {
-  if (!enCopropriete) return { categorie: "immeuble", libelle: "Immeuble de rapport", seul: false };
+/** `venduSeul` : en copropriété, ou une maison de la vente au détail (28/12). */
+export function natureVente(venduSeul: boolean, lots: { type_lot: string }[]): NatureVente {
+  if (!venduSeul) return { categorie: "immeuble", libelle: "Immeuble de rapport", seul: false };
   const t = (lots.find((l) => !ANNEXES_VENTE.has(l.type_lot)) ?? lots[0])?.type_lot ?? "";
   if (t === "commerce") return { categorie: "commerce", libelle: "Local commercial", seul: true };
   if (t === "bureau") return { categorie: "bureau", libelle: "Bureaux", seul: true };
@@ -342,7 +343,7 @@ export function ligneSite(b: BienData, charge: ChargeUtile, statut: StatutSite):
   const ville = S(im.adresse_ville) ?? "";
   /* Un local commercial vendu seul est un « Local commercial », pas un
      immeuble de rapport d'un lot (MAV, 17/12). */
-  const nature = natureVente(im.en_copropriete === true, charge.lots);
+  const nature = natureVente(im.en_copropriete === true || estDetail(im), charge.lots);
   const type = nature.seul ? nature.libelle : typeImmeuble(b.lots);
   const nbLots = b.lots.length;
 
@@ -979,8 +980,8 @@ export function chargeUtile(
     bien: {
       /* MAV, 17/12 : un local commercial vendu seul part en « commerce »
          (Plein Bail en tire « murs occupés / libres »), plus en « immeuble ». */
-      categorie: natureVente(im.en_copropriete === true, lots).categorie,
-      titre: titreAnnonce(b, s, natureVente(im.en_copropriete === true, lots)),
+      categorie: natureVente(im.en_copropriete === true || estDetail(im), lots).categorie,
+      titre: titreAnnonce(b, s, natureVente(im.en_copropriete === true || estDetail(im), lots)),
       /* Sans l'enseigne ni le locataire (MAV, 17/12 ; §8.3). */
       description: S(im.descriptif) ? masquerNoms(S(im.descriptif)!, nomsACacher(b)) : undefined,
       adresse: [S(im.adresse_numero_rue), S(im.adresse_rue)].filter(Boolean).join(" "),

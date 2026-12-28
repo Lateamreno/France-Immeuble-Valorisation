@@ -9,6 +9,7 @@
 // annonce tenue à jour. L'écran le signale et propose de la retirer.
 //
 // Module serveur seulement.
+import { estDetail } from "@/lib/bo/vente-detail";
 import "server-only";
 import { getAgentFiche, getBien } from "@/lib/bubble/server";
 import { blocages, chargeUtile, lireEtatSite, mandatEnVigueur, nomsACacher, mandatPermetLigne, type Blocage } from "@/lib/diffusion";
@@ -114,13 +115,14 @@ export async function preparerReseaux(immeubleId: string): Promise<PreparationRe
   const agent = await getAgentFiche(String((mandat?.AGENT as string | undefined) ?? b.im.AGENT ?? "")).catch(() => null);
   const charge = chargeUtile(b, mandat, agent, "online", BAREME);
   const enCopropriete = b.im.en_copropriete === true;
+  const venduSeul = enCopropriete || estDetail(b.im);
   const site = lireEtatSite(b.im);
   const lien = site.publie && site.slug ? `${SITE}/immeubles-a-vendre/${site.slug}/` : undefined;
   const memo = (b.im.reseaux && typeof b.im.reseaux === "object" ? b.im.reseaux : {}) as Memoires;
   const br = await branchements();
-  const plan = planPhotos(immeubleId, charge, publicationReseau(charge, "facebook", { enCopropriete }).etiquette).photos;
+  const plan = planPhotos(immeubleId, charge, publicationReseau(charge, "facebook", { enCopropriete, venduSeul }).etiquette).photos;
   const reseaux = (Object.keys(RESEAUX) as Reseau[]).map((reseau): ReseauPret => {
-    const pub = publicationReseau(charge, reseau, { enCopropriete, lien });
+    const pub = publicationReseau(charge, reseau, { enCopropriete, venduSeul, lien });
     /* MAV, 17/12 : ni enseigne ni locataire dans une publication. */
     const auto = { ...pub, texte: masquerNoms(pub.texte, nomsACacher(b)) };
     const ph = photosPour(reseau, plan.map((p) => p.url));
