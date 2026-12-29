@@ -62,3 +62,16 @@ test("Plein Bail et le site : un local commercial part en « commerce », en cop
   assert.equal(imm.bien.categorie, "immeuble");
   assert.equal(imm.bien.copropriete, false);
 });
+
+test("photos des annonces en ligne (MAV, 29/12) : 30 au plus, la principale, puis le dossier, puis les autres", async () => {
+  const { photosEnLigne, MAX_PHOTOS_EN_LIGNE } = await import("./diffusion.ts");
+  const photos = Array.from({ length: 40 }, (_, i) => ({ id: `p${i}`, url: `https://x/p${i}.jpg`, ordre: i, dossier: i % 2 === 0, type: i === 7 ? "Principale" : "Photo" }));
+  const r = photosEnLigne({ photos } as unknown as BienData);
+  assert.equal(MAX_PHOTOS_EN_LIGNE, 30);
+  assert.equal(r.length, 30);
+  assert.equal(r[0].url, "https://x/p7.jpg");
+  assert.equal(r[0].is_cover, true);
+  assert.deepEqual(r.slice(1, 4).map((p) => p.url), ["https://x/p0.jpg", "https://x/p2.jpg", "https://x/p4.jpg"]);
+  assert.equal(r[20].url, "https://x/p38.jpg");
+  assert.equal(r[21].url, "https://x/p1.jpg");
+});

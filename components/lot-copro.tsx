@@ -11,7 +11,7 @@
  * un investisseur — les clauses du bail, la société qui exploite, les repères.
  */
 
-import { piecesEtChambres, aCompleter, ETATS, CUISINES, CHAUFFAGES, ENERGIES, JARDINS } from "@/lib/bo/caracteristiques";
+import { piecesEtChambres, aCompleter, ETATS, CUISINES, CHAUFFAGES, ENERGIES, JARDINS, MITOYENNETES, COMBLES, DISPOSITIONS, DIFFUSIONS } from "@/lib/bo/caracteristiques";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { BienData } from "@/lib/bubble/server";
@@ -913,6 +913,11 @@ export function LeLogementSection({ b, versEmplacement }: { b: BienData; versEmp
           <Nombre libelle="Salles d'eau" valeur={l.salles_eau} onChange={(v) => maj({ salles_eau: v })} />
           <Nombre libelle="WC" valeur={l.wc} onChange={(v) => maj({ wc: v })} />
           <Nombre libelle={maison ? "Niveaux de la maison" : "Étages de l'immeuble"} valeur={l.niveaux} onChange={(v) => maj({ niveaux: v })} />
+          <Nombre libelle="Surface du séjour" suffixe="m²" valeur={l.surface_sejour} onChange={(v) => maj({ surface_sejour: v })} />
+          {maison
+            ? <Choix libelle="Mitoyenneté" valeur={l.mitoyennete} options={MITOYENNETES} onChange={(v) => maj({ mitoyennete: (v || undefined) as InfosLogement["mitoyennete"] })} />
+            : <Choix libelle="Disposition" valeur={l.disposition} options={DISPOSITIONS} onChange={(v) => maj({ disposition: (v || undefined) as InfosLogement["disposition"] })} />}
+          {maison && <Choix libelle="Combles" valeur={l.combles} options={COMBLES} onChange={(v) => maj({ combles: (v || undefined) as InfosLogement["combles"] })} />}
         </div>
         <div className="lc-grille">
           <Nombre libelle="Balcons" valeur={l.balcons} onChange={(v) => maj({ balcons: v })} />
@@ -943,6 +948,35 @@ export function LeLogementSection({ b, versEmplacement }: { b: BienData; versEmp
             );
           })}
         </div>
+        <p className="mhint" style={{ marginTop: 10 }}>Diffusion de la chaleur</p>
+        <div className="lc-atouts">
+          {DIFFUSIONS.map((e) => {
+            const en = l.diffusion ?? [];
+            return (
+              <label key={e} className={`lc-atout${en.includes(e) ? " on" : ""}`} style={{ flexDirection: "row", alignItems: "center", cursor: "pointer" }}>
+                <input type="checkbox" checked={en.includes(e)} onChange={() => maj({ diffusion: en.includes(e) ? en.filter((x) => x !== e) : [...en, e] })} /> {e}
+              </label>
+            );
+          })}
+        </div>
+        {maison ? (
+          <>
+            <p className="mhint" style={{ marginTop: 10 }}>La maison</p>
+            <div className="lc-atouts">
+              {coche("plain_pied", "Plain-pied")}
+              {coche("sous_sol", "Sous-sol")}
+              {coche("veranda", "Véranda")}
+              {coche("tennis", "Court de tennis")}
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="mhint" style={{ marginTop: 10 }}>L&apos;appartement</p>
+            <div className="lc-atouts">
+              {coche("dernier_etage", "Dernier étage")}
+            </div>
+          </>
+        )}
         <p className="mhint" style={{ marginTop: 10 }}>Équipements</p>
         <div className="lc-atouts">
           {!maison && coche("ascenseur", "Ascenseur")}
@@ -958,7 +992,19 @@ export function LeLogementSection({ b, versEmplacement }: { b: BienData; versEmp
           {coche("calme", "Calme")}
           {coche("lumineux", "Lumineux")}
           {coche("meuble", "Vendu meublé")}
+          {coche("buanderie", "Buanderie")}
+          {coche("wc_separes", "WC séparés")}
+          {coche("placards", "Placards")}
+          {coche("parquet", "Parquet")}
+          {coche("lave_linge", "Lave-linge")}
+          {coche("lave_vaisselle", "Lave-vaisselle")}
+          {coche("fibre", "Fibre optique")}
+          {coche("tv_cable", "Câble TV")}
+          {coche("pmr", "Accessible PMR")}
+          {coche("monument", "Monument historique")}
+          {coche("prestige", "Bien de prestige")}
         </div>
+        <p className="mhint" style={{ marginTop: 6 }}>Ce que SeLoger ne prend pas en champ (plain-pied, WC séparés, lave-linge, monument historique, prestige…) part en champ chez Leboncoin, et dans le texte chez les deux. « Possibilité de mitoyenneté » de l&apos;écran SeLoger n&apos;existe pas dans leur format d&apos;échange : il se règle chez eux.</p>
       </div>
       <div className="lc-bloc">
         <Titre>Exposition et vue</Titre>

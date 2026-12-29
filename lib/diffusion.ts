@@ -839,8 +839,26 @@ function dateBail(lotId: string, baux: Record<string, unknown>[]): string | unde
   return debuts.sort().at(-1);
 }
 
-/** Plafond du plan partenaire de France Immeuble. */
+/** Plafond du plan partenaire de France Immeuble (Plein Bail). */
 export const MAX_PHOTOS = 15;
+/** Plafond des annonces SeLoger et Leboncoin (MAV, 29/12 : « 16 max pour le
+ *  dossier mais 30 max pour les annonces en ligne »). */
+export const MAX_PHOTOS_EN_LIGNE = 30;
+
+const versAnnonce = (ps: BienData["photos"]): Omit<PhotoAnnonce, "position" | "is_cover">[] =>
+  ps.map((p) => ({ url: p.urlPleine ?? p.url ?? "", empreinte: empreinte(p.urlPleine ?? p.url ?? p.id) })).filter((p) => p.url);
+
+/**
+ * Les photos des annonces SeLoger et Leboncoin : toutes celles de la fiche
+ * (les plans sont à part), la principale d'abord, puis celles cochées « au
+ * dossier » dans leur ordre, puis les autres dans leur ordre — 30 au plus.
+ * Le dossier garde ses 16, Plein Bail ses 15.
+ */
+export function photosEnLigne(b: Pick<BienData, "photos">): PhotoAnnonce[] {
+  const rang = (p: BienData["photos"][number]) => (p.type === "Principale" ? 0 : p.dossier ? 1 : 2);
+  const triees = [...b.photos].sort((x, y) => rang(x) - rang(y) || x.ordre - y.ordre);
+  return versAnnonce(triees).slice(0, MAX_PHOTOS_EN_LIGNE).map((p, i) => ({ ...p, position: i, is_cover: i === 0 }));
+}
 
 /** Empreinte courte et stable d'une valeur — sert à détecter les écarts. */
 export function empreinte(v: unknown): string {

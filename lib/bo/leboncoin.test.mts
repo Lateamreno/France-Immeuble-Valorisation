@@ -223,3 +223,28 @@ test("une maison avec ses caractéristiques (28/12) : conforme au schéma de Leb
   assert.equal(re.details.floor_number, undefined);
   assert.equal(re.is_furnished, true);
 });
+
+test("toutes les options d'une maison (29/12) : conformes au schéma Leboncoin, mitoyenne, plain-pied, monument, énergie", () => {
+  const c = charge({ lots: [{ designation: "Lot 1 — Maison", type_lot: "habitation_maison", surface_m2: 193.3, statut: "libre", dpe_lot: "D" }] });
+  const infos = { pieces: 6, chambres: 5, salles_bain: 1, salles_eau: 2, wc: 2, niveaux: 1, surface_sejour: 45, mitoyennete: "Mitoyenne des deux côtés" as const, plain_pied: true,
+    sous_sol: true, combles: "Aménagés" as const, tennis: true, wc_separes: true, placards: true, parquet: true, lave_linge: true, lave_vaisselle: true, pmr: true, monument: true, prestige: true };
+  const a = construire(c, { venduSeul: true, logement: { typeLot: "Maison", infos }, dpe: { classe: "D", conso: 204, cout_min: 2760, cout_max: 3780, cout_annee: 2021 } });
+  assert.deepEqual(verifier(a.corps).erreurs, []);
+  const re = (a.corps as Record<string, any>).ad.real_estate;
+  assert.equal(re.details.is_terraced_house, true);
+  assert.equal(re.details.is_single_storey, true);
+  assert.equal(re.details.is_listed_building, true);
+  assert.equal(re.details.has_separated_wc, true);
+  assert.equal(re.rooms.has_basement, true);
+  assert.equal(re.rooms.has_attic, true);
+  assert.equal(re.surfaces.living_room_surface, 45);
+  assert.equal(re.energy_performance_diagnostic.annual_energy_budget_min, 2760);
+  assert.equal(re.energy_performance_diagnostic.annual_energy_budget_year, 2021);
+});
+
+test("un appartement en loft (29/12) : is_loft, conforme au schéma Leboncoin", () => {
+  const c = charge({ lots: [{ designation: "Lot 2 — T3", type_lot: "habitation_t3", etage: 0, surface_m2: 80, statut: "libre", dpe_lot: "C" }] });
+  const a = construire(c, { venduSeul: true, enCopropriete: true, logement: { typeLot: "T3", infos: { disposition: "Loft" as const, fibre: true } } });
+  assert.deepEqual(verifier(a.corps).erreurs, []);
+  assert.equal((a.corps as Record<string, any>).ad.real_estate.rooms.is_loft, true);
+});

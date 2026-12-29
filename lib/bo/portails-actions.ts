@@ -117,11 +117,14 @@ export async function cocherPortail(immeubleId: string, portail: Portail, coche:
 export async function enregistrerDpeAnnonce(immeubleId: string, d: DpeAnnonce | null) {
   const q = await qui();
   if (!q.ok) return q;
-  const propre = d && (d.classe || d.conso !== undefined || d.ges_classe || d.ges !== undefined) ? {
+  const propre = d && (d.classe || d.conso !== undefined || d.ges_classe || d.ges !== undefined || d.cout_min !== undefined || d.cout_max !== undefined || d.cout_annee !== undefined) ? {
     classe: d.classe?.trim().toUpperCase() || undefined,
     conso: typeof d.conso === "number" && Number.isFinite(d.conso) ? d.conso : undefined,
     ges_classe: d.ges_classe?.trim().toUpperCase() || undefined,
     ges: typeof d.ges === "number" && Number.isFinite(d.ges) ? d.ges : undefined,
+    cout_min: typeof d.cout_min === "number" && Number.isFinite(d.cout_min) ? Math.round(d.cout_min) : undefined,
+    cout_max: typeof d.cout_max === "number" && Number.isFinite(d.cout_max) ? Math.round(d.cout_max) : undefined,
+    cout_annee: typeof d.cout_annee === "number" && Number.isInteger(d.cout_annee) ? d.cout_annee : undefined,
   } : null;
   await ecrireDpeAnnonce(immeubleId, propre, q.nom);
   revalidatePath(`/bien/${immeubleId}`);

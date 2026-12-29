@@ -33,24 +33,29 @@ const LETTRES_DPE = ["A", "B", "C", "D", "E", "F", "G"];
 function DpeAnnonceBloc({ immeubleId, valeur, lots, pending, onEnregistre }: {
   immeubleId: string;
   lots: LotPourDpe[];
-  valeur: { classe?: string; conso?: number; ges_classe?: string; ges?: number } | null;
+  valeur: { classe?: string; conso?: number; ges_classe?: string; ges?: number; cout_min?: number; cout_max?: number; cout_annee?: number } | null;
   pending: boolean;
   onEnregistre: (message: string) => void;
 }) {
   const depart = {
     classe: valeur?.classe ?? "", conso: valeur?.conso !== undefined ? String(valeur.conso) : "",
     ges_classe: valeur?.ges_classe ?? "", ges: valeur?.ges !== undefined ? String(valeur.ges) : "",
+    cout_min: valeur?.cout_min !== undefined ? String(valeur.cout_min) : "",
+    cout_max: valeur?.cout_max !== undefined ? String(valeur.cout_max) : "",
+    cout_annee: valeur?.cout_annee !== undefined ? String(valeur.cout_annee) : "",
   };
   const [v, setV] = useState(depart);
   const moyen = useMemo(() => dpeMoyenDesLots(lots), [lots]);
   const [enCours, start] = useTransition();
   const nb = (x: string) => (x.trim() ? Number(x.replace(",", ".")) : undefined);
   const change = JSON.stringify(v) !== JSON.stringify(depart);
-  const incomplet = (!!v.classe !== !!v.conso.trim()) || (!!v.ges_classe !== !!v.ges.trim()) || (!!v.ges_classe && !v.classe);
-  const vide = !v.classe && !v.conso.trim() && !v.ges_classe && !v.ges.trim();
+  const couts = [v.cout_min, v.cout_max, v.cout_annee].filter((x) => x.trim()).length;
+  const incomplet = (!!v.classe !== !!v.conso.trim()) || (!!v.ges_classe !== !!v.ges.trim()) || (!!v.ges_classe && !v.classe) || (couts > 0 && (couts < 3 || !v.classe));
+  const vide = !v.classe && !v.conso.trim() && !v.ges_classe && !v.ges.trim() && couts === 0;
   const enregistrer = () => start(async () => {
     const r = await enregistrerDpeAnnonce(immeubleId, vide ? null : {
       classe: v.classe || undefined, conso: nb(v.conso), ges_classe: v.ges_classe || undefined, ges: nb(v.ges),
+      cout_min: nb(v.cout_min.replace(/\s/g, "")), cout_max: nb(v.cout_max.replace(/\s/g, "")), cout_annee: nb(v.cout_annee),
     });
     onEnregistre(r.ok ? (vide ? "DPE de l'annonce vidé : la case restera vide." : "DPE de l'annonce enregistré. Une annonce déjà en ligne change à sa prochaine mise à jour.") : r.message);
   });
@@ -76,10 +81,20 @@ function DpeAnnonceBloc({ immeubleId, valeur, lots, pending, onEnregistre }: {
         </button>
         {!vide && (
           <button type="button" className="fadd" disabled={pending || enCours}
-            onClick={() => { setV({ classe: "", conso: "", ges_classe: "", ges: "" }); }}>Vider</button>
+            onClick={() => { setV({ classe: "", conso: "", ges_classe: "", ges: "", cout_min: "", cout_max: "", cout_annee: "" }); }}>Vider</button>
         )}
       </div>
-      {incomplet && <p className="rm-avert">Il faut la lettre ET la valeur (et le DPE avant le GES) : une paire incomplète ne part pas.</p>}
+      {/* MAV, 29/12 : les dépenses d'énergie du DPE, mention obligatoire d'une annonce de logement. */}
+      <div className="ptl-dpe-l">
+        <label>Dépenses d&apos;énergie : entre <input inputMode="numeric" value={v.cout_min} disabled={pending || enCours} placeholder="min" style={{ width: 80 }}
+          onChange={(e) => setV({ ...v, cout_min: e.target.value })} /></label>
+        <label>et <input inputMode="numeric" value={v.cout_max} disabled={pending || enCours} placeholder="max" style={{ width: 80 }}
+          onChange={(e) => setV({ ...v, cout_max: e.target.value })} /> €/an</label>
+        <label>prix de <input inputMode="numeric" value={v.cout_annee} disabled={pending || enCours} placeholder="2021" style={{ width: 64 }}
+          onChange={(e) => setV({ ...v, cout_annee: e.target.value })} /></label>
+        <span className="ptl-dpe-det">Sur le DPE : « Montant estimé des dépenses annuelles d&apos;énergie », et l&apos;année des prix (« indexés au 1er janvier … »). Obligatoire dans l&apos;annonce d&apos;un logement.</span>
+      </div>
+      {incomplet && <p className="rm-avert">Il faut la lettre ET la valeur (et le DPE avant le GES et les dépenses d&apos;énergie, qui demandent minimum, maximum et année) : une saisie incomplète ne part pas.</p>}
       {moyen && (
         <div className="ptl-dpe-calc">
           <div>

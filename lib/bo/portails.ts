@@ -14,6 +14,7 @@
  * peut donc en remettre.
  */
 import { lignesLogement } from "./caracteristiques";
+import { lireDpeAnnonce, mentionDepensesEnergie } from "./dpe-annonce";
 import type { InfosLogement } from "./dossier-logement";
 import type { ChargeUtile, LotAnnonce } from "../diffusion";
 
@@ -223,6 +224,8 @@ export type OptionsAnnonce = {
    * `enCopropriete`.
    */
   venduSeul?: boolean;
+  /** Le DPE saisi pour l'annonce (`dpe_annonce`) : ses dépenses d'énergie vont dans les mentions. */
+  dpe?: unknown;
   /** Les caractéristiques du logement vendu seul (onglet « Le logement ») et le type de sa ligne. */
   logement?: { infos: InfosLogement; typeLot?: string };
   /** Le numéro de l'agent dans le corps du texte. Certains portails le refusent : à couper alors ici. */
@@ -399,8 +402,10 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
     ch.taxeFonciere ? `Taxe foncière : ${ligneTaxeFonciere(ch.taxeFonciere, ch.taxeFonciereRecup)}` : undefined,
     ch.charges ? `Charges non récupérables : ${euros(ch.charges)} par an` : undefined,
     N(c.bien.annee_construction) ? `Construction : ${N(c.bien.annee_construction)}` : undefined,
-    !venduSeul(o) ? "Immeuble entier, hors copropriété : ni syndic, ni charges de copropriété"
-      : !o.enCopropriete ? "Hors copropriété : ni syndic, ni charges de copropriété" : undefined,
+    /* MAV, 28/12 : « s'il n'y a pas de copropriété, on ne parle pas de
+       copropriété ». Un bien vendu seul n'en dit rien ; l'immeuble entier garde
+       sa ligne (pour un investisseur, la monopropriété est un argument). */
+    !venduSeul(o) ? "Immeuble entier, hors copropriété : ni syndic, ni charges de copropriété" : undefined,
   ].filter(Boolean) as string[];
   if (cles.length) P.push(["L'ESSENTIEL", ...cles.map((x) => `• ${x}`)].join("\n"));
 
@@ -418,8 +423,11 @@ export function annoncePortail(c: ChargeUtile, portail: Portail, o: OptionsAnnon
     if (lignes.length) P.push([usage[0].type_lot === "habitation_maison" ? "LA MAISON" : "L'APPARTEMENT", ...lignes.map((x) => `• ${x}`)].join("\n"));
   }
 
-  /* 3. L'état locatif, que ces portails n'ont pas : ligne à ligne, sans aucun nom. */
-  if (usage.length) {
+  /* 3. L'état locatif, que ces portails n'ont pas : ligne à ligne, sans aucun nom.
+     MAV, 28/12 : « il n'y a pas de locataire, on ne parle pas d'état locatif » —
+     un logement vendu seul et libre n'a pas ce paragraphe. */
+  const logementLibre = venduSeul(o) && usage.length === 1 && usage[0].type_lot.startsWith("habitation_") && ch.loues === 0;
+  if (usage.length && !logementLibre) {
     /* Du rez-de-chaussée vers le haut (MAV, 15/12) ; un lot sans étage en dernier, l'ordre de l'état locatif départage. */
     const parEtage = usage.map((l, i) => ({ l, i })).sort((a, b) => (a.l.etage ?? 999) - (b.l.etage ?? 999) || a.i - b.i).map((x) => x.l);
     const lignes = parEtage.map((l) => ligneLot(l));
@@ -523,6 +531,11 @@ export function mentionsAnnonce(c: ChargeUtile, ch: ChiffresAnnonce, o: OptionsA
   /* Mention imposée aux annonces de logements classés F ou G. */
   const excessifs = [...new Set(c.lots.filter((l) => l.type_lot.startsWith("habitation_") && (l.dpe_lot === "F" || l.dpe_lot === "G")).map((l) => l.dpe_lot as string))].sort();
   if (excessifs.length) mentions.push(`Logement à consommation énergétique excessive : classe ${excessifs.join(" et ")}.`);
+  /* Les dépenses annuelles d'énergie du DPE (MAV, 29/12) : mention imposée à
+     toute annonce de logement. Un logement vendu seul sans elles est signalé. */
+  const depenses = mentionDepensesEnergie(lireDpeAnnonce(o.dpe));
+  if (depenses) mentions.push(depenses);
+  else if (venduSeul(o) && c.lots.some((l) => l.type_lot.startsWith("habitation_"))) manques.push("Les dépenses annuelles d'énergie du DPE (minimum, maximum, année des prix) : mention obligatoire d'une annonce de logement. À saisir sous le DPE de l'annonce.");
   if (o.enCopropriete) manques.push("Bien en copropriété : l'annonce doit donner le nombre de lots de la copropriété, les charges annuelles du lot et les procédures en cours.");
   /* SeLoger : ni lien, ni phrase Géorisques (MAV, 16/12 : « enlève aussi la
      phrase Géorisques chez SeLoger »). Les autres la gardent, avec l'adresse. */
