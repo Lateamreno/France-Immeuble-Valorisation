@@ -290,3 +290,50 @@ test("un appartement de la vente au détail : son étage part dans location.floo
   assert.equal(d.structure.building.elevator.person, "YES");
   assert.equal(d.spaces.residential.balconySpace, 6);
 });
+
+const TOUT_MAISON = {
+  pieces: 6, chambres: 5, salles_bain: 1, salles_eau: 2, wc: 2, niveaux: 3, surface_sejour: 45,
+  mitoyennete: "Mitoyenne d'un côté" as const, combles: "Aménageables" as const, plain_pied: false, sous_sol: true, veranda: true, tennis: true,
+  jardin: "Privatif" as const, surface_jardin: 300, surface_terrain: 542, garages: 1, places_parking: 2,
+  etat: "Bon état" as const, chauffage: "Individuel" as const, energies: ["Gaz" as const, "Pompe à chaleur" as const], diffusion: ["Radiateurs" as const, "Plancher chauffant" as const],
+  cuisine: "Séparée" as const, cuisine_equipee: true, buanderie: true, wc_separes: true, placards: true, parquet: true, lave_linge: true, lave_vaisselle: true,
+  fibre: true, tv_cable: true, pmr: true, monument: true, prestige: true, alarme: true, piscine: true, cheminee: true,
+};
+
+test("toutes les options d'une maison (29/12) : conformes au schéma SeLoger, sous-type « jumelée », combles, véranda, fibre", () => {
+  const c = charge({ lots: [{ designation: "Lot 1 — Maison", type_lot: "habitation_maison", surface_m2: 193.3, statut: "libre", dpe_lot: "D" }] });
+  const logement = { typeLot: "Maison", infos: TOUT_MAISON };
+  const a = construire(c, { venduSeul: true, logement, dpe: { classe: "D", conso: 204, ges_classe: "D", ges: 44, cout_min: 2760, cout_max: 3780, cout_annee: 2021 } });
+  assert.deepEqual(verifier(a.corps).erreurs, []);
+  const d = (a.corps as Record<string, any>).data;
+  assert.equal(d.estateSubType.house, "SEMIDETACHED_HOUSE");
+  assert.equal(d.structure.building.attic, "CONVERTIBLE");
+  assert.equal(d.features.residential.veranda, "YES");
+  assert.equal(d.features.residential.laundryRoom, "YES");
+  assert.equal(d.features.residential.tv, "CABLE");
+  assert.equal(d.features.floorCovering.parquet, "YES");
+  assert.equal(d.features.internet.internetAvailability.opticalFiber, true);
+  assert.equal(d.energy.energyType.heatForm.underfloor, true);
+  assert.equal(d.energy.energyType.energyGeneration.heatpump, true);
+  assert.equal(d.energy.countrySpecific.fr.energyCertificate.energyConsumptionCostMin, 2760);
+  assert.equal(d.energy.countrySpecific.fr.energyCertificate.yearOfConsumptionCostEstimation, 2021);
+  const t = annoncePortail(c, "seloger", { venduSeul: true, logement, dpe: { classe: "D", conso: 204, cout_min: 2760, cout_max: 3780, cout_annee: 2021 } });
+  assert.match(t.texte, /Maison mitoyenne d'un côté sur 3 niveaux/);
+  assert.match(t.texte, /Sous-sol, combles aménageables, véranda/);
+  assert.match(t.texte, /Montant estimé des dépenses annuelles d'énergie pour un usage standard : entre 2 760 € et 3 780 € par an\. Prix moyens des énergies indexés au 1er janvier 2021/);
+});
+
+test("un appartement en duplex au dernier étage (29/12) : sous-type MULTI_STOREY, ROOF_STOREY, conforme", () => {
+  const c = charge({ lots: [{ designation: "Lot 2 — T4", type_lot: "habitation_t4", etage: 5, surface_m2: 90, statut: "libre", dpe_lot: "C" }] });
+  const a = construire(c, { venduSeul: true, enCopropriete: true, logement: { typeLot: "T4", infos: { disposition: "Duplex" as const, dernier_etage: true, ascenseur: true, gardien: true, parquet: true } } });
+  assert.deepEqual(verifier(a.corps).erreurs, []);
+  const d = (a.corps as Record<string, any>).data;
+  assert.equal(d.estateSubType.apartment, "MULTI_STOREY");
+  assert.equal(d.structure.building.locationInBuilding, "ROOF_STOREY");
+});
+
+test("un logement vendu seul sans dépenses d'énergie : signalé (mention obligatoire)", () => {
+  const c = charge({ lots: [{ designation: "Lot 1 — Maison", type_lot: "habitation_maison", surface_m2: 100, statut: "libre", dpe_lot: "D" }] });
+  const t = annoncePortail(c, "seloger", { venduSeul: true });
+  assert.ok(t.manques.some((m) => m.includes("dépenses annuelles d'énergie")));
+});

@@ -2214,6 +2214,54 @@ SeLoger et Leboncoin ont besoin […] les balcons, exposition etc. »).**
   plus qu'aux recherches qui acceptent les lots et aux particuliers), puis
   état locatif › Type « Maison ».
 
+**Toutes les options d'une maison ou d'un appartement, et 30 photos (MAV,
+29/12 : « mets toutes les options pour les apparts, pour les maisons […]
+celles de Leboncoin si c'est pas les mêmes » ; « 16 max pour le dossier mais
+30 max pour les annonces en ligne »).**
+- **Onglet « Le logement », selon maison ou appartement** (`Caracteristiques`,
+  `lib/bo/caracteristiques.ts`) : surface du séjour ; maison : mitoyenneté
+  (individuelle, d'un côté, des deux), combles (aménagés, partiellement,
+  aménageables), plain-pied, sous-sol, véranda, court de tennis ;
+  appartement : disposition (duplex, triplex, loft), dernier étage ; les deux :
+  diffusion de la chaleur (radiateurs, plancher chauffant, poêle, air pulsé),
+  buanderie, WC séparés, placards, parquet, lave-linge, lave-vaisselle, fibre,
+  câble TV, accessible PMR, monument historique, bien de prestige.
+- **SeLoger** : sous-type (`sousTypeSeLoger` : `SEMIDETACHED_HOUSE`,
+  `TERRACE_HOUSE`, `MULTI_STOREY`, `LOFT`), `building.attic`,
+  `locationInBuilding`, `barrierFree`, `features.residential` (véranda,
+  buanderie, placards, tennis, câble), `floorCovering.parquet`,
+  `wheelchairUse`, fibre, `ageState` NEW pour un logement neuf, `heatForm`,
+  pompe à chaleur en `energyGeneration.heatpump` (elle partait en
+  géothermie). **Leboncoin** : `has_basement`, `has_attic`, `is_duplex`,
+  `is_triplex`, `is_loft`, `has_tennis_court`, `is_terraced_house`,
+  `is_single_storey`, `has_separated_wc`, `has_closets`, `has_wood_flooring`,
+  lave-linge, lave-vaisselle, `is_disabled_friendly`, `is_listed_building`,
+  `is_prestigious`, `living_room_surface`. Ce qu'un portail ne prend pas part
+  dans le texte. « Possibilité de mitoyenneté » et « Monuments historiques »
+  de l'écran SeLoger ne sont pas dans leur format d'échange.
+- **Dépenses annuelles d'énergie du DPE** (mention obligatoire d'une annonce
+  de logement) : trois cases sous le DPE de l'annonce (minimum, maximum,
+  année des prix ; `cout_min`, `cout_max`, `cout_annee` de `dpe_annonce`),
+  envoyées en champs (`energyConsumptionCostMin/Max`,
+  `yearOfConsumptionCostEstimation` ; `annual_energy_budget_min/max/year`) et
+  écrites dans les mentions (`mentionDepensesEnergie`,
+  `lib/bo/dpe-annonce.ts`). Un logement vendu seul sans elles est signalé,
+  sans blocage.
+- **30 photos pour SeLoger et Leboncoin** (`photosEnLigne`,
+  `MAX_PHOTOS_EN_LIGNE`, `lib/diffusion.ts`) : toutes celles de la fiche, la
+  principale, puis celles « au dossier » dans leur ordre, puis les autres.
+  Avant, les annonces ne prenaient que les photos cochées « au dossier »,
+  coupées à 15 (le forfait de Plein Bail). Le dossier garde 16, Plein Bail 15.
+- **Une maison libre ne parle ni de « situation locative » ni de
+  copropriété** (MAV, 28/12) : le paragraphe d'état locatif saute pour un
+  logement vendu seul et libre, la ligne « hors copropriété » pour tout bien
+  vendu seul.
+- **Fontenay-sous-Bois** (29/12, à la demande de MAV) : statut 6, publiée sur
+  SeLoger par Romain (partie en « immeuble »), puis fiche passée en vente au
+  détail, lot « Maison » DPE D, « Le logement » rempli d'après le descriptif
+  (6 pièces dont 5 chambres, 3 niveaux, terrain 542 m²), repères du texte
+  retouché ôtés pour garder le texte de Romain.
+
 ### 7.12 Constructibilité lue par l'IA (21/11/26, en ligne le 03/12)
 
 Demande de MAV (20/11) : « remplir la constructibilité par IA quand on fait les

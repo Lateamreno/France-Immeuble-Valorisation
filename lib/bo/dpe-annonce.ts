@@ -23,6 +23,12 @@ export type DpeAnnonce = {
   ges_classe?: string;
   /** Émissions, kg CO2/m²/an. */
   ges?: number;
+  /** Dépenses annuelles d'énergie estimées par le DPE, € par an (MAV, 29/12) :
+   *  mention obligatoire de toute annonce de logement, et deux champs chez
+   *  SeLoger comme chez Leboncoin. Avec l'année des prix de référence. */
+  cout_min?: number;
+  cout_max?: number;
+  cout_annee?: number;
 };
 
 const LETTRES = ["A", "B", "C", "D", "E", "F", "G"];
@@ -39,6 +45,7 @@ const valeur = (v: unknown) => {
 export type DpeLu = {
   energie?: { classe: string; conso: number };
   ges?: { classe: string; valeur: number };
+  couts?: { min: number; max: number; annee: number };
   /** Ce qui manque pour qu'une paire parte (affiché à l'agent). */
   incomplet: string[];
 };
@@ -58,6 +65,19 @@ export function lireDpeAnnonce(d: unknown): DpeLu {
   } else if (gc || gv !== undefined) {
     out.incomplet.push(gc ? "les émissions (kg CO2/m²/an) qui vont avec la lettre GES" : "la lettre GES qui va avec les émissions");
   }
+  const euros = (x: unknown) => {
+    const n = typeof x === "number" ? x : typeof x === "string" && x.trim() ? Number(x.replace(/\s/g, "").replace(",", ".")) : NaN;
+    return Number.isFinite(n) && n >= 0 && n < 1_000_000 ? Math.round(n) : undefined;
+  };
+  const mi = euros(o.cout_min), ma = euros(o.cout_max);
+  const an = typeof o.cout_annee === "number" || typeof o.cout_annee === "string" ? Number(o.cout_annee) : NaN;
+  const annee = Number.isInteger(an) && an >= 2015 && an <= 2100 ? an : undefined;
+  if (mi !== undefined && ma !== undefined && annee !== undefined && mi <= ma) {
+    if (out.energie) out.couts = { min: mi, max: ma, annee };
+    else out.incomplet.push("le DPE (lettre et consommation), sans lequel les dépenses d'énergie ne partent pas");
+  } else if (mi !== undefined || ma !== undefined || annee !== undefined) {
+    out.incomplet.push(mi !== undefined && ma !== undefined && mi > ma ? "des dépenses d'énergie dans l'ordre (le minimum avant le maximum)" : "les dépenses d'énergie complètes (minimum, maximum et année des prix)");
+  }
   return out;
 }
 
@@ -72,6 +92,7 @@ export function energieSeLoger(d: DpeLu): Record<string, unknown> | undefined {
           efficiencyClass: d.energie.classe,
           overallEnergyNeed: d.energie.conso,
           ...(d.ges ? { GHGEmissionClass: d.ges.classe, GHGEmission: d.ges.valeur } : {}),
+          ...(d.couts ? { energyConsumptionCostMin: d.couts.min, energyConsumptionCostMax: d.couts.max, yearOfConsumptionCostEstimation: d.couts.annee } : {}),
         },
       },
     },
@@ -86,13 +107,23 @@ export function energieLeboncoin(d: DpeLu): Record<string, unknown> | undefined 
     energy_rate_value: d.energie.conso,
     is_dpe_subject: true,
     ...(d.ges ? { ges_label: d.ges.classe, ges_value: d.ges.valeur } : {}),
+    ...(d.couts ? { annual_energy_budget_min: d.couts.min, annual_energy_budget_max: d.couts.max, annual_energy_budget_year: d.couts.annee } : {}),
   };
 }
 
 /** La ligne « DPE » de « Ce qui partira ». */
 export function resumeDpe(d: DpeLu): string {
   if (!d.energie) return "Case vide (le texte détaille le DPE de chaque lot)";
-  return `${d.energie.classe} (${d.energie.conso} kWh/m²/an)${d.ges ? ` · GES ${d.ges.classe} (${d.ges.valeur} kg CO2/m²/an)` : ""}`;
+  return `${d.energie.classe} (${d.energie.conso} kWh/m²/an)${d.ges ? ` · GES ${d.ges.classe} (${d.ges.valeur} kg CO2/m²/an)` : ""}${d.couts ? ` · dépenses d'énergie ${milliers(d.couts.min)} à ${milliers(d.couts.max)} €/an (prix ${d.couts.annee})` : ""}`;
+}
+
+const milliers = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+
+/** La mention que la loi impose dans une annonce de logement (décret
+ *  2020-1609) : les dépenses annuelles d'énergie estimées par le DPE. */
+export function mentionDepensesEnergie(d: DpeLu): string | undefined {
+  if (!d.couts) return undefined;
+  return `Montant estimé des dépenses annuelles d'énergie pour un usage standard : entre ${milliers(d.couts.min)} € et ${milliers(d.couts.max)} € par an. Prix moyens des énergies indexés au 1er janvier ${d.couts.annee} (abonnements compris).`;
 }
 
 /* ------------------------------------------------- Moyenne des logements */

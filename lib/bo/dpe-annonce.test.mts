@@ -37,4 +37,14 @@ ok(!!moy && moy.detail.map((d) => d.lettre).join("") === "CFG", "détail par let
 ok(dpeMoyenDesLots([{ type_lot: "habitation_t2", surface_m2: 30 }]) === undefined, "aucune lettre : pas de calcul");
 ok(classeDeConso(70) === "A" && classeDeConso(71) === "B" && classeDeConso(250) === "D" && classeDeConso(421) === "G", "seuils du DPE 2021");
 
+/* Les dépenses d'énergie (29/12) : les trois ou rien, et jamais sans DPE. */
+const cout = lireDpeAnnonce({ classe: "D", conso: 204, cout_min: 2760, cout_max: "3 780", cout_annee: 2021 });
+ok(JSON.stringify(cout.couts) === JSON.stringify({ min: 2760, max: 3780, annee: 2021 }), "dépenses d'énergie lues (espaces des milliers compris)");
+ok(!lireDpeAnnonce({ classe: "D", conso: 204, cout_min: 2760 }).couts && lireDpeAnnonce({ classe: "D", conso: 204, cout_min: 2760 }).incomplet.length > 0, "dépenses incomplètes : rien ne part, c'est signalé");
+ok(lireDpeAnnonce({ cout_min: 1, cout_max: 2, cout_annee: 2021 }).incomplet.some((m) => m.includes("DPE")), "pas de dépenses sans DPE");
+ok(lireDpeAnnonce({ classe: "D", conso: 204, cout_min: 3000, cout_max: 2000, cout_annee: 2021 }).incomplet.some((m) => m.includes("ordre")), "minimum avant maximum");
+ok(/dépenses d'énergie 2 760 à 3 780 €\/an \(prix 2021\)/.test(resumeDpe(cout)), "le résumé donne les dépenses");
+ok((energieSeLoger(cout) as any).countrySpecific.fr.energyCertificate.energyConsumptionCostMax === 3780, "SeLoger reçoit les dépenses");
+ok((energieLeboncoin(cout) as any).annual_energy_budget_year === 2021, "Leboncoin reçoit les dépenses");
+
 if (ko) { console.log(`\n${ko} échec(s)`); process.exit(1); }

@@ -14,6 +14,7 @@
  * peut donc en remettre.
  */
 import { lignesLogement } from "./caracteristiques";
+import { lireDpeAnnonce, mentionDepensesEnergie } from "./dpe-annonce";
 import type { InfosLogement } from "./dossier-logement";
 import type { ChargeUtile, LotAnnonce } from "../diffusion";
 
@@ -223,6 +224,8 @@ export type OptionsAnnonce = {
    * `enCopropriete`.
    */
   venduSeul?: boolean;
+  /** Le DPE saisi pour l'annonce (`dpe_annonce`) : ses dépenses d'énergie vont dans les mentions. */
+  dpe?: unknown;
   /** Les caractéristiques du logement vendu seul (onglet « Le logement ») et le type de sa ligne. */
   logement?: { infos: InfosLogement; typeLot?: string };
   /** Le numéro de l'agent dans le corps du texte. Certains portails le refusent : à couper alors ici. */
@@ -528,6 +531,11 @@ export function mentionsAnnonce(c: ChargeUtile, ch: ChiffresAnnonce, o: OptionsA
   /* Mention imposée aux annonces de logements classés F ou G. */
   const excessifs = [...new Set(c.lots.filter((l) => l.type_lot.startsWith("habitation_") && (l.dpe_lot === "F" || l.dpe_lot === "G")).map((l) => l.dpe_lot as string))].sort();
   if (excessifs.length) mentions.push(`Logement à consommation énergétique excessive : classe ${excessifs.join(" et ")}.`);
+  /* Les dépenses annuelles d'énergie du DPE (MAV, 29/12) : mention imposée à
+     toute annonce de logement. Un logement vendu seul sans elles est signalé. */
+  const depenses = mentionDepensesEnergie(lireDpeAnnonce(o.dpe));
+  if (depenses) mentions.push(depenses);
+  else if (venduSeul(o) && c.lots.some((l) => l.type_lot.startsWith("habitation_"))) manques.push("Les dépenses annuelles d'énergie du DPE (minimum, maximum, année des prix) : mention obligatoire d'une annonce de logement. À saisir sous le DPE de l'annonce.");
   if (o.enCopropriete) manques.push("Bien en copropriété : l'annonce doit donner le nombre de lots de la copropriété, les charges annuelles du lot et les procédures en cours.");
   /* SeLoger : ni lien, ni phrase Géorisques (MAV, 16/12 : « enlève aussi la
      phrase Géorisques chez SeLoger »). Les autres la gardent, avec l'adresse. */

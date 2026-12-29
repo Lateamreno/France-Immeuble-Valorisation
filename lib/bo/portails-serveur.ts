@@ -15,7 +15,7 @@ import { estDetail } from "@/lib/bo/vente-detail";
 import "server-only";
 import { getAgentFiche, getBien } from "@/lib/bubble/server";
 import { dpeExige } from "./vente-detail";
-import { blocages, chargeUtile, empreinte, ficheArchivee, mandatEnVigueur, mandatPermetLigne, nomsACacher, type Blocage, type ChargeUtile } from "@/lib/diffusion";
+import { blocages, chargeUtile, empreinte, ficheArchivee, mandatEnVigueur, mandatPermetLigne, nomsACacher, photosEnLigne, type Blocage, type ChargeUtile } from "@/lib/diffusion";
 import { masquerNoms } from "@/lib/masquer-noms";
 import { BAREME_HONORAIRES } from "@/lib/vitrine";
 import { invaliderTable } from "@/lib/bo/cache-tables";
@@ -205,7 +205,7 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
 
   let plan: PhotoPrevue[] = [];
   const portails = (Object.keys(PORTAILS) as Portail[]).map((portail): PortailPret => {
-    const auto = annoncePortail(charge, portail, { enCopropriete, venduSeul, logement });
+    const auto = annoncePortail(charge, portail, { enCopropriete, venduSeul, logement, dpe: b.im.dpe_annonce });
     const brute = m[portail] ?? {};
     /* L'annonce d'un autre environnement ne compte pas ici : ni « en ligne », ni à mettre à jour. */
     const memoire: Memoire = { ...brute, publie: ici(brute, portail) };
@@ -223,7 +223,8 @@ export async function preparerPortails(immeubleId: string): Promise<Preparation 
     const texte = { titre: masquerNoms(brut.titre, noms), texte: masquerNoms(brut.texte, noms) };
     /* SeLoger garde la photo au centre en 4:3 (mesuré le 15/12 sur une vignette) ;
        Leboncoin, faute de mesure, est calé sur un carré, le cas le plus serré. */
-    const photos = planPhotos(immeubleId, charge, auto.etiquette ? { ...auto.etiquette, cadre: portail === "seloger" ? 4 / 3 : 1 } : undefined);
+    /* 30 photos pour SeLoger et Leboncoin (MAV, 29/12), pas les 15 de Plein Bail. */
+    const photos = planPhotos(immeubleId, { ...charge, photos: photosEnLigne(b) }, auto.etiquette ? { ...auto.etiquette, cadre: portail === "seloger" ? 4 / 3 : 1 } : undefined);
     plan = photos.photos;
     const urls = photos.photos.map((p) => p.url);
     const contact = [charge.contact.nom, charge.contact.telephone].filter(Boolean).join(" · ") || "—";
@@ -318,7 +319,7 @@ export async function publier(immeubleId: string, portail: Portail, par: string 
   const depot = await deposerPhotos(p.plan);
   if (!depot.urls.length) return { ok: false, message: "Aucune photo n'a pu être préparée pour le portail : rien n'a été envoyé." };
   if (depot.echecs) {
-    return { ok: false, message: `${depot.echecs} photo${depot.echecs > 1 ? "s n'ont" : " n'a"} pas pu être préparée${depot.echecs > 1 ? "s" : ""} : rien n'a été envoyé. Réessayez, ou retirez-la des photos du dossier.` };
+    return { ok: false, message: `${depot.echecs} photo${depot.echecs > 1 ? "s n'ont" : " n'a"} pas pu être préparée${depot.echecs > 1 ? "s" : ""} : rien n'a été envoyé. Réessayez, ou retirez-la des photos de la fiche.` };
   }
 
   const avant = p.memoire.publie;

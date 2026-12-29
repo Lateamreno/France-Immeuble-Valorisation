@@ -373,7 +373,8 @@ export function annonceSeLoger(
   const identifiant = c.reference;
   const data: Record<string, unknown> = {
     estateType: type.estateType,
-    ...(type.estateSubType ? { estateSubType: type.estateSubType } : {}),
+    /* MAV, 29/12 : maison jumelée ou en bande, duplex, loft — la saisie précise le sous-type. */
+    ...(cl?.sousType ? { estateSubType: cl.sousType } : type.estateSubType ? { estateSubType: type.estateSubType } : {}),
     distributionType: "BUY",
     location,
     prices: { currency: "EUR", buy, brokerageFee, showPrice: true },
