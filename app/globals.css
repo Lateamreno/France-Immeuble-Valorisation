@@ -10920,3 +10920,45 @@ body:has(.dos.nu) .salve-pastille, body:has(.dos.nu) .salve-panneau { display: n
 
 /* État locatif : lignes tenues à jour avec la fiche du lot ou de l'immeuble (25/12). */
 .synchro-lignes { font-size: 12.5px; color: var(--slate-2); background: var(--bg-soft, #f6f6f4); border-left: 3px solid var(--gold, #b8955a); padding: 6px 10px; margin: 0 0 10px; border-radius: 3px; }
+
+/* La fenêtre « Refuser » à raisons (MAV, 31/12/26) — components/refus-raisons.tsx */
+.rr { display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; }
+.rr-aide { color: var(--muted, #6b7280); font-size: 12.5px; }
+.rr-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.rr-b { border: 1px solid #d6dbe0; background: #fff; border-radius: 16px; padding: 5px 12px; font-size: 13px; cursor: pointer; color: #1d2327; }
+.rr-b:hover { border-color: #9aa7b1; }
+.rr-b.acq { color: #4b5563; }
+.rr-b.autre { border-style: dashed; }
+.rr-b.on { background: #2e6f8e; border-color: #2e6f8e; color: #fff; }
+.rr-det { border-left: 3px solid #2e6f8e; padding: 4px 0 4px 10px; display: flex; flex-direction: column; gap: 5px; }
+.rr-lb { font-weight: 600; font-size: 12.5px; }
+.rr-pre { display: flex; flex-wrap: wrap; gap: 5px; }
+.rr-pre button { font-size: 12px; border: 1px solid #e1e5e8; background: #f4f6f7; border-radius: 12px; padding: 2px 9px; cursor: pointer; color: #1d2327; }
+.rr-pre button.on { border-color: #2e6f8e; background: #e3eef4; }
+.rr-mail { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
+.rr-ck { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; cursor: pointer; }
+.rr-ck input { margin-top: 3px; }
+.rr-ap { white-space: pre-wrap; background: #f7f4ec; border: 1px solid #e6dfcf; border-radius: 6px; padding: 8px 10px; font-size: 12.5px; max-height: 220px; overflow: auto; }
+.rr-ap.muted { background: transparent; border: 0; padding: 0; color: #6b7280; }
+.prix-ind { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; background: #f3e3bd; color: #5a4410; border-radius: 10px; padding: 2px 8px; }
+.rr-adm { font-size: 12px; color: #6b7280; border-top: 1px solid #eef0f2; padding-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rr-adm button { font-size: 12px; border: 0; background: none; color: #2e6f8e; text-decoration: underline; cursor: pointer; padding: 0 2px; }
+/* L'onglet « Retours » de la fiche (MAV, 31/12/26) — components/retours-bien.tsx */
+.ret { display: flex; flex-direction: column; gap: 12px; font-size: 13.5px; }
+.ret-t { font-weight: 700; font-size: 15px; }
+.ret-haut { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 900px) { .ret-haut { grid-template-columns: 1fr; } }
+.ret-fam { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #6b7280; margin: 8px 0 4px; font-weight: 600; }
+.ret-bar { display: grid; grid-template-columns: 170px 1fr 34px; gap: 8px; align-items: center; width: 100%; background: none; border: 0; padding: 3px 4px; cursor: pointer; border-radius: 4px; text-align: left; color: inherit; font: inherit; }
+.ret-bar:hover, .ret-bar.on { background: #f1f4f6; }
+.ret-bv { height: 12px; border-radius: 2px; background: #b9c4ca; justify-self: start; min-width: 4px; }
+.ret-bv.bien { background: #c0392b; }
+.ret-bn { text-align: right; color: #4b5563; font-variant-numeric: tabular-nums; }
+.ret-tab { width: 100%; border-collapse: collapse; }
+.ret-tab td, .ret-tab th { padding: 6px; border-bottom: 1px solid #eef0f2; text-align: left; vertical-align: top; }
+.ret-tab th { font-size: 12px; color: #6b7280; font-weight: 600; }
+.ret-tab td.n { text-align: right; font-weight: 700; white-space: nowrap; }
+.ret-ch { display: inline-block; font-size: 11.5px; padding: 1px 8px; border-radius: 10px; background: #eef2f4; margin: 0 4px 3px 0; white-space: nowrap; }
+.ret-ch.bien { background: #f7dcd8; color: #7a2418; }
+.ret-auto { font-size: 11px; color: #8a6d2b; margin-left: 2px; white-space: nowrap; }
+.ret-aide { color: #6b7280; font-size: 12.5px; margin: 0; }

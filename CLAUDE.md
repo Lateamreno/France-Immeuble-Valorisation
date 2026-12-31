@@ -1164,6 +1164,69 @@ en trois temps : **contrôle** (« as-tu bien tout noté ? »), **rédaction**,
   existera ; borner un rapport au mandat en cours quand un bien a été
   commercialisé plusieurs fois (aujourd'hui il remonte au tout premier envoi).
 
+### 7.9 bis Raisons de refus et prix indicatifs (31/12/26)
+
+Décidé avec MAV les 30 et 31/12 (artifact « Rapport hebdomadaire au
+propriétaire », trois tours). Un refus d'acquéreur se saisit en **raisons**,
+plus en texte libre : c'est ce qui permettra au rapport de dire ce qui bloque,
+et au propriétaire d'entendre qu'il faudra baisser le prix.
+- **Huit raisons et « Autre »** (`RAISONS`, `lib/bo/raisons-refus.ts`, pur,
+  testé), en deux familles : le bien (prix / rendement, emplacement, locatif /
+  composition, état / travaux, immeuble / produit) et l'acquéreur (hors de sa
+  recherche, n'achète plus, sans justification). Plusieurs raisons possibles ;
+  sur chacune une précision **facultative**, texte prérempli d'un clic
+  (« Trop cher », « Trop de commerce », « Bail trop court »…) ou ses mots.
+  Gardées sur la proposition : `refus_raisons` (`[{cle, texte}]`),
+  `refus_raisons_le`, `refus_raisons_par` ; `motif_refus` reste écrit
+  (`resumeRaisons`) pour tout ce qui l'affiche.
+- **Une seule fenêtre** (`FenetreRefus`, `components/refus-raisons.tsx`) :
+  fiche du bien, carte de proposition (fiche contact), cloche (montée dans
+  `HoteReponse`, comme la fenêtre de réponse). Une ligne « fermer sans raison »
+  garde les fermetures administratives de l'ancien menu (doublon, mise à jour
+  du dossier, ancienne commercialisation). La raison que suggère le message
+  reçu est choisie d'office (mots-clés, `raisonDuTexte`) — **sans IA, aucun
+  token** (MAV, 31/12).
+- **« Prix / rendement » demande à l'acquéreur à combien il se
+  positionnerait** : case cochée au départ (MAV, 31/12), e-mail visible dans la
+  fenêtre, parti de la boîte de l'agent au clic du refus, dans le fil de son
+  e-mail depuis la cloche (`refuserAvecRaisons`, `messagePrix`,
+  `lib/bo/refus-actions.ts`) ; `prix_demande_le` sur la proposition, note au
+  suivi. Sa réponse : le montant est repéré (`montantCite`, « 850 000 »,
+  « 850 k€ », « 0,85 M€ ») et la cloche propose « Prix indicatif : 850 000 € ?
+  Confirmer » → `prix_indicatif` (`confirmerPrixIndicatif`). Le mot « prix
+  cité » de la maquette a été remplacé par **prix indicatif** (MAV : « on
+  comprend pas trop »). Il ira dans le rapport au propriétaire (MAV : « au
+  propriétaire »).
+- **D'office** : bouton RCS « Pas intéressé », SMS « non » / « 2 », « pas pour
+  moi » du compte du site → « Sans justification ». L'e-mail automatique
+  « pas intéressé » ajoute une ligne qui demande ce qui l'a arrêté
+  (`LIGNE_RAISON_NON`, MAV : « oui, une ligne »).
+- **Onglet « Retours » de la fiche** (`EcranRetours`,
+  `components/retours-bien.tsx`, `chargerRetoursDuBien`) : barres par raison
+  (clic = filtre), prix indicatifs, liste des refus ; « Corriger » rouvre la
+  fenêtre en mode correction (`corrigerRaisons`). **L'historique n'est pas
+  réécrit** : un refus d'avant les raisons est classé à l'affichage d'après son
+  motif écrit (`classerTexte`), marqué « classé d'office ».
+- **Ce que disent les 7 715 motifs du fichier** (relevé du 30/12, fermetures
+  administratives écartées, 3 918 restants) : côté bien, prix / rendement 33 %,
+  locatif 31 %, emplacement 26 %, état 5 %, immeuble 5 % ; côté acquéreur,
+  n'achète plus 861, hors recherche 712, sans justification 434.
+- **Le site France Immeuble** (demande du 30/12 : « ce que recherchent nos
+  investisseurs en murs ») : `fi_chiffres_murs()` (migration
+  `chiffres_murs_site`) calcule `acheteurs_murs_<type>`, budgets en déciles
+  (`_budget_min`, `_median`, `_max`), `_rendement_min` (1er décile), et sur
+  douze mois `_refus_total` et `_refus_<motif>` (prix, rendement, emplacement,
+  locataire, bail, travaux, taille ; `fi_motif_site`, mêmes règles que le BO) ;
+  `deposerChiffres` les ajoute à la table `chiffres` à 9 h et 19 h. Types :
+  `commerce`, `bureaux`, `activite` (destination Logistique) — une recherche
+  compte quand elle accepte la destination **sans le logement** ; pas de
+  `retail`, que le BO ne distingue pas du commerce. Un bien de murs = des lots
+  sans logement. L'export CSV des retours (partie 2) reste à faire.
+- **Reste** : le rapport au propriétaire R2 (lettre, tableau « cette semaine /
+  depuis le début », échelle des prix avec l'estimation et les prix
+  indicatifs, phrase « Ce que ça dit du prix ») et son annexe « Retours des
+  acquéreurs ».
+
 ### 7.10 Notes des acquéreurs — elles montent toutes seules (20/11/26)
 
 La légende de MAV (19/11) fait foi : **A** a déjà acheté ; **B** a déjà visité

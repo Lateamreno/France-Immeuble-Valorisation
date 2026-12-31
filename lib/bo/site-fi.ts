@@ -612,7 +612,29 @@ export async function calculerChiffres(): Promise<Record<string, number>> {
     recherches_patrimonial: patrimonial,
     recherches_investisseur: investisseur,
     recherches_marchand: marchand,
+    ...(await chiffresMurs()),
   };
+}
+
+/**
+ * Ce que recherchent les investisseurs en murs (demande du site, 30/12/26) :
+ * acheteurs, budgets et rendement minimum en déciles, refus sur douze mois
+ * par motif — calculés dans la base du BO (`fi_chiffres_murs`). Types :
+ * commerce, bureaux, activite ; le BO ne distingue pas le retail park du
+ * commerce. Une clé incalculable n'est pas déposée. Le site n'affiche un type
+ * qu'à partir de dix acheteurs, et jamais les motifs de refus.
+ */
+async function chiffresMurs(): Promise<Record<string, number>> {
+  if (!BO_KEY) return {};
+  const r = await fetch(`${BO_URL}/rest/v1/rpc/fi_chiffres_murs`, {
+    method: "POST",
+    headers: { apikey: BO_KEY, Authorization: `Bearer ${BO_KEY}`, "Content-Type": "application/json" },
+    body: "{}",
+    cache: "no-store",
+  }).catch(() => null);
+  if (!r?.ok) { console.error("[chiffres] murs non calculés", r?.status); return {}; }
+  const brut = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(brut).filter(([, v]) => typeof v === "number" && Number.isFinite(v) && v > 0)) as Record<string, number>;
 }
 
 export async function deposerChiffres() {

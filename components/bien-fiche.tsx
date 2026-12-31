@@ -70,6 +70,8 @@ import { PlansEcran } from "@/components/plans";
 import { ContactPicker } from "@/components/contact-picker";
 import { SocietePicker } from "@/components/societe-picker";
 import { useQuestion } from "@/components/modale";
+import { FenetreRefus } from "@/components/refus-raisons";
+import { EcranRetours } from "@/components/retours-bien";
 import { ecouterMemoire, oublier } from "@/lib/memoire";
 import { ecartsDossierMandat, mandatDeReference } from "@/lib/bo/chiffres-dossier";
 import { ajouterProprietaire, definirSocieteDetentrice, retirerProprietaire } from "@/lib/bo/societes-actions";
@@ -103,6 +105,8 @@ type SectionKey =
      repliés en deux onglets maison ; MAV en a envoyé les dix captures et
      demandé qu'on les reproduise trait pour trait. */
   | "commercialisations" | "propositions" | "visites" | "offres"
+  /* MAV, 31/12 : pourquoi les acquéreurs déclinent, et les prix indicatifs. */
+  | "retours"
   /* Retour #549 : le suivi de la vente — jalons, notaires, échanges. */
   | "vente"
   /* Le bien vendu par lot (20/11/26, CLAUDE.md §7.11) : ces pages n'existent
@@ -121,7 +125,7 @@ const SECTIONS: readonly SectionKey[] = [
   "suivi", "proprietaire", "emplacement", "locatif", "technique", "prix",
   "photos", "plans", "estimations", "mandats", "dossiers", "tous-docs", "diffusion",
   "acheteurs", "notes", "decoupe", "encours",
-  "commercialisations", "propositions", "visites", "offres", "vente",
+  "commercialisations", "propositions", "visites", "offres", "vente", "retours",
   "bail", "copro", "commerce", "logement",
 ];
 
@@ -539,7 +543,7 @@ export function BienFiche({
      l'écran en cours leur appartient — donc jamais deux à la fois, et jamais
      en même temps que les sous-onglets d'une section (#339). */
   const CLES_DOCS: SectionKey[] = ["estimations", "mandats", "dossiers", "tous-docs"];
-  const CLES_ACH: SectionKey[] = ["acheteurs", "commercialisations", "propositions", "visites", "offres"];
+  const CLES_ACH: SectionKey[] = ["acheteurs", "commercialisations", "propositions", "retours", "visites", "offres"];
   const groupeDocs = CLES_DOCS.includes(sect);
   const groupeAch = CLES_ACH.includes(sect);
   const im = b.im;
@@ -801,6 +805,7 @@ export function BienFiche({
                   adresse « acheteurs » y mène aussi. */}
               {(sect === "acheteurs" || sect === "commercialisations") && <AcheteursSection key={cleAch} b={b} />}
               {sect === "propositions" && <EcranPropositions b={b} />}
+              {sect === "retours" && <EcranRetours immeubleId={String(b.im._id)} />}
               {sect === "visites" && <EcranVisites b={b} />}
               {sect === "offres" && <EcranOffres b={b} />}
               {sect === "vente" && (
@@ -2712,6 +2717,7 @@ function SousMenuAcheteurs({
       {ligne("commercialisations", "Commercialisations", I.megaphone, null, undefined, null)}
       {ligne("propositions", "Propositions", I.avion, <PastilleReponsesBien immeubleId={String(b.im._id)} />,
         () => setAjout("proposition"), b.propositions.total)}
+      {ligne("retours", "Retours", I.avion, null, undefined, null)}
       {ligne("visites", "Visites", I.voiture,
         confirmees > 0 ? <span className="acx-mention">{confirmees} confirmée{confirmees > 1 ? "s" : ""}</span> : null,
         () => setAjout("visite"), b.visites.length)}
@@ -3137,21 +3143,7 @@ function EcranOffres({ b }: { b: BienData }) {
 }
 
 /** Relance, refus motivé et réactivation d'une proposition. */
-/* Les motifs de refus réellement utilisés dans le back-office, relevés sur les
-   propositions existantes. Ils couvrent l'écrasante majorité des cas ; « Autre »
-   ouvre la saisie libre pour le reste. Un menu vaut mieux qu'un champ vide :
-   il rend les motifs comparables d'une affaire à l'autre. */
-const MOTIFS_REFUS = [
-  "Pas intéressé",
-  "N'est plus en recherche",
-  "Budget insuffisant",
-  "Secteur qui ne correspond pas",
-  "Rendement insuffisant",
-  "Doublon — dossier déjà envoyé",
-  "Mise à jour du dossier — nouvel envoi",
-  "Ancienne commercialisation",
-  "Autre — à préciser",
-];
+
 
 /* Les retours qu'on note le plus souvent, dans les mots de MAV : « étudie le
    dossier », « souhaite plus d'éléments », « va visiter le 12 ». Ce sont des
@@ -3214,56 +3206,6 @@ function ModaleRetour({ initial, onFermer, onNoter, pending }: {
       <div className="asst-note">
         Le retour se lit sur la ligne de la proposition et <b>repousse la relance</b> :
         on ne rappelle pas quelqu&apos;un qui vient de répondre.
-      </div>
-    </Modale>
-  );
-}
-
-/** La fenêtre de refus d'une proposition : un motif choisi, et ses mots. */
-function ModaleRefus({ onFermer, onRefuser, pending }: {
-  onFermer: () => void;
-  /** `corriger` : retour #402 — enregistrer ET ouvrir la recherche à corriger. */
-  onRefuser: (motif: string, precisions: string, corriger: boolean) => void;
-  pending: boolean;
-}) {
-  const [motif, setMotif] = useState(MOTIFS_REFUS[0]);
-  const [libre, setLibre] = useState("");
-  const autre = motif === "Autre — à préciser";
-  const valeur = autre ? libre.trim() : motif;
-  return (
-    <Modale
-      titre="Refuser la proposition" onFermer={onFermer} largeur={480}
-      pied={
-        <>
-          <button className="fadd" type="button" onClick={onFermer}>Annuler</button>
-          <span className="sp" style={{ flex: 1 }} />
-          <button className="fadd" type="button" disabled={pending || (autre && !valeur)}
-            title="Enregistre le refus, puis ouvre la recherche de la personne pour la corriger"
-            onClick={() => onRefuser(valeur, autre ? "" : libre.trim(), true)}>
-            Refuser et corriger la recherche
-          </button>
-          <button className="kgo" type="button" disabled={pending || (autre && !valeur)}
-            onClick={() => onRefuser(valeur, autre ? "" : libre.trim(), false)}>
-            <span className="ch">›</span> Marquer refusée
-          </button>
-        </>
-      }
-    >
-      <span className="mlab">Motif du refus</span>
-      <select className="min" value={motif} onChange={(e) => setMotif(e.target.value)}>
-        {MOTIFS_REFUS.map((m) => <option key={m}>{m}</option>)}
-      </select>
-      {/* Le texte libre est toujours disponible, plus seulement sur
-          « Autre » : un refus motivé « budget insuffisant » ne dit pas
-          « il monte à 900 k€ », qui est pourtant la seule chose utile
-          la fois suivante. */}
-      <span className="mlab">{autre ? "Préciser" : "Ses mots (facultatif)"}</span>
-      <textarea className="min" rows={3} value={libre} onChange={(e) => setLibre(e.target.value)}
-        placeholder="Ce que l'acquéreur a répondu" />
-      <div className="asst-note">
-        Le motif s&apos;affiche sur la ligne de la proposition et reste consultable :
-        c&apos;est lui qui évite de renvoyer le même dossier à quelqu&apos;un qui
-        l&apos;a déjà refusé.
       </div>
     </Modale>
   );
@@ -3344,14 +3286,16 @@ function PropositionActions({ b, p }: { b: BienData; p: Record<string, unknown> 
         />
       )}
       {refus && (
-        <ModaleRefus
-          pending={pending}
+        /* MAV, 31/12 : les raisons en boutons, une précision facultative,
+           et l'e-mail « à combien » sur un refus de prix. */
+        <FenetreRefus
+          propositionId={id} immeubleId={immeubleId} avecCorriger
+          contactId={typeof p.ACHETEUR === "string" ? p.ACHETEUR : undefined}
           onFermer={() => setRefus(false)}
-          onRefuser={(motif, precisions, corriger) => {
+          onFini={(r) => {
             setRefus(false);
+            if (!r.ok || !r.corriger) return;
             start(async () => {
-              await setPropositionStatut(immeubleId, id, "refuser", motif || undefined, precisions);
-              if (!corriger) return;
               const d = await departRechercheDeProposition(id);
               if (d?.recherche) setRecherche(d.recherche);
               else if (d?.contact) setCreerPour({ id: d.contact.id, nom: d.contact.nom });

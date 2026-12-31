@@ -12,6 +12,7 @@
 //
 // Module serveur seulement.
 import "server-only";
+import { montantCite } from "@/lib/bo/raisons-refus";
 
 const SB_URL = process.env.SUPABASE_URL ?? "https://sojtmhdrzmdbtqborxsi.supabase.co";
 const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -40,6 +41,12 @@ export type Reponse = {
   statut?: string;
   /** L'e-mail parti d'office après un « intéressé » (MAV, 18/12), ou pourquoi rien n'est parti. */
   autoMail?: { a?: string; objet?: string; texte?: string; envoyeLe?: string; saute?: string };
+  /** MAV, 31/12 : on lui a demandé « à combien vous positionneriez-vous ? ». */
+  prixDemande?: boolean;
+  /** Le montant que sa réponse écrite contient, à confirmer d'un clic (prix indicatif). */
+  montant?: number;
+  /** Le prix indicatif déjà confirmé sur la proposition. */
+  prixIndicatif?: number;
 };
 
 type Ligne = {
@@ -66,11 +73,12 @@ async function habiller(lignes: Ligne[]): Promise<Reponse[]> {
   const [contacts, biens, props] = await Promise.all([
     liste(lignes.map((l) => l.contact_id)) ? sb<{ id: string; data: Record<string, unknown> }>(`bo_contact?select=id,data&id=in.(${liste(lignes.map((l) => l.contact_id))})`) : [],
     liste(lignes.map((l) => l.immeuble_id)) ? sb<{ id: string; data: Record<string, unknown> }>(`bo_immeuble?select=id,data&id=in.(${liste(lignes.map((l) => l.immeuble_id))})`) : [],
-    sb<{ id: string; data: Record<string, unknown> }>(`bo_proposition?select=id,data->>Statut&id=in.(${liste(lignes.map((l) => l.proposition_id))})`),
+    sb<{ id: string; data: Record<string, unknown> }>(`bo_proposition?select=id,Statut:data->>Statut,prix_demande_le:data->>prix_demande_le,prix_indicatif:data->prix_indicatif->montant&id=in.(${liste(lignes.map((l) => l.proposition_id))})`),
   ]);
   const cMap = new Map(contacts.map((c) => [c.id, c.data]));
   const bMap = new Map(biens.map((b) => [b.id, b.data]));
-  const pMap = new Map((props as unknown as { id: string; Statut?: string }[]).map((p) => [p.id, p.Statut]));
+  type P = { id: string; Statut?: string; prix_demande_le?: string | null; prix_indicatif?: number | null };
+  const pMap = new Map((props as unknown as P[]).map((p) => [p.id, p]));
   return lignes.map((l) => {
     const c = l.contact_id ? cMap.get(l.contact_id) : undefined;
     const b = l.immeuble_id ? bMap.get(l.immeuble_id) : undefined;
@@ -96,7 +104,17 @@ async function habiller(lignes: Ligne[]): Promise<Reponse[]> {
         note: S(c.Note),
       } : undefined,
       bien: b ? { libelle: [lieu(ville, cp), S(b.adresse_rue)].filter(Boolean).join(" · ") || "Bien", prix: euros(b.prix_hai) } : undefined,
-      statut: pMap.get(l.proposition_id),
+      statut: pMap.get(l.proposition_id)?.Statut,
+      ...(() => {
+        const p = pMap.get(l.proposition_id);
+        const demande = !!p?.prix_demande_le;
+        const confirme = typeof p?.prix_indicatif === "number" ? p.prix_indicatif : undefined;
+        /* Un montant n'est proposé que sur une réponse écrite, arrivée après la question. */
+        const ecrite = l.canal === "email" || l.canal === "sms" || l.canal === "site";
+        const apres = demande && p?.prix_demande_le ? l.recu_le >= p.prix_demande_le : false;
+        const montant = demande && apres && ecrite && confirme === undefined ? montantCite(l.texte ?? undefined) : undefined;
+        return { ...(demande ? { prixDemande: true } : {}), ...(montant ? { montant } : {}), ...(confirme ? { prixIndicatif: confirme } : {}) };
+      })(),
       autoMail: l.auto_mail && !l.auto_mail.hors_sujet
         ? { a: l.auto_mail.a, objet: l.auto_mail.objet, texte: l.auto_mail.texte, envoyeLe: l.auto_mail.envoye_le, saute: l.auto_mail.saute }
         : undefined,
