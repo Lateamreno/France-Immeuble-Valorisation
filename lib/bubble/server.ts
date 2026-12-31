@@ -3163,7 +3163,8 @@ export async function listContactsPage(
         prenom: c["prénom"] ? String(c["prénom"]) : undefined,
         nomFamille: c.nom ? String(c.nom) : undefined,
         /* Sous « Contacts supprimés », la carte dit pourquoi la fiche est là. */
-        qualite: c.archived === true ? `Supprimé${c.motif_archivage ? ` — ${c.motif_archivage}` : ""}` : qualiteContact(c),
+        qualite: c.archived === true ? `Supprimé${c.motif_archivage ? ` — ${c.motif_archivage}` : ""}`
+          : c.particulier === true ? `Particulier (Détail) · ${qualiteContact(c)}` : qualiteContact(c),
         estAgent,
         compteurs: { recherches: combien(c.RECHERCHEs), immeubles: combien(c.IMMEUBLES) },
         activite: activite.get(String(c._id)),

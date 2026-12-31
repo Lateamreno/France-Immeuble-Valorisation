@@ -23,7 +23,10 @@ export default async function ContactsPage({
   /* La base des particuliers est à part (MAV, 18/12) : le mode Bloc ne les
      montre pas ; le mode Détail montre tout le fichier (propriétaires des
      immeubles découpés compris). */
-  const base = (await lireMode()) === "bloc" ? "immeubles" as const : undefined;
+  /* MAV, 31/12 : un contact rangé dans le mauvais fichier ne doit jamais être
+     introuvable. Dès qu'on tape un nom, la recherche lit tout le fichier ; la
+     carte d'un particulier le dit. */
+  const base = (await lireMode()) === "bloc" && !q.trim() ? "immeubles" as const : undefined;
   const [{ rows, total }, agents] = await Promise.all([
     listContactsPage(q, page, taille, agent, note, supprimes, base).catch(() => ({ rows: [], total: 0 })),
     getAgents().catch(() => []),

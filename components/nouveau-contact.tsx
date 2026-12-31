@@ -39,11 +39,12 @@ export function FenetreNouveauContact({ agents: fournis, initial, onFermer, onCr
   const [acheteur, setAcheteur] = useState(false);
   const [vendeur, setVendeur] = useState(false);
   /* La base des particuliers (MAV, 18/12) : un acquéreur d'appartement, de
-     maison ou de local, à part des acheteurs d'immeubles. Cochée d'office
-     en mode Détail. */
-  const [particulier, setParticulier] = useState(
-    () => typeof document !== "undefined" && /(?:^|;\s*)fi_mode=decoupe/.test(document.cookie),
-  );
+     maison ou de local, à part des acheteurs d'immeubles. Plus de choix
+     d'office selon le mode (MAV, 31/12 : un acheteur d'immeubles créé en mode
+     Détail était parti chez les particuliers, introuvable en Bloc) : un
+     acquéreur se range à la main, Bloc ou Détail, avant de pouvoir créer. */
+  const [fichier, setFichier] = useState<"bloc" | "detail" | null>(null);
+  const particulier = fichier === "detail";
   /* Par défaut la personne connectée, pas le premier de la liste (#67). */
   const { slug: agent, choisir: setAgent } = useAgentCourant(agents);
   /** Le contact déjà en base qui porte l'adresse saisie (retour #248). */
@@ -53,7 +54,9 @@ export function FenetreNouveauContact({ agents: fournis, initial, onFermer, onCr
   /* Un contact sans adresse e-mail ne sert à rien : ni estimation, ni
      proposition, ni relance. Elle est donc exigée dès la création (#69). */
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
-  const complet = !!nom.trim() && emailOk;
+  /* Un acquéreur sans fichier choisi ne se crée pas. */
+  const fichierManque = (acheteur || particulier) && !fichier;
+  const complet = !!nom.trim() && emailOk && !fichierManque;
   const nomAgent = agents.find((a) => a.slug === agent)?.name;
 
   const creer = () => start(async () => {
@@ -95,7 +98,7 @@ export function FenetreNouveauContact({ agents: fournis, initial, onFermer, onCr
             className={`kgo${complet ? " btn-pret" : ""}`} type="button"
             disabled={pending || !complet}
             style={pending || !complet ? { opacity: 0.5 } : undefined}
-            title={complet ? undefined : "Le nom et une adresse e-mail valide sont nécessaires"}
+            title={complet ? undefined : fichierManque ? "Choisissez son fichier : Immeubles (Bloc) ou Particulier (Détail)" : "Le nom et une adresse e-mail valide sont nécessaires"}
             onClick={creer}
           ><span className="ch">›</span> Créer le contact</button>
         </>
@@ -131,15 +134,26 @@ export function FenetreNouveauContact({ agents: fournis, initial, onFermer, onCr
         </div>
       </Ligne>
       <Ligne icone={ICA.cible} titre="Projet"
+        manque={fichierManque && "Acquéreur : choisissez son fichier, Bloc ou Détail"}
         resume={!acheteur && !vendeur ? <Resume vide>Non précisé</Resume> : undefined}>
         <div className="mrow">
-          <button type="button" className={`mopt${acheteur ? " on" : ""}`} onClick={() => setAcheteur(!acheteur)}>Acheter</button>
+          <button type="button" className={`mopt${acheteur ? " on" : ""}`}
+            onClick={() => { if (acheteur) setFichier(null); setAcheteur(!acheteur); }}>Acheter</button>
           <button type="button" className={`mopt${vendeur ? " on" : ""}`} onClick={() => setVendeur(!vendeur)}>Vendre</button>
         </div>
-        <label className="rl-case" style={{ marginTop: 8, display: "flex", gap: 6, alignItems: "center" }}>
-          <input type="checkbox" checked={particulier} onChange={(e) => setParticulier(e.target.checked)} />
-          Particulier — vente au détail (appartement, maison, local)
-        </label>
+        {acheteur && (
+          <>
+            <div style={{ marginTop: 8, fontSize: 12.5, fontWeight: 600 }}>Dans quel fichier ? <span style={{ color: "var(--red)" }}>*</span></div>
+            <div className="mrow" style={{ marginTop: 4 }}>
+              <button type="button" className={`mopt${fichier === "bloc" ? " on" : ""}`} onClick={() => setFichier("bloc")}>
+                Immeubles — Bloc
+              </button>
+              <button type="button" className={`mopt${fichier === "detail" ? " on" : ""}`} onClick={() => setFichier("detail")}>
+                Particulier — Détail (appartement, maison, local)
+              </button>
+            </div>
+          </>
+        )}
         {particulier && (
           <p className="aj-aide" style={{ margin: "4px 0 0", fontSize: 12, color: "var(--slate-2)" }}>
             Une base à part : il ne recevra que les lots de la vente au détail, jamais une campagne ni une

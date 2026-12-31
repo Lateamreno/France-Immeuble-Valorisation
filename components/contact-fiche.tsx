@@ -815,6 +815,9 @@ export function ContactFiche({ d, echanges = [] }: {
           modales — ici, l'acquéreur est déjà connu, on ne le redemande pas. */}
       {ajout === "recherche" && (
         <ModaleRechercheEdition
+          /* Le fichier du contact décide (MAV, 31/12) : un particulier reçoit une
+             recherche de particulier, un acheteur d'immeubles une recherche d'immeubles. */
+          particulier={c.particulier === true}
           contactImpose={{ id, nom: nomComplet, tel: portable || fixe || undefined, email: email || undefined, coordonneesConnues: true }}
           onFermer={() => setAjout(null)} onEnregistre={() => setAjout(null)}
         />

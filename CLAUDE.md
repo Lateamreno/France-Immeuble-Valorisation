@@ -2078,6 +2078,21 @@ particuliers** (MAV, 22/12 : « Go base des particuliers » ; décisions du 18/1
   remarques et pièces d'identité ôtés (`patchEffacement`), fiche retirée,
   recherches archivées ; la ligne reste. Aucune fiche n'est concernée avant
   fin 2029.
+- **Jamais dans le mauvais fichier (MAV, 31/12 : « plus jamais l'erreur de
+  rentrer une recherche, un acquéreur ou autre dans le mauvais compte »)**.
+  Alban DRIAN, acheteur d'immeubles créé en mode Détail, était parti chez les
+  particuliers : introuvable en Bloc. Le mode ne décide plus rien :
+  - « Nouveau contact » : un acquéreur ne se crée qu'une fois son fichier
+    choisi à la main, « Immeubles — Bloc » ou « Particulier — Détail » (plus de
+    case cochée d'office en mode Détail) ;
+  - « Recherche » de la barre du bas demande d'abord le fichier
+    (`NouvelleRecherche`, `components/quick-create.tsx`) ; depuis une fiche
+    contact, la recherche suit le fichier du contact ;
+  - le serveur refuse une recherche d'immeubles créée sur un contact de la
+    base des particuliers (`enregistrerRecherche`) ;
+  - en mode Bloc, une recherche tapée dans Contacts lit tout le fichier, et la
+    carte d'un particulier porte « Particulier (Détail) ».
+  Seul reste d'office : le contact d'un portail sur une fiche de détail.
 - **Pas encore** : le texte de l'e-mail de commercialisation et de la
   proposition reste celui des investisseurs (« un logement », #690) ; une
   recherche déposée par SeLoger sur un lot reste une recherche d'immeuble ;

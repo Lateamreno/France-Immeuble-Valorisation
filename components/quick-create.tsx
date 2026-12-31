@@ -1,6 +1,6 @@
 "use client";
 
-import { agrandirFenetre, FenetreReductible } from "@/components/modale";
+import { agrandirFenetre, FenetreReductible, Modale } from "@/components/modale";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { enregistrerAgents, useAgentCourant } from "@/lib/bo/agent-courant";
@@ -48,9 +48,7 @@ export function QuickCreate({ agents = [] }: { agents?: Agent[] }) {
     const fermer = fermerDe(f);
     const corps = f === "Contact" ? <NewContactModal agents={agents} onClose={fermer} />
       : f === "Immeuble" ? <NewImmeubleModal agents={agents} onClose={fermer} />
-      : f === "Recherche" ? <ModaleRechercheEdition onFermer={fermer} onEnregistre={fermer}
-          /* Mode Détail : la recherche d'un particulier (MAV, 18/12). */
-          particulier={typeof document !== "undefined" && /(?:^|;\s*)fi_mode=decoupe/.test(document.cookie)} />
+      : f === "Recherche" ? <NouvelleRecherche onFermer={fermer} />
       : f === "Proposition" ? <ModaleProposition onFermer={fermer} />
       : f === "Visite" ? <ModaleVisite onFermer={fermer} />
       : <ModaleOffre onFermer={fermer} />;
@@ -233,5 +231,34 @@ function NewImmeubleModal({ agents, onClose }: { agents: Agent[]; onClose: () =>
         />
       )}
     </FenetreAjout>
+  );
+}
+
+/**
+ * « Recherche » de la barre du bas : on choisit d'abord le fichier (MAV,
+ * 31/12 : « plus jamais l'erreur de rentrer une recherche dans le mauvais
+ * compte »). Le mode Bloc / Détail ne décide plus à la place de l'agent.
+ */
+function NouvelleRecherche({ onFermer }: { onFermer: () => void }) {
+  const [fichier, setFichier] = useState<"bloc" | "detail" | null>(null);
+  if (fichier) {
+    return <ModaleRechercheEdition onFermer={onFermer} onEnregistre={onFermer} particulier={fichier === "detail"} />;
+  }
+  return (
+    <Modale titre="Nouvelle recherche — quel fichier ?" onFermer={onFermer} largeur={520}>
+      <p style={{ margin: "0 0 12px", fontSize: 13.5 }}>
+        Une recherche va dans un seul fichier, et ne reçoit que ses biens.
+      </p>
+      <div style={{ display: "grid", gap: 8 }}>
+        <button type="button" className="mopt" style={{ textAlign: "left", padding: "10px 12px" }} onClick={() => setFichier("bloc")}>
+          <b>Immeubles — Bloc</b><br />
+          <span style={{ fontSize: 12.5, color: "var(--slate-2)" }}>Un investisseur qui achète des immeubles entiers ou des murs.</span>
+        </button>
+        <button type="button" className="mopt" style={{ textAlign: "left", padding: "10px 12px" }} onClick={() => setFichier("detail")}>
+          <b>Particulier — Détail</b><br />
+          <span style={{ fontSize: 12.5, color: "var(--slate-2)" }}>Un appartement, une maison ou un local, à part : jamais de campagne ni de salve d&apos;immeuble.</span>
+        </button>
+      </div>
+    </Modale>
   );
 }
