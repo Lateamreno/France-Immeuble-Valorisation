@@ -252,11 +252,11 @@ function NouvelleRecherche({ onFermer }: { onFermer: () => void }) {
       <div style={{ display: "grid", gap: 8 }}>
         <button type="button" className="mopt" style={{ textAlign: "left", padding: "10px 12px" }} onClick={() => setFichier("bloc")}>
           <b>Immeubles — Bloc</b><br />
-          <span style={{ fontSize: 12.5, color: "var(--slate-2)" }}>Un investisseur qui achète des immeubles entiers ou des murs.</span>
+          <span style={{ fontSize: 12.5, fontWeight: 400, color: "var(--slate-2)" }}>Un investisseur qui achète des immeubles entiers ou des murs.</span>
         </button>
         <button type="button" className="mopt" style={{ textAlign: "left", padding: "10px 12px" }} onClick={() => setFichier("detail")}>
           <b>Particulier — Détail</b><br />
-          <span style={{ fontSize: 12.5, color: "var(--slate-2)" }}>Un appartement, une maison ou un local, à part : jamais de campagne ni de salve d&apos;immeuble.</span>
+          <span style={{ fontSize: 12.5, fontWeight: 400, color: "var(--slate-2)" }}>Un appartement, une maison ou un local, à part : jamais de campagne ni de salve d&apos;immeuble.</span>
         </button>
       </div>
     </Modale>
