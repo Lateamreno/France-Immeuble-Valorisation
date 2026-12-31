@@ -6999,6 +6999,15 @@ export async function enregistrerRecherche(
   if (!saisie.id && !saisie.contactId) {
     throw new Error("Rattachez un contact avant de créer la recherche.");
   }
+  /* MAV, 31/12 : « plus jamais l'erreur de rentrer une recherche dans le
+     mauvais compte ». Une recherche d'immeubles ne se crée pas sur un contact
+     de la base des particuliers : il ne la recevrait jamais. */
+  if (!saisie.id && !origine && saisie.contactId) {
+    const c = await bqOne("bo_contact", saisie.contactId).catch(() => null);
+    if (c?.particulier === true) {
+      throw new Error("Ce contact est dans la base des particuliers (Détail) : une recherche d'immeubles ne lui partirait jamais. Créez une recherche de particulier, ou sortez-le de la base par le bouton PARTICULIER de sa fiche.");
+    }
+  }
   const now = new Date().toISOString();
   const id = saisie.id ?? origine?.id ?? newId();
   const doc = cleanPatch({
