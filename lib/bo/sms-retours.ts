@@ -282,7 +282,8 @@ async function refuserParRcs(propositionId: string, canal: string) {
   const avance = /^(Visite|Offre|Vendu)/.test(String(p.data.Statut ?? ""));
   const now = new Date().toISOString();
   await patcher("bo_proposition", p.id, {
-    ...(avance ? {} : { Statut: "Refusée (sans offre)", motif_refus: `Pas intéressé (${canal})`, date_fin: now }),
+    /* MAV, 31/12 : la raison « Sans justification », d'office (lib/bo/raisons-refus.ts). */
+    ...(avance ? {} : { Statut: "Refusée (sans offre)", motif_refus: `Pas intéressé (${canal})`, date_fin: now, refus_raisons: [{ cle: "sans", texte: `Pas intéressé (${canal})` }], refus_raisons_le: now }),
     stop_relances_yn: true,
     stop_relances_le: now,
     stop_relances_motif: `Pas intéressé (${canal})`,

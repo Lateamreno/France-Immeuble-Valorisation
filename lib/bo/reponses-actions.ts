@@ -135,7 +135,7 @@ export async function preparerRemerciement(reponseId: string) {
  * message reçu quand c'en est un ; noté au suivi du contact ; la réponse est
  * traitée.
  */
-export async function envoyerRemerciement(reponseId: string, m: { objet: string; corps: string }) {
+export async function envoyerRemerciement(reponseId: string, m: { objet: string; corps: string }, opts?: { note?: string }) {
   if (!m.objet.trim() || !m.corps.trim()) return { ok: false as const, message: "Le message est vide." };
   const r = await reponseEtMessage(reponseId);
   if (!r) return { ok: false as const, message: "Réponse introuvable." };
@@ -167,7 +167,7 @@ export async function envoyerRemerciement(reponseId: string, m: { objet: string;
         p_id: `app_${Date.now()}x${Math.floor(Math.random() * 1e12).toString().padStart(12, "0")}`,
         p_doc: {
           Type: "Manuel", AGENT: agentId, CONTACT: r.ligne.contact_id, IMMEUBLEs: r.ligne.immeuble_id ? [r.ligne.immeuble_id] : [],
-          Canals: ["Email"], notes: `Remerciement envoyé à ${to} — objet : ${m.objet.trim()}`,
+          Canals: ["Email"], notes: `${opts?.note ?? "Remerciement envoyé"} à ${to} — objet : ${m.objet.trim()}`,
           date_start: now, "Created Date": now, "Modified Date": now, Statut: "Traité",
         },
       }),

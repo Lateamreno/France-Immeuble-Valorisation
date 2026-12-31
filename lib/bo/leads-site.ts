@@ -1139,7 +1139,7 @@ async function recevoirReponse(ref: string, b: Record<string, unknown>) {
     p_table: "bo_proposition", p_id: p.id,
     p_patch: {
       ...(avance ? {} : { Statut: r.statut }),
-      ...(b.reponse === "pas_pour_moi" && !avance ? { motif_refus: "Pas pour moi (réponse depuis son compte)", date_fin: now, stop_relances_yn: true } : {}),
+      ...(b.reponse === "pas_pour_moi" && !avance ? { motif_refus: "Pas pour moi (réponse depuis son compte)", date_fin: now, stop_relances_yn: true, refus_raisons: [{ cle: "sans", texte: "Pas pour moi (réponse depuis son compte)" }], refus_raisons_le: now } : {}),
       site_reponse: String(b.reponse), site_repondu_le: now, site_reponse_ref: ref, date_modif: now,
     },
   });

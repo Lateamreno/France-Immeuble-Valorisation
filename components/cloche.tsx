@@ -16,7 +16,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Modale, useQuestion } from "@/components/modale";
 import { avecDossiers, type AutreDossier } from "@/lib/bo/remerciement";
 import { VignetteContact } from "@/components/vignette-contact";
-import { chargerMesReponses, compterMesReponses, envoyerRemerciement, noterEtTraiter, preparerRemerciement, refuserEtTraiter, traiterReponses, marquerInteresse } from "@/lib/bo/reponses-actions";
+import { chargerMesReponses, compterMesReponses, envoyerRemerciement, noterEtTraiter, preparerRemerciement, traiterReponses, marquerInteresse } from "@/lib/bo/reponses-actions";
+import { confirmerPrixIndicatif } from "@/lib/bo/refus-actions";
+import { FenetreRefus } from "@/components/refus-raisons";
 import type { Canal, Reponse } from "@/lib/bo/reponses";
 
 export const CANAUX: Record<Canal, { court: string; ton: string }> = {
@@ -110,6 +112,17 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
           </button>
         )}
         {r.autoMail?.saute && <span className="rep-auto-n">Pas d&apos;e-mail envoyé d&apos;office : {r.autoMail.saute}.</span>}
+        {/* MAV, 31/12 : le prix qu'il donne en réponse à « à combien ? », confirmé d'un clic. */}
+        {r.prixIndicatif ? (
+          <span className="prix-ind" title="Prix indicatif confirmé : il apparaît dans l'onglet Retours et le rapport au propriétaire">Prix indicatif : {r.prixIndicatif.toLocaleString("fr-FR")} €</span>
+        ) : r.montant ? (
+          <span className="prix-ind">
+            Prix indicatif : {r.montant.toLocaleString("fr-FR")} € ?
+            <button type="button" className="rep-b" disabled={pending}
+              title="Le montant repéré dans sa réponse : confirmé, il va dans l'onglet Retours et le rapport au propriétaire"
+              onClick={() => geste(() => confirmerPrixIndicatif(r.propositionId, r.montant!, r.id))}>Confirmer</button>
+          </span>
+        ) : null}
         {!r.traiteLe && (
           <div className="rep-gestes">
             {/* MAV, 18/12 : « si je clique sur traiter j'aimerais pouvoir répondre à l'e-mail ». */}
@@ -142,23 +155,9 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
             {r.contact?.tel && <a className="rep-b" href={`tel:${r.contact.tel.replace(/[^\d+]/g, "")}`}>Appeler {r.contact.tel}</a>}
             {lienBien && !sansBien && <Link className="rep-b" href={lienBien}>Voir la proposition</Link>}
             {r.immeubleId && r.statut === "Envoyée" && (
-              <button type="button" className="rep-b danger" disabled={pending} onClick={async () => {
-                const motif = await saisir("Motif du refus :", {
-                  titre: "Refuser la proposition", oui: "Refuser", obligatoire: true,
-                  initial: r.canal === "rcs_non" ? "Pas intéressé" : "", placeholder: "Pas intéressé, prix trop élevé…",
-                });
-                if (!motif) return;
-                if (!(await confirmer(`Refuser la proposition de ${r.contact?.nom ?? "cet acquéreur"} ? Ses relances seront coupées.`, { titre: "Refuser", oui: "Refuser", danger: true }))) return;
-                setErreur(null);
-                const res = await refuserEtTraiter({ propositionId: r.propositionId, immeubleId: r.immeubleId!, motif })
-                  .catch((e) => ({ ok: false as const, message: e instanceof Error ? e.message : String(e) }));
-                if (!res.ok) { setErreur(("message" in res && res.message) || "Échec."); return; }
-                /* MAV, 18/12 : le refus fait, la fenêtre de réponse s'ouvre d'office
-                   pour remercier du retour (« sinon la fenêtre se ferme et je ne
-                   peux plus lui répondre »). */
-                if (peutRemercier) { ouvrirReponse(r, "refus"); return; }
-                prevenir();
-              }}>Refuser</button>
+              /* MAV, 31/12 : la fenêtre à raisons ; elle vit dans la cloche du
+                 menu, comme la fenêtre de réponse (18/12). */
+              <button type="button" className="rep-b danger" disabled={pending} onClick={() => ouvrirReponse(r, "raisons")}>Refuser</button>
             )}
           </div>
         )}
@@ -170,7 +169,7 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
   );
 }
 
-type ModeReponse = "repondre" | "traiter" | "refus";
+type ModeReponse = "repondre" | "traiter" | "refus" | "raisons";
 /* MAV, 18/12 : « j'ai cliqué sur refuser, ça fait une fenêtre qui a fini par
    disparaître avant que je fasse quoi que ce soit ». La fenêtre vivait dans la
    ligne de la réponse : une fois la réponse traitée, la liste se rechargeait,
@@ -190,6 +189,21 @@ function HoteReponse() {
   }, []);
   if (!ouverte) return null;
   const prevenir = () => window.dispatchEvent(new Event("bo:reponses"));
+  if (ouverte.mode === "raisons") {
+    const r = ouverte.r;
+    const peutRemercier = !!(r.contact?.email || r.canal === "email");
+    return (
+      <FenetreRefus key={r.id + "raisons"} propositionId={r.propositionId} immeubleId={r.immeubleId ?? ""} contactId={r.contactId}
+        reponseId={r.id} nom={r.contact?.nom} texteRecu={r.texte}
+        onFermer={() => setOuverte(null)}
+        onFini={(res) => {
+          /* L'e-mail « à combien » est parti : c'est déjà la réponse. Sinon,
+             la fenêtre de réponse s'ouvre pour remercier (MAV, 18/12). */
+          if (res.ok && !res.mail && peutRemercier) { setOuverte({ r, mode: "refus" }); return; }
+          setOuverte(null); prevenir();
+        }} />
+    );
+  }
   return (
     <FenetreRemerciement key={ouverte.r.id + ouverte.mode} r={ouverte.r} mode={ouverte.mode}
       onFermer={() => { const m = ouverte.mode; setOuverte(null); if (m === "refus") prevenir(); }}

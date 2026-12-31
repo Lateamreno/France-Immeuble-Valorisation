@@ -24,6 +24,7 @@ import type { PropositionLigne } from "@/lib/bubble/server";
 import { ModaleRechercheEdition, type DepartRecherche } from "@/components/recherche-modale";
 import { VignetteContact, type VignetteData } from "@/components/vignette-contact";
 import { Modale } from "@/components/modale";
+import { FenetreRefus } from "@/components/refus-raisons";
 import { Pastille, PastilleStatut } from "@/components/pastille";
 import { Avatar } from "@/components/avatar";
 import { PuceImmeuble } from "@/components/puce-immeuble";
@@ -263,7 +264,6 @@ export function CarteProposition({
 }) {
   const [pending, start] = useTransition();
   const [refus, setRefus] = useState(false);
-  const [motif, setMotif] = useState("");
   const [recherche, setRecherche] = useState<DepartRecherche | null>(null);
   const [creerPour, setCreerPour] = useState<{ id: string; nom: string } | null>(null);
   const [suiteVisite, setSuiteVisite] = useState(false);
@@ -451,35 +451,21 @@ export function CarteProposition({
           )}
         </div>
         {refus && ouverte && (
-          <div className="cfc-refus">
-            <input className="min" value={motif} autoFocus placeholder="Pourquoi il refuse — ex. : pas de résidentiel, trop cher, secteur"
-              onChange={(e) => setMotif(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Escape") setRefus(false); }} />
-            <button type="button" className="cfc-refus-x" onClick={() => setRefus(false)}>Annuler</button>
-            {/* Retour #402 : plus de fenêtre à aller chercher après coup —
-                deux boutons, là où l'on a cliqué : enregistrer, ou enregistrer
-                ET corriger la recherche dans la foulée. */}
-            <button type="button" className="cfc-refus-go" disabled={pending || !motif.trim()}
-              onClick={() => start(async () => {
-                await setPropositionStatut(immeubleId, p.id, "refuser", motif.trim(), undefined, contactId || undefined);
-                setRefus(false);
-                onRafraichir();
-              })}>
-              <span className="ch">›</span> Enregistrer
-            </button>
-            <button type="button" className="cfc-refus-go second" disabled={pending || !motif.trim()}
-              title="Enregistre le refus, puis ouvre la recherche de la personne pour la corriger"
-              onClick={() => start(async () => {
-                await setPropositionStatut(immeubleId, p.id, "refuser", motif.trim(), undefined, contactId || undefined);
-                setRefus(false);
-                onRafraichir();
-                const r = await departRechercheDeProposition(p.id);
-                if (r?.recherche) setRecherche(r.recherche);
-                else if (r?.contact) setCreerPour({ id: r.contact.id, nom: r.contact.nom });
-              })}>
-              <span className="ch">›</span> Enregistrer et corriger la recherche
-            </button>
-          </div>
+          /* MAV, 31/12 : la fenêtre commune à raisons (components/refus-raisons.tsx). */
+          <FenetreRefus
+            propositionId={p.id} immeubleId={immeubleId} contactId={contactId || undefined} avecCorriger
+            onFermer={() => setRefus(false)}
+            onFini={(r) => {
+              setRefus(false);
+              onRafraichir();
+              if (!r.ok || !r.corriger) return;
+              start(async () => {
+                const d = await departRechercheDeProposition(p.id);
+                if (d?.recherche) setRecherche(d.recherche);
+                else if (d?.contact) setCreerPour({ id: d.contact.id, nom: d.contact.nom });
+              });
+            }}
+          />
         )}
         {(recherche || creerPour) && (
           <ModaleRechercheEdition

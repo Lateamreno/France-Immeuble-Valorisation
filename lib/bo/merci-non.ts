@@ -8,6 +8,7 @@
 // que ça n'ait pas l'air automatique. La phrase sur la recherche ne sort que
 // s'il y a plus de cinq autres dossiers (ou aucun), et au plus une fois par
 // mois pour une même personne. Pur, testé.
+import { LIGNE_RAISON_NON } from "./raisons-refus";
 import { signatureMail } from "../signature";
 import { ligneDossier, type AutreDossier } from "./remerciement";
 
@@ -128,6 +129,9 @@ export function messageNon(m: MerciNon): string {
     `${(m.politesse ?? "").trim() || "Bonjour"},`,
     "",
     merci,
+    /* MAV, 31/12 : « oui, une ligne » — la raison de son refus, pour l'onglet Retours. */
+    "",
+    LIGNE_RAISON_NON,
     ...(autres.length ? ["", intro, "", ...autres.map(ligneDossier)] : []),
     ...(m.phraseRecherche ? ["", fin] : autres.length ? [] : ["", seul]),
     "",
