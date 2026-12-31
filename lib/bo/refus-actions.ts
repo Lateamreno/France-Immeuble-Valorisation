@@ -77,7 +77,7 @@ export async function refuserAvecRaisons(input: {
     }
     return { ok: true };
   }
-  const raisons = lireRaisons(input.raisons).map(({ auto: _auto, ...r }) => r);
+  const raisons = lireRaisons(input.raisons).map((r) => ({ cle: r.cle, ...(r.texte ? { texte: r.texte } : {}) }));
   if (!raisons.length) return { ok: false, message: "Choisissez au moins une raison (« Sans justification » en est une)." };
   const agentId = await moi();
   const now = new Date().toISOString();
@@ -165,9 +165,61 @@ export async function confirmerPrixIndicatif(propositionId: string, montant: num
 
 /** Corriger les raisons d'un refus déjà fait (onglet Retours) : elles cessent d'être « classées d'office ». */
 export async function corrigerRaisons(propositionId: string, immeubleId: string, raisons: RaisonSaisie[]) {
-  const propres = lireRaisons(raisons).map(({ auto: _auto, ...r }) => r);
+  const propres = lireRaisons(raisons).map((r) => ({ cle: r.cle, ...(r.texte ? { texte: r.texte } : {}) }));
   if (!propres.length) return { ok: false as const, message: "Choisissez au moins une raison." };
   await patcher(propositionId, { refus_raisons: propres, refus_raisons_le: new Date().toISOString(), refus_raisons_par: await moi(), motif_refus: resumeRaisons(propres) });
   revalidatePath(`/bien/${immeubleId}`);
   return { ok: true as const };
+}
+
+/* -------------------------------------------- L'onglet « Retours » d'un bien */
+
+export type LigneRetour = {
+  propositionId: string;
+  contactId?: string;
+  nom: string;
+  le?: string;
+  raisons: RaisonSaisie[];
+  /** Les raisons ont été devinées d'après le motif écrit (historique) : à confirmer. */
+  auto: boolean;
+  motif?: string;
+  prixIndicatif?: number;
+};
+
+/**
+ * Les refus d'un bien avec leurs raisons (MAV, 31/12), hors fermetures
+ * administratives, et les prix indicatifs. Un refus d'avant les raisons est
+ * classé d'office d'après son motif écrit, marqué comme tel.
+ */
+export async function chargerRetoursDuBien(immeubleId: string): Promise<LigneRetour[]> {
+  if (!SBK || !immeubleId) return [];
+  const { classerTexte, motifAdministratifRefus } = await import("@/lib/bo/raisons-refus");
+  const sel = "id,ACHETEUR:data->>ACHETEUR,Statut:data->>Statut,motif:data->>motif_refus,raisons:data->refus_raisons,prix:data->prix_indicatif->montant,fin:data->>date_fin,modif:data->>date_modif";
+  const r = await fetch(`${SBU}/rest/v1/bo_proposition?select=${encodeURIComponent(sel)}&data->>IMMEUBLE=eq.${encodeURIComponent(immeubleId)}&or=(data->>Statut.like.Refus*,data->prix_indicatif.not.is.null)`, { headers: H(), cache: "no-store" }).catch(() => null);
+  type P = { id: string; ACHETEUR?: string; Statut?: string; motif?: string; raisons?: unknown; prix?: number; fin?: string; modif?: string };
+  const props = r?.ok ? ((await r.json()) as P[]) : [];
+  const gardees = props.filter((p) => !(p.motif && motifAdministratifRefus(p.motif)) || typeof p.prix === "number");
+  const ids = [...new Set(gardees.map((p) => p.ACHETEUR).filter((x): x is string => !!x))];
+  const noms = new Map<string, string>();
+  for (let i = 0; i < ids.length; i += 150) {
+    const lot = ids.slice(i, i + 150).map((x) => `"${x}"`).join(",");
+    const c = await fetch(`${SBU}/rest/v1/bo_contact?select=id,civ:data->>Civilité,prenom:data->>prénom,nom:data->>nom,email:data->>email&id=in.(${lot})`, { headers: H(), cache: "no-store" }).catch(() => null);
+    for (const x of c?.ok ? ((await c.json()) as { id: string; civ?: string; prenom?: string; nom?: string; email?: string }[]) : []) {
+      noms.set(x.id, [x.civ === "Monsieur" ? "M." : x.civ === "Madame" ? "Mme" : undefined, x.prenom, x.nom?.toUpperCase()].filter(Boolean).join(" ") || x.email || "Contact");
+    }
+  }
+  return gardees.map((p) => {
+    const lues = lireRaisons(p.raisons);
+    const raisons = lues.length ? lues : classerTexte(p.motif);
+    return {
+      propositionId: p.id,
+      contactId: p.ACHETEUR,
+      nom: (p.ACHETEUR && noms.get(p.ACHETEUR)) || "Contact",
+      le: p.fin ?? p.modif,
+      raisons,
+      auto: raisons.some((x) => x.auto),
+      motif: S(p.motif),
+      prixIndicatif: typeof p.prix === "number" ? p.prix : undefined,
+    };
+  }).sort((a, b) => String(b.le ?? "").localeCompare(String(a.le ?? "")));
 }

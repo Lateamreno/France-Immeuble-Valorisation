@@ -56,7 +56,7 @@ export function LigneReponse({ r, onFait, compacte, sansBien }: {
   /** Sur la fiche du bien, inutile de répéter le bien. */
   sansBien?: boolean;
 }) {
-  const { confirmer, saisir, question } = useQuestion();
+  const { saisir, question } = useQuestion();
   const [pending, start] = useTransition();
   const [ouvert, setOuvert] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);

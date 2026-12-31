@@ -10943,3 +10943,22 @@ body:has(.dos.nu) .salve-pastille, body:has(.dos.nu) .salve-panneau { display: n
 .prix-ind { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; background: #f3e3bd; color: #5a4410; border-radius: 10px; padding: 2px 8px; }
 .rr-adm { font-size: 12px; color: #6b7280; border-top: 1px solid #eef0f2; padding-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .rr-adm button { font-size: 12px; border: 0; background: none; color: #2e6f8e; text-decoration: underline; cursor: pointer; padding: 0 2px; }
+/* L'onglet « Retours » de la fiche (MAV, 31/12/26) — components/retours-bien.tsx */
+.ret { display: flex; flex-direction: column; gap: 12px; font-size: 13.5px; }
+.ret-t { font-weight: 700; font-size: 15px; }
+.ret-haut { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 900px) { .ret-haut { grid-template-columns: 1fr; } }
+.ret-fam { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #6b7280; margin: 8px 0 4px; font-weight: 600; }
+.ret-bar { display: grid; grid-template-columns: 170px 1fr 34px; gap: 8px; align-items: center; width: 100%; background: none; border: 0; padding: 3px 4px; cursor: pointer; border-radius: 4px; text-align: left; color: inherit; font: inherit; }
+.ret-bar:hover, .ret-bar.on { background: #f1f4f6; }
+.ret-bv { height: 12px; border-radius: 2px; background: #b9c4ca; justify-self: start; min-width: 4px; }
+.ret-bv.bien { background: #c0392b; }
+.ret-bn { text-align: right; color: #4b5563; font-variant-numeric: tabular-nums; }
+.ret-tab { width: 100%; border-collapse: collapse; }
+.ret-tab td, .ret-tab th { padding: 6px; border-bottom: 1px solid #eef0f2; text-align: left; vertical-align: top; }
+.ret-tab th { font-size: 12px; color: #6b7280; font-weight: 600; }
+.ret-tab td.n { text-align: right; font-weight: 700; white-space: nowrap; }
+.ret-ch { display: inline-block; font-size: 11.5px; padding: 1px 8px; border-radius: 10px; background: #eef2f4; margin: 0 4px 3px 0; white-space: nowrap; }
+.ret-ch.bien { background: #f7dcd8; color: #7a2418; }
+.ret-auto { font-size: 11px; color: #8a6d2b; margin-left: 2px; }
+.ret-aide { color: #6b7280; font-size: 12.5px; margin: 0; }

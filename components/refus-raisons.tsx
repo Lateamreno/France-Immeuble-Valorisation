@@ -10,14 +10,14 @@
 import { useEffect, useState, useTransition } from "react";
 import { Modale } from "@/components/modale";
 import { RAISONS, raisonDuTexte, type CleRaison, type RaisonSaisie } from "@/lib/bo/raisons-refus";
-import { apercuDemandePrix, refuserAvecRaisons, type ResultatRefus } from "@/lib/bo/refus-actions";
+import { apercuDemandePrix, corrigerRaisons, refuserAvecRaisons, type ResultatRefus } from "@/lib/bo/refus-actions";
 
 /* Les fermetures administratives de l'ancien menu : elles ne comptent ni comme
    refus ni dans les raisons (motifAdministratif du rapport les écarte). */
 const ADMINISTRATIFS = ["Doublon — dossier déjà envoyé", "Mise à jour du dossier — nouvel envoi", "Ancienne commercialisation"];
 
 export function FenetreRefus({
-  propositionId, immeubleId, contactId, reponseId, nom, texteRecu, onFermer, onFini, avecCorriger,
+  propositionId, immeubleId, contactId, reponseId, nom, texteRecu, onFermer, onFini, avecCorriger, corriger,
 }: {
   propositionId: string;
   immeubleId: string;
@@ -32,17 +32,21 @@ export function FenetreRefus({
   onFini: (r: ResultatRefus & { corriger?: boolean }) => void;
   /** Le bouton « Refuser et corriger la recherche » (retour #402). */
   avecCorriger?: boolean;
+  /** Corriger les raisons d'un refus déjà fait (onglet Retours) : pas d'e-mail, pas de fermeture administrative. */
+  corriger?: RaisonSaisie[];
 }) {
   const proposee = raisonDuTexte(texteRecu);
-  const [on, setOn] = useState<CleRaison[]>(proposee && proposee !== "autre" ? [proposee] : []);
-  const [textes, setTextes] = useState<Partial<Record<CleRaison, string>>>({});
+  const [on, setOn] = useState<CleRaison[]>(corriger ? corriger.map((r) => r.cle) : proposee && proposee !== "autre" ? [proposee] : []);
+  const [textes, setTextes] = useState<Partial<Record<CleRaison, string>>>(
+    corriger ? Object.fromEntries(corriger.filter((r) => r.texte).map((r) => [r.cle, r.texte])) : {},
+  );
   const [demander, setDemander] = useState(true);
   const [apercu, setApercu] = useState<{ a: string; objet: string; corps: string } | { erreur: string } | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   /* Le refus fait mais l'e-mail pas parti : la fenêtre le dit avant de se fermer. */
   const [fin, setFin] = useState<(ResultatRefus & { corriger?: boolean }) | null>(null);
   const [pending, start] = useTransition();
-  const prix = on.includes("prix");
+  const prix = on.includes("prix") && !corriger;
 
   useEffect(() => {
     if (!prix || apercu) return;
@@ -68,6 +72,12 @@ export function FenetreRefus({
     setErreur(null);
     const raisons: RaisonSaisie[] = on.map((cle) => ({ cle, ...(textes[cle]?.trim() ? { texte: textes[cle]!.trim() } : {}) }));
     if (on.includes("autre") && !textes.autre?.trim()) { setErreur("Dites en quelques mots pourquoi (« Autre »)."); return; }
+    if (corriger) {
+      const c = await corrigerRaisons(propositionId, immeubleId, raisons).catch((e) => ({ ok: false as const, message: e instanceof Error ? e.message : String(e) }));
+      if (!c.ok) { setErreur(c.message); return; }
+      onFini({ ok: true });
+      return;
+    }
     const r = await refuserAvecRaisons({
       propositionId, immeubleId, contactId, reponseId, raisons,
       demanderPrix: prix && demander && peutEnvoyer,
@@ -83,7 +93,7 @@ export function FenetreRefus({
 
   return (
     <Modale
-      titre={`Refuser${nom ? ` — ${nom}` : " la proposition"}`} onFermer={onFermer} largeur={640} fermeDehors={false}
+      titre={`${corriger ? "Raisons du refus" : "Refuser"}${nom ? ` — ${nom}` : corriger ? "" : " la proposition"}`} onFermer={onFermer} largeur={640} fermeDehors={false}
       pied={fin ? (
         <><span style={{ flex: 1 }} /><button className="kgo" type="button" onClick={() => onFini(fin)}><span className="ch">›</span> Fermer</button></>
       ) : (
@@ -96,7 +106,7 @@ export function FenetreRefus({
               onClick={() => valider(true)}>Refuser et corriger la recherche</button>
           )}
           <button className="kgo" type="button" disabled={pending || !on.length} onClick={() => valider(false)}>
-            <span className="ch">›</span> {pending ? "En cours…" : "Refuser"}
+            <span className="ch">›</span> {pending ? "En cours…" : corriger ? "Enregistrer" : "Refuser"}
           </button>
         </>
       )}
@@ -142,7 +152,7 @@ export function FenetreRefus({
           </div>
         ))}
         {erreur && <p className="rm-avert" role="alert">{erreur}</p>}
-        {!fin && (
+        {!fin && !corriger && (
           <div className="rr-adm">
             Ce n&apos;est pas un refus de l&apos;acquéreur ? Fermer sans raison :
             {ADMINISTRATIFS.map((m) => <button key={m} type="button" disabled={pending} onClick={() => fermer(m)}>{m}</button>)}

@@ -71,6 +71,7 @@ import { ContactPicker } from "@/components/contact-picker";
 import { SocietePicker } from "@/components/societe-picker";
 import { useQuestion } from "@/components/modale";
 import { FenetreRefus } from "@/components/refus-raisons";
+import { EcranRetours } from "@/components/retours-bien";
 import { ecouterMemoire, oublier } from "@/lib/memoire";
 import { ecartsDossierMandat, mandatDeReference } from "@/lib/bo/chiffres-dossier";
 import { ajouterProprietaire, definirSocieteDetentrice, retirerProprietaire } from "@/lib/bo/societes-actions";
@@ -104,6 +105,8 @@ type SectionKey =
      repliés en deux onglets maison ; MAV en a envoyé les dix captures et
      demandé qu'on les reproduise trait pour trait. */
   | "commercialisations" | "propositions" | "visites" | "offres"
+  /* MAV, 31/12 : pourquoi les acquéreurs déclinent, et les prix indicatifs. */
+  | "retours"
   /* Retour #549 : le suivi de la vente — jalons, notaires, échanges. */
   | "vente"
   /* Le bien vendu par lot (20/11/26, CLAUDE.md §7.11) : ces pages n'existent
@@ -122,7 +125,7 @@ const SECTIONS: readonly SectionKey[] = [
   "suivi", "proprietaire", "emplacement", "locatif", "technique", "prix",
   "photos", "plans", "estimations", "mandats", "dossiers", "tous-docs", "diffusion",
   "acheteurs", "notes", "decoupe", "encours",
-  "commercialisations", "propositions", "visites", "offres", "vente",
+  "commercialisations", "propositions", "visites", "offres", "vente", "retours",
   "bail", "copro", "commerce", "logement",
 ];
 
@@ -542,7 +545,7 @@ export function BienFiche({
      l'écran en cours leur appartient — donc jamais deux à la fois, et jamais
      en même temps que les sous-onglets d'une section (#339). */
   const CLES_DOCS: SectionKey[] = ["estimations", "mandats", "dossiers", "tous-docs"];
-  const CLES_ACH: SectionKey[] = ["acheteurs", "commercialisations", "propositions", "visites", "offres"];
+  const CLES_ACH: SectionKey[] = ["acheteurs", "commercialisations", "propositions", "retours", "visites", "offres"];
   const groupeDocs = CLES_DOCS.includes(sect);
   const groupeAch = CLES_ACH.includes(sect);
   const im = b.im;
@@ -804,6 +807,7 @@ export function BienFiche({
                   adresse « acheteurs » y mène aussi. */}
               {(sect === "acheteurs" || sect === "commercialisations") && <AcheteursSection key={cleAch} b={b} />}
               {sect === "propositions" && <EcranPropositions b={b} />}
+              {sect === "retours" && <EcranRetours immeubleId={String(b.im._id)} />}
               {sect === "visites" && <EcranVisites b={b} />}
               {sect === "offres" && <EcranOffres b={b} />}
               {sect === "vente" && (
@@ -2721,6 +2725,7 @@ function SousMenuAcheteurs({
       {ligne("commercialisations", "Commercialisations", I.megaphone, null, undefined, null)}
       {ligne("propositions", "Propositions", I.avion, <PastilleReponsesBien immeubleId={String(b.im._id)} />,
         () => setAjout("proposition"), b.propositions.total)}
+      {ligne("retours", "Retours", I.avion, null, undefined, null)}
       {ligne("visites", "Visites", I.voiture,
         confirmees > 0 ? <span className="acx-mention">{confirmees} confirmée{confirmees > 1 ? "s" : ""}</span> : null,
         () => setAjout("visite"), b.visites.length)}
