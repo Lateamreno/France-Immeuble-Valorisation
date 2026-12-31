@@ -87,7 +87,7 @@ const REGLES: [CleRaison, RegExp][] = [
   ["prix", /(\brenta|rendement|\bcher\b|\bprix\b|\b\d{1,2}(?:[.,]\d)? ?% ?(?:net|brut|mini|minimum|aem)|survaloris|trop haut|\bmarge\b|marchand)/i],
   ["etat", /(travaux|\b[ée]tat\b|r[ée]nov|v[ée]tust|structure|toiture|fa[çc]ade|humidit|\bdpe\b|passoire|sinistre|fissur)/i],
   ["loc", /(commerce|commercial|petites? surfaces?|studios?\b|\boccup|vacant|\blibre\b|locataire|\bbail\b|\bbaux\b|\bloyers?\b|mixte|bureaux?\b|colocation|meubl|\bnu\b)/i],
-  ["emp", /(emplacement|localisation|localit|quartier|\bville\b|secteur|trop loin|[ée]loign|\bzone\b|environnement|banlieue|province|commune)/i],
+  ["emp", /(emplacement|localisation|localit|quartier|\bville\b|secteur|trop loin|[ée]loign|\bzone\b|environnement|banlieue|province|commune|plus proche|(nord|sud|est|ouest) de paris)/i],
   ["imm", /(trop petit|trop grand|\btaille\b|copro|construire|sur[ée]l[ée]vation|extension|terrain|typologie|organisation de l.actif)/i],
   ["hors", /(\bhors\b|budget|k€|m€|minimum|ne regarde pas|ne correspond|\bcible\b|type de bien|scope|recherche (modifi|[àa]|en|que|uniquement)|\bidf\b|habitation|r[ée]sidentiel)/i],
   ["sans", /(pas int[ée]ress|pas d.int[ée]r|^nc$|^aucun|justification|ne l.int[ée]resse|r[ée]pond pas|bouton rcs|sms de repli|^non\b|pas pour (moi|nous|lui))/i],
