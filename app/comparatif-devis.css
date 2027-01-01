@@ -1,0 +1,56 @@
+/* Le comparatif des devis : une page A4 couchée (page nommée, pour ne pas
+   toucher aux autres documents de l'opération, en A4 debout). */
+@page comparatif { size: A4 landscape; margin: 10mm 0 10mm; }
+
+.cdv .cdv-feuille { page: comparatif; width: 297mm; min-height: 210mm; padding: 11mm 14mm 12mm; font-size: 8.4pt; line-height: 1.3; }
+@media print {
+  .cdv .cdv-feuille { min-height: 0; padding: 0 14mm; }
+}
+
+.cdv-haut { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--font-title), sans-serif; }
+.cdv-haut .marque { font-size: 10pt; letter-spacing: .14em; }
+.cdv-haut .marque i { font-style: normal; color: var(--ddc-or); }
+.cdv-haut span { font-size: 6.4pt; letter-spacing: .18em; text-transform: uppercase; color: var(--ddc-gris); }
+
+.cdv-titre { display: flex; justify-content: space-between; align-items: flex-end; gap: 10mm;
+  border-bottom: 1.4px solid var(--ddc-or); padding: 3mm 0 2mm; margin-bottom: 2.5mm; }
+.cdv-titre small { font-size: 6.6pt; letter-spacing: .18em; text-transform: uppercase; color: var(--ddc-or-fonce); font-weight: 700; }
+.cdv-titre h1 { font-size: 15pt; text-transform: none; letter-spacing: 0; margin-top: 1mm; }
+.cdv-titre .cl { text-align: right; display: flex; flex-direction: column; gap: .6mm; font-size: 8pt; }
+.cdv-titre .cl b { font-size: 9.5pt; }
+.cdv-titre .cl span { color: var(--ddc-gris); }
+
+.ddc table.cdv-t { font-size: 7.9pt; margin: 0 0 2mm; break-inside: auto; }
+.ddc .cdv-t th { padding: 1.1mm 2mm; font-size: 6.4pt; white-space: nowrap; }
+.ddc .cdv-t td { padding: .95mm 2mm; vertical-align: middle; }
+.ddc .cdv-t th.c, .ddc .cdv-t td.c { text-align: center; white-space: nowrap; }
+.ddc .cdv-t tbody { break-inside: avoid; }
+.ddc .cdv-t tr.poste td { background: #f6f1e8; color: var(--ddc-or-fonce); font-weight: 700; font-size: 6.8pt; letter-spacing: .12em;
+  text-transform: uppercase; padding: .9mm 2mm; border-bottom: 0; }
+.ddc .cdv-t td.so { font-weight: 700; white-space: nowrap; width: 1%; }
+.ddc .cdv-t td.so .bs { margin-left: 2mm; }
+.ddc .cdv-t td.pr { color: #3a3a40; }
+.ddc .cdv-t tr.ret td.n { font-weight: 700; }
+.cdv .b { display: inline-block; font-size: 5.8pt; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+  padding: .3mm 1.6mm; border-radius: 2mm; margin-left: 1mm; vertical-align: .3mm; }
+.cdv .b.ret { background: var(--ddc-or); color: #1d1d22; }
+.cdv .b.val { border: 1px solid var(--ddc-or); color: var(--ddc-or-fonce); }
+.cdv .b.mrq { background: #ecebe8; color: #55555c; }
+
+.cdv-h2 { font-family: var(--font-title), sans-serif; font-size: 8.4pt; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--ddc-or-fonce); margin: 2.5mm 0 1mm; }
+.ddc .cdv-b td small { color: var(--ddc-gris); font-weight: 400; }
+.ddc .cdv-b td.e { color: #2f7a4b; }
+.ddc .cdv-b td.e.plus { color: #b4442d; }
+.ddc .cdv-b tr.tot td.e { color: inherit; }
+.ddc p.cdv-note { font-size: 6.8pt; color: var(--ddc-gris); margin: 0 0 2mm; text-align: left; }
+
+.cdv-concl { display: grid; gap: 5mm; border-top: 1px solid var(--ddc-ligne); padding-top: 2mm; break-inside: avoid; }
+.cdv-concl .lib { font-family: var(--font-title), sans-serif; font-size: 7pt; letter-spacing: .16em; text-transform: uppercase; color: var(--ddc-or-fonce); font-weight: 700; }
+.cdv-concl div { display: flex; flex-direction: column; gap: .8mm; }
+.cdv-concl small { font-size: 6.2pt; letter-spacing: .14em; text-transform: uppercase; color: var(--ddc-gris); }
+.cdv-concl b { font-size: 8.6pt; }
+.cdv-concl span { font-size: 7.6pt; color: #3a3a40; }
+
+.cdv-vide { margin: 10mm 0; color: var(--ddc-gris); }
+.cdv-pied { font-size: 6.3pt; color: var(--ddc-gris); text-align: center; border-top: 1px solid var(--ddc-ligne); padding-top: 1.6mm; margin-top: 2.5mm; }
