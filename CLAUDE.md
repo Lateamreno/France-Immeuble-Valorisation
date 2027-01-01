@@ -3366,6 +3366,10 @@ complète, validée par MAV, est dans `docs/AUTORISATIONS.md` et fait foi.
   mandats) et `portable` (chiffres, lu par les annonces) — `champsPortable`,
   `lib/auth/actions.ts`. Un agent créé dans le BO n'avait que le premier :
   ses annonces partaient sans numéro (Romain Fesin, repris le 23/12).
+  **Le 31/12, MAV a donné son bon numéro : 06 38 65 50 11** (les deux champs
+  corrigés, `portable_avant` garde l'ancien). Le 06 19 90 25 71 posé le 23/12
+  était celui d'une cliente du fichier : aucun envoi ni annonce ne l'avait
+  affiché (son seul bien en vente, à Lille, n'était en ligne nulle part).
 - Les comptes se gèrent dans Réglages › Équipe (direction). Revirement de MAV
   le 27/10 : la direction peut **définir** le premier mot de passe d'un agent
   (ou copier un lien, ou l'envoyer par e-mail) ; chacun le change ensuite dans
